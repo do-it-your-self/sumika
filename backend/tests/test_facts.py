@@ -1,3 +1,6 @@
+import json
+import math
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -57,6 +60,35 @@ def test_measured_values_and_statuses_are_not_accepted(
     client: TestClient, facts_url: str, extra: dict[str, str]
 ):
     assert client.post(facts_url, json={**NEW_WIDTH, **extra}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        pytest.param("\0", id="nul"),
+        pytest.param("\ud800", id="lone-surrogate"),
+        pytest.param(math.nan, id="nan"),
+        pytest.param(math.inf, id="infinity"),
+    ],
+)
+def test_value_that_the_database_refuses_is_an_invalid_input(
+    client: TestClient, facts_url: str, tool: str | float
+):
+    body = json.dumps({**NEW_WIDTH, "method": {"tool": tool}})
+
+    response = client.post(facts_url, content=body, headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422
+    assert len(values_and_statuses(client, facts_url)) == 2
+
+
+def test_id_that_the_database_refuses_is_an_invalid_input(client: TestClient):
+    response = client.get(f"/api/entities/{2**63}/facts")
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": [{"type": "value_error", "loc": [], "msg": "DB が受け付けない値が入っています"}]
+    }
 
 
 def test_candidate_can_be_adopted(client: TestClient, facts_url: str):

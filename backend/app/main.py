@@ -4,9 +4,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 from sqlalchemy import text
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.database import DatabaseSession, engine
+from app.errors import report_invalid_input
 from app.facts.router import router as facts_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
@@ -26,6 +28,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="sumika API", lifespan=lifespan)
+app.add_exception_handler(DataError, report_invalid_input)
 app.include_router(scans_router, prefix="/api")
 app.include_router(objects_router, prefix="/api")
 app.include_router(photos_router, prefix="/api")

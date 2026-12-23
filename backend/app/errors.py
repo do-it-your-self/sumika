@@ -2,8 +2,10 @@
 
 from typing import Any
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.database import Base
@@ -24,3 +26,12 @@ def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Ro
     if row is None:
         raise HTTPException(404, f"{model.__tablename__} に ID {row_id} の行はありません")
     return row
+
+
+async def report_invalid_input(_request: Request, _error: DataError) -> JSONResponse:
+    """大きすぎる ID や NUL 文字など、DB が受け付けない値を、入力の誤りとして返す。
+
+    形は、FastAPI が返す 422 にそろえる。どの項目の誤りかは分からないので、loc は空にする。
+    """
+    detail = {"type": "value_error", "loc": [], "msg": "DB が受け付けない値が入っています"}
+    return JSONResponse({"detail": [detail]}, status_code=422)
