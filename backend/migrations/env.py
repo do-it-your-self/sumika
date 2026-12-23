@@ -2,6 +2,13 @@ from logging.config import fileConfig
 
 from alembic import context
 
+# Base にテーブルを登録するために読み込む
+import app.facts.models
+import app.kinds.models
+import app.objects.models
+import app.photos.models
+import app.scans.models
+import app.scene.models  # noqa: F401
 from app.database import Base, engine
 
 fileConfig(context.config.config_file_name)
