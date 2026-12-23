@@ -82,6 +82,29 @@ def test_value_that_the_database_refuses_is_an_invalid_input(
     assert len(values_and_statuses(client, facts_url)) == 2
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "key",
+        "frame",
+        "source",
+        "method",
+        "uncertainty",
+        "evidence",
+        "created_by",
+        pytest.param("\ud800", id="unknown"),
+    ],
+)
+def test_lone_surrogate_is_an_invalid_input(client: TestClient, facts_url: str, name: str):
+    """UTF-8 に変換できないので、DB に送るときや、422 に元の入力を載せるときに失敗する。"""
+    body = json.dumps({**NEW_WIDTH, name: "\ud800"})
+
+    response = client.post(facts_url, content=body, headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422
+    assert len(values_and_statuses(client, facts_url)) == 2
+
+
 def test_id_that_the_database_refuses_is_an_invalid_input(client: TestClient):
     response = client.get(f"/api/entities/{2**63}/facts")
 
