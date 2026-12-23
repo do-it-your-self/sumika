@@ -1,0 +1,57 @@
+import { combineInputs, type WalkInput } from "./viewpoint";
+
+/** 歩くキー。文字ではなくキーの位置で見分けるので、日本語入力の間も歩ける。 */
+const WALK_KEYS = new Map<string, Partial<WalkInput>>([
+  ["KeyW", { forward: 1 }],
+  ["ArrowUp", { forward: 1 }],
+  ["KeyS", { forward: -1 }],
+  ["ArrowDown", { forward: -1 }],
+  ["KeyA", { right: -1 }],
+  ["KeyD", { right: 1 }],
+  ["ArrowLeft", { turn: 1 }],
+  ["ArrowRight", { turn: -1 }],
+]);
+
+/** 押しているキーを歩く操作に直して知らせる。返した関数でリスナーを外す。 */
+export function listenToWalkKeys(
+  onChange: (input: WalkInput) => void,
+): () => void {
+  const pressed = new Map<string, Partial<WalkInput>>();
+  const listening = new AbortController();
+  const { signal } = listening;
+
+  function notify() {
+    onChange(combineInputs(pressed.values()));
+  }
+
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      // Ctrl + S などは、ブラウザーの操作として通す
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const input = WALK_KEYS.get(event.code);
+      if (!input) return;
+      pressed.set(event.code, input);
+      notify();
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "keyup",
+    (event) => {
+      if (pressed.delete(event.code)) notify();
+    },
+    { signal },
+  );
+  // ほかのウィンドウへ移ると keyup が届かないので、全部離したことにする
+  window.addEventListener(
+    "blur",
+    () => {
+      pressed.clear();
+      notify();
+    },
+    { signal },
+  );
+
+  return () => listening.abort();
+}

@@ -1,1 +1,22 @@
 @import "tailwindcss";
+
+@theme {
+  --color-background: #16171b;
+  --color-panel: #1f2228;
+  /* 入力欄と、一覧の行 */
+  --color-field: #2a2d35;
+  /* ボタンと、選択中の印 */
+  --color-accent: #f6b37f;
+
+  /* 残りの分からない待ちの間、バーの中を帯が流れる */
+  --animate-sweep: sweep 1.2s ease-in-out infinite;
+
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
+}
