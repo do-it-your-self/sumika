@@ -9,6 +9,8 @@ training = "my-house/2026-12-01/v1/training"  # 省くと、version の下の tr
 
 [inputs]
 video = "my-house/2026-12-01/input/walk.mov"
+# 基準のスキャン。同じ家の写真を images/ に、メートルの撮影位置を COLMAP の形で sparse/0/ に置く
+reference = "my-house/reference"
 
 # 工程の設定値。標準から変えるものだけを書く
 [stages.frames_extract]
@@ -126,6 +128,7 @@ class _Inputs(BaseModel):
     model_config = STRICT
 
     video: WorkPath
+    reference: WorkPath
 
 
 def _file_type(stages: Sequence[Stage]) -> type[BaseModel]:
@@ -194,8 +197,13 @@ def _pick_affecting(written: BaseModel, stage: Stage, inputs: ScanInputs) -> dic
         exclude_none=True,
     )
     paths = {name: getattr(inputs, name) for name in stage.inputs}
-    # 同じ名前のまま差し替えられた動画に、大きさの違いで気づく
+    # 同じ名前のまま差し替えられた入力に、大きさの違いで気づく
     affecting[INPUT_BYTES] = {
-        name: path.stat().st_size for name, path in paths.items() if path.is_file()
+        name: _count_bytes(path) for name, path in paths.items() if path.exists()
     }
     return affecting
+
+
+def _count_bytes(path: Path) -> int:
+    """フォルダーは、中のファイルを全部足す。"""
+    return sum(file.stat().st_size for file in (path, *path.rglob("*")) if file.is_file())

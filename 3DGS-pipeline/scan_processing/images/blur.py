@@ -1,7 +1,20 @@
+from pathlib import Path
+
 import numpy as np
+from PIL import Image
 from scipy import ndimage
 
 SMOOTHING_PIXELS = 11
+# 画像を縮めずに測ると、暗い部屋のノイズを、くっきりした模様と取り違える
+LONG_SIDE = 480
+
+
+def measure_photo_blur(path: Path) -> float:
+    """長い辺を LONG_SIDE 画素に縮めて測る。"""
+    with Image.open(path) as photo:
+        gray = photo.convert("L")
+    gray.thumbnail((LONG_SIDE, LONG_SIDE), Image.Resampling.BOX)
+    return measure_blur(np.asarray(gray))
 
 
 def measure_blur(gray: np.ndarray) -> float:

@@ -63,7 +63,7 @@ def _find_changes(before: dict[str, Any], now: dict[str, Any]) -> tuple[str, ...
     names = {
         name
         for name in before.keys() | now.keys()
-        # 使い終わった動画は、片づけてあってもよい
+        # 使い終わった入力は、片づけてあってもよい
         if name in now or not name.startswith(f"{INPUT_BYTES}.")
     }
     return tuple(

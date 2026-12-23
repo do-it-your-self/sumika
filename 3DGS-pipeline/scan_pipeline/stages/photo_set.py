@@ -1,0 +1,78 @@
+"""フェーズ 2 の終わり: 撮影位置を受け入れるかを決め、学習に使う写真の一式を作る。"""
+
+from pydantic import Field
+
+from scan_pipeline.decision_points.alignment_acceptance import ALIGNMENT_ACCEPTANCE
+from scan_pipeline.errors import NeedsPerson
+from scan_pipeline.stages.camera_positions import ALIGNED, CHECK, MODEL
+from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
+from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
+from scan_processing.cameras.alignment import AlignmentCheck
+from scan_processing.cameras.colmap import write_list
+from scan_processing.cameras.photo_set import choose_held_out, pick_photos, undistort_photos
+from scan_processing.video.selection import read_frame_table, write_frame_table
+
+PHOTO_SET = "photos"
+"""ゆがみを取った写真と撮影位置の一式。"""
+TRAINING_SET = "training_photos"
+"""PHOTO_SET から、採点用の写真を除いたもの。"""
+HELD_OUT = "held_out.txt"
+"""採点用の写真の名前。"""
+
+
+class PhotoSetParams(StageParams):
+    quality: int = Field(default=95, ge=1, le=100)
+    """ゆがみを取った写真の、JPEG の品質。"""
+
+
+def _accept(work: StageWork[StageParams]) -> str:
+    text = (work.folders.cameras / ALIGNED / CHECK).read_text(encoding="utf-8")
+    answer = work.desk.decide(ALIGNMENT_ACCEPTANCE, AlignmentCheck.model_validate_json(text))
+    if not answer.accept:
+        name = ALIGNMENT_ACCEPTANCE.name
+        raise NeedsPerson(
+            f"撮影位置が基準のスキャンに合っていないので、先へ進めません。\n理由: {answer.reason}\n"
+            f'このまま進めてよければ、設定のファイルの [judges] に {name} = "human" を、'
+            f"[answers.{name}] に accept = true と reason を書いて、もう一度流してください"
+        )
+    return f"撮影位置を受け入れました: {answer.reason}"
+
+
+def _make_photo_set(work: StageWork[PhotoSetParams]) -> str:
+    cameras = work.folders.cameras
+    frames = read_frame_table(work.folders.frames / CHOSEN)
+    placed = undistort_photos(
+        work.tools.colmap,
+        cameras / ALIGNED / MODEL,
+        work.folders.frames / PHOTOS,
+        {frame.photo_name for frame in frames},
+        cameras / PHOTO_SET,
+        work.params.quality,
+    )
+    frames = [frame for frame in frames if frame.photo_name in placed]
+    write_frame_table(cameras / PHOTO_SET / CHOSEN, frames)
+    held_out = {frame.photo_name for frame in choose_held_out(frames)}
+    write_list(cameras / HELD_OUT, sorted(held_out))
+    pick_photos(cameras / PHOTO_SET, placed - held_out, cameras / TRAINING_SET)
+    return f"{len(placed)} 枚のゆがみを取り、{len(held_out)} 枚を採点用に分けました"
+
+
+STAGES = (
+    Stage(
+        name="alignment_gate",
+        title="位置合わせの確認",
+        folder="cameras",
+        outputs=(),
+        run=_accept,
+        params_type=StageParams,
+        decisions=(ALIGNMENT_ACCEPTANCE,),
+    ),
+    Stage(
+        name="prep_dataset",
+        title="学習用データの準備",
+        folder="cameras",
+        outputs=(PHOTO_SET, TRAINING_SET, HELD_OUT),
+        run=_make_photo_set,
+        params_type=PhotoSetParams,
+    ),
+)

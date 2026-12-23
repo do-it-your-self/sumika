@@ -22,7 +22,7 @@ def tools() -> InstalledTools:
     """そろえたソフト。入っていない PC では、これを使うテストを飛ばす。"""
     tools = InstalledTools(get_install_dir())
     try:
-        _ = tools.ffmpeg
+        _ = tools.ffmpeg, tools.colmap
     except PipelineError as error:
         pytest.skip(str(error))
     return tools

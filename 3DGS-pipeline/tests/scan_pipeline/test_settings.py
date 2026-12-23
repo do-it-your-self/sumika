@@ -1,4 +1,5 @@
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ def test_fills_in_what_the_file_leaves_out(scan: SampleScan) -> None:
         house / "v1",
     )
     assert settings.inputs.video == house / "input" / "walk.mov"
+    assert settings.inputs.reference == house / "reference"
     assert settings.params["locate"] == SampleParams(size=1)
     assert settings.judges == {"keep_opening": Judge.RULE, "land_range": Judge.HUMAN}
     assert settings.answers == {}
@@ -153,6 +155,15 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "answers": {"keep_opening": {"keep": True}},
         "input_bytes": {},
     }
+
+
+def test_the_size_of_an_input_folder_is_that_of_everything_in_it(scan: SampleScan) -> None:
+    model = scan.work_dir / "house" / "reference" / "sparse" / "0"
+    model.mkdir(parents=True)
+    (model / "images.bin").write_bytes(b"123")
+    (model.parent.parent / "notes.txt").write_bytes(b"4567")
+    scan.stages[0] = replace(scan.stages[0], inputs=("video", "reference"))
+    assert scan.settings().affecting["choose"]["input_bytes"] == {"video": 5, "reference": 7}
 
 
 def test_the_written_example_can_be_read(work_dir: Path) -> None:

@@ -92,7 +92,7 @@ def test_stops_when_a_setting_of_a_finished_stage_changed(scan: SampleScan) -> N
     with pytest.raises(NeedsPerson) as error:
         scan.run("[stages.locate]\nsize = 2")
     message = str(error.value)
-    assert "locate（locate の工程）が済んだあとで、設定か動画が変わっています" in message
+    assert "locate（locate の工程）が済んだあとで、設定か入力が変わっています" in message
     assert "--rerun-from locate" in message
     assert message.splitlines()[1:] == ["stages.locate.size: 1 → 2"]
     assert scan.ran == []
