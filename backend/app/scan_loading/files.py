@@ -13,7 +13,7 @@ DATA_ROOT = "data"
 def ensure_storage_root(session: Session, data_dir: Path) -> None:
     """data/ を指す保存先が無ければ足す。
 
-    もうある行は書き換えない。S3 に移したあとで、手元の data/ に戻してしまわないようにする。
+    もうある行は書き換えない。S3 に移したあとで、ローカルの data/ に戻してしまわないようにする。
     """
     root = session.get(StorageRoot, DATA_ROOT)
     if root is None:
