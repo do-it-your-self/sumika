@@ -96,7 +96,7 @@ def test_value_that_the_database_refuses_is_an_invalid_input(
     ],
 )
 def test_lone_surrogate_is_an_invalid_input(client: TestClient, facts_url: str, name: str):
-    """UTF-8 に変換できないので、DB に送るときや、422 に元の入力を載せるときに失敗する。"""
+    """UTF-8 に変換できないので、項目の形に合っていても、DB に送るときに失敗する。"""
     body = json.dumps({**NEW_WIDTH, name: "\ud800"})
 
     response = client.post(facts_url, content=body, headers={"Content-Type": "application/json"})
