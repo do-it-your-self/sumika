@@ -28,10 +28,23 @@ def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Ro
     return row
 
 
-async def report_invalid_input(_request: Request, _error: DataError) -> JSONResponse:
+async def report_invalid_input(
+    _request: Request, _error: DataError | UnicodeEncodeError
+) -> JSONResponse:
     """大きすぎる ID や NUL 文字など、DB が受け付けない値を、入力の誤りとして返す。
 
     形は、FastAPI が返す 422 にそろえる。どの項目の誤りかは分からないので、loc は空にする。
     """
     detail = {"type": "value_error", "loc": [], "msg": "DB が受け付けない値が入っています"}
     return JSONResponse({"detail": [detail]}, status_code=422)
+
+
+async def report_unencodable_text(request: Request, error: UnicodeEncodeError) -> JSONResponse:
+    """対になっていないサロゲート文字を、入力の誤りとして返す。
+
+    UTF-8 に変換できないのはこの文字だけで、DB には保存できないので、入力から来たと分かる。
+    ほかの文字コードで失敗したときは、サーバー側の誤りかもしれないので、500 のままにする。
+    """
+    if error.encoding != "utf-8":
+        raise error
+    return await report_invalid_input(request, error)

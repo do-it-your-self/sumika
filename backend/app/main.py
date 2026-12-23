@@ -8,7 +8,7 @@ from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.database import DatabaseSession, engine
-from app.errors import report_invalid_input
+from app.errors import report_invalid_input, report_unencodable_text
 from app.facts.router import router as facts_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
@@ -29,6 +29,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="sumika API", lifespan=lifespan)
 app.add_exception_handler(DataError, report_invalid_input)
+app.add_exception_handler(UnicodeEncodeError, report_unencodable_text)
 app.include_router(scans_router, prefix="/api")
 app.include_router(objects_router, prefix="/api")
 app.include_router(photos_router, prefix="/api")
