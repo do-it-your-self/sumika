@@ -43,7 +43,9 @@ export function WalkControls({ scene, start }: WalkControlsProps) {
       scene.animate((seconds) => {
         const input = combineInputs([keys, stickRef.current]);
         const walked = walk(viewpoint, input, seconds);
-        if (walked !== viewpoint) setHasWalked(true);
+        if (walked.x !== viewpoint.x || walked.z !== viewpoint.z) {
+          setHasWalked(true);
+        }
         viewpoint = walked;
         return viewpoint;
       }),

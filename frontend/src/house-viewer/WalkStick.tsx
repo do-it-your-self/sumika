@@ -1,4 +1,4 @@
-import { type PointerEvent, useState } from "react";
+import { type PointerEvent, useRef, useState } from "react";
 import { STANDING_STILL, type WalkInput } from "./viewpoint";
 
 /** つまみが動く半径（px）。土台（size-28）とつまみ（size-12）の差の半分 */
@@ -11,6 +11,8 @@ interface WalkStickProps {
 /** 指やペンで歩くためのスティック。倒した方へ、倒した分の速さで歩く。 */
 export function WalkStick({ onTilt }: WalkStickProps) {
   const [knob, setKnob] = useState({ x: 0, y: 0 });
+  // 2 本目の指で歩く向きが変わらないように、先に触れた 1 つだけを追う
+  const heldPointerRef = useRef<number | null>(null);
 
   function tilt(event: PointerEvent<HTMLElement>) {
     const base = event.currentTarget.getBoundingClientRect();
@@ -27,6 +29,7 @@ export function WalkStick({ onTilt }: WalkStickProps) {
   }
 
   function release() {
+    heldPointerRef.current = null;
     setKnob({ x: 0, y: 0 });
     onTilt(STANDING_STILL);
   }
@@ -36,13 +39,17 @@ export function WalkStick({ onTilt }: WalkStickProps) {
       aria-hidden="true"
       className="pointer-events-auto hidden size-28 touch-none place-content-center rounded-full bg-panel/70 any-pointer-coarse:grid"
       onPointerDown={(event) => {
+        if (heldPointerRef.current !== null) return;
+        heldPointerRef.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         tilt(event);
       }}
       onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) tilt(event);
+        if (event.pointerId === heldPointerRef.current) tilt(event);
       }}
-      onLostPointerCapture={release}
+      onLostPointerCapture={(event) => {
+        if (event.pointerId === heldPointerRef.current) release();
+      }}
     >
       <div
         className="size-12 rounded-full bg-accent"
