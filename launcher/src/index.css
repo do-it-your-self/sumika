@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* sumika の画面と同じ色 */
+@theme {
+  --color-background: #16171b;
+  --color-panel: #1f2228;
+  /* 入力欄と、控えめなボタン */
+  --color-field: #2a2d35;
+  /* 主なボタン */
+  --color-accent: #f6b37f;
+}

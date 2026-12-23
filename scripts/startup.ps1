@@ -4,7 +4,7 @@
 .SYNOPSIS
     画面と API を起動する。コードを変えると、どちらも自動で反映される。Ctrl+C で両方止まる。
 .PARAMETER Branch
-    起動するブランチ。
+    起動するブランチ。開いているフォルダーが無ければ、.worktrees に作る。
 .PARAMETER FrontendPort
     画面のポート。同じ LAN の機器からも開ける。
 .PARAMETER BackendPort
@@ -34,7 +34,23 @@ function Get-BranchFolder {
         if ($line.StartsWith("worktree ")) { $folder = $line.Substring("worktree ".Length) }
         if ($line -eq "branch refs/heads/$Branch") { return $folder }
     }
-    throw "$Branch ブランチを開いているフォルダーがありません。git switch $Branch で開くか、-Branch で起動するブランチを選んでください。"
+}
+
+function New-BranchFolder {
+    # 一覧の最初は、いつもおおもとのフォルダー
+    $root = (Get-Worktree)[0].Substring("worktree ".Length)
+    $folder = "$root/.worktrees/$Branch"
+    git -C $root worktree add $folder $Branch | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "$Branch ブランチのフォルダーを作れませんでした" }
+
+    # この PC だけの設定は Git に入っていないので、おおもとのフォルダーからコピーする
+    $settings = @("frontend/.env.development.local")
+    # main 以外は使う DB が違うので、setup.ps1 が作る
+    if ($Branch -eq "main") { $settings += "backend/.env" }
+    foreach ($file in $settings) {
+        if (Test-Path "$root/$file") { Copy-Item "$root/$file" "$folder/$file" }
+    }
+    return $folder
 }
 
 function Assert-PortIsFree([int] $Port) {
@@ -49,6 +65,10 @@ $folder = Get-BranchFolder
 Assert-PortIsFree $FrontendPort
 Assert-PortIsFree $BackendPort
 
+if (-not $folder) { $folder = New-BranchFolder }
+if (-not (Test-Path "$folder\scripts\setup.ps1")) {
+    throw "$Branch ブランチには、まだ起動のスクリプトがありません。main を取り込んでから、もう一度起動してください。"
+}
 & "$folder\scripts\setup.ps1"
 
 Write-Host "$Branch ブランチを起動します（$folder）" -ForegroundColor Green
