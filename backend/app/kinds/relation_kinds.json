@@ -1,0 +1,8 @@
+[
+  { "kind": "near", "ja": "近くにある", "symmetric": true, "about": "主から見て、いちばん近い物のうちの 1 つ。" },
+  { "kind": "below", "ja": "下にある", "symmetric": false, "about": "相手が主の真下にある。相手の上端は主の下端より低く、横の位置は主の幅に収まる。" },
+  { "kind": "on_level", "ja": "段に載っている", "symmetric": false, "about": "主が、相手の床の段に載っている。" },
+  { "kind": "in_space", "ja": "部屋にある", "symmetric": false, "about": "主が、相手の部屋や場所の中にある。" },
+  { "kind": "connects", "ja": "つないでいる", "symmetric": false, "about": "主の窓やドアが、相手の部屋や場所を別の所とつないでいる。" },
+  { "kind": "same_as", "ja": "同じもの", "symmetric": true, "about": "別々のスキャンやラベルの一覧に分かれているが、実物は 1 つ。" }
+]
