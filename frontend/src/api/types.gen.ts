@@ -85,6 +85,22 @@ export type ColmapPose = {
 };
 
 /**
+ * CompanyDetail
+ *
+ * 不動産会社。
+ */
+export type CompanyDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ErrorMessage
  */
 export type ErrorMessage = {
@@ -1427,6 +1443,10 @@ export type GetCurrentUserErrors = {
      * ログインしていない
      */
     401: ErrorMessage;
+    /**
+     * ログイン中の人には使えない
+     */
+    403: ErrorMessage;
 };
 
 export type GetCurrentUserError = GetCurrentUserErrors[keyof GetCurrentUserErrors];
@@ -1439,6 +1459,35 @@ export type GetCurrentUserResponses = {
 };
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
+
+export type GetCurrentCompanyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me';
+};
+
+export type GetCurrentCompanyErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログイン中の人には使えない
+     */
+    403: ErrorMessage;
+};
+
+export type GetCurrentCompanyError = GetCurrentCompanyErrors[keyof GetCurrentCompanyErrors];
+
+export type GetCurrentCompanyResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompanyDetail;
+};
+
+export type GetCurrentCompanyResponse = GetCurrentCompanyResponses[keyof GetCurrentCompanyResponses];
 
 export type GetHealthData = {
     body?: never;

@@ -80,13 +80,19 @@ export async function logOut() {
 
 export interface LoggedInUser {
   email: string;
+  /** 不動産会社か。出す画面を選ぶために使う。会社だけの操作は、API が確かめて断る */
+  isCompany: boolean;
 }
 
 /** ログイン中の人。ログインしていなければ null。 */
 export async function getLoggedInUser(): Promise<LoggedInUser | null> {
   const { tokens } = await fetchAuthSession();
   if (!tokens?.idToken) return null;
-  return { email: String(tokens.idToken.payload.email) };
+  const { email, "cognito:groups": groups } = tokens.idToken.payload;
+  return {
+    email: String(email),
+    isCompany: Array.isArray(groups) && groups.includes("company"),
+  };
 }
 
 /** API に送るアクセストークン。期限が切れていれば、更新してから返す。 */

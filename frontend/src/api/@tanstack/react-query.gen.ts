@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getScan, getSceneFacts, listEntityFacts, listFactKeys, listObjectPhotos, listRelationKinds, listScanObjects, listScans, type Options } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansResponse } from '../types.gen';
+import { addEntityFact, adoptFact, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getScan, getSceneFacts, listEntityFacts, listFactKeys, listObjectPhotos, listRelationKinds, listScanObjects, listScans, type Options } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -315,6 +315,26 @@ export const getCurrentUserOptions = (options?: Options<GetCurrentUserData>) => 
         return data;
     },
     queryKey: getCurrentUserQueryKey(options)
+});
+
+export const getCurrentCompanyQueryKey = (options?: Options<GetCurrentCompanyData>) => createQueryKey('getCurrentCompany', options);
+
+/**
+ * Get Current Company
+ *
+ * ログイン中の会社。
+ */
+export const getCurrentCompanyOptions = (options?: Options<GetCurrentCompanyData>) => queryOptions<GetCurrentCompanyResponse, GetCurrentCompanyError, GetCurrentCompanyResponse, ReturnType<typeof getCurrentCompanyQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getCurrentCompany({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getCurrentCompanyQueryKey(options)
 });
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);

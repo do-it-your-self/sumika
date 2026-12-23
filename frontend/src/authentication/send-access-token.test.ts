@@ -15,6 +15,7 @@ beforeEach(() => {
   requests.length = 0;
   queryClient.setQueryData(loggedInUserOptions.queryKey, {
     email: "person@example.com",
+    isCompany: false,
   });
   client.setConfig({
     baseUrl: "http://localhost",
