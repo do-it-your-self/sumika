@@ -1,0 +1,177 @@
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scan_pipeline.decisions.claude_judge import ClaudeJudge, ClaudeSettings
+from scan_pipeline.decisions.desk import DecisionDesk
+from scan_pipeline.decisions.point import Judge
+from scan_pipeline.errors import NeedsPerson, PipelineError
+from scan_pipeline.records import api_calls, decisions
+from tests.scan_pipeline.fake_claude import FakeClaude
+from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, Opening, Verdict
+
+WIDE = Opening(width_m=1.0)
+OpenDesk = Callable[..., DecisionDesk]
+
+
+@pytest.fixture
+def claude() -> FakeClaude:
+    return FakeClaude()
+
+
+@pytest.fixture
+def open_desk(work_dir: Path, claude: FakeClaude) -> OpenDesk:
+    settings = ClaudeSettings(
+        model="some-model", input_usd_per_million=4, output_usd_per_million=20
+    )
+
+    def open_one(judge: Judge, answers: dict[str, Any] | None = None) -> DecisionDesk:
+        return DecisionDesk(
+            stage_run_id="run-1",
+            judges={"keep_opening": judge, "drop_opening": judge, "land_range": Judge.HUMAN},
+            answers=answers or {},
+            records=decisions(work_dir),
+            claude=ClaudeJudge(settings, api_calls(work_dir), lambda: 0.0, claude.create_client),
+        )
+
+    return open_one
+
+
+def test_a_rule_decides_and_leaves_its_reason(open_desk: OpenDesk, work_dir: Path) -> None:
+    answer = open_desk(Judge.RULE).decide(KEEP_OPENING, Opening(width_m=0.3), "opening:118")
+    assert answer == Verdict(keep=False, reason="幅が 0.3 m")
+    [record] = decisions(work_dir).read()
+    assert record.model_dump(exclude={"context_digest", "created_at"}) == {
+        "stage_run_id": "run-1",
+        "point": "keep_opening",
+        "subject": "opening:118",
+        "judge": "rule",
+        "answer": {"keep": False},
+        "reason": "幅が 0.3 m",
+        "context": {"width_m": 0.3},
+        "fell_back": None,
+        "meta": None,
+    }
+
+
+def test_the_digest_tells_whether_the_material_is_the_same(
+    open_desk: OpenDesk, work_dir: Path
+) -> None:
+    for width in (1.0, 1.0, 2.0):
+        open_desk(Judge.RULE).decide(KEEP_OPENING, Opening(width_m=width))
+    first, second, third = [record.context_digest for record in decisions(work_dir).read()]
+    assert first == second != third
+
+
+def test_waits_for_a_person_who_has_not_answered(open_desk: OpenDesk, work_dir: Path) -> None:
+    with pytest.raises(NeedsPerson) as error:
+        open_desk(Judge.HUMAN).decide(LAND_RANGE, WIDE)
+    message = str(error.value)
+    assert "「敷地の範囲」を、人が決めてください" in message
+    assert "[answers.land_range] に reason、keep を書いて" in message
+    assert '{"width_m":1.0}' in message
+    assert decisions(work_dir).read() == []
+
+
+def test_uses_the_answer_of_a_person(open_desk: OpenDesk, work_dir: Path) -> None:
+    answers = {"keep_opening": {"keep": False, "reason": "図面に無い"}}
+    answer = open_desk(Judge.HUMAN, answers).decide(KEEP_OPENING, WIDE)
+    assert answer == Verdict(keep=False, reason="図面に無い")
+    [record] = decisions(work_dir).read()
+    assert (record.judge, record.answer, record.reason) == ("human", {"keep": False}, "図面に無い")
+
+
+def test_names_the_subject_that_a_person_has_to_answer(open_desk: OpenDesk) -> None:
+    with pytest.raises(NeedsPerson, match=r'\[answers\.keep_opening\."opening:1"\]'):
+        open_desk(Judge.HUMAN).decide(KEEP_OPENING, WIDE, "opening:1")
+
+
+def test_a_person_answers_for_each_subject(open_desk: OpenDesk) -> None:
+    answers = {"keep_opening": {"opening:1": {"keep": False, "reason": "図面に無い"}}}
+    desk = open_desk(Judge.HUMAN, answers)
+    assert desk.decide(KEEP_OPENING, WIDE, "opening:1").keep is False
+    with pytest.raises(NeedsPerson, match=r'\[answers\.keep_opening\."opening:2"\]'):
+        desk.decide(KEEP_OPENING, WIDE, "opening:2")
+
+
+def test_a_wrong_answer_of_a_person_is_pointed_out(open_desk: OpenDesk) -> None:
+    answers = {"keep_opening": {"keep": "たぶん", "reason": "x"}}
+    with pytest.raises(PipelineError) as error:
+        open_desk(Judge.HUMAN, answers).decide(KEEP_OPENING, WIDE)
+    assert not isinstance(error.value, NeedsPerson)
+    assert str(error.value).startswith("設定のファイルの [answers.keep_opening] が正しくありません")
+    assert "\nkeep: " in str(error.value)
+
+
+def test_claude_decides_and_leaves_its_reason(
+    open_desk: OpenDesk, claude: FakeClaude, work_dir: Path
+) -> None:
+    answer = open_desk(Judge.CLAUDE).decide(KEEP_OPENING, Opening(width_m=0.3), "opening:118")
+    assert answer == Verdict(keep=True, reason="写真に窓が写っている")
+    assert "幅が 0.3 m の窓を残しますか" in json.dumps(claude.requests, ensure_ascii=False)
+    [record] = decisions(work_dir).read()
+    assert (record.judge, record.subject, record.fell_back) == ("claude", "opening:118", None)
+    assert record.meta == {"model": "some-model-1", "request_id": "req_1"}
+    assert [call.label for call in api_calls(work_dir).read()] == ["keep_opening:opening:118"]
+
+
+def test_the_same_question_is_not_asked_twice(open_desk: OpenDesk, claude: FakeClaude) -> None:
+    first = open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE, "opening:1")
+    claude.text = '{"keep": false, "reason": "別の答え"}'
+    assert open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE, "opening:1") == first
+    assert len(claude.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("material", "subject"), [(Opening(width_m=2.0), "opening:1"), (WIDE, "opening:2")]
+)
+def test_another_material_or_subject_is_asked_anew(
+    open_desk: OpenDesk, claude: FakeClaude, material: Opening, subject: str
+) -> None:
+    open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE, "opening:1")
+    claude.text = '{"keep": false, "reason": "別の答え"}'
+    answer = open_desk(Judge.CLAUDE).decide(KEEP_OPENING, material, subject)
+    assert answer.reason == "別の答え"
+
+
+def test_an_answer_is_recorded_for_every_decision_that_asks_the_same(
+    open_desk: OpenDesk, work_dir: Path
+) -> None:
+    for point in (KEEP_OPENING, replace(KEEP_OPENING, name="drop_opening")):
+        open_desk(Judge.CLAUDE).decide(point, WIDE)
+    assert [record.point for record in decisions(work_dir).read()] == [
+        "keep_opening",
+        "drop_opening",
+    ]
+
+
+def test_the_rule_steps_in_when_claude_cannot_answer(
+    open_desk: OpenDesk, claude: FakeClaude, work_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    claude.stop_reason = "refusal"
+    answer = open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE)
+    assert answer == Verdict(keep=True, reason="幅が 1.0 m")
+    [record] = decisions(work_dir).read()
+    assert record.judge == "rule"
+    assert "refusal" in record.fell_back
+    assert "規則で決めます" in caplog.text
+
+
+def test_claude_is_asked_again_after_the_rule_stepped_in(
+    open_desk: OpenDesk, claude: FakeClaude
+) -> None:
+    claude.status = 500
+    open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE)
+    claude.status = 200
+    assert open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE).reason == "写真に窓が写っている"
+
+
+def test_an_answer_of_the_rule_is_not_taken_for_one_of_claude(
+    open_desk: OpenDesk, claude: FakeClaude
+) -> None:
+    open_desk(Judge.RULE).decide(KEEP_OPENING, WIDE)
+    assert open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE).reason == "写真に窓が写っている"

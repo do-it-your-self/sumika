@@ -1,0 +1,109 @@
+import pytest
+
+from scan_pipeline.errors import NeedsPerson
+from scan_pipeline.status_report import print_status
+from scan_pipeline.workflow.run_lock import hold_folders
+from scan_processing.errors import ProcessingError
+from tests.scan_pipeline.samples import SampleScan
+
+
+class StatusReader:
+    def __init__(self, scan: SampleScan, capsys: pytest.CaptureFixture[str]):
+        self._scan = scan
+        self._capsys = capsys
+
+    def read(self, text: str = "", **folders: str) -> list[str]:
+        """見出しを除いた行を返す。"""
+        print_status(self._scan.stages, self._scan.settings(text, **folders))
+        [_, *lines] = self._capsys.readouterr().out.splitlines()
+        return [" ".join(line.split()) for line in lines]
+
+
+@pytest.fixture
+def status(scan: SampleScan, capsys: pytest.CaptureFixture[str]) -> StatusReader:
+    return StatusReader(scan, capsys)
+
+
+def test_nothing_has_run_yet(status: StatusReader, scan: SampleScan) -> None:
+    assert status.read() == [
+        "まだ choose choose の工程",
+        "まだ locate locate の工程",
+        "まだ train train の工程",
+        "まだ label label の工程",
+    ]
+    assert not (scan.work_dir / "house").exists()
+
+
+def test_shows_the_result_of_finished_stages(status: StatusReader, scan: SampleScan) -> None:
+    scan.run()
+    assert status.read()[:4] == [
+        "済み choose choose の工程",
+        "choose の結果",
+        "済み locate locate の工程",
+        "locate の結果",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("error", "lines"),
+    [
+        (NeedsPerson("敷地の範囲を\n決めてください"), ["待ち", "敷地の範囲を", "決めてください"]),
+        (ProcessingError("メモリーが足りません"), ["失敗", "メモリーが足りません"]),
+    ],
+)
+def test_shows_why_it_stopped(
+    status: StatusReader, scan: SampleScan, error: Exception, lines: list[str]
+) -> None:
+    scan.failures["train"] = error
+    with pytest.raises(type(error)):
+        scan.run()
+    shown = status.read()[4:]
+    assert shown == [f"{lines[0]} train train の工程", *lines[1:], "まだ label label の工程"]
+
+
+def test_tells_a_running_stage_from_one_that_was_cut_off(
+    status: StatusReader, scan: SampleScan
+) -> None:
+    scan.run()
+    folder = scan.work_dir / "house" / "cameras-1"
+    records = folder / "records" / "stage_runs.jsonl"
+    records.write_text(records.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    with hold_folders([folder]):
+        [state, detail] = status.read()[2:4]
+    assert state == "途中 locate locate の工程"
+    assert detail.endswith("から流しています")
+    assert status.read()[2:4] == [
+        "途中 locate locate の工程",
+        "途中で切れました。次に流すときに、この工程をやり直します",
+    ]
+
+
+def test_shows_what_will_run_again(status: StatusReader, scan: SampleScan) -> None:
+    scan.run()
+    scan.failures["train"] = ProcessingError("だめでした")
+    with pytest.raises(ProcessingError):
+        scan.run(rerun_from="locate")
+    assert status.read()[-2:] == [
+        "古い label label の工程",
+        "前の工程が新しくなったので、次に流すときにやり直します",
+    ]
+
+
+def test_stages_after_a_new_one_will_run_again(status: StatusReader, scan: SampleScan) -> None:
+    new = scan.stages.pop(1)
+    scan.run()
+    scan.stages.insert(1, new)
+    states = [line.split()[0] for line in status.read() if line.endswith("の工程")]
+    assert states == ["済み", "まだ", "古い", "古い"]
+
+
+def test_a_changed_setting_leaves_the_later_stages_as_they_are(
+    status: StatusReader, scan: SampleScan
+) -> None:
+    scan.run()
+    lines = status.read("[stages.locate]\nsize = 2")
+    assert lines[2:5] == [
+        "変更 locate locate の工程",
+        "stages.locate.size: 1 → 2",
+        "済み train train の工程",
+    ]

@@ -4,8 +4,13 @@ version = "0.1.0"
 description = "家の動画から、内見用のスキャンを作るパイプライン"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "httpx2>=2.18.1",
+    "anthropic>=2.25.0",
+    "filelock>=4.7.0",
     "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.4",
+    "scipy>=1.18.1",
 ]
 
 [tool.uv]
@@ -23,6 +28,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
