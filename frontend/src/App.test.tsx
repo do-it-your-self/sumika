@@ -116,7 +116,8 @@ test("アカウントを作って、届いたコードを入れると、その�
   await press("アカウントを作る");
   expect(signUp).toHaveBeenCalledWith(credentials);
 
-  await fillIn(/person@example.com に届いたコード/, " １２３456 ");
+  await screen.findByText("person@example.com");
+  await fillIn(/に届いたコード/, " １２３456 ");
   await press("確認してログインする");
 
   expect(await screen.findByText("家の中")).toBeTruthy();
@@ -168,7 +169,7 @@ test("アドレスを間違えて登録したら、入れ直せる", async () =>
   await fillInCredentials();
   await press("アカウントを作る");
 
-  await press("メールアドレスを入れ直す");
+  await press("入れ直す");
   await fillInCredentials();
   await press("アカウントを作る");
 

@@ -49,27 +49,36 @@ export function AccountConfirmation({
         confirmation.mutate(code);
       }}
       footer={
-        <>
-          <button
-            type="button"
-            disabled={resending.isPending}
-            className="underline"
-            onClick={() => {
-              confirmation.reset();
-              resending.mutate();
-            }}
-          >
-            コードを送り直す
-          </button>
-          <button type="button" className="underline" onClick={onBack}>
-            メールアドレスを入れ直す
-          </button>
-        </>
+        <button
+          type="button"
+          disabled={resending.isPending}
+          className="underline"
+          onClick={() => {
+            confirmation.reset();
+            resending.mutate();
+          }}
+        >
+          コードを送り直す
+        </button>
       }
     >
+      {/* 前の画面と並びをそろえて、ボタンの位置を変えない。続けて 2 回押しても、別のボタンに当たらない */}
+      <div className="grid gap-2 text-sm text-white/70">
+        メールアドレス
+        <div className="flex items-center gap-4 py-3 text-base text-white">
+          <span className="wrap-anywhere grow">{credentials.email}</span>
+          <button
+            type="button"
+            className="-my-2 shrink-0 text-sm/10 underline"
+            onClick={onBack}
+          >
+            入れ直す
+          </button>
+        </div>
+      </div>
       <TextField
         ref={codeInput}
-        label={`${credentials.email} に届いたコード`}
+        label="メールに届いたコード"
         name="code"
         inputMode="numeric"
         autoComplete="one-time-code"
