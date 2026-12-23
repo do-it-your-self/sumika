@@ -31,7 +31,7 @@ def test_nothing_has_run_yet(status: StatusReader, scan: SampleScan) -> None:
         "まだ train train の工程",
         "まだ label label の工程",
     ]
-    assert not (scan.work_dir / "house").exists()
+    assert [path.name for path in (scan.work_dir / "house").iterdir()] == ["input"]
 
 
 def test_shows_the_result_of_finished_stages(status: StatusReader, scan: SampleScan) -> None:

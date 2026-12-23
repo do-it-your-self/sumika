@@ -1,6 +1,9 @@
 import logging
+import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 
 import pytest
 
@@ -38,10 +41,36 @@ def test_logs_the_command_and_the_messages(caplog: pytest.LogCaptureFixture) -> 
     assert caplog.messages[1] == "注意"
 
 
+@pytest.mark.parametrize(
+    "use",
+    [
+        "print(read_output(command))",
+        "with open_output(command) as output: print(output.read())",
+    ],
+)
+def test_a_program_does_not_get_what_is_typed_in_the_terminal(use: str) -> None:
+    code = (
+        "import sys\n"
+        "from scan_processing.programs import open_output, read_output\n"
+        "command = [sys.executable, '-c', 'import sys; print(sys.stdin.read())']\n"
+    )
+    completed = subprocess.run(python(code + use), input=b"q", capture_output=True, check=True)
+    assert b"q" not in completed.stdout
+
+
 def test_reads_the_output_while_the_program_runs() -> None:
-    code = "import sys; print('a', flush=True); sys.stdin.read(); print('b')"
-    with open_output(python(code)) as output:
-        assert output.readline().strip() == b"a"
+    code = (
+        "import pathlib, sys, time\n"
+        "print('a', flush=True)\n"
+        "while not pathlib.Path(sys.argv[1]).exists(): time.sleep(0.01)\n"
+        "print('b')"
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        seen = Path(folder) / "seen"
+        with open_output([*python(code), seen]) as output:
+            assert output.readline().strip() == b"a"
+            seen.touch()
+            assert output.read().strip() == b"b"
 
 
 def test_a_program_that_writes_many_messages_does_not_get_stuck() -> None:

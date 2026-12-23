@@ -4,12 +4,15 @@
 フォルダーをほかのスキャンと共有しても、どの工程が済んでいるかが分かる。
 """
 
+import json
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from scan_pipeline.errors import PipelineError, describe_invalid
 
 
 class Record(BaseModel):
@@ -80,14 +83,39 @@ class RecordFile[R: Record]:
 
     def append(self, record: R) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        with self._path.open("a", encoding="utf-8", newline="\n") as file:
-            file.write(record.model_dump_json() + "\n")
+        complete_size = sum(map(len, self._read_complete_lines()))
+        with self._path.open("ab") as file:
+            # 欠けた行を残して書くと、新しい行もつながって読めなくなる
+            file.truncate(complete_size)
+            file.write(record.model_dump_json().encode() + b"\n")
 
     def read(self) -> list[R]:
+        records = []
+        for number, line in enumerate(self._read_complete_lines(), start=1):
+            try:
+                records.append(self._record_type.model_validate_json(line))
+            except ValidationError as error:
+                raise PipelineError(
+                    f"{self._path} の {number} 行目を読めません\n{describe_invalid(error)}"
+                ) from error
+        return records
+
+    def _read_complete_lines(self) -> list[bytes]:
+        """書いている途中で電源が落ちると、最後の行が欠ける。その行は、無かったものとする。"""
         if not self._path.exists():
             return []
-        with self._path.open(encoding="utf-8") as file:
-            return [self._record_type.model_validate_json(line) for line in file]
+        lines = self._path.read_bytes().splitlines(keepends=True)
+        if lines and not _is_complete(lines[-1]):
+            lines.pop()
+        return lines
+
+
+def _is_complete(line: bytes) -> bool:
+    try:
+        json.loads(line)
+    except ValueError:
+        return False
+    return line.endswith(b"\n")
 
 
 def stage_runs(folder: Path) -> RecordFile[StageRun]:

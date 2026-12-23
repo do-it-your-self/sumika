@@ -12,12 +12,16 @@ from scan_processing.errors import ProcessingError
 
 logger = logging.getLogger(__name__)
 SHOWN_ERROR_LINES = 10
+# 端末に打った文字を渡さない。ffmpeg は q を受け取ると、途中でも成功として終わる
+NO_INPUT = subprocess.DEVNULL
 
 
 def read_output(command: Sequence[str | Path]) -> str:
     """終わるまで待ち、標準出力を受け取る。"""
     logger.debug("%s", subprocess.list2cmdline(command))
-    completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
+    completed = subprocess.run(
+        command, stdin=NO_INPUT, capture_output=True, encoding="utf-8", errors="replace"
+    )
     _finish(command, completed.returncode, completed.stderr)
     return completed.stdout
 
@@ -28,7 +32,9 @@ def open_output(command: Sequence[str | Path]) -> Iterator[IO[bytes]]:
     logger.debug("%s", subprocess.list2cmdline(command))
     # パイプで受けると、読まれない文がたまったときにソフトが止まるので、ファイルに書かせる
     with tempfile.TemporaryFile() as messages:
-        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=messages) as process:
+        with subprocess.Popen(
+            command, stdin=NO_INPUT, stdout=subprocess.PIPE, stderr=messages
+        ) as process:
             try:
                 yield process.stdout
             except BaseException:

@@ -73,6 +73,9 @@ class SampleScan:
 
     def __init__(self, work_dir: Path):
         self.work_dir = work_dir
+        self.video = work_dir / "house" / "input" / "walk.mov"
+        self.video.parent.mkdir(parents=True)
+        self.video.write_bytes(b"video")
         self.ran: list[str] = []
         self.failures: dict[str, BaseException] = {}
         """工程の名前ごとの、出力を書く前に出す例外。"""

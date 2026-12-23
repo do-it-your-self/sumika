@@ -171,6 +171,21 @@ def test_a_file_that_was_there_before_the_first_run_is_not_removed(scan: SampleS
     assert placed.read_text(encoding="utf-8") == "使う人のファイル"
 
 
+def test_a_rerun_that_cannot_remove_the_earlier_result_is_not_taken_for_finished(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(path: Path, missing_ok: bool = False) -> None:
+        raise PermissionError(13, "使用中です", str(path))
+
+    scan.run()
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", refuse)
+        with pytest.raises(PipelineError, match="locate.txt を消せません。ほかのソフトで開いて"):
+            scan.run(rerun_from="locate")
+    assert scan.runs_of("cameras-1")[-1].status is RunStatus.FAILED
+    assert scan.run() == ALL[1:]
+
+
 def test_rerun_from_does_not_skip_an_unfinished_stage_before_it(scan: SampleScan) -> None:
     assert scan.run(rerun_from="train") == ALL
 

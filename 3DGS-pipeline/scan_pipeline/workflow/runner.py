@@ -13,6 +13,7 @@ from scan_pipeline.decisions.claude_judge import ClaudeJudge
 from scan_pipeline.decisions.desk import DecisionDesk
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
+from scan_pipeline.locations import ScanInputs
 from scan_pipeline.records import RunStatus, StageRun, api_calls, decisions, stage_runs
 from scan_pipeline.settings import ScanSettings
 from scan_pipeline.workflow.progress import State, check_stage
@@ -57,8 +58,10 @@ def _run_stage(
 ) -> str:
     """流して記録し、その記録の id を返す。"""
     folder = settings.folders.get(stage.folder)
-    _clear_outputs(stage, folder)
     records = stage_runs(folder)
+    _require_inputs(stage, settings.inputs)
+    if not any(run.stage == stage.name for run in records.read()):
+        _refuse_placed_files(stage, folder)
     started = StageRun(
         id=uuid4().hex,
         stage=stage.name,
@@ -82,6 +85,7 @@ def _run_stage(
     records.append(started)
     with write_to(settings.folders.version / "logs" / f"{stage.name}.log"):
         try:
+            _clear_outputs(stage, folder)
             summary = stage.run(work)
         except NeedsPerson as error:
             finish(RunStatus.STOPPED, str(error))
@@ -98,19 +102,38 @@ def _run_stage(
     return started.id
 
 
-def _clear_outputs(stage: Stage, folder: Path) -> None:
-    """前に流したときの結果を消す。流した記録が無ければ、使う人が置いたものなので消さない。"""
-    has_run = any(run.stage == stage.name for run in stage_runs(folder).read())
+def _require_inputs(stage: Stage, inputs: ScanInputs) -> None:
+    """前の結果を消してから、作り直せないと分かることが無いようにする。"""
+    for path in (getattr(inputs, name) for name in stage.inputs):
+        if not path.exists():
+            raise PipelineError(
+                f"{path} がありません。設定のファイルの [inputs] を確かめてください"
+            )
+
+
+def _refuse_placed_files(stage: Stage, folder: Path) -> None:
+    """一度も流していないのに出力があれば、使う人が置いたものなので、消さずに断る。"""
     for path in (folder / output for output in stage.outputs):
-        if path.exists() and not has_run:
+        if path.exists():
             raise PipelineError(
                 f"{path} が、{stage.name}（{stage.title}）を流す前からあります。消さずに"
                 "止まったので、移すか、設定のファイルの [folders] に別のフォルダーを書いてください"
             )
-        if path.is_dir():
-            shutil.rmtree(path)
-        else:
-            path.unlink(missing_ok=True)
+
+
+def _clear_outputs(stage: Stage, folder: Path) -> None:
+    """前に流したときの結果を消す。"""
+    for path in (folder / output for output in stage.outputs):
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+        except PermissionError as error:
+            raise PipelineError(
+                f"前の結果の {error.filename} を消せません。"
+                "ほかのソフトで開いていたら、閉じてからもう一度流してください"
+            ) from error
 
 
 def _describe(error: Exception) -> str:
