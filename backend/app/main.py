@@ -1,13 +1,12 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import engine, get_session
+from app.database import DatabaseSession, engine
 from app.facts.router import router as facts_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
@@ -40,7 +39,7 @@ class Health(BaseModel):
 
 
 @app.get("/api/health", operation_id="getHealth")
-def get_health(session: Annotated[Session, Depends(get_session)]) -> Health:
+def get_health(session: DatabaseSession) -> Health:
     """API から DB まで届くかを確かめる。"""
     session.execute(text("SELECT 1"))
     return Health(database="ok")
