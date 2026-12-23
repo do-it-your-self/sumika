@@ -1,0 +1,35 @@
+# 学習した Splat から画面を描く環境。
+# gsplat の配布済みの wheel が Python 3.10 と torch 2.4 の組だけなので、切り抜きの環境とは分ける。
+[project]
+name = "rendering-env"
+version = "0.1.0"
+requires-python = "==3.10.*"
+dependencies = [
+    "gsplat==1.5.3+pt24cu124",
+    "numpy>=1.26,<2",
+    "pillow>=12.3",
+    "scipy>=1.15",
+    "torch==2.4.1",
+    # gsplat が読み込むのに、依存に書かれていないもの
+    "packaging>=26.4",
+    "setuptools>=84.2",
+]
+
+[tool.uv]
+package = false
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+gsplat = [
+    { url = "https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-win_amd64.whl", marker = "sys_platform == 'win32'" },
+    { url = "https://github.com/nerfstudio-project/gsplat/releases/download/v1.5.3/gsplat-1.5.3%2Bpt24cu124-cp310-cp310-linux_x86_64.whl", marker = "sys_platform == 'linux'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
