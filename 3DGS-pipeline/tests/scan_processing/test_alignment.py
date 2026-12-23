@@ -6,6 +6,7 @@ import pytest
 
 from scan_processing.cameras import alignment
 from scan_processing.cameras.alignment import (
+    count_landmarks,
     find_transform,
     measure_alignment,
     register_landmarks,
@@ -148,8 +149,7 @@ def test_the_landmarks_are_found_and_compared_on_the_given_device(
     used = []
     for name in ("find_features", "match_pairs"):
         monkeypatch.setattr(alignment, name, lambda *given: used.append(given[-1]))
-    model = make_model({"000030.jpg": look_from([0, 0, 0])})
-    monkeypatch.setattr(alignment, "run_colmap", lambda *_: model.write(work_dir / "output"))
+    monkeypatch.setattr(alignment, "register_photos", lambda *_: None)
     register_landmarks(
         "colmap",
         work_dir / "database.db",
@@ -160,3 +160,12 @@ def test_the_landmarks_are_found_and_compared_on_the_given_device(
         Device.CPU,
     )
     assert used == [Device.CPU, Device.CPU]
+
+
+def test_counts_only_the_landmarks_of_the_photos_that_were_compared(work_dir: Path) -> None:
+    reference = make_reference(5)
+    with pycolmap.Database.open(work_dir / "database.db") as database:
+        camera = database.write_camera(PINHOLE)
+        for name in ("000030.jpg", *list(reference.poses)[:3]):
+            database.write_image(pycolmap.Image(name=name, camera_id=camera))
+    assert count_landmarks(work_dir / "database.db", reference) == 3

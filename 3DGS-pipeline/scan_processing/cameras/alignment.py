@@ -11,7 +11,7 @@ import numpy as np
 import pycolmap
 from pydantic import BaseModel
 
-from scan_processing.cameras.colmap import run_colmap
+from scan_processing.cameras.colmap import register_photos
 from scan_processing.cameras.matching import Device, find_features, match_pairs
 from scan_processing.cameras.reference import ReferenceScan
 from scan_processing.errors import ProcessingError
@@ -75,19 +75,13 @@ def register_landmarks(
     find_features(colmap, database, reference.folder, landmarks, reference.camera, device)
     match_pairs(colmap, database, pairs, device)
     output.mkdir()
-    run_colmap(
-        colmap,
-        "image_registrator",
-        {
-            "database_path": database,
-            "input_path": model,
-            "output_path": output,
-            # 目印のカメラは分かっているので、合わせ直さない
-            "Mapper.ba_refine_focal_length": 0,
-            "Mapper.ba_refine_extra_params": 0,
-        },
-    )
-    return pycolmap.Reconstruction(output)
+    return register_photos(colmap, database, model, output)
+
+
+def count_landmarks(database: Path, reference: ReferenceScan) -> int:
+    """database に足した目印の枚数。位置の求まらなかったものも数える。"""
+    with pycolmap.Database.open(database) as opened:
+        return sum(image.name in reference.poses for image in opened.read_all_images())
 
 
 def find_transform(

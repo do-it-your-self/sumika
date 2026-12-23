@@ -14,14 +14,14 @@ from scan_pipeline.errors import NeedsPerson
 from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.records import decisions, stage_runs
 from scan_pipeline.settings import load_settings
-from scan_pipeline.stages import camera_positions, photo_set
+from scan_pipeline.stages import camera_positions, photo_set, position_repair
 from scan_pipeline.workflow.runner import run_stages
 from scan_processing.cameras.alignment import AlignmentCheck, Spread
 from scan_processing.video.selection import ScoredFrame, write_frame_table
 from tests.camera_models import make_model
 from tests.scan_pipeline.samples import write_settings
 
-STAGES = (*camera_positions.STAGES, *photo_set.STAGES)
+STAGES = (*camera_positions.STAGES, *position_repair.STAGES, *photo_set.STAGES)
 # 標準の値と違う値にして、設定が計算まで届いていることを確かめる
 SETTINGS = """
 [stages.colmap_match]

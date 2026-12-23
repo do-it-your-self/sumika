@@ -5,10 +5,10 @@ from pydantic import Field
 from scan_pipeline.decision_points.alignment_acceptance import ALIGNMENT_ACCEPTANCE
 from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.errors import NeedsPerson
-from scan_pipeline.stages.camera_positions import ALIGNED, CHECK, MODEL
+from scan_pipeline.stages.camera_positions import MODEL
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
+from scan_pipeline.stages.position_repair import LEFT_OUT, find_positions, read_check
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
-from scan_processing.cameras.alignment import AlignmentCheck
 from scan_processing.cameras.colmap import write_list
 from scan_processing.cameras.photo_set import choose_held_out, pick_photos, undistort_photos
 from scan_processing.video.selection import read_frame_table, write_frame_table
@@ -27,8 +27,7 @@ class PhotoSetParams(StageParams):
 
 
 def _accept(work: StageWork[StageParams]) -> str:
-    text = (work.folders.cameras / ALIGNED / CHECK).read_text(encoding="utf-8")
-    check = AlignmentCheck.model_validate_json(text)
+    check = read_check(find_positions(work.folders.cameras))
     answer = work.desk.decide(ALIGNMENT_ACCEPTANCE, check)
     if not answer.accept:
         name = ALIGNMENT_ACCEPTANCE.name
@@ -44,11 +43,12 @@ def _accept(work: StageWork[StageParams]) -> str:
 def _make_photo_set(work: StageWork[PhotoSetParams]) -> str:
     cameras = work.folders.cameras
     frames = read_frame_table(work.folders.frames / CHOSEN)
+    left_out = (cameras / LEFT_OUT).read_text(encoding="utf-8").split()
     placed = undistort_photos(
         work.tools.colmap,
-        cameras / ALIGNED / MODEL,
+        find_positions(cameras) / MODEL,
         work.folders.frames / PHOTOS,
-        {frame.photo_name for frame in frames},
+        {frame.photo_name for frame in frames} - {*left_out},
         cameras / PHOTO_SET,
         work.params.quality,
     )
