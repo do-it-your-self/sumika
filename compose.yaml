@@ -1,0 +1,20 @@
+# 開発用の DB。パスワードはローカル専用で、このパソコンの外からはつながらない
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sumika
+      POSTGRES_PASSWORD: sumika
+      POSTGRES_DB: sumika
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sumika"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
