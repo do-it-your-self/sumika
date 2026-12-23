@@ -18,7 +18,8 @@ beforeAll(async () => {
       },
     ],
     server: {
-      fs: { allow: ["index.html", "src", "node_modules", "../data"] },
+      // 「.」は、frontend/ 全体を公開する設定にしても、断る URL が変わらないことを確かめるため
+      fs: { allow: [".", "index.html", "src", "node_modules", "../data"] },
       middlewareMode: true,
       proxy: { "/api": "http://127.0.0.1:8000" },
       watch: null,
@@ -66,12 +67,15 @@ test("家のデータは、絶対パスで指しても渡す", () => {
   expect(send(url)).toBe(url);
 });
 
-test.each(["/", "/scans/1?tab=/plan", "/package.json", "/src.txt"])(
-  "公開する場所の中を指さない URL では、トップページを開く：%s",
-  (url) => {
-    expect(send(url)).toBe("/index.html");
-  },
-);
+test.each([
+  "/",
+  "/scans/1?tab=/plan",
+  "/package.json",
+  "/src.txt",
+  "/__open-in-editor/a",
+])("公開する場所の中を指さない URL では、トップページを開く：%s", (url) => {
+  expect(send(url)).toBe("/index.html");
+});
 
 test.each([
   "/src/../.env",
@@ -81,11 +85,16 @@ test.each([
   "/src/pages\\HomePage.tsx",
   "/src//main.tsx",
   "/src/main.tsx.",
+  "/src/main.tsx%20",
+  "/src/main.tsx%22",
   "/src/main.tsx:a",
   "/src/main.tsx%00",
   "/src/main.tsx%23a",
   "/src/main.tsx%3Fa",
   "/src/main.tsx?name=/a",
+  "/src/main.tsx?name=%2Fa",
+  "/src/main.tsx?t=1?name=/a",
+  "/scans/100%",
 ])("どのファイルを指すかを言い切れない URL は断る：%s", (url) => {
   expect(send(url)).toBe(403);
 });

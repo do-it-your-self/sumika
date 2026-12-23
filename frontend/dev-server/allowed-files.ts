@@ -20,7 +20,7 @@ export function serveAllowedFilesOnly(): Plugin {
       const { fs, proxy = {} } = config.server;
       const places = [
         ...VITE_PARTS,
-        ...fs.allow.map((place) => place.replace(config.root, "")),
+        ...fs.allow.map((place) => place.replace(`${config.root}/`, "/")),
         ...fs.allow.map((place) => normalizePath(`/@fs/${place}`)),
       ];
       const apis = Object.keys(proxy);
@@ -48,7 +48,10 @@ function urlForVite(url: string, places: string[], apis: string[]) {
     return url;
   }
 
-  const path = decodeURIComponent(rawPath);
+  const path = decodePath(rawPath);
+  if (path === undefined) {
+    return undefined;
+  }
   const place = places.find((place) => `${path}/`.startsWith(`${place}/`));
   if (place !== undefined) {
     const isClear =
@@ -64,4 +67,13 @@ function urlForVite(url: string, places: string[], apis: string[]) {
     return undefined;
   }
   return "/index.html";
+}
+
+/** 「%」の書き方が壊れているときは undefined を返す */
+function decodePath(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return undefined;
+  }
 }
