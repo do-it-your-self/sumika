@@ -1,0 +1,4 @@
+# terraform.tfvars にコピーして書き換える。プロファイルは infra/scripts/set_aws_profile.py で作る。
+# リージョンは AWS プロジェクトに割り当てられたもの
+aws_profile = "sumika-profile"
+aws_region  = "ap-northeast-1"

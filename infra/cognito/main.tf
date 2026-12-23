@@ -1,0 +1,53 @@
+# 会社と一般ユーザーで 1 つのユーザープールを使い、会社はグループで見分ける
+resource "aws_cognito_user_pool" "main" {
+  name = "sumika"
+
+  # 消すと cognito_sub が全部変わり、DB の companies と users から指せなくなる
+  deletion_protection = "ACTIVE"
+
+  username_attributes      = ["email"]
+  auto_verified_attributes = ["email"]
+
+  # 開発中は、大文字と数字を必須にしない。公開する前に必須にする。
+  # 条件を変えたら、アカウントを作る画面の文も合わせる
+  password_policy {
+    minimum_length                   = 8
+    require_lowercase                = true
+    require_uppercase                = false
+    require_numbers                  = false
+    require_symbols                  = false
+    temporary_password_validity_days = 7
+  }
+
+  account_recovery_setting {
+    recovery_mechanism {
+      name     = "verified_email"
+      priority = 1
+    }
+  }
+}
+
+# 不動産会社。画面から登録した人は入らず、管理者だけが追加できる。
+# API はアクセストークンの cognito:groups で会社かどうかを確かめる
+resource "aws_cognito_user_group" "company" {
+  name         = "company"
+  description  = "不動産会社"
+  user_pool_id = aws_cognito_user_pool.main.id
+}
+
+# ブラウザーの画面から使うので、シークレットは持たせない
+resource "aws_cognito_user_pool_client" "web" {
+  name         = "sumika-web"
+  user_pool_id = aws_cognito_user_pool.main.id
+
+  generate_secret = false
+
+  # 自前のログイン画面から、パスワードそのものを送らない SRP でログインする
+  explicit_auth_flows = [
+    "ALLOW_USER_SRP_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH",
+  ]
+
+  # そのメールアドレスが登録済みかどうかを、エラーの違いから知られないようにする
+  prevent_user_existence_errors = "ENABLED"
+}
