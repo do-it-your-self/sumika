@@ -1,9 +1,44 @@
+import sys
+
 import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
 
 from app.database import get_session
 from app.main import app
+
+DEPTH = sys.getrecursionlimit()
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("NaN", id="nan"),
+        pytest.param("Infinity", id="infinity"),
+        pytest.param("[" * DEPTH + "]" * DEPTH, id="nested-too-deeply"),
+    ],
+)
+def test_invalid_item_is_reported_even_if_json_cannot_hold_its_value(
+    client: TestClient, value: str
+):
+    response = client.post(
+        "/api/entities/1/facts",
+        content=f'{{"created_by": {value}}}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert {
+        "type": "string_type",
+        "loc": ["body", "created_by"],
+        "msg": "Input should be a valid string",
+    } in response.json()["detail"]
+
+
+def test_body_that_is_not_utf_8_is_an_invalid_input(client: TestClient):
+    response = client.post("/api/entities/1/facts", content=b"\xff")
+
+    assert response.status_code == 422
 
 
 def test_encoding_mistake_of_the_server_is_a_server_error(monkeypatch: pytest.MonkeyPatch):
@@ -13,6 +48,6 @@ def test_encoding_mistake_of_the_server_is_a_server_error(monkeypatch: pytest.Mo
         response.headers["X-Name"] = "窓"
 
     monkeypatch.setitem(app.dependency_overrides, get_session, set_japanese_header)
-    client = TestClient(app, raise_server_exceptions=False)
 
-    assert client.get("/api/scans").status_code == 500
+    with pytest.raises(UnicodeEncodeError):
+        TestClient(app).get("/api/scans")
