@@ -1,4 +1,4 @@
-import { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import { PackedSplats, SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import {
   Color,
   MathUtils,
@@ -47,19 +47,19 @@ export class SplatScene {
     this.camera.rotation.order = "YXZ";
   }
 
-  /** 家を読み込み、start から見た姿を描く。progress は 0 から 1 まで。 */
+  /**
+   * 家のファイルを展開し、start から見た姿を描く。ファイルの種類は、fileName の
+   * 拡張子で見分ける。
+   */
   async load(
-    url: string,
+    fileBytes: ArrayBuffer,
+    fileName: string,
     start: Viewpoint,
-    onProgress: (progress: number) => void,
   ): Promise<void> {
     // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
-    const house = new SplatMesh({
-      url,
-      onProgress: ({ lengthComputable, loaded, total }) => {
-        if (lengthComputable) onProgress(loaded / total);
-      },
-    });
+    const packedSplats = new PackedSplats({ fileBytes, fileName });
+    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
+    const house = new SplatMesh({ packedSplats });
     this.scene.add(house);
     await house.initialized;
 

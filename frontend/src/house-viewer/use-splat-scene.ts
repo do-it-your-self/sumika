@@ -1,15 +1,17 @@
 import { type RefObject, useEffect, useState } from "react";
+import { download } from "./download";
 import { SplatScene } from "./splat-scene";
 import type { Viewpoint } from "./viewpoint";
 
 export type SplatSceneState =
-  | { status: "loading"; progress: number }
+  /** percent は届いた割合。残りが分からない間は無い */
+  | { status: "loading"; percent?: number }
   | { status: "ready"; scene: SplatScene }
   | { status: "failed" };
 
-const LOADING: SplatSceneState = { status: "loading", progress: 0 };
+const LOADING: SplatSceneState = { status: "loading" };
 
-/** container の中に家を読み込む。画面を離れるときに片付ける。 */
+/** container の中に家を読み込む。画面を離れると、ダウンロードを中断して片付ける。 */
 export function useSplatScene(
   containerRef: RefObject<HTMLElement | null>,
   splatUrl: string,
@@ -21,27 +23,36 @@ export function useSplatScene(
     const container = containerRef.current;
     if (!container) return;
 
-    setState(LOADING);
-    const scene = new SplatScene(container);
-    let disposed = false;
+    const leaving = new AbortController();
+    const { signal } = leaving;
+    let scene: SplatScene | undefined;
 
-    async function load() {
-      try {
-        await scene.load(splatUrl, start, (progress) => {
-          if (!disposed) setState({ status: "loading", progress });
-        });
-        if (!disposed) setState({ status: "ready", scene });
-      } catch (error) {
-        if (disposed) return;
-        console.error(error);
-        setState({ status: "failed" });
-      }
+    function show(next: SplatSceneState) {
+      if (!signal.aborted) setState(next);
     }
+
+    const load = async () => {
+      try {
+        scene = new SplatScene(container);
+        const fileBytes = await download(splatUrl, signal, (progress) =>
+          show({ status: "loading", percent: Math.round(progress * 100) }),
+        );
+        // 展開と並べ替えにかかる時間は分からない
+        show(LOADING);
+        await scene.load(fileBytes, splatUrl, start);
+        show({ status: "ready", scene });
+      } catch (error) {
+        if (signal.aborted) return;
+        console.error(error);
+        show({ status: "failed" });
+      }
+    };
+    show(LOADING);
     void load();
 
     return () => {
-      disposed = true;
-      scene.dispose();
+      leaving.abort();
+      scene?.dispose();
     };
   }, [containerRef, splatUrl, start]);
 
