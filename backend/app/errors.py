@@ -3,6 +3,7 @@
 from typing import Any
 
 from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import DataError
@@ -26,6 +27,15 @@ def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Ro
     if row is None:
         raise HTTPException(404, f"{model.__tablename__} に ID {row_id} の行はありません")
     return row
+
+
+async def report_validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
+    """どの項目が、なぜ誤りかを返す。
+
+    FastAPI の標準の応答と違い、元の入力は載せない。NaN のように、JSON にできない値があるため。
+    """
+    detail = [{name: item[name] for name in ("type", "loc", "msg")} for item in error.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 async def report_invalid_input(
