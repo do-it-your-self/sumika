@@ -24,7 +24,7 @@ class ScanAlreadyLoaded(Exception):
 def load_scan(session: Session, manifest_path: Path, data_dir: Path) -> Scan:
     """commit は呼ぶ側が行う。途中で失敗したら、呼ぶ側がすべて取り消す。
 
-    メモや人の入れた値が物の番号を指しているので、読み込んだスキャンは入れ直さない。
+    メモや人の入れた値が物の ID を指しているので、読み込んだスキャンは入れ直さない。
     """
     manifest = Manifest.model_validate_json(manifest_path.read_bytes())
     key = manifest.scan.key

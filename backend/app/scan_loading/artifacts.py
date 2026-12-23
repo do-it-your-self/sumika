@@ -18,11 +18,12 @@ class ArtifactPath(BaseModel):
     """成果物の場所。保存先の名前と、その下のパスで表す。"""
 
     root: Literal["data"]
-    path: Annotated[str, Field(pattern="^scans/")]
+    # data/ の外に出る .. と、S3 では別のキーになる \ や // を断る
+    path: Annotated[str, Field(pattern=r"^scans(/\w[\w.-]*)+$")]
 
 
 class ManifestScan(BaseModel):
-    """スキャンの名前と座標。項目の名前は、scans の列と同じ。"""
+    """スキャンの名前と座標。項目の名前は、scans のカラムと同じ。"""
 
     key: str
     room_key: str | None

@@ -18,6 +18,7 @@ from app.facts.models import Fact
 from app.facts.validation import InvalidFact
 from app.kinds.models import FactKey, RelationKind
 from app.kinds.sync import sync_kinds
+from app.objects.models import SplatFlagSet
 from app.scan_loading.__main__ import main
 from app.scan_loading.load import ScanAlreadyLoaded, load_scan
 from app.scans.models import FileRef, Scan, StorageRoot
@@ -78,6 +79,20 @@ def test_scan_and_its_scene_are_served_by_the_api(
     assert values(door["facts"]) == {"opening.confirmed": "not_opening"}
 
 
+def test_value_is_served_with_how_it_was_measured(
+    session: Session, client: TestClient, artifacts: SampleArtifacts
+):
+    load(session, artifacts)
+
+    window, _ = client.get(f"/api/scans/{SCAN_KEY}/scene-facts").json()["openings"]
+    facts = client.get(f"/api/entities/{window['entity_id']}/facts").json()
+    (width,) = [fact for fact in facts if fact["key"] == "opening.width_m"]
+    assert (width["value"], width["unit"], width["frame"]) == (2, "m", "sample")
+    assert (width["source"], width["method"]) == ("measured_3dgs", {"tool": "sample"})
+    assert width["uncertainty"] == {"plus_minus": 0.5}
+    assert width["evidence"] == [{"type": "photo", "name": "000010.jpg"}]
+
+
 def test_objects_are_served_with_their_photos(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -96,8 +111,25 @@ def test_objects_are_served_with_their_photos(
     photo = client.get(f"/api/photos/{photos[0]['photo_id']}").json()
     assert (photo["name"], photo["frame_index"]) == ("000020.jpg", 20)
     assert (photo["time_s"], photo["blur"]) == (1, 0.75)
-    assert photo["colmap_pose"] == {"qw": 0, "qx": 1, "qy": 0, "qz": 0, "tx": 1, "ty": 2, "tz": 3}
-    assert (photo["camera"]["width"], photo["camera"]["fy"]) == (400, 110)
+    assert photo["colmap_pose"] == {
+        "qw": 0.1,
+        "qx": 0.5,
+        "qy": 0.7,
+        "qz": -0.5,
+        "tx": 1,
+        "ty": 2,
+        "tz": 3,
+    }
+    assert photo["camera"] == {
+        "model": "PINHOLE",
+        "width": 400,
+        "height": 200,
+        "fx": 100,
+        "fy": 110,
+        "cx": 200,
+        "cy": 100,
+        "params": [100, 110, 200, 100],
+    }
     image = client.get(f"/api/photos/{photo['id']}/image")
     assert image.content == artifacts.photo("000020.jpg").read_bytes()
 
@@ -215,6 +247,26 @@ def test_files_are_kept_by_their_path_under_the_data_dir(
     assert (splat.bytes, splat.sha256) == (len(content), hashlib.sha256(content).hexdigest())
 
 
+def test_splat_is_tied_to_its_labels(session: Session, artifacts: SampleArtifacts):
+    load(session, artifacts)
+
+    flags = session.scalars(select(SplatFlagSet)).one()
+    file_ids = [
+        flags.splat_file_id,
+        flags.labels_file_id,
+        flags.objects_file_id,
+        flags.meta_file_id,
+    ]
+    assert [session.get_one(FileRef, file_id).role for file_id in file_ids] == [
+        "splat",
+        "splat_labels",
+        "splat_objects",
+        "splat_labels_meta",
+    ]
+    assert flags.splat_count == 6
+    assert flags.splat_sha256 == hashlib.sha256(artifacts.splat.read_bytes()).hexdigest()
+
+
 def test_storage_moved_out_of_this_computer_is_not_moved_back(
     session: Session, artifacts: SampleArtifacts
 ):
@@ -240,6 +292,17 @@ def test_labels_made_for_another_splat_are_refused(session: Session, artifacts: 
         load(session, artifacts)
 
 
+@pytest.mark.parametrize("name", ["splat-labels.bin", "splat-labels-objects.bin"])
+def test_labels_missing_for_some_splats_are_refused(
+    session: Session, artifacts: SampleArtifacts, name: str
+):
+    file = artifacts.splat.with_name(name)
+    file.write_bytes(file.read_bytes()[:-1])
+
+    with pytest.raises(ValueError, match=f"{name} の大きさが、粒の数"):
+        load(session, artifacts)
+
+
 def test_missing_photo_is_refused(session: Session, artifacts: SampleArtifacts):
     artifacts.photo("000020.jpg").unlink()
 
@@ -252,15 +315,41 @@ def test_missing_photo_is_refused(session: Session, artifacts: SampleArtifacts):
     [
         {"root": "work", "path": f"{VERSION}/splat/sample.sog"},
         {"root": "data", "path": "D:/work/sample.sog"},
+        {"root": "data", "path": "work/sample.sog"},
+        {"root": "data", "path": "scans/../../work/sample.sog"},
+        {"root": "data", "path": "scans/house-900\\sample.sog"},
+        {"root": "data", "path": "scans/house-900//sample.sog"},
     ],
 )
-def test_file_outside_the_data_dir_is_refused(
+def test_location_that_is_not_a_plain_path_under_the_data_dir_is_refused(
     session: Session, artifacts: SampleArtifacts, location: dict[str, str]
 ):
     with edit_json(artifacts.manifest) as manifest:
         manifest["files"]["web_splat"] = location
 
     with pytest.raises(ValidationError, match="web_splat"):
+        load(session, artifacts)
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "message"),
+    [
+        ("manifest.json", {"format": "scene-bundle/2"}, "should be 'scene-bundle/1'"),
+        ("openings.json", {"format": "scene-part/2"}, "should be 'scene-part/1'"),
+        (
+            "openings.json",
+            {"facts": [part_fact("opening:1", "opening.width_m", 2.0, unit="m", note="")]},
+            "facts.0.note",
+        ),
+    ],
+)
+def test_file_in_an_unknown_form_is_refused(
+    session: Session, artifacts: SampleArtifacts, name: str, change: dict[str, Any], message: str
+):
+    with edit_json(artifacts.scene(name)) as content:
+        content.update(change)
+
+    with pytest.raises(ValidationError, match=message):
         load(session, artifacts)
 
 

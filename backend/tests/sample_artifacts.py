@@ -106,7 +106,7 @@ def _write_photos(folder: Path) -> None:
     (model / "images.bin").write_bytes(
         pack_images(
             ("000010.jpg", 1, [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 3),
-            ("000020.jpg", 1, [0.0, 1.0, 0.0, 0.0, 1.0, 2.0, 3.0], 0),
+            ("000020.jpg", 1, [0.1, 0.5, 0.7, -0.5, 1.0, 2.0, 3.0], 0),
         )
     )
     (model / "points3D.bin").write_bytes(struct.pack("<Q", 0))
@@ -172,7 +172,15 @@ def _write_scene(artifacts: SampleArtifacts) -> None:
                 }
             ],
             "facts": [
-                part_fact("opening:1", "opening.width_m", 2.0, unit="m"),
+                part_fact(
+                    "opening:1",
+                    "opening.width_m",
+                    2.0,
+                    unit="m",
+                    frame="sample",
+                    uncertainty={"plus_minus": 0.5},
+                    evidence=[{"type": "photo", "name": "000010.jpg"}],
+                ),
                 part_fact("opening:2", "opening.width_m", 1.0, unit="m", status="candidate"),
                 part_fact("rel:near:1:3", "relation.distance_m", 4.0, unit="m"),
             ],
@@ -182,7 +190,7 @@ def _write_scene(artifacts: SampleArtifacts) -> None:
             "entities": [{"type": "object", "ref": f"object:{number}"} for number in (1, 2, 3)],
             "object_photos": [
                 {"object": 1, "photos": [_seen("000020.jpg", 1), _seen("000010.jpg", 2)]},
-                {"object": 2, "photos": [_seen("000020.jpg", 1)]},
+                {"object": 2, "photos": [_seen("000020.jpg", 1), _seen("000010.jpg", 2)]},
             ],
         },
         "judgements.json": {

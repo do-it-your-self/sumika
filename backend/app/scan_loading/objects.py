@@ -31,6 +31,10 @@ def load_objects(
     # ラベルは粒の並び順だけで Splat と結び付くので、違う Splat と組むと、すべてずれる
     if meta.splat.sha256 != splat_file.sha256:
         raise ValueError(f"{meta_file.path} は、{splat_file.path} に付けたラベルではありません")
+    # 1 粒の番号は、名前のファイルでは 1 バイト、物のファイルでは 2 バイト
+    for file, bytes_per_splat in ((labels_file, 1), (objects_file, 2)):
+        if file.bytes != meta.splats * bytes_per_splat:
+            raise ValueError(f"{file.path} の大きさが、粒の数（{meta.splats}）と合いません")
 
     label_set = LabelSet(scan_id=scan.id, name=Path(prefix).name, method=meta.method)
     session.add(label_set)
