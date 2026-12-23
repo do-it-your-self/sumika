@@ -42,8 +42,8 @@ def run_stages(
                 if progress.state is State.CHANGED:
                     changes = "\n".join(progress.changes)
                     raise NeedsPerson(
-                        f"{stage.name}（{stage.title}）が済んだあとで、設定が変わっています。"
-                        f"設定を戻すか、--rerun-from {stage.name} を付けて流し直してください\n"
+                        f"{stage.name}（{stage.title}）が済んだあとで、設定か動画が変わっています。"
+                        f"もとに戻すか、--rerun-from {stage.name} を付けて流し直してください\n"
                         f"{changes}"
                     )
                 if progress.state is State.DONE:

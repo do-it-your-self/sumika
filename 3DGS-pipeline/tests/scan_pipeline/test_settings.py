@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -7,7 +8,7 @@ from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import PipelineError
 from scan_pipeline.settings import load_settings
 from scan_pipeline.stages import STAGES
-from tests.scan_pipeline.samples import MODEL, SampleParams, SampleScan
+from tests.scan_pipeline.samples import MODEL, SampleParams, SampleScan, write_settings
 
 
 def test_fills_in_what_the_file_leaves_out(scan: SampleScan) -> None:
@@ -80,14 +81,53 @@ def test_only_paths_under_the_work_folder_are_accepted(scan: SampleScan, path: s
     assert line == "folders.cameras: 作業用のフォルダーの下のパスを、/ で区切って書いてください"
 
 
-def test_two_kinds_of_results_cannot_share_a_folder(scan: SampleScan) -> None:
+@pytest.mark.parametrize(
+    "path", ["house/frames", "House/Frames", "house/frames/", "./house/frames"]
+)
+def test_two_kinds_of_results_cannot_share_a_folder(scan: SampleScan, path: str) -> None:
     with pytest.raises(PipelineError, match="folders: 同じフォルダーを 2 か所に書くと"):
-        scan.settings(cameras="house/frames")
+        scan.settings(cameras=path)
+
+
+@pytest.mark.parametrize(
+    ("name", "values"),
+    [
+        ("input_usd_per_million", ["0", "-1", "nan", "inf"]),
+        ("output_usd_per_million", ["0", "-1", "nan", "inf"]),
+        ("max_usd", ["-1", "nan", "inf"]),
+    ],
+)
+def test_a_price_that_never_reaches_the_limit_is_refused(
+    scan: SampleScan, name: str, values: list[str]
+) -> None:
+    for value in values:
+        with pytest.raises(PipelineError) as error:
+            scan.settings(re.sub(f"{name} = .*", f"{name} = {value}", MODEL))
+        [_, line] = str(error.value).splitlines()
+        assert line.startswith(f"claude.{name}: ")
+
+
+def test_a_limit_of_nothing_is_accepted(scan: SampleScan) -> None:
+    assert scan.settings(MODEL.replace("max_usd = 1", "max_usd = 0")).claude.max_usd == 0
 
 
 def test_a_missing_file_is_pointed_out(scan: SampleScan) -> None:
     with pytest.raises(PipelineError, match="設定のファイルを読めません.*none.toml"):
         load_settings(scan.work_dir / "none.toml", scan.work_dir, scan.stages)
+
+
+def test_a_file_with_a_byte_order_mark_can_be_read(scan: SampleScan) -> None:
+    path = write_settings(scan.work_dir)
+    path.write_text(path.read_text(encoding="utf-8"), encoding="utf-8-sig")
+    assert load_settings(path, scan.work_dir, scan.stages) == scan.settings()
+
+
+@pytest.mark.parametrize("encoding", ["cp932", "utf-16"])
+def test_a_file_in_another_encoding_is_pointed_out(scan: SampleScan, encoding: str) -> None:
+    path = write_settings(scan.work_dir, "# 東の家")
+    path.write_text(path.read_text(encoding="utf-8"), encoding=encoding)
+    with pytest.raises(PipelineError, match="scan.toml を、文字コードを UTF-8 にして保存し直して"):
+        load_settings(path, scan.work_dir, scan.stages)
 
 
 def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
@@ -99,6 +139,7 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"choose": {"size": 1}},
         "judges": {},
         "answers": {},
+        "input_bytes": {"video": 5},
     }
     assert affecting["label"] == {
         "folders": {
@@ -110,6 +151,7 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"label": {"size": 1}},
         "judges": {"keep_opening": "human", "land_range": "human"},
         "answers": {"keep_opening": {"keep": True}},
+        "input_bytes": {},
     }
 
 

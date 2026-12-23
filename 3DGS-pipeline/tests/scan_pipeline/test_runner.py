@@ -92,7 +92,7 @@ def test_stops_when_a_setting_of_a_finished_stage_changed(scan: SampleScan) -> N
     with pytest.raises(NeedsPerson) as error:
         scan.run("[stages.locate]\nsize = 2")
     message = str(error.value)
-    assert "locate（locate の工程）が済んだあとで、設定が変わっています" in message
+    assert "locate（locate の工程）が済んだあとで、設定か動画が変わっています" in message
     assert "--rerun-from locate" in message
     assert message.splitlines()[1:] == ["stages.locate.size: 1 → 2"]
     assert scan.ran == []
@@ -121,6 +121,29 @@ def test_a_judge_that_changed_counts_as_a_changed_setting(
     with pytest.raises(NeedsPerson) as error:
         scan.run(after)
     assert str(error.value).splitlines()[1:] == changes
+
+
+def test_a_video_that_was_replaced_counts_as_a_changed_setting(scan: SampleScan) -> None:
+    scan.run()
+    scan.video.write_bytes(b"another video")
+    with pytest.raises(NeedsPerson) as error:
+        scan.run()
+    assert str(error.value).splitlines()[1:] == ["input_bytes.video: 5 → 13"]
+
+
+def test_a_finished_stage_does_not_need_its_video_any_more(scan: SampleScan) -> None:
+    scan.run()
+    scan.video.unlink()
+    assert scan.run() == []
+
+
+def test_a_rerun_without_the_video_does_not_remove_the_earlier_result(scan: SampleScan) -> None:
+    scan.run()
+    scan.video.unlink()
+    with pytest.raises(PipelineError, match=r"walk.mov がありません。.*\[inputs\]"):
+        scan.run(rerun_from="choose")
+    assert (scan.work_dir / "house" / "frames" / "choose.txt").exists()
+    assert scan.run() == []
 
 
 def test_a_changed_setting_of_an_unfinished_stage_is_just_used(scan: SampleScan) -> None:

@@ -53,6 +53,7 @@ from scan_pipeline.locations import ScanFolders, ScanInputs, folders_before
 from scan_pipeline.workflow.stage import Stage, StageParams
 
 STRICT = ConfigDict(extra="forbid", frozen=True)
+INPUT_BYTES = "input_bytes"
 
 
 @dataclass(frozen=True)
@@ -71,22 +72,26 @@ class ScanSettings:
 
 def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSettings:
     try:
-        with path.open("rb") as file:
-            written = _file_type(stages).model_validate(tomllib.load(file))
+        # 先頭に BOM を付けて保存するソフトがある
+        text = path.read_text(encoding="utf-8-sig")
+        written = _file_type(stages).model_validate(tomllib.loads(text))
     except OSError as error:
         raise PipelineError(f"設定のファイルを読めません: {error}") from error
+    except UnicodeDecodeError as error:
+        raise PipelineError(f"{path} を、文字コードを UTF-8 にして保存し直してください") from error
     except tomllib.TOMLDecodeError as error:
         raise PipelineError(f"{path} が TOML の形になっていません: {error}") from error
     except ValidationError as error:
         raise PipelineError(f"{path} が正しくありません\n{describe_invalid(error)}") from error
+    inputs = ScanInputs(**_resolve(written.inputs, work_dir))
     return ScanSettings(
         folders=ScanFolders(**_resolve(written.folders, work_dir)),
-        inputs=ScanInputs(**_resolve(written.inputs, work_dir)),
+        inputs=inputs,
         params=dict(written.stages),
         judges={name: Judge(judge) for name, judge in written.judges},
         answers=written.answers.model_dump(exclude_none=True),
         claude=written.claude,
-        affecting={stage.name: _pick_affecting(written, stage) for stage in stages},
+        affecting={stage.name: _pick_affecting(written, stage, inputs) for stage in stages},
     )
 
 
@@ -111,7 +116,8 @@ class _Folders(BaseModel):
 
     @model_validator(mode="after")
     def _require_separate_folders(self) -> Self:
-        if len(set(dict(self).values())) < len(dict(self)):
+        # 大文字と小文字や、末尾の / だけが違うものも、同じフォルダーとみなす
+        if len({PureWindowsPath(path) for _, path in self}) < len(dict(self)):
             raise ValueError("同じフォルダーを 2 か所に書くと、結果が混ざります")
         return self
 
@@ -174,9 +180,9 @@ def _resolve(paths: BaseModel, work_dir: Path) -> dict[str, Path]:
     return {name: work_dir / path for name, path in paths}
 
 
-def _pick_affecting(written: BaseModel, stage: Stage) -> dict[str, Any]:
+def _pick_affecting(written: BaseModel, stage: Stage, inputs: ScanInputs) -> dict[str, Any]:
     points = {point.name for point in stage.decisions}
-    return written.model_dump(
+    affecting = written.model_dump(
         mode="json",
         include={
             "folders": set(folders_before(stage.folder)),
@@ -187,3 +193,9 @@ def _pick_affecting(written: BaseModel, stage: Stage) -> dict[str, Any]:
         },
         exclude_none=True,
     )
+    paths = {name: getattr(inputs, name) for name in stage.inputs}
+    # 同じ名前のまま差し替えられた動画に、大きさの違いで気づく
+    affecting[INPUT_BYTES] = {
+        name: path.stat().st_size for name, path in paths.items() if path.is_file()
+    }
+    return affecting
