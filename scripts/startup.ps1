@@ -1,0 +1,64 @@
+﻿# Windows PowerShell 5.1 が日本語を読めるように、BOM 付きの UTF-8 で保存する
+
+<#
+.SYNOPSIS
+    画面と API を起動する。コードを変えると、どちらも自動で反映される。Ctrl+C で両方止まる。
+.PARAMETER Branch
+    起動するブランチ。
+.PARAMETER FrontendPort
+    画面のポート。同じ LAN の機器からも開ける。
+.PARAMETER BackendPort
+    API のポート。この PC の中からだけ開ける。
+.EXAMPLE
+    .\startup.bat -Branch feature/example -FrontendPort 5174 -BackendPort 8001
+#>
+param(
+    [string] $Branch = "main",
+    [int] $FrontendPort = 5173,
+    [int] $BackendPort = 8000
+)
+
+$ErrorActionPreference = "Stop"
+# Git が UTF-8 で出すフォルダーの名前を読むため
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+# git worktree を使うと、ブランチごとにフォルダーが分かれる
+function Get-BranchFolder {
+    foreach ($line in git -C $PSScriptRoot worktree list --porcelain) {
+        if ($line.StartsWith("worktree ")) { $folder = $line.Substring("worktree ".Length) }
+        if ($line -eq "branch refs/heads/$Branch") { return $folder }
+    }
+    throw "$Branch ブランチを開いているフォルダーがありません。git switch $Branch で開くか、-Branch で起動するブランチを選んでください。"
+}
+
+function Assert-PortIsFree([int] $Port) {
+    $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($listener) {
+        $process = Get-Process -Id $listener.OwningProcess
+        throw "$Port 番のポートは、$($process.ProcessName)（PID $($process.Id)）が使っています。止めるか、-FrontendPort と -BackendPort で別の番号を選んでください。"
+    }
+}
+
+$folder = Get-BranchFolder
+Assert-PortIsFree $FrontendPort
+Assert-PortIsFree $BackendPort
+
+& "$folder\scripts\setup.ps1"
+
+Write-Host "$Branch ブランチを起動します（$folder）" -ForegroundColor Green
+
+# uvicorn の --reload は使わない。Windows では、再起動のたびに Ctrl+C が画面のサーバーにも届いて止まる
+$backend = Start-Process uv -WorkingDirectory "$folder\backend" -NoNewWindow -PassThru -ArgumentList `
+    "run", "watchfiles", "`"uvicorn app.main:app --port $BackendPort`"", "app"
+try {
+    Push-Location "$folder\frontend"
+    $env:BACKEND_PORT = $BackendPort
+    # npm run dev を通すと、npm の版によっては --port が Vite に届かない
+    node node_modules\vite\bin\vite.js --port $FrontendPort
+    if ($LASTEXITCODE -ne 0) { throw "画面のサーバーが止まりました" }
+}
+finally {
+    Pop-Location
+    # Ctrl+C は API にも届くので、自分で終わるのを待ち、残ったときだけ止める
+    if (-not $backend.WaitForExit(3000)) { taskkill /PID $backend.Id /T /F | Out-Null }
+}
