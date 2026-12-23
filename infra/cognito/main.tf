@@ -2,7 +2,7 @@
 resource "aws_cognito_user_pool" "main" {
   name = "sumika"
 
-  # 消すと cognito_sub が全部変わり、DB の companies と users から指せなくなる
+  # 消すと cognito_sub が全部変わり、DB の users から指せなくなる
   deletion_protection = "ACTIVE"
 
   username_attributes      = ["email"]
@@ -28,7 +28,7 @@ resource "aws_cognito_user_pool" "main" {
 }
 
 # 不動産会社。画面から登録した人は入らず、管理者だけが追加できる。
-# API はアクセストークンの cognito:groups で会社かどうかを確かめる
+# 入っている人のアクセストークンには、cognito:groups にこの名前が載る
 resource "aws_cognito_user_group" "company" {
   name         = "company"
   description  = "不動産会社"
@@ -48,6 +48,7 @@ resource "aws_cognito_user_pool_client" "web" {
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]
 
-  # そのメールアドレスが登録済みかどうかを、エラーの違いから知られないようにする
+  # 登録済みのメールアドレスかどうかを、ログインのエラーからは分からないようにする。
+  # アカウントを作るときは、登録済みだと分かる
   prevent_user_existence_errors = "ENABLED"
 }
