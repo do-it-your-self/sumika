@@ -29,7 +29,7 @@ def add_fact(session: Session, fact: Fact) -> None:
 
     if adopted is None:
         fact.status = "adopted"
-    elif adopted is replaced or _comes_first(fact, adopted):
+    elif _comes_first(fact, adopted):
         adopted.status = "candidate"
         fact.status = "adopted"
     else:
