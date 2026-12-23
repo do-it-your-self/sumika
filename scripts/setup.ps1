@@ -45,8 +45,8 @@ if (-not (Test-Path $settings)) {
         }
     }
 }
-# あとから増えた項目だけを足す。書いてある値は変えない
-$names = Get-Content $settings -Encoding UTF8 | ForEach-Object { $_.Split("=")[0].Trim() }
+# あとから増えた項目だけを足す。書いてある値は変えない（名前の前に export を付けた書き方もある）
+$names = Get-Content $settings -Encoding UTF8 | ForEach-Object { ($_.Split("=")[0] -replace "^\s*export\s").Trim() }
 $added = Get-Content "$settings.example" -Encoding UTF8 | Where-Object { $_ -match "^\w+=" -and $_.Split("=")[0] -notin $names }
 if ($added) {
     Add-Content $settings (@("") + $added) -Encoding UTF8
