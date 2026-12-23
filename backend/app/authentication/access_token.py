@@ -13,8 +13,9 @@ from app.settings import settings
 REGION = settings.cognito_user_pool_id.split("_")[0]
 ISSUER = f"https://cognito-idp.{REGION}.amazonaws.com/{settings.cognito_user_pool_id}"
 
-# 署名を確かめる公開鍵。Cognito から取ったものを、しばらく使い回す
-public_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json")
+# 署名を確かめる公開鍵。Cognito から取ったものを、しばらく使い回す。
+# 応答を待つ間はほかのリクエストも止まりやすいので、タイムアウトを既定の 30 秒より短くする
+public_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=5)
 
 
 class LoginRequired(HTTPException):

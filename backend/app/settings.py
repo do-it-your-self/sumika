@@ -9,8 +9,9 @@ class Settings(BaseSettings):
     )
 
     database_url: str
-    cognito_user_pool_id: str
-    cognito_web_client_id: str
+    # 無くても、ログインの要る API のほかは動く
+    cognito_user_pool_id: str = ""
+    cognito_web_client_id: str = ""
 
 
 settings = Settings()
