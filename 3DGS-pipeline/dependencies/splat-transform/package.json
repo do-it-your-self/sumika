@@ -1,0 +1,12 @@
+{
+  "name": "splat-transform-tool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "学習した Splat を Web で表示する形に変える",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@playcanvas/splat-transform": "3.12.0"
+  }
+}

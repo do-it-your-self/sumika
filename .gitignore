@@ -23,6 +23,10 @@ __pycache__/
 *.mp4
 *.MP4
 
+# 3DGS のパイプラインの作業用フォルダー（家の写真が入る）と、そろえたソフト・モデル
+/scan-work/
+/3DGS-pipeline/installed/
+
 # OS とエディター
 .DS_Store
 Thumbs.db

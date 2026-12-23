@@ -1,0 +1,114 @@
+# セットアップがそろえるものの一覧。上から順に入れる。
+# ログインが要るものは、ほかを先に済ませられるように最後に置く。
+#
+# どの種類にもある項目
+#   name            名前。dependencies/ と置き場所のフォルダー名にも使う
+#   kind            入れ方
+#                     archive             配布されている圧縮ファイルを展開する
+#                     node-project        dependencies/<名前>/ の package.json を npm で入れる
+#                     python-environment  dependencies/<名前>/ の pyproject.toml を uv で入れる
+#                     model               Hugging Face から重みを取る
+#                     container-image     dependencies/<名前>/ の Dockerfile から作る
+#   purpose         パイプラインでの用途
+#   download_bytes  ダウンロードの大きさ。Windows で測り、百万の位に丸めた値
+#   disk_bytes      入れたあとの大きさ。同上
+#   preparation     先に人がしておくこと（要るものだけ）
+
+[[component]]
+name = "ffmpeg"
+kind = "archive"
+purpose = "動画から、ぶれの少ないフレームを取り出す"
+version = "9.0"
+download_bytes = 111_000_000
+disk_bytes = 321_000_000
+
+[component.distributions.windows]
+url = "https://github.com/GyanD/codexffmpeg/releases/download/9.0/ffmpeg-9.0-essentials_build.zip"
+sha256 = "e6b54767a6065919048f1a098eb27211ca4e12b4348a05d88777a5855d0b6e71"
+
+[[component]]
+name = "colmap"
+kind = "archive"
+purpose = "フレームを撮った位置と向きを計算する"
+version = "4.2.1"
+download_bytes = 415_000_000
+disk_bytes = 801_000_000
+
+[component.distributions.windows]
+url = "https://github.com/colmap/colmap/releases/download/4.2.1/colmap-x64-windows-cuda.zip"
+sha256 = "e9c5cbd84c2ea986d2e970a2473fc2d2e6b34a2cdcf5d3df2765c319a63af881"
+
+[[component]]
+name = "brush"
+kind = "archive"
+purpose = "3DGS を学習して Splat を作る"
+version = "0.3.0"
+download_bytes = 159_000_000
+disk_bytes = 159_000_000
+
+[component.distributions.windows]
+url = "https://github.com/ArthurBrussee/brush/releases/download/v0.3.0/brush-app-x86_64-pc-windows-msvc.zip"
+sha256 = "b68e3e9cf052d51bf3ee30776fa5a364de7f2ba13b58443128ff797bb7bcfcd6"
+
+[[component]]
+name = "splat-transform"
+kind = "node-project"
+purpose = "Splat を Web で表示する形に変える"
+download_bytes = 74_000_000
+disk_bytes = 247_000_000
+
+[[component]]
+name = "rendering-env"
+kind = "python-environment"
+purpose = "学習した Splat から、目の高さの画面を描く（gsplat）"
+download_bytes = 2_604_000_000
+disk_bytes = 4_928_000_000
+
+[[component]]
+name = "segmentation-env"
+kind = "python-environment"
+purpose = "SAM 3 を動かして、写真から物を切り抜く"
+download_bytes = 2_824_000_000
+disk_bytes = 4_603_000_000
+
+[[component]]
+name = "fixer-model"
+kind = "model"
+purpose = "描いた画面の崩れを直すモデルの重み（NVIDIA Fixer）"
+repository = "nvidia/Fixer"
+revision = "ca20a25b55baa15dfc557db4c9b99168da8c2e14"
+files = [
+    "base/model_fast_tokenizer.pt",
+    "base/tokenizer_fast.pth",
+    "pretrained/pretrained_fixer.pkl",
+]
+download_bytes = 5_480_000_000
+disk_bytes = 5_480_000_000
+
+[[component]]
+name = "fixer-container"
+kind = "container-image"
+purpose = "NVIDIA Fixer を動かすコンテナ"
+preparation = "Docker が使うドライブに 45 GB 以上の空きを作り、NVIDIA NGC のアカウントで docker login nvcr.io をする"
+download_bytes = 13_515_000_000
+disk_bytes = 43_239_000_000
+
+[[component]]
+name = "sam3-model"
+kind = "model"
+purpose = "写真から物を切り抜くモデルの重み（SAM 3）"
+preparation = "https://huggingface.co/facebook/sam3 で利用を申請し、承認されたら uv run hf auth login でログインする"
+repository = "facebook/sam3"
+revision = "3c879f39826c281e95690f02c7821c4de09afae7"
+files = [
+    "config.json",
+    "merges.txt",
+    "model.safetensors",
+    "processor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "vocab.json",
+]
+download_bytes = 3_445_000_000
+disk_bytes = 3_445_000_000
