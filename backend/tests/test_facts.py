@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.facts.schemas import NewFact
 from app.facts.validation import MAX_DEPTH
+from tests.nested_values import in_list, in_object, nest
 from tests.sample_scan import SampleScan
 
 NEW_WIDTH = {
@@ -59,21 +60,6 @@ def test_value_that_breaks_the_rules_of_its_kind_is_not_added(client: TestClient
     assert len(values_and_statuses(client, facts_url)) == 2
 
 
-def in_list(value: Any) -> list[Any]:
-    return [value]
-
-
-def in_object(value: Any) -> dict[str, Any]:
-    return {"inner": value}
-
-
-def nest(wrap: Callable[[Any], Any], depth: int) -> Any:
-    value = None
-    for _ in range(depth):
-        value = wrap(value)
-    return value
-
-
 @pytest.mark.parametrize("wrap", [in_list, in_object])
 @pytest.mark.parametrize("name", NewFact.model_fields)
 def test_value_nested_too_deeply_is_not_added(
@@ -84,6 +70,17 @@ def test_value_nested_too_deeply_is_not_added(
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [["body", name]]
     assert len(values_and_statuses(client, facts_url)) == 2
+
+
+def test_deep_value_is_refused_with_the_limit(client: TestClient, facts_url: str):
+    evidence = nest(in_list, MAX_DEPTH + 1)
+
+    response = client.post(facts_url, json={**NEW_WIDTH, "evidence": evidence})
+
+    message = f"入れ子は {MAX_DEPTH} 段までです"
+    assert response.json() == {
+        "detail": [{"type": "value_error", "loc": ["body", "evidence"], "msg": message}]
+    }
 
 
 def test_value_at_the_depth_limit_is_returned(

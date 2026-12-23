@@ -43,7 +43,8 @@ async def report_invalid_input(
 ) -> JSONResponse:
     """大きすぎる ID や NUL 文字など、DB が受け付けない値を、入力の誤りとして返す。
 
-    形は、FastAPI が返す 422 にそろえる。どの項目の誤りかは分からないので、loc は空にする。
+    形は、report_validation_error の応答にそろえる。どの項目の誤りかは分からないので、
+    loc は空にする。
     """
     detail = {"type": "value_error", "loc": [], "msg": "DB が受け付けない値が入っています"}
     return JSONResponse({"detail": [detail]}, status_code=422)
