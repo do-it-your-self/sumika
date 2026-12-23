@@ -1,22 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter } from "react-router";
 import "./index.css";
-import { HomePage } from "./pages/HomePage";
-import { ViewingPage } from "./pages/ViewingPage";
+import { App } from "./App";
+import { configureCognito } from "./authentication/cognito";
+import { sendAccessToken } from "./authentication/send-access-token";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html に #root がありません");
 
+const queryClient = new QueryClient();
+configureCognito();
+sendAccessToken(queryClient);
+
 createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/viewing" element={<ViewingPage />} />
-        </Routes>
+        <App />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

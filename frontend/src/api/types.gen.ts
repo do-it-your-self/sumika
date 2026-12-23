@@ -915,6 +915,18 @@ export type SceneFacts = {
 };
 
 /**
+ * UserDetail
+ *
+ * 一般ユーザー。
+ */
+export type UserDetail = {
+    /**
+     * Id
+     */
+    id: number;
+};
+
+/**
  * ValidationError
  */
 export type ValidationError = {
@@ -1402,6 +1414,31 @@ export type ListRelationKindsResponses = {
 };
 
 export type ListRelationKindsResponse = ListRelationKindsResponses[keyof ListRelationKindsResponses];
+
+export type GetCurrentUserData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/users/me';
+};
+
+export type GetCurrentUserErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+};
+
+export type GetCurrentUserError = GetCurrentUserErrors[keyof GetCurrentUserErrors];
+
+export type GetCurrentUserResponses = {
+    /**
+     * Successful Response
+     */
+    200: UserDetail;
+};
+
+export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
 
 export type GetHealthData = {
     body?: never;
