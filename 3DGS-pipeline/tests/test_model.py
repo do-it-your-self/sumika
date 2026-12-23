@@ -106,6 +106,21 @@ def test_keeps_a_wrong_file_that_is_already_there_and_downloads_nothing(
     assert not model.is_installed(work_dir)
 
 
+def test_tells_all_the_wrong_files_at_once(monkeypatch, work_dir, model):
+    folder = work_dir / "model-0123456"
+    (folder / "base").mkdir(parents=True)
+    for file in CONTENTS:
+        (folder / file).write_text("something else")
+
+    def download(*args, **options):
+        pytest.fail("ダウンロードした")
+
+    monkeypatch.setattr(model_module, "hf_hub_download", download)
+
+    with pytest.raises(SetupError, match=r"config\.json、base/weights\.pt の中身が"):
+        model.install(work_dir)
+
+
 def test_deletes_a_downloaded_file_with_a_wrong_content(monkeypatch, work_dir, model):
     def download(repository, file, *, local_dir, **options):
         (local_dir / file).write_text("something else")

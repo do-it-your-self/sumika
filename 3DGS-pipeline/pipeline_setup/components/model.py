@@ -45,14 +45,17 @@ class Model(FolderComponent):
                 ensure_sha256(path, sha256)
 
     def _ensure_existing_files_match(self, folder: Path) -> None:
+        wrong = []
         for file, sha256 in self.files.items():
             path = folder / file
             if path.is_file() and not has_sha256(path, sha256):
-                raise SetupError(
-                    f"{path} の中身が、定義の SHA-256 と違います。"
-                    "正しいファイルに替えるか、ほかのフォルダーへ移してください"
-                    "（移すと、ダウンロードします）"
-                )
+                wrong.append(file)
+        if wrong:
+            raise SetupError(
+                f"{folder} にある {'、'.join(wrong)} の中身が、定義の SHA-256 と違います。"
+                "正しいファイルに替えるか、ほかのフォルダーへ移してください"
+                "（移すと、ダウンロードします）"
+            )
 
     def _download(self, file: str, folder: Path) -> None:
         try:
