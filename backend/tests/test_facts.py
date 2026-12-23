@@ -1,9 +1,13 @@
 import json
 import math
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.facts.schemas import NewFact
+from app.facts.validation import MAX_DEPTH
 from tests.sample_scan import SampleScan
 
 NEW_WIDTH = {
@@ -53,6 +57,50 @@ def test_value_that_breaks_the_rules_of_its_kind_is_not_added(client: TestClient
     assert response.status_code == 400
     assert response.json() == {"detail": 'opening.width_m の unit は "m" です'}
     assert len(values_and_statuses(client, facts_url)) == 2
+
+
+def in_list(value: Any) -> list[Any]:
+    return [value]
+
+
+def in_object(value: Any) -> dict[str, Any]:
+    return {"inner": value}
+
+
+def nest(wrap: Callable[[Any], Any], depth: int) -> Any:
+    value = None
+    for _ in range(depth):
+        value = wrap(value)
+    return value
+
+
+@pytest.mark.parametrize("wrap", [in_list, in_object])
+@pytest.mark.parametrize("name", NewFact.model_fields)
+def test_value_nested_too_deeply_is_not_added(
+    client: TestClient, facts_url: str, name: str, wrap: Callable[[Any], Any]
+):
+    response = client.post(facts_url, json={**NEW_WIDTH, name: nest(wrap, MAX_DEPTH + 1)})
+
+    assert response.status_code == 422
+    assert [error["loc"] for error in response.json()["detail"]] == [["body", name]]
+    assert len(values_and_statuses(client, facts_url)) == 2
+
+
+def test_value_at_the_depth_limit_is_returned(
+    client: TestClient, facts_url: str, sample: SampleScan
+):
+    """受け付けた値は、値を返すどの API でも、応答の JSON にできる。"""
+    uncertainty = nest(in_object, MAX_DEPTH)
+
+    response = client.post(facts_url, json={**NEW_WIDTH, "uncertainty": uncertainty})
+
+    assert response.status_code == 201
+    for path in (
+        facts_url,
+        f"/api/scans/{sample.scan.key}/scene-facts",
+        f"/api/objects/{sample.window.id}",
+    ):
+        assert json.dumps(uncertainty, separators=(",", ":")) in client.get(path).text
 
 
 @pytest.mark.parametrize("extra", [{"source": "measured_3dgs"}, {"status": "adopted"}])

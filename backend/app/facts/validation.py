@@ -1,4 +1,4 @@
-"""足す値が、事実の種類の制約（付けられる対象、単位、値の形）に合うかを確かめる。"""
+"""足す値の入れ子の深さと、事実の種類の制約（付けられる対象、単位、値の形）を確かめる。"""
 
 import json
 from typing import Annotated, Any
@@ -22,6 +22,9 @@ from app.kinds.models import FactKey
 
 Number = Annotated[FiniteFloat, Strict()]
 Vec3 = tuple[Number, Number, Number]
+
+# 受け付ける入れ子の段の数。応答の JSON にできる深さには上限があるので、十分に浅くしておく
+MAX_DEPTH = 20
 
 
 class Plane(BaseModel):
@@ -51,6 +54,22 @@ VALUE_SHAPES: dict[str, TypeAdapter[Any]] = {
     "oriented_box": TypeAdapter(OrientedBox),
     "ids": TypeAdapter(list[StrictInt]),
 }
+
+
+def is_too_deep(value: Any, max_depth: int = MAX_DEPTH) -> bool:
+    """配列とオブジェクトの入れ子が、max_depth 段を超えるか。
+
+    超えた所で調べるのをやめるので、どんなに深い値でも、再帰の上限に達しない。
+    """
+    if isinstance(value, dict):
+        children = value.values()
+    elif isinstance(value, list):
+        children = value
+    else:
+        return False
+    if max_depth == 0:
+        return True
+    return any(is_too_deep(child, max_depth - 1) for child in children)
 
 
 class InvalidFact(ValueError):
