@@ -10,6 +10,7 @@ from httpx import Response
 from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError
 
+from app.settings import settings
 from tests.cognito_tokens import access_token_claims, sign
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
@@ -89,6 +90,16 @@ def test_token_is_accepted_even_if_the_clock_is_slow(client: TestClient):
     token = sign(access_token_claims() | {"iat": in_a_minute, "auth_time": in_a_minute})
 
     assert call_with(client, f"Bearer {token}").status_code == 200
+
+
+@pytest.mark.parametrize("name", ["cognito_user_pool_id", "cognito_web_client_id"])
+def test_missing_setting_is_not_a_login_problem(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, name: str
+):
+    monkeypatch.setattr(settings, name, "")
+
+    with pytest.raises(RuntimeError, match=name.upper()):
+        call_with(client, f"Bearer {sign(access_token_claims())}")
 
 
 def test_failure_to_reach_cognito_is_not_a_login_problem(

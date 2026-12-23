@@ -31,6 +31,9 @@ def verify_access_token(
     """トークンの署名、発行元、期限、種類、クライアントを確かめて、持ち主の ID を返す。"""
     if credentials is None:
         raise LoginRequired
+    if not (settings.cognito_user_pool_id and settings.cognito_web_client_id):
+        # 設定が足りないのはサーバー側の問題で、ログインし直しても直らない
+        raise RuntimeError("COGNITO_USER_POOL_ID と COGNITO_WEB_CLIENT_ID を設定してください")
 
     token = credentials.credentials
     try:
