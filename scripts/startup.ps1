@@ -59,7 +59,7 @@ $backend = Start-Process uv -WorkingDirectory "$folder\backend" -NoNewWindow -Pa
 try {
     Push-Location "$folder\frontend"
     $env:BACKEND_PORT = $BackendPort
-    # npm run dev を通すと、npm の版によっては --port が Vite に届かない
+    # npm run dev を通すと、npm のバージョンによっては --port が Vite に届かない
     node node_modules\vite\bin\vite.js --port $FrontendPort
     if ($LASTEXITCODE -ne 0) { throw "画面のサーバーが止まりました" }
 }

@@ -30,8 +30,21 @@ Invoke-Step "API の依存パッケージを入れる" {
     uv sync --project "$root\backend"
 }
 
+Invoke-Step "開発用の DB を起動する（Docker Desktop が動いている必要がある）" {
+    docker compose --file "$root\compose.yaml" up --detach --wait
+}
+
 $settings = "$root\backend\.env"
-if (-not (Test-Path $settings)) { Copy-Item "$settings.example" $settings }
+if (-not (Test-Path $settings)) {
+    if ((git -C $root branch --show-current) -eq "main") {
+        Copy-Item "$settings.example" $settings
+    }
+    else {
+        Invoke-Step "このブランチの DB を用意する" {
+            uv run --directory "$root\backend" python scripts/create_branch_database.py
+        }
+    }
+}
 # あとから増えた項目だけを足す。書いてある値は変えない
 $names = Get-Content $settings -Encoding UTF8 | ForEach-Object { $_.Split("=")[0].Trim() }
 $added = Get-Content "$settings.example" -Encoding UTF8 | Where-Object { $_ -match "^\w+=" -and $_.Split("=")[0] -notin $names }
@@ -40,11 +53,16 @@ if ($added) {
     Write-Host "backend\.env に、次の項目を足しました。説明は backend\.env.example にあります。`n$($added -join "`n")"
 }
 
-Invoke-Step "開発用の DB を起動する（Docker Desktop が動いている必要がある）" {
-    docker compose --file "$root\compose.yaml" up --detach --wait
-}
-Invoke-Step "DB のテーブルをそろえる" {
-    uv run --directory "$root\backend" alembic upgrade head
+Write-Host "== DB のテーブルをそろえる" -ForegroundColor Cyan
+uv run --directory "$root\backend" alembic upgrade head
+if ($LASTEXITCODE -ne 0) {
+    $head = (uv run --directory "$root\backend" alembic heads).Split(" ")[0]
+    Write-Host @"
+「Can't locate revision」と出ているときは、ほかのブランチで変えたテーブルが、この DB に残っています。
+そのブランチに切り替え、backend フォルダーで次を動かすと、元に戻せます（足したテーブルや列の中身は消えます）。
+uv run alembic downgrade $head
+"@ -ForegroundColor Yellow
+    throw "失敗しました：DB のテーブルをそろえる"
 }
 
 Write-Host "準備ができました" -ForegroundColor Green
