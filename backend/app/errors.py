@@ -23,6 +23,9 @@ NOT_FOUND: dict[int | str, dict[str, Any]] = {
 UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorMessage, "description": "ログインしていない"}
 }
+FORBIDDEN: dict[int | str, dict[str, Any]] = {
+    403: {"model": ErrorMessage, "description": "ログイン中の人には使えない"}
+}
 
 
 def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Row:

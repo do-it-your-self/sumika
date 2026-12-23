@@ -41,7 +41,10 @@ def sign(
     return jwt.encode(claims, key, algorithm=algorithm, headers={"kid": key_id})
 
 
-def login_as(cognito_sub: str) -> dict[str, str]:
+def login_as(cognito_sub: str, groups: list[str] | None = None) -> dict[str, str]:
     """その人としてログインしているときに、リクエストに付くヘッダー。"""
-    token = sign(access_token_claims() | {"sub": cognito_sub})
-    return {"Authorization": f"Bearer {token}"}
+    claims = access_token_claims() | {"sub": cognito_sub}
+    # Cognito は、どのグループにも入っていない人のトークンに、この項目を入れない
+    if groups:
+        claims["cognito:groups"] = groups
+    return {"Authorization": f"Bearer {sign(claims)}"}

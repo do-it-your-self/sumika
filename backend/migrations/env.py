@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 # Base にテーブルを登録するために読み込む
+import app.companies.models
 import app.facts.models
 import app.kinds.models
 import app.objects.models
