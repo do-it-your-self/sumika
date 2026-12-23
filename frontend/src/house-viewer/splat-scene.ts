@@ -1,0 +1,140 @@
+import { PackedSplats, SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
+import {
+  Color,
+  MathUtils,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+} from "three";
+import type { Viewpoint } from "./viewpoint";
+
+/** 縦の画角（度） */
+const FIELD_OF_VIEW = 60;
+/** 1 粒を塗る広さ。既定の √8 から狭めても見た目はほぼ同じで、塗る量が減る */
+const MAX_STD_DEV = Math.sqrt(5);
+/** 描く画素数の上限。描く時間は画素数にほぼ比例するので、細かい画面でも滑らかに保つ */
+const MAX_PIXELS = 1920 * 1080;
+/** 1 フレームで進める秒数の上限。隠れていた画面に戻ったとき、遠くまで進まないようにする */
+const MAX_FRAME_SECONDS = 0.1;
+
+/** 家の Splat を、渡された視点から描く。 */
+export class SplatScene {
+  readonly canvas: HTMLCanvasElement;
+  private readonly renderer: WebGLRenderer;
+  private readonly spark: SparkRenderer;
+  private readonly scene = new Scene();
+  // 5 cm 先から 100 m 先までを描く
+  private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
+  // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
+  private readonly restore = () => {
+    // 並べ替えの途中で消えると、この印が残り、次の並べ替えが始まらなくなる
+    this.spark.sorting = false;
+    void this.spark.update({ scene: this.scene, camera: this.camera });
+  };
+
+  constructor(container: HTMLElement) {
+    // 粒の縁はもともとなだらかなので、アンチエイリアスは使わない
+    this.renderer = new WebGLRenderer({
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+    this.canvas = this.renderer.domElement;
+    this.canvas.className = "size-full";
+    container.append(this.canvas);
+
+    this.spark = new SparkRenderer({
+      renderer: this.renderer,
+      maxStdDev: MAX_STD_DEV,
+    });
+    this.scene.add(this.spark);
+    const { backgroundColor } = getComputedStyle(container);
+    this.scene.background = new Color(backgroundColor);
+    // 左右の向きを決めてから、上下に傾ける
+    this.camera.rotation.order = "YXZ";
+    this.canvas.addEventListener("webglcontextrestored", this.restore);
+  }
+
+  /**
+   * 家のファイルを展開し、start から見た姿を描く。ファイルの種類は、fileName の
+   * 拡張子で見分ける。
+   */
+  async load(
+    fileBytes: ArrayBuffer,
+    fileName: string,
+    start: Viewpoint,
+  ): Promise<void> {
+    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
+    const packedSplats = new PackedSplats({ fileBytes, fileName });
+    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
+    const house = new SplatMesh({ packedSplats });
+    this.scene.add(house);
+    await house.initialized;
+
+    // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
+    this.placeCamera(start);
+    await this.spark.update({ scene: this.scene, camera: this.camera });
+    this.fitToDisplay();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * advance を毎フレーム呼び、返ってきた視点から描く。advance には、前のフレーム
+   * からの秒数を渡す。返した関数で止める。
+   */
+  animate(advance: (seconds: number) => Viewpoint): () => void {
+    let last = performance.now();
+    let shown: Viewpoint | null = null;
+    this.renderer.setAnimationLoop((now) => {
+      const seconds = Math.min((now - last) / 1000, MAX_FRAME_SECONDS);
+      last = now;
+      const viewpoint = advance(seconds);
+      const resized = this.fitToDisplay();
+      // 見える物が変わらない間は描かない。描き続けると、止まっていても GPU を使い切る
+      if (viewpoint === shown && !resized && !this.spark.dirty) return;
+
+      shown = viewpoint;
+      this.placeCamera(viewpoint);
+      this.renderer.render(this.scene, this.camera);
+    });
+    return () => this.renderer.setAnimationLoop(null);
+  }
+
+  /** 画面の 1 px が、視点から見た何ラジアンにあたるか。 */
+  get radiansPerPixel(): number {
+    const halfView = MathUtils.degToRad(FIELD_OF_VIEW) / 2;
+    return (2 * Math.tan(halfView)) / this.canvas.clientHeight;
+  }
+
+  dispose(): void {
+    this.canvas.removeEventListener("webglcontextrestored", this.restore);
+    this.spark.dispose();
+    this.renderer.dispose();
+    // ガベージコレクションを待たずに、GPU のメモリーを解放する
+    this.renderer.forceContextLoss();
+    this.canvas.remove();
+  }
+
+  private placeCamera({ x, y, z, yaw, pitch }: Viewpoint): void {
+    this.camera.position.set(x, y, z);
+    this.camera.rotation.set(pitch, yaw, 0);
+  }
+
+  /** 描く大きさを、表示の大きさに合わせる。変えたときだけ true を返す。 */
+  private fitToDisplay(): boolean {
+    const { clientWidth, clientHeight } = this.canvas;
+    const scale = Math.min(
+      window.devicePixelRatio,
+      Math.sqrt(MAX_PIXELS / (clientWidth * clientHeight)),
+    );
+    const width = Math.round(clientWidth * scale);
+    const height = Math.round(clientHeight * scale);
+    if (this.canvas.width === width && this.canvas.height === height) {
+      return false;
+    }
+
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    return true;
+  }
+}

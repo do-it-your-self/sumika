@@ -5,6 +5,260 @@ export type ClientOptions = {
 };
 
 /**
+ * CameraDetail
+ *
+ * 撮ったカメラ。長さの単位は画素。
+ */
+export type CameraDetail = {
+    /**
+     * Model
+     *
+     * COLMAP のカメラのモデル
+     */
+    model: string;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Height
+     */
+    height: number;
+    /**
+     * Fx
+     */
+    fx: number;
+    /**
+     * Fy
+     */
+    fy: number;
+    /**
+     * Cx
+     */
+    cx: number;
+    /**
+     * Cy
+     */
+    cy: number;
+    /**
+     * Params
+     *
+     * COLMAP のカメラの係数
+     */
+    params: Array<number>;
+};
+
+/**
+ * ColmapPose
+ *
+ * COLMAP が求めた姿勢。COLMAP の座標を、カメラの座標に移す。
+ */
+export type ColmapPose = {
+    /**
+     * Qw
+     */
+    qw: number;
+    /**
+     * Qx
+     */
+    qx: number;
+    /**
+     * Qy
+     */
+    qy: number;
+    /**
+     * Qz
+     */
+    qz: number;
+    /**
+     * Tx
+     */
+    tx: number;
+    /**
+     * Ty
+     */
+    ty: number;
+    /**
+     * Tz
+     */
+    tz: number;
+};
+
+/**
+ * ErrorMessage
+ */
+export type ErrorMessage = {
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * FactDetail
+ *
+ * 事実 1 件。
+ */
+export type FactDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Value
+     *
+     * 形は、事実の種類の value_type で決まる
+     */
+    value: unknown;
+    /**
+     * Unit
+     */
+    unit: string | null;
+    /**
+     * Frame
+     *
+     * 位置や向きの値の、座標の決め方
+     */
+    frame: string | null;
+    /**
+     * Source
+     */
+    source: 'measured_3dgs' | 'human_input' | 'ai_estimate';
+    /**
+     * Uncertainty
+     */
+    uncertainty: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Subject Entity Id
+     */
+    subject_entity_id: number;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Method
+     *
+     * 求め方
+     */
+    method: {
+        [key: string]: unknown;
+    };
+    /**
+     * Evidence
+     *
+     * 根拠
+     */
+    evidence: Array<unknown> | null;
+    /**
+     * Status
+     */
+    status: 'adopted' | 'candidate' | 'rejected' | 'superseded';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Created By
+     */
+    created_by: string;
+    /**
+     * Supersedes Id
+     *
+     * この値で置き換えた事実
+     */
+    supersedes_id: number | null;
+};
+
+/**
+ * FactKeyDetail
+ *
+ * 事実の種類。
+ */
+export type FactKeyDetail = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Applies To
+     *
+     * 付けられる対象
+     */
+    applies_to: Array<'scan' | 'level' | 'space' | 'object' | 'opening' | 'relation' | 'photo'>;
+    /**
+     * Value Type
+     *
+     * 値の形。number：数。text：文字列。enum：values のどれか。vec3：[x, y, z]。polygon_xz：床の上の [x, z] の並び。plane：{normal, point}。oriented_box：{center, axes, size}。ids：entities の ID の並び
+     */
+    value_type: 'number' | 'text' | 'enum' | 'vec3' | 'polygon_xz' | 'plane' | 'oriented_box' | 'ids';
+    /**
+     * Unit
+     */
+    unit: string | null;
+    /**
+     * Ja
+     */
+    ja: string;
+    /**
+     * Values
+     *
+     * enum の、取りうる値
+     */
+    values: Array<string> | null;
+};
+
+/**
+ * FactValue
+ *
+ * 採用中の値と、読むのに要る情報。求め方や候補の値は、対象の事実の一覧で取れる。
+ */
+export type FactValue = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Value
+     *
+     * 形は、事実の種類の value_type で決まる
+     */
+    value: unknown;
+    /**
+     * Unit
+     */
+    unit: string | null;
+    /**
+     * Frame
+     *
+     * 位置や向きの値の、座標の決め方
+     */
+    frame: string | null;
+    /**
+     * Source
+     */
+    source: 'measured_3dgs' | 'human_input' | 'ai_estimate';
+    /**
+     * Uncertainty
+     */
+    uncertainty: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * Health
  */
 export type Health = {
@@ -13,6 +267,1141 @@ export type Health = {
      */
     database: string;
 };
+
+/**
+ * LabelDetail
+ *
+ * 物の名前。
+ */
+export type LabelDetail = {
+    /**
+     * Label Id
+     *
+     * 粒ごとの名前のファイルにある番号
+     */
+    label_id: number;
+    /**
+     * Name
+     *
+     * 英語名
+     */
+    name: string;
+    /**
+     * Ja
+     *
+     * 日本語名
+     */
+    ja: string;
+    /**
+     * Kind
+     */
+    kind: string;
+};
+
+/**
+ * LevelInScene
+ *
+ * 床の段。外の地面や、各階の床。
+ */
+export type LevelInScene = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Ref
+     *
+     * シーンの中の名前。opening:12 など
+     */
+    ref: string | null;
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+};
+
+/**
+ * NewFact
+ *
+ * 足す値。3DGS から測った値は、スキャンの読み込みで入るので受け取らない。
+ */
+export type NewFact = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Value
+     */
+    value: unknown;
+    /**
+     * Unit
+     *
+     * 事実の種類の単位と同じもの
+     */
+    unit?: string | null;
+    /**
+     * Frame
+     */
+    frame?: string | null;
+    /**
+     * Source
+     */
+    source: 'human_input' | 'ai_estimate';
+    /**
+     * Method
+     *
+     * 求め方。tool が同じ値をもう一度足すと、前の値を置き換える
+     */
+    method: {
+        [key: string]: unknown;
+    };
+    /**
+     * Uncertainty
+     */
+    uncertainty?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Evidence
+     */
+    evidence?: Array<unknown> | null;
+    /**
+     * Created By
+     */
+    created_by: string;
+};
+
+/**
+ * ObjectDetail
+ *
+ * 物と、採用中の値、一番よく写っている写真。
+ */
+export type ObjectDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Local Id
+     *
+     * 粒ごとの物のファイルにある番号
+     */
+    local_id: number;
+    label: LabelDetail;
+    /**
+     * Splat Count
+     *
+     * 粒の数
+     */
+    splat_count: number;
+    /**
+     * Box Min
+     *
+     * 物を囲む箱の、座標が小さい側の角
+     */
+    box_min: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Box Max
+     *
+     * 物を囲む箱の、座標が大きい側の角
+     */
+    box_max: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Thumbnail Photo Id
+     */
+    thumbnail_photo_id: number | null;
+    /**
+     * 窓やドアのときだけ入る
+     */
+    opening: OpeningDetail | null;
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+    thumbnail: ObjectThumbnail | null;
+};
+
+/**
+ * ObjectPhotoDetail
+ *
+ * 物が写っている写真 1 枚。
+ */
+export type ObjectPhotoDetail = {
+    /**
+     * Photo Id
+     */
+    photo_id: number;
+    /**
+     * Rank
+     *
+     * よく写っている順。1 が一番
+     */
+    rank: number;
+    /**
+     * Visible Splats
+     *
+     * 写真から見える粒の数
+     */
+    visible_splats: number;
+    /**
+     * Agreeing Splats
+     *
+     * 見える粒のうち、切り抜きの中に入る数
+     */
+    agreeing_splats: number;
+    /**
+     * Box Px
+     *
+     * 写真の中で物が写っている所。左、上、右、下の順（画素）
+     */
+    box_px: [
+        number,
+        number,
+        number,
+        number
+    ];
+    /**
+     * In Frame
+     *
+     * 物の全体が写真に収まっているか
+     */
+    in_frame: boolean;
+    viewer_camera: ViewerCamera;
+};
+
+/**
+ * ObjectSummary
+ *
+ * 物。
+ */
+export type ObjectSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Local Id
+     *
+     * 粒ごとの物のファイルにある番号
+     */
+    local_id: number;
+    label: LabelDetail;
+    /**
+     * Splat Count
+     *
+     * 粒の数
+     */
+    splat_count: number;
+    /**
+     * Box Min
+     *
+     * 物を囲む箱の、座標が小さい側の角
+     */
+    box_min: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Box Max
+     *
+     * 物を囲む箱の、座標が大きい側の角
+     */
+    box_max: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Thumbnail Photo Id
+     */
+    thumbnail_photo_id: number | null;
+    /**
+     * 窓やドアのときだけ入る
+     */
+    opening: OpeningSummary | null;
+};
+
+/**
+ * ObjectThumbnail
+ *
+ * 物が一番よく写っている写真。
+ */
+export type ObjectThumbnail = {
+    /**
+     * Photo Id
+     */
+    photo_id: number;
+    /**
+     * Box Px
+     */
+    box_px: [
+        number,
+        number,
+        number,
+        number
+    ] | null;
+    viewer_camera: ViewerCamera;
+};
+
+/**
+ * OpeningDetail
+ *
+ * 窓かドアと、その値。
+ */
+export type OpeningDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Kind
+     */
+    kind: 'window' | 'door';
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+};
+
+/**
+ * OpeningInScene
+ *
+ * 窓やドアと、その値、ほかのものとの関係。
+ */
+export type OpeningInScene = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Ref
+     *
+     * シーンの中の名前。opening:12 など
+     */
+    ref: string | null;
+    /**
+     * Kind
+     */
+    kind: 'window' | 'door';
+    /**
+     * Object Id
+     */
+    object_id: number;
+    label: LabelDetail;
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+    /**
+     * Relations
+     */
+    relations: Array<RelationInScene>;
+};
+
+/**
+ * OpeningSummary
+ *
+ * 窓かドア。寸法などの値は entity_id に付く。
+ */
+export type OpeningSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Kind
+     */
+    kind: 'window' | 'door';
+};
+
+/**
+ * PhotoDetail
+ *
+ * 写真 1 枚と、撮った姿勢とカメラ。
+ */
+export type PhotoDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Scan Id
+     */
+    scan_id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     *
+     * real：撮った写真。restored：直した画面
+     */
+    kind: 'real' | 'restored';
+    /**
+     * Used For Training
+     */
+    used_for_training: boolean;
+    /**
+     * Frame Index
+     *
+     * 動画のフレーム番号
+     */
+    frame_index: number | null;
+    /**
+     * Time S
+     *
+     * 動画の時刻（秒）
+     */
+    time_s: number | null;
+    /**
+     * Blur
+     *
+     * ぼやけ。小さいほどくっきり
+     */
+    blur: number | null;
+    colmap_pose: ColmapPose;
+    camera: CameraDetail;
+    viewer_camera: ViewerCamera;
+};
+
+/**
+ * RelationInScene
+ *
+ * 窓やドアから見た、ほかのものとの関係。
+ */
+export type RelationInScene = {
+    /**
+     * Kind
+     *
+     * 関係の種類
+     */
+    kind: string;
+    target: RelationTarget;
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+};
+
+/**
+ * RelationKindDetail
+ *
+ * 関係の種類。
+ */
+export type RelationKindDetail = {
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Ja
+     */
+    ja: string;
+    /**
+     * Symmetric
+     *
+     * 主と相手を入れ替えても同じ関係か
+     */
+    symmetric: boolean;
+    /**
+     * About
+     */
+    about: string;
+};
+
+/**
+ * RelationTarget
+ *
+ * 関係の相手。object_id と label は、相手が物のときだけ入る。
+ */
+export type RelationTarget = {
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Type
+     */
+    type: 'scan' | 'level' | 'space' | 'object' | 'opening' | 'relation' | 'photo';
+    /**
+     * Ref
+     *
+     * シーンの中の名前。opening:12 など
+     */
+    ref: string | null;
+    /**
+     * Object Id
+     */
+    object_id: number | null;
+    label: LabelDetail | null;
+};
+
+/**
+ * ScanDetail
+ *
+ * スキャンと、その座標の値。
+ */
+export type ScanDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Room Key
+     */
+    room_key: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Frame
+     *
+     * 座標の決め方
+     */
+    frame: string;
+    /**
+     * Units
+     *
+     * 座標の単位
+     */
+    units: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Colmap To Viewer
+     *
+     * COLMAP の座標をビューアーの座標に移す 4×4 の行列
+     */
+    colmap_to_viewer: Array<Array<number>>;
+    /**
+     * Facts
+     *
+     * 採用中の値。事実の種類で引く
+     */
+    facts: {
+        [key: string]: FactValue;
+    };
+};
+
+/**
+ * ScanSummary
+ *
+ * スキャン。
+ */
+export type ScanSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Entity Id
+     */
+    entity_id: number;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Room Key
+     */
+    room_key: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Frame
+     *
+     * 座標の決め方
+     */
+    frame: string;
+    /**
+     * Units
+     *
+     * 座標の単位
+     */
+    units: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * SceneFacts
+ *
+ * スキャンについて分かっている、採用中の値を 1 つにまとめた文書。
+ */
+export type SceneFacts = {
+    scan: ScanDetail;
+    /**
+     * Levels
+     */
+    levels: Array<LevelInScene>;
+    /**
+     * Openings
+     */
+    openings: Array<OpeningInScene>;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * ViewerCamera
+ *
+ * ビューアー（three.js）にそのまま置けるカメラ。写真を撮った位置・向き・画角になる。
+ */
+export type ViewerCamera = {
+    /**
+     * Position
+     *
+     * ビューアーの座標での位置
+     */
+    position: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Quaternion
+     *
+     * 向き。x、y、z、w の順
+     */
+    quaternion: [
+        number,
+        number,
+        number,
+        number
+    ];
+    /**
+     * Fov Y Deg
+     *
+     * 縦の画角（度）
+     */
+    fov_y_deg: number;
+    /**
+     * Aspect
+     *
+     * 写真の、幅 ÷ 高さ
+     */
+    aspect: number;
+};
+
+export type ListScansData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/scans';
+};
+
+export type ListScansResponses = {
+    /**
+     * Response Listscans
+     *
+     * Successful Response
+     */
+    200: Array<ScanSummary>;
+};
+
+export type ListScansResponse = ListScansResponses[keyof ListScansResponses];
+
+export type GetScanData = {
+    body?: never;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/scans/{key}';
+};
+
+export type GetScanErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetScanError = GetScanErrors[keyof GetScanErrors];
+
+export type GetScanResponses = {
+    /**
+     * Successful Response
+     */
+    200: ScanDetail;
+};
+
+export type GetScanResponse = GetScanResponses[keyof GetScanResponses];
+
+export type ListScanObjectsData = {
+    body?: never;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: {
+        /**
+         * Label
+         */
+        label?: string | null;
+    };
+    url: '/api/scans/{key}/objects';
+};
+
+export type ListScanObjectsErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListScanObjectsError = ListScanObjectsErrors[keyof ListScanObjectsErrors];
+
+export type ListScanObjectsResponses = {
+    /**
+     * Response Listscanobjects
+     *
+     * Successful Response
+     */
+    200: Array<ObjectSummary>;
+};
+
+export type ListScanObjectsResponse = ListScanObjectsResponses[keyof ListScanObjectsResponses];
+
+export type GetObjectData = {
+    body?: never;
+    path: {
+        /**
+         * Object Id
+         */
+        object_id: number;
+    };
+    query?: never;
+    url: '/api/objects/{object_id}';
+};
+
+export type GetObjectErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetObjectError = GetObjectErrors[keyof GetObjectErrors];
+
+export type GetObjectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ObjectDetail;
+};
+
+export type GetObjectResponse = GetObjectResponses[keyof GetObjectResponses];
+
+export type ListObjectPhotosData = {
+    body?: never;
+    path: {
+        /**
+         * Object Id
+         */
+        object_id: number;
+    };
+    query?: never;
+    url: '/api/objects/{object_id}/photos';
+};
+
+export type ListObjectPhotosErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListObjectPhotosError = ListObjectPhotosErrors[keyof ListObjectPhotosErrors];
+
+export type ListObjectPhotosResponses = {
+    /**
+     * Response Listobjectphotos
+     *
+     * Successful Response
+     */
+    200: Array<ObjectPhotoDetail>;
+};
+
+export type ListObjectPhotosResponse = ListObjectPhotosResponses[keyof ListObjectPhotosResponses];
+
+export type GetPhotoData = {
+    body?: never;
+    path: {
+        /**
+         * Photo Id
+         */
+        photo_id: number;
+    };
+    query?: never;
+    url: '/api/photos/{photo_id}';
+};
+
+export type GetPhotoErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPhotoError = GetPhotoErrors[keyof GetPhotoErrors];
+
+export type GetPhotoResponses = {
+    /**
+     * Successful Response
+     */
+    200: PhotoDetail;
+};
+
+export type GetPhotoResponse = GetPhotoResponses[keyof GetPhotoResponses];
+
+export type GetPhotoImageData = {
+    body?: never;
+    path: {
+        /**
+         * Photo Id
+         */
+        photo_id: number;
+    };
+    query?: never;
+    url: '/api/photos/{photo_id}/image';
+};
+
+export type GetPhotoImageErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * 保存先がこのパソコンの外にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPhotoImageError = GetPhotoImageErrors[keyof GetPhotoImageErrors];
+
+export type GetPhotoImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPhotoImageResponse = GetPhotoImageResponses[keyof GetPhotoImageResponses];
+
+export type GetSceneFactsData = {
+    body?: never;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/scans/{key}/scene-facts';
+};
+
+export type GetSceneFactsErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSceneFactsError = GetSceneFactsErrors[keyof GetSceneFactsErrors];
+
+export type GetSceneFactsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SceneFacts;
+};
+
+export type GetSceneFactsResponse = GetSceneFactsResponses[keyof GetSceneFactsResponses];
+
+export type ListEntityFactsData = {
+    body?: never;
+    path: {
+        /**
+         * Entity Id
+         */
+        entity_id: number;
+    };
+    query?: {
+        /**
+         * All
+         *
+         * 候補や、置き換え済みの値も返す
+         */
+        all?: boolean;
+    };
+    url: '/api/entities/{entity_id}/facts';
+};
+
+export type ListEntityFactsErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListEntityFactsError = ListEntityFactsErrors[keyof ListEntityFactsErrors];
+
+export type ListEntityFactsResponses = {
+    /**
+     * Response Listentityfacts
+     *
+     * Successful Response
+     */
+    200: Array<FactDetail>;
+};
+
+export type ListEntityFactsResponse = ListEntityFactsResponses[keyof ListEntityFactsResponses];
+
+export type AddEntityFactData = {
+    body: NewFact;
+    path: {
+        /**
+         * Entity Id
+         */
+        entity_id: number;
+    };
+    query?: never;
+    url: '/api/entities/{entity_id}/facts';
+};
+
+export type AddEntityFactErrors = {
+    /**
+     * 事実の種類の制約に合わない
+     */
+    400: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddEntityFactError = AddEntityFactErrors[keyof AddEntityFactErrors];
+
+export type AddEntityFactResponses = {
+    /**
+     * Successful Response
+     */
+    201: FactDetail;
+};
+
+export type AddEntityFactResponse = AddEntityFactResponses[keyof AddEntityFactResponses];
+
+export type AdoptFactData = {
+    body?: never;
+    path: {
+        /**
+         * Fact Id
+         */
+        fact_id: number;
+    };
+    query?: never;
+    url: '/api/facts/{fact_id}/adopt';
+};
+
+export type AdoptFactErrors = {
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdoptFactError = AdoptFactErrors[keyof AdoptFactErrors];
+
+export type AdoptFactResponses = {
+    /**
+     * Successful Response
+     */
+    200: FactDetail;
+};
+
+export type AdoptFactResponse = AdoptFactResponses[keyof AdoptFactResponses];
+
+export type ListFactKeysData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/fact-keys';
+};
+
+export type ListFactKeysResponses = {
+    /**
+     * Response Listfactkeys
+     *
+     * Successful Response
+     */
+    200: Array<FactKeyDetail>;
+};
+
+export type ListFactKeysResponse = ListFactKeysResponses[keyof ListFactKeysResponses];
+
+export type ListRelationKindsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/relation-kinds';
+};
+
+export type ListRelationKindsResponses = {
+    /**
+     * Response Listrelationkinds
+     *
+     * Successful Response
+     */
+    200: Array<RelationKindDetail>;
+};
+
+export type ListRelationKindsResponse = ListRelationKindsResponses[keyof ListRelationKindsResponses];
 
 export type GetHealthData = {
     body?: never;

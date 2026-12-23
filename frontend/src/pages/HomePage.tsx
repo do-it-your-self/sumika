@@ -7,14 +7,13 @@ export function HomePage() {
   return (
     <main className="mx-auto max-w-xl p-8">
       <h1 className="font-bold text-2xl">sumika</h1>
-      <p className="mt-4">
-        API と DB：
-        {health.isPending
-          ? "確認中"
-          : health.isError
-            ? "つながっていません"
-            : "つながっています"}
-      </p>
+      <p className="mt-4">API と DB：{describeHealth(health)}</p>
     </main>
   );
+}
+
+function describeHealth(health: { isPending: boolean; isError: boolean }) {
+  if (health.isPending) return "確認中";
+  if (health.isError) return "つながっていません";
+  return "つながっています";
 }

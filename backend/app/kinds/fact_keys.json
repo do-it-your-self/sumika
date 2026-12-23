@@ -1,0 +1,35 @@
+[
+  { "key": "frame.meters_per_unit", "applies_to": ["scan"], "value_type": "number", "unit": "m", "values": null, "ja": "座標の 1 単位の長さ" },
+  { "key": "frame.up", "applies_to": ["scan"], "value_type": "vec3", "unit": null, "values": null, "ja": "上の向き" },
+  { "key": "frame.north", "applies_to": ["scan"], "value_type": "vec3", "unit": null, "values": null, "ja": "北の向き（水平）" },
+
+  { "key": "level.name", "applies_to": ["level"], "value_type": "text", "unit": null, "values": null, "ja": "床の段の名前" },
+  { "key": "level.kind", "applies_to": ["level"], "value_type": "enum", "unit": null, "values": ["outdoor_ground", "indoor_floor", "stairs"], "ja": "床の段の種類" },
+  { "key": "level.height_m", "applies_to": ["level"], "value_type": "number", "unit": "m", "values": null, "ja": "床の段の高さ（座標の y）" },
+  { "key": "level.ground_plane", "applies_to": ["level"], "value_type": "plane", "unit": null, "values": null, "ja": "外の地面の平面" },
+
+  { "key": "space.name", "applies_to": ["space"], "value_type": "text", "unit": null, "values": null, "ja": "部屋や場所の名前" },
+  { "key": "space.kind", "applies_to": ["space"], "value_type": "enum", "unit": null, "values": ["room", "entrance", "hallway", "stairs", "closet", "yard", "parking", "street", "other"], "ja": "部屋や場所の種類" },
+  { "key": "space.footprint", "applies_to": ["space"], "value_type": "polygon_xz", "unit": null, "values": null, "ja": "部屋や場所の床の形" },
+  { "key": "space.area_m2", "applies_to": ["space"], "value_type": "number", "unit": "m2", "values": null, "ja": "部屋や場所の広さ" },
+
+  { "key": "object.box", "applies_to": ["object", "opening"], "value_type": "oriented_box", "unit": null, "values": null, "ja": "向き付きの箱" },
+  { "key": "object.thumbnail_photo", "applies_to": ["object"], "value_type": "text", "unit": null, "values": null, "ja": "サムネイルにする写真のファイル名" },
+
+  { "key": "opening.confirmed", "applies_to": ["opening"], "value_type": "enum", "unit": null, "values": ["opening", "not_opening", "unsure"], "ja": "本物の窓やドアか" },
+  { "key": "opening.measured_whole", "applies_to": ["opening"], "value_type": "enum", "unit": null, "values": ["whole", "part", "unsure"], "ja": "寸法が、窓やドアの全体を測ったものか（part なら一部だけの寸法）" },
+  { "key": "opening.width_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "幅" },
+  { "key": "opening.height_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "高さ" },
+  { "key": "opening.bottom_y_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "下端（座標の y）" },
+  { "key": "opening.top_y_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "上端（座標の y）" },
+  { "key": "opening.sill_height_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "床から下端までの高さ" },
+  { "key": "opening.head_height_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "床から上端までの高さ" },
+  { "key": "opening.height_above_outside_ground_m", "applies_to": ["opening"], "value_type": "number", "unit": "m", "values": null, "ja": "外の地面から下端までの高さ" },
+  { "key": "opening.normal", "applies_to": ["opening"], "value_type": "vec3", "unit": null, "values": null, "ja": "面に垂直な水平の向き（どちらが外かは決めない）" },
+  { "key": "opening.facing_bearing_deg", "applies_to": ["opening"], "value_type": "number", "unit": "deg", "values": null, "ja": "外を向いている方角（北から時計回り）" },
+  { "key": "opening.connects", "applies_to": ["opening"], "value_type": "ids", "unit": null, "values": null, "ja": "つないでいる部屋や場所" },
+
+  { "key": "relation.distance_m", "applies_to": ["relation"], "value_type": "number", "unit": "m", "values": null, "ja": "いちばん近い所どうしの距離" },
+  { "key": "relation.horizontal_distance_m", "applies_to": ["relation"], "value_type": "number", "unit": "m", "values": null, "ja": "水平の距離" },
+  { "key": "relation.vertical_offset_m", "applies_to": ["relation"], "value_type": "number", "unit": "m", "values": null, "ja": "相手の上端から主の下端までの高さ（正なら相手が下）" }
+]
