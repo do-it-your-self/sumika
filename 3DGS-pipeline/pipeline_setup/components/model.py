@@ -15,6 +15,7 @@ class Model(FolderComponent):
 
     ログインの要るモデルは、使う人が hf auth login で保存したログインを huggingface_hub が使う。
     先にフォルダーへ置いてある重みは、中身を確かめて、ダウンロードせずに使う。
+    中身が違うときも、使う人が置いたものかもしれないので、消したり置き換えたりしない。
     """
 
     repository: str
@@ -35,12 +36,23 @@ class Model(FolderComponent):
         return sum(path.stat().st_size for path in paths if path.is_file())
 
     def fill(self, folder: Path) -> None:
+        # 大きなファイルをダウンロードしたあとで止まらないように、置いてあるものを先に確かめる
+        self._ensure_existing_files_match(folder)
         for file, sha256 in self.files.items():
             path = folder / file
-            if path.is_file() and has_sha256(path, sha256):
-                continue
-            self._download(file, folder)
-            ensure_sha256(path, sha256)
+            if not path.is_file():
+                self._download(file, folder)
+                ensure_sha256(path, sha256)
+
+    def _ensure_existing_files_match(self, folder: Path) -> None:
+        for file, sha256 in self.files.items():
+            path = folder / file
+            if path.is_file() and not has_sha256(path, sha256):
+                raise SetupError(
+                    f"{path} の中身が、定義の SHA-256 と違います。"
+                    "正しいファイルに替えるか、ほかのフォルダーへ移してください"
+                    "（移すと、ダウンロードします）"
+                )
 
     def _download(self, file: str, folder: Path) -> None:
         try:
