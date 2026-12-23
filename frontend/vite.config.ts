@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { rejectRelativePaths } from "./dev-server/request-path.ts";
 
 const { SCAN_DATA_DIR = "../data", BACKEND_PORT = "8000" } = loadEnv(
   "development",
@@ -10,15 +11,15 @@ const { SCAN_DATA_DIR = "../data", BACKEND_PORT = "8000" } = loadEnv(
 );
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), rejectRelativePaths()],
   server: {
-    // 同じ LAN のスマートフォンなどからも開けるようにする
-    host: true,
+    // 同じ LAN のスマートフォンなどからも開けるようにする。IPv6 は、LAN の外からも届くことがあるので使わない
+    host: "0.0.0.0",
     port: 5173,
     strictPort: true,
     // 画面と API を同じアドレスに見せて、開発中に CORS の設定を要らなくする
     proxy: { "/api": `http://127.0.0.1:${BACKEND_PORT}` },
-    // 家のスキャンはリポジトリに入れないので、置き場所を開発サーバーに教える
-    fs: { allow: [".", SCAN_DATA_DIR] },
+    // 画面に要るものだけを渡す。家のスキャンはリポジトリに入れないので、置き場所を開発サーバーに教える
+    fs: { allow: ["index.html", "src", "node_modules", SCAN_DATA_DIR] },
   },
 });

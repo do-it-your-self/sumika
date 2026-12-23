@@ -30,8 +30,14 @@ Invoke-Step "API の依存パッケージを入れる" {
     uv sync --project "$root\backend"
 }
 
-if (-not (Test-Path "$root\backend\.env")) {
-    Copy-Item "$root\backend\.env.example" "$root\backend\.env"
+$settings = "$root\backend\.env"
+if (-not (Test-Path $settings)) { Copy-Item "$settings.example" $settings }
+# あとから増えた項目だけを足す。書いてある値は変えない
+$names = Get-Content $settings -Encoding UTF8 | ForEach-Object { $_.Split("=")[0].Trim() }
+$added = Get-Content "$settings.example" -Encoding UTF8 | Where-Object { $_ -match "^\w+=" -and $_.Split("=")[0] -notin $names }
+if ($added) {
+    Add-Content $settings (@("") + $added) -Encoding UTF8
+    Write-Host "backend\.env に、次の項目を足しました。説明は backend\.env.example にあります。`n$($added -join "`n")"
 }
 
 Invoke-Step "開発用の DB を起動する（Docker Desktop が動いている必要がある）" {

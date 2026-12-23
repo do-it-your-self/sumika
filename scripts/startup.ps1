@@ -19,12 +19,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-# Git が UTF-8 で出すフォルダーの名前を読むため
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+
+# Git はフォルダーの名前を UTF-8 で出すので、読む間だけ文字コードを合わせる
+function Get-Worktree {
+    $encoding = [Console]::OutputEncoding
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    git -C $PSScriptRoot worktree list --porcelain
+    [Console]::OutputEncoding = $encoding
+}
 
 # git worktree を使うと、ブランチごとにフォルダーが分かれる
 function Get-BranchFolder {
-    foreach ($line in git -C $PSScriptRoot worktree list --porcelain) {
+    foreach ($line in Get-Worktree) {
         if ($line.StartsWith("worktree ")) { $folder = $line.Substring("worktree ".Length) }
         if ($line -eq "branch refs/heads/$Branch") { return $folder }
     }
@@ -35,7 +41,7 @@ function Assert-PortIsFree([int] $Port) {
     $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($listener) {
         $process = Get-Process -Id $listener.OwningProcess
-        throw "$Port 番のポートは、$($process.ProcessName)（PID $($process.Id)）が使っています。止めるか、-FrontendPort と -BackendPort で別の番号を選んでください。"
+        throw "$Port 番のポートは、$($process.ProcessName)（PID $($process.Id)）が使っています。止めるか、-FrontendPort と -BackendPort で別の番号を選んでください。同じブランチは、同時に 1 つしか起動できません。"
     }
 }
 
