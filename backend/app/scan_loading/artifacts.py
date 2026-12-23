@@ -6,9 +6,10 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.facts.schemas import FactSource, FactStatus
+from app.facts.validation import refuse_deep_value
 
 Vec3 = tuple[float, float, float]
 MatrixRow = tuple[float, float, float, float]
@@ -93,6 +94,8 @@ class PartFact(BaseModel):
     uncertainty: dict[str, Any] | None = None
     evidence: list[Any] | None = None
     status: FactStatus | None = None
+
+    _refuse_deep_value = field_validator("*")(refuse_deep_value)
 
 
 class PartObjectPhoto(BaseModel):

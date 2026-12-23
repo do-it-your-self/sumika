@@ -2,7 +2,7 @@ import hashlib
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 
 from app.database import Base, engine
 from app.facts.models import Fact
-from app.facts.validation import InvalidFact
+from app.facts.validation import MAX_DEPTH, InvalidFact
 from app.kinds.models import FactKey, RelationKind
 from app.kinds.sync import sync_kinds
 from app.objects.models import SplatFlagSet
 from app.scan_loading.__main__ import main
 from app.scan_loading.load import ScanAlreadyLoaded, load_scan
 from app.scans.models import FileRef, Scan, StorageRoot
+from tests.nested_values import in_list, in_object, nest
 from tests.sample_artifacts import (
     PHOTOS,
     SCAN_KEY,
@@ -408,6 +409,33 @@ def test_command_loads_a_scan_only_once(
 
     with Session(engine) as session:
         assert session.scalars(select(Scan.key)).all() == [SCAN_KEY]
+
+
+@pytest.mark.usefixtures("new_database")
+@pytest.mark.parametrize(
+    ("name", "wrap"),
+    [
+        ("value", in_list),
+        ("method", in_object),
+        ("uncertainty", in_object),
+        ("evidence", in_list),
+    ],
+)
+def test_command_refuses_a_value_nested_too_deeply(
+    artifacts: SampleArtifacts,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    wrap: Callable[[Any], Any],
+):
+    with edit_json(artifacts.scene("openings.json")) as part:
+        part["facts"][0][name] = nest(wrap, MAX_DEPTH + 1)
+
+    monkeypatch.setattr(sys, "argv", command_line(artifacts))
+    with pytest.raises(ValidationError, match=f"facts.0.{name}\n  入れ子は {MAX_DEPTH} 段まで"):
+        main()
+
+    with Session(engine) as session:
+        assert set(count_rows(session).values()) == {0}
 
 
 @pytest.mark.usefixtures("new_database")

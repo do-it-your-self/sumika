@@ -9,7 +9,7 @@ from app.errors import NOT_FOUND, ErrorMessage, get_or_404
 from app.facts.adoption import add_fact, adopt_fact
 from app.facts.models import Entity, Fact
 from app.facts.schemas import FactDetail, NewFact
-from app.facts.validation import MAX_DEPTH, InvalidFact, check_fact, is_too_deep
+from app.facts.validation import InvalidFact, check_fact
 
 router = APIRouter()
 
@@ -41,7 +41,6 @@ def list_entity_facts(
 )
 def add_entity_fact(entity_id: int, new_fact: NewFact, session: DatabaseSession) -> FactDetail:
     """人が入れた値や、AI が推定した値を足す。採用にするかは、出どころの順で決まる。"""
-    _refuse_deep_values(new_fact)
     entity = get_or_404(session, Entity, entity_id)
     fact = Fact(subject_entity_id=entity_id, created_at=datetime.now(UTC), **new_fact.model_dump())
     try:
@@ -60,15 +59,3 @@ def adopt(fact_id: int, session: DatabaseSession) -> FactDetail:
     adopt_fact(session, fact)
     session.commit()
     return FactDetail.model_validate(fact)
-
-
-def _refuse_deep_values(new_fact: NewFact) -> None:
-    """入れ子の深すぎる値を断る。保存すると、値を返す API が応答を作れなくなる。
-
-    形は、FastAPI が返す 422 にそろえる。元の値は、応答に載せられないので入れない。
-    """
-    for name, value in new_fact:
-        if is_too_deep(value):
-            message = f"入れ子は {MAX_DEPTH} 段までです"
-            detail = {"type": "value_error", "loc": ["body", name], "msg": message}
-            raise HTTPException(422, [detail])

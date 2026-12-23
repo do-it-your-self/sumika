@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.facts.validation import refuse_deep_value
 
 FactSource = Literal["measured_3dgs", "human_input", "ai_estimate"]
 FactStatus = Literal["adopted", "candidate", "rejected", "superseded"]
@@ -53,3 +55,5 @@ class NewFact(BaseModel):
     uncertainty: dict[str, Any] | None = None
     evidence: list[Any] | None = None
     created_by: str
+
+    _refuse_deep_value = field_validator("*")(refuse_deep_value)

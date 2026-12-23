@@ -14,6 +14,7 @@ from pydantic import (
     TypeAdapter,
     ValidationError,
 )
+from pydantic_core import PydanticCustomError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -70,6 +71,16 @@ def is_too_deep(value: Any, max_depth: int = MAX_DEPTH) -> bool:
     if max_depth == 0:
         return True
     return any(is_too_deep(child, max_depth - 1) for child in children)
+
+
+def refuse_deep_value(value: Any) -> Any:
+    """入れ子の深すぎる値を断る。保存すると、値を返す API が応答を作れなくなる。
+
+    断る理由は API の応答に載るので、元の値を入れない。
+    """
+    if is_too_deep(value):
+        raise PydanticCustomError("value_error", f"入れ子は {MAX_DEPTH} 段までです")
+    return value
 
 
 class InvalidFact(ValueError):

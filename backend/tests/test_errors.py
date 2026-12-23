@@ -35,6 +35,17 @@ def test_invalid_item_is_reported_even_if_json_cannot_hold_its_value(
     } in response.json()["detail"]
 
 
+def test_only_where_and_why_is_reported(client: TestClient):
+    """元の入力や、FastAPI が付ける補足（ctx）は返さない。"""
+    response = client.post(
+        "/api/entities/1/facts", content="{", headers={"Content-Type": "application/json"}
+    )
+
+    assert response.json() == {
+        "detail": [{"type": "json_invalid", "loc": ["body", 1], "msg": "JSON decode error"}]
+    }
+
+
 def test_body_that_is_not_utf_8_is_an_invalid_input(client: TestClient):
     response = client.post("/api/entities/1/facts", content=b"\xff")
 
