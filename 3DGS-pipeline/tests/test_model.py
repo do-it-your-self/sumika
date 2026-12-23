@@ -67,26 +67,61 @@ def test_uses_the_files_that_are_already_there_without_downloading(monkeypatch, 
     assert model.is_installed(work_dir)
 
 
-def test_replaces_a_file_that_is_already_there_with_a_wrong_content(monkeypatch, work_dir, model):
+def test_downloads_only_the_missing_files(monkeypatch, work_dir, model):
     folder = work_dir / "model-0123456"
-    (folder / "base").mkdir(parents=True)
-    (folder / "config.json").write_text("something else")
-    (folder / "base/weights.pt").write_text("weights")
+    folder.mkdir()
+    (folder / "config.json").write_text("config")
     requests = []
 
     def download(repository, file, *, local_dir, **options):
         requests.append(file)
-        (local_dir / file).write_text(CONTENTS[file])
+        path = local_dir / file
+        path.parent.mkdir()
+        path.write_text(CONTENTS[file])
 
     monkeypatch.setattr(model_module, "hf_hub_download", download)
 
     model.install(work_dir)
 
-    assert requests == ["config.json"]
+    assert requests == ["base/weights.pt"]
     assert model.is_installed(work_dir)
 
 
-def test_rejects_a_file_with_a_wrong_content(monkeypatch, work_dir, model):
+def test_keeps_a_wrong_file_that_is_already_there_and_downloads_nothing(
+    monkeypatch, work_dir, model
+):
+    weights = work_dir / "model-0123456" / "base" / "weights.pt"
+    weights.parent.mkdir(parents=True)
+    weights.write_text("something else")
+
+    def download(*args, **options):
+        pytest.fail("ダウンロードした")
+
+    monkeypatch.setattr(model_module, "hf_hub_download", download)
+
+    with pytest.raises(SetupError, match=r"weights\.pt の中身が、定義の SHA-256 と違います"):
+        model.install(work_dir)
+
+    assert weights.read_text() == "something else"
+    assert not model.is_installed(work_dir)
+
+
+def test_tells_all_the_wrong_files_at_once(monkeypatch, work_dir, model):
+    folder = work_dir / "model-0123456"
+    (folder / "base").mkdir(parents=True)
+    for file in CONTENTS:
+        (folder / file).write_text("something else")
+
+    def download(*args, **options):
+        pytest.fail("ダウンロードした")
+
+    monkeypatch.setattr(model_module, "hf_hub_download", download)
+
+    with pytest.raises(SetupError, match=r"config\.json、base/weights\.pt の中身が"):
+        model.install(work_dir)
+
+
+def test_deletes_a_downloaded_file_with_a_wrong_content(monkeypatch, work_dir, model):
     def download(repository, file, *, local_dir, **options):
         (local_dir / file).write_text("something else")
 
