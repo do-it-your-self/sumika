@@ -25,6 +25,12 @@ export class SplatScene {
   private readonly scene = new Scene();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
+  // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
+  private readonly restore = () => {
+    // 並べ替えの途中で消えると、この印が残り、次の並べ替えが始まらなくなる
+    this.spark.sorting = false;
+    void this.spark.update({ scene: this.scene, camera: this.camera });
+  };
 
   constructor(container: HTMLElement) {
     // 粒の縁はもともとなだらかなので、アンチエイリアスは使わない
@@ -45,6 +51,7 @@ export class SplatScene {
     this.scene.background = new Color(backgroundColor);
     // 左右の向きを決めてから、上下に傾ける
     this.camera.rotation.order = "YXZ";
+    this.canvas.addEventListener("webglcontextrestored", this.restore);
   }
 
   /**
@@ -99,6 +106,7 @@ export class SplatScene {
   }
 
   dispose(): void {
+    this.canvas.removeEventListener("webglcontextrestored", this.restore);
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
