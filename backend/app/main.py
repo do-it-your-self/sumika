@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -5,9 +7,32 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.database import get_session
+from app.database import engine, get_session
+from app.facts.router import router as facts_router
+from app.kinds.router import router as kinds_router
+from app.kinds.sync import sync_kinds
+from app.objects.router import router as objects_router
+from app.photos.router import router as photos_router
+from app.scans.router import router as scans_router
+from app.scene.router import router as scene_router
 
-app = FastAPI(title="sumika API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """起動するたびに、種類の一覧の正本を DB に反映する。"""
+    with Session(engine) as session:
+        sync_kinds(session)
+        session.commit()
+    yield
+
+
+app = FastAPI(title="sumika API", lifespan=lifespan)
+app.include_router(scans_router, prefix="/api")
+app.include_router(objects_router, prefix="/api")
+app.include_router(photos_router, prefix="/api")
+app.include_router(scene_router, prefix="/api")
+app.include_router(facts_router, prefix="/api")
+app.include_router(kinds_router, prefix="/api")
 
 
 class Health(BaseModel):

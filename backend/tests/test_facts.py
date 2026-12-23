@@ -1,0 +1,75 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.sample_scan import SampleScan
+
+NEW_WIDTH = {
+    "key": "opening.width_m",
+    "value": 2.5,
+    "unit": "m",
+    "source": "human_input",
+    "method": {"tool": "tape-measure"},
+    "created_by": "sample-user",
+}
+
+
+@pytest.fixture
+def facts_url(sample: SampleScan) -> str:
+    return f"/api/entities/{sample.window_opening.entity_id}/facts"
+
+
+def values_and_statuses(client: TestClient, facts_url: str) -> list[tuple[float, str]]:
+    facts = client.get(facts_url, params={"all": True}).json()
+    return [(fact["value"], fact["status"]) for fact in facts]
+
+
+def test_only_adopted_values_are_listed_unless_all_is_asked(client: TestClient, facts_url: str):
+    [adopted] = client.get(facts_url).json()
+
+    assert (adopted["key"], adopted["value"]) == ("opening.width_m", 2.0)
+    assert (adopted["source"], adopted["method"]) == ("measured_3dgs", {"tool": "sample"})
+    assert values_and_statuses(client, facts_url) == [(2.0, "adopted"), (3.0, "candidate")]
+
+
+def test_value_entered_by_a_person_is_adopted(client: TestClient, facts_url: str):
+    response = client.post(facts_url, json=NEW_WIDTH)
+
+    assert response.status_code == 201
+    assert response.json().items() >= {**NEW_WIDTH, "status": "adopted"}.items()
+    assert client.get(facts_url).json() == [response.json()]
+    assert values_and_statuses(client, facts_url) == [
+        (2.0, "candidate"),
+        (3.0, "candidate"),
+        (2.5, "adopted"),
+    ]
+
+
+def test_value_that_breaks_the_rules_of_its_kind_is_not_added(client: TestClient, facts_url: str):
+    response = client.post(facts_url, json={**NEW_WIDTH, "unit": "cm"})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": 'opening.width_m の unit は "m" です'}
+    assert len(values_and_statuses(client, facts_url)) == 2
+
+
+@pytest.mark.parametrize("extra", [{"source": "measured_3dgs"}, {"status": "adopted"}])
+def test_measured_values_and_statuses_are_not_accepted(
+    client: TestClient, facts_url: str, extra: dict[str, str]
+):
+    assert client.post(facts_url, json={**NEW_WIDTH, **extra}).status_code == 422
+
+
+def test_candidate_can_be_adopted(client: TestClient, facts_url: str):
+    candidate = client.get(facts_url, params={"all": True}).json()[1]
+
+    response = client.post(f"/api/facts/{candidate['id']}/adopt")
+
+    assert response.status_code == 200
+    assert response.json() == {**candidate, "status": "adopted"}
+    assert values_and_statuses(client, facts_url) == [(2.0, "candidate"), (3.0, "adopted")]
+
+
+def test_unknown_entity_or_fact_is_not_found(client: TestClient):
+    assert client.get("/api/entities/0/facts").status_code == 404
+    assert client.post("/api/entities/0/facts", json=NEW_WIDTH).status_code == 404
+    assert client.post("/api/facts/0/adopt").status_code == 404
