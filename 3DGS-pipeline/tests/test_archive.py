@@ -44,6 +44,19 @@ def test_unpacks_into_a_folder_with_the_version(work_dir, source):
     assert archive.is_installed(work_dir / "installed")
 
 
+def test_does_not_keep_the_files_of_the_previous_distribution(work_dir, source):
+    sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    make_archive(for_this_system(source, sha256)).install(work_dir / "installed")
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("bin/new-tool.exe", "new tool")
+
+    sha256 = hashlib.sha256(source.read_bytes()).hexdigest()
+    make_archive(for_this_system(source, sha256)).install(work_dir / "installed")
+
+    names = [path.name for path in (work_dir / "installed" / "tool-1.0" / "bin").iterdir()]
+    assert names == ["new-tool.exe"]
+
+
 def test_rejects_a_file_with_an_unexpected_content(work_dir, source):
     archive = make_archive(for_this_system(source, "0" * 64))
 

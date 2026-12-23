@@ -11,27 +11,32 @@ def print_status(components: list[Component], install_dir: Path) -> None:
     print(f"置き場所: {install_dir}")
     print()
     print("状態  名前                ダウンロード    ディスク  用途")
-    missing = []
+    remaining = []
+    problems = []
     for component in components:
-        try:
-            installed = component.is_installed(install_dir)
-        except SetupError as error:
-            print(f"不明  {component.name}: {error}")
-            continue
         state = "済み"
-        if not installed:
-            state = "まだ"
-            missing.append(component)
+        try:
+            if not component.is_installed(install_dir):
+                state = "まだ"
+        except SetupError as error:
+            state = "不明"
+            problems.append(f"{component.name} が入っているかを調べられません: {error}")
+        if state != "済み":
+            remaining.append(component)
         print(
             f"{state}  {component.name:<18}"
             f"{gigabytes(component.download_bytes):>14}{gigabytes(component.disk_bytes):>12}"
             f"  {component.purpose}"
         )
     print()
+    for problem in problems:
+        print(problem)
+    download_bytes = sum(component.download_bytes for component in remaining)
+    disk_bytes = sum(component.disk_bytes for component in remaining)
     print(
-        f"まだのものの合計: ダウンロード {gigabytes(sum(c.download_bytes for c in missing))}、"
-        f"ディスク {gigabytes(sum(c.disk_bytes for c in missing))}"
+        f"「まだ」と「不明」の合計: ダウンロード {gigabytes(download_bytes)}、"
+        f"ディスク {gigabytes(disk_bytes)}"
     )
-    for component in missing:
+    for component in remaining:
         if component.preparation:
             print(f"{component.name} の前にしておくこと: {component.preparation}")

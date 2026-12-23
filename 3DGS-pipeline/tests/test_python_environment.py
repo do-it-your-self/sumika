@@ -39,6 +39,27 @@ def test_syncs_into_the_install_dir_with_a_temporary_cache(
     assert not (installed / "sample-env-uv-cache").exists()
 
 
+def test_reuses_only_the_packages_that_uv_finished_unpacking(
+    monkeypatch, work_dir, python_environment
+):
+    cache_dir = work_dir / "sample-env-uv-cache"
+    for name in ("archive-v0/finished/package/file.py", ".tmp0123/package/file.py"):
+        file = cache_dir / name
+        file.parent.mkdir(parents=True)
+        file.write_text("12345")
+    given_to_uv = []
+
+    def run(*args, **options):
+        given_to_uv.extend(path.name for path in cache_dir.iterdir())
+
+    monkeypatch.setattr(python_environment_module, "run", run)
+
+    assert python_environment.reusable_bytes(work_dir / "sample-env") == 5
+    python_environment.install(work_dir)
+
+    assert given_to_uv == ["archive-v0"]
+
+
 def test_installs_again_when_the_lock_file_changes(monkeypatch, work_dir, python_environment):
     monkeypatch.setattr(python_environment_module, "run", lambda *args, **options: None)
     python_environment.install(work_dir / "installed")

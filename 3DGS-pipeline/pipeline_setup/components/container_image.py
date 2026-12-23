@@ -4,6 +4,8 @@ from pathlib import Path
 
 from pipeline_setup.commands import read_output, run
 from pipeline_setup.components.component import Component
+from pipeline_setup.disk_space import ensure_free_space
+from pipeline_setup.locations import get_docker_dir
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -20,4 +22,5 @@ class ContainerImage(Component):
         return read_output(["docker", "image", "ls", "--quiet", self.image_name()]) != ""
 
     def install(self, install_dir: Path) -> None:
+        ensure_free_space(get_docker_dir(), self.disk_bytes)
         run(["docker", "build", "--tag", self.image_name(), str(self.definition_dir)])

@@ -26,6 +26,9 @@ def main() -> int:
     except SetupError as error:
         print(f"止まりました: {error}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("中断しました。もう一度動かすと、続きから入れます", file=sys.stderr)
+        return 130
     return 0
 
 

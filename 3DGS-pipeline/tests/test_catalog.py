@@ -36,6 +36,8 @@ def test_the_content_of_every_component_is_fixed(component):
                 assert re.fullmatch(r"[0-9a-f]{64}", distribution["sha256"])
         case Model():
             assert re.fullmatch(r"[0-9a-f]{40}", component.revision)
+            for sha256 in component.files.values():
+                assert re.fullmatch(r"[0-9a-f]{64}", sha256)
         case NodeProject():
             assert (component.definition_dir / "package-lock.json").is_file()
         case PythonEnvironment():
@@ -43,6 +45,8 @@ def test_the_content_of_every_component_is_fixed(component):
         case ContainerImage():
             dockerfile = (component.definition_dir / "Dockerfile").read_text(encoding="utf-8")
             assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", dockerfile, re.MULTILINE)
+            for command in re.findall(r"^RUN pip install .*$", dockerfile, re.MULTILINE):
+                assert "--require-hashes" in command
 
 
 def test_selects_by_name_in_the_defined_order():

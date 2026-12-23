@@ -22,6 +22,9 @@ class Archive(FolderComponent):
         return self._distribution()["sha256"]
 
     def fill(self, folder: Path) -> None:
+        # 同じバージョンのまま配布されているファイルを替えたときに、前の中身を混ぜない
+        shutil.rmtree(folder)
+        folder.mkdir()
         distribution = self._distribution()
         url = distribution["url"]
         archive = folder / url.rsplit("/", maxsplit=1)[-1]

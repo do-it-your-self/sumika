@@ -7,11 +7,12 @@
 #                     archive             配布されている圧縮ファイルを展開する
 #                     node-project        dependencies/<名前>/ の package.json を npm で入れる
 #                     python-environment  dependencies/<名前>/ の pyproject.toml を uv で入れる
-#                     model               Hugging Face から重みを取る
+#                     model               Hugging Face から重みを取る。files はファイルと SHA-256、
+#                                         requires_login は Hugging Face のログインが要るか
 #                     container-image     dependencies/<名前>/ の Dockerfile から作る
 #   purpose         パイプラインでの用途
 #   download_bytes  ダウンロードの大きさ。Windows で測り、百万の位に丸めた値
-#   disk_bytes      入れたあとの大きさ。同上
+#   disk_bytes      入れたあとの大きさ。同上。コンテナは、Docker に残るビルドのキャッシュも含む
 #   preparation     先に人がしておくこと（要るものだけ）
 
 [[component]]
@@ -77,38 +78,39 @@ kind = "model"
 purpose = "描いた画面の崩れを直すモデルの重み（NVIDIA Fixer）"
 repository = "nvidia/Fixer"
 revision = "ca20a25b55baa15dfc557db4c9b99168da8c2e14"
-files = [
-    "base/model_fast_tokenizer.pt",
-    "base/tokenizer_fast.pth",
-    "pretrained/pretrained_fixer.pkl",
-]
 download_bytes = 5_480_000_000
 disk_bytes = 5_480_000_000
+
+[component.files]
+"base/model_fast_tokenizer.pt" = "a0b2d0c993e88b818bf8e389dce14d58ac901be7092a72b4adf79ca065bd6742"
+"base/tokenizer_fast.pth" = "6a667c56e9f04022a90966e8715935a83e2cd1ecf8a433db6b1e3ce56ae40282"
+"pretrained/pretrained_fixer.pkl" = "9d37e016764ca991d1b2b75cd2893564b2a3a57ba5d8363442e5cb2ea37cd079"
 
 [[component]]
 name = "fixer-container"
 kind = "container-image"
 purpose = "NVIDIA Fixer を動かすコンテナ"
-preparation = "Docker が使うドライブに 45 GB 以上の空きを作り、NVIDIA NGC のアカウントで docker login nvcr.io をする"
+preparation = "Docker がデータを置いているドライブに 75 GB 以上の空きを作り、そのドライブのフォルダーを環境変数 SCAN_PIPELINE_DOCKER_DIR に入れる。NVIDIA NGC のアカウントで docker login nvcr.io をする"
 download_bytes = 13_515_000_000
-disk_bytes = 43_239_000_000
+disk_bytes = 72_963_000_000
 
 [[component]]
 name = "sam3-model"
 kind = "model"
 purpose = "写真から物を切り抜くモデルの重み（SAM 3）"
 preparation = "https://huggingface.co/facebook/sam3 で利用を申請し、承認されたら uv run hf auth login でログインする"
+requires_login = true
 repository = "facebook/sam3"
 revision = "3c879f39826c281e95690f02c7821c4de09afae7"
-files = [
-    "config.json",
-    "merges.txt",
-    "model.safetensors",
-    "processor_config.json",
-    "special_tokens_map.json",
-    "tokenizer.json",
-    "tokenizer_config.json",
-    "vocab.json",
-]
 download_bytes = 3_445_000_000
 disk_bytes = 3_445_000_000
+
+[component.files]
+"config.json" = "4616385e4b21f2e5e22c875b65679185cbccfa95de42542b9166f7dc3d57160f"
+"merges.txt" = "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"
+"model.safetensors" = "6d06f0a5f84e435071fe6603e61d0b4cc7b40e0d39d487cfd4d67d8cc11cc14a"
+"processor_config.json" = "6420cf2671fa9309ea95bc0144a8b9861666d1c5f43c8db09e410dacda974fce"
+"special_tokens_map.json" = "2cdb3b8331a60c92fc1e55a13e9fd61fd2293c5a51275fdcccd62b780052530e"
+"tokenizer.json" = "6d9109cc838977f3ca94a379eec36aecc7c807e1785cd729660ca2fc0171fb35"
+"tokenizer_config.json" = "39670ad98457fe8f14ca59f6bb74591e9fc850974380a63993e5b8ffc865baa2"
+"vocab.json" = "5047b556ce86ccaf6aa22b3ffccfc52d391ea4accdab9c2f2407da5b742d4363"
