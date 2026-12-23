@@ -1,8 +1,10 @@
 """まだ済んでいない工程を、順に流す。"""
 
 import logging
+import shutil
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 import anthropic
@@ -55,6 +57,7 @@ def _run_stage(
 ) -> str:
     """流して記録し、その記録の id を返す。"""
     folder = settings.folders.get(stage.folder)
+    _clear_outputs(stage, folder)
     records = stage_runs(folder)
     started = StageRun(
         id=uuid4().hex,
@@ -93,6 +96,21 @@ def _run_stage(
         finish(RunStatus.DONE, summary)
         logger.info("%s", summary)
     return started.id
+
+
+def _clear_outputs(stage: Stage, folder: Path) -> None:
+    """前に流したときの結果を消す。流した記録が無ければ、使う人が置いたものなので消さない。"""
+    has_run = any(run.stage == stage.name for run in stage_runs(folder).read())
+    for path in (folder / output for output in stage.outputs):
+        if path.exists() and not has_run:
+            raise PipelineError(
+                f"{path} が、{stage.name}（{stage.title}）を流す前からあります。消さずに"
+                "止まったので、移すか、設定のファイルの [folders] に別のフォルダーを書いてください"
+            )
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def _describe(error: Exception) -> str:

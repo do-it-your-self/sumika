@@ -151,6 +151,26 @@ def test_a_new_stage_makes_the_ones_after_it_run_again(scan: SampleScan) -> None
     assert scan.run() == ["locate", "train", "label"]
 
 
+def test_an_earlier_result_does_not_stay_when_the_stage_fails(scan: SampleScan) -> None:
+    scan.run()
+    scan.failures["locate"] = ProcessingError("計算できません")
+    with pytest.raises(ProcessingError):
+        scan.run(rerun_from="locate")
+    assert not (scan.work_dir / "house" / "cameras-1" / "locate.txt").exists()
+    assert scan.run() == ALL[1:]
+
+
+def test_a_file_that_was_there_before_the_first_run_is_not_removed(scan: SampleScan) -> None:
+    placed = scan.work_dir / "house" / "cameras-1" / "locate.txt"
+    placed.parent.mkdir(parents=True)
+    placed.write_text("使う人のファイル", encoding="utf-8")
+    # 断ったことを、流したことに数えない。もう一度流しても消さない
+    for _ in range(2):
+        with pytest.raises(PipelineError, match="locate.txt が、locate（locate の工程）を流す前"):
+            scan.run()
+    assert placed.read_text(encoding="utf-8") == "使う人のファイル"
+
+
 def test_rerun_from_does_not_skip_an_unfinished_stage_before_it(scan: SampleScan) -> None:
     assert scan.run(rerun_from="train") == ALL
 

@@ -1,7 +1,5 @@
 """フェーズ 1: 動画から、使う写真を選ぶ。"""
 
-import shutil
-
 from PIL import Image
 from pydantic import Field, PositiveInt
 
@@ -50,8 +48,6 @@ def _extract(work: StageWork[ExtractParams]) -> str:
     folder = work.folders.frames
     chosen = choose_sharpest(read_frame_table(folder / SCORES), work.params.every)
     photos = folder / PHOTOS
-    if photos.exists():
-        shutil.rmtree(photos)
     photos.mkdir()
     pictures = decode_chosen(
         work.tools.ffmpeg,

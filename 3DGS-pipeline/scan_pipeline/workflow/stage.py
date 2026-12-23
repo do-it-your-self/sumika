@@ -35,7 +35,7 @@ class Stage[P: StageParams]:
     folder: FolderName
     """結果と記録を置くフォルダー。"""
     outputs: tuple[str, ...]
-    """folder の下にできるもの。1 つでも無くなっていれば、流し直す。"""
+    """folder の下にできるもの。1 つでも無くなっていれば流し直す。前の結果は、流す前に消える。"""
     run: Callable[[StageWork[P]], str]
     """計算して結果を書き、結果のまとめを 1 行で返す。"""
     params_type: type[P]
