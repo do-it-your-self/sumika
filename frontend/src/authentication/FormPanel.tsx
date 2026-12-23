@@ -46,8 +46,8 @@ export function FormPanel({
         <h1 className="font-bold text-2xl">{title}</h1>
         {children}
         <div className="grid gap-2">
-          {/* 文が出てもボタンが動かないように、1 行ぶん空けておく */}
-          <div className="min-h-5 text-sm">
+          {/* 文が出てもボタンが動かないように、場所を空けておく。狭い画面では 2 行になる */}
+          <div className="min-h-10 text-sm sm:min-h-5">
             <p role="alert" className="text-red-300">
               {error && describeError(error)}
             </p>

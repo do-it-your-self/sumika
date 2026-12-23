@@ -1,14 +1,14 @@
-import { QueryClient } from "@tanstack/react-query";
 import { fetchAuthSession } from "aws-amplify/auth";
 import { beforeEach, expect, test, vi } from "vitest";
 import { getCurrentUser, getHealth } from "../api";
 import { client } from "../api/client.gen";
+import { createQueryClient } from "../query-client";
 import { loggedInUserOptions } from "./logged-in-user";
 import { sendAccessToken } from "./send-access-token";
 
 vi.mock("aws-amplify/auth");
 
-const queryClient = new QueryClient();
+const queryClient = createQueryClient();
 const requests: Request[] = [];
 
 beforeEach(() => {

@@ -24,7 +24,8 @@ export function configureCognito() {
   }
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
 
-  // 何日も使えるトークンを共用のパソコンに残さないように、タブを閉じると消える場所に置く。
+  // 何日も使えるトークンを、新しいタブに引き継がない場所に置く。
+  // 閉じたタブを開き直すと戻ってくるので、共用のパソコンではログアウトが要る。
   // configure は置き場所を localStorage に戻すので、そのあとに呼ぶ
   cognitoUserPoolsTokenProvider.setKeyValueStorage(sessionStorage);
 }

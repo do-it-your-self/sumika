@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  onlineManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Link } from "react-router";
 import { getCurrentUserOptions } from "../api/@tanstack/react-query.gen";
 import { type LoggedInUser, logOut } from "./cognito";
@@ -18,7 +23,7 @@ export function LoginStatus() {
       >
         ログイン
       </Link>
-      <Link to="/signup" className="underline">
+      <Link to="/signup" className="leading-10 underline">
         アカウントを作る
       </Link>
     </nav>
@@ -30,7 +35,12 @@ function LoggedIn({ user }: { user: LoggedInUser }) {
   const currentUser = useQuery(getCurrentUserOptions());
   const logout = useMutation({
     mutationFn: logOut,
-    onSuccess: () => forgetLoggedInUser(queryClient),
+    onSuccess: () => {
+      forgetLoggedInUser(queryClient);
+      // 入力したパスワードは、React の中などにも残る。画面を読み込み直して、まとめて消す。
+      // 通信が切れているときは、画面が出なくなるので読み込み直さない
+      if (onlineManager.isOnline()) window.location.reload();
+    },
   });
 
   return (
@@ -39,14 +49,14 @@ function LoggedIn({ user }: { user: LoggedInUser }) {
       <button
         type="button"
         disabled={logout.isPending}
-        className="underline"
+        className="-my-2 leading-10 underline"
         onClick={() => logout.mutate()}
       >
         ログアウト
       </button>
       {currentUser.isError && (
         <p role="alert" className="w-full text-red-300">
-          API で、このログインを確かめられませんでした
+          ログインを確かめられませんでした。時間をおいても直らなければ、ログインし直してください
         </p>
       )}
     </div>

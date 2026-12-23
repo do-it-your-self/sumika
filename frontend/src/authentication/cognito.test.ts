@@ -24,7 +24,7 @@ function saveLogin(storage: Storage) {
   );
 }
 
-test("ログインは、タブを閉じると消える sessionStorage に持つ", async () => {
+test("ログインは、新しいタブに引き継がない sessionStorage に持つ", async () => {
   vi.stubEnv("VITE_COGNITO_USER_POOL_ID", "ap-northeast-1_TestPool");
   vi.stubEnv("VITE_COGNITO_WEB_CLIENT_ID", "test-client");
   configureCognito();

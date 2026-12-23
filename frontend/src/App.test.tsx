@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   type AuthSession,
@@ -14,11 +14,15 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { createQueryClient } from "./query-client";
 
 vi.mock("aws-amplify/auth");
 vi.mock("./pages/ViewingPage", () => ({
   ViewingPage: () => <p>家の中</p>,
 }));
+
+const reload = vi.fn();
+vi.stubGlobal("location", { ...window.location, reload });
 
 const user = userEvent.setup();
 let loggedInEmail: string | undefined;
@@ -47,13 +51,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  window.dispatchEvent(new Event("online"));
   cleanup();
   vi.resetAllMocks();
 });
 
 function open(path: string) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+  const queryClient = createQueryClient();
+  // テストでは API が動いていないので、試し直さずに失敗させる
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { retry: false },
   });
   render(
     <QueryClientProvider client={queryClient}>
@@ -185,7 +193,7 @@ test.each([
   ["NetworkError", "つながりませんでした。通信の状態を確かめてください"],
   [
     "InternalErrorException",
-    "うまくいきませんでした。しばらく待ってから、もう一度試してください",
+    "うまくいきませんでした。時間をおいて試してください",
   ],
 ])("ログインできなければ、理由を出す：%s", async (name, message) => {
   vi.mocked(signIn).mockRejectedValueOnce(cognitoError(name));
@@ -196,6 +204,17 @@ test.each([
   expect((await screen.findByText(message)).role).toBe("alert");
 });
 
+test("通信が切れているときに押しても、待たせずに知らせる", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError("NetworkError"));
+  open("/login");
+  await fillInCredentials();
+  window.dispatchEvent(new Event("offline"));
+
+  await press("ログイン");
+
+  await screen.findByText("つながりませんでした。通信の状態を確かめてください");
+});
+
 test("続けて間違えてロックされている間は、パスワードが違うとは言わない", async () => {
   vi.mocked(signIn).mockRejectedValueOnce(
     cognitoError("NotAuthorizedException", "Password attempts exceeded"),
@@ -204,13 +223,14 @@ test("続けて間違えてロックされている間は、パスワードが�
   await fillInCredentials();
   await press("ログイン");
 
-  await screen.findByText(
-    "回数の上限に達しました。しばらく待ってから、もう一度試してください",
-  );
+  await screen.findByText("回数の上限に達しました。時間をおいて試してください");
 });
 
 test.each([
-  ["UsernameExistsException", "このメールアドレスは登録済みです"],
+  [
+    "UsernameExistsException",
+    "このメールアドレスは登録済みです。ログインしてください",
+  ],
   [
     "InvalidPasswordException",
     "パスワードは、英小文字を含む 8 文字以上にしてください",
@@ -248,7 +268,7 @@ test("コードを送り直すと、前のエラーを消して、送り直し�
   });
 });
 
-test("ログアウトすると、ログインしていない表示に戻り、前の人のデータを捨てる", async () => {
+test("ログアウトすると、ログインしていない表示に戻り、前の人のデータと入力を捨てる", async () => {
   loggedInEmail = "person@example.com";
   const queryClient = open("/");
   queryClient.setQueryData(["その人だけのデータ"], "会話");
@@ -258,6 +278,30 @@ test("ログアウトすると、ログインしていない表示に戻り、�
   expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   expect(signOut).toHaveBeenCalled();
   expect(queryClient.getQueryData(["その人だけのデータ"])).toBeUndefined();
+  expect(reload).toHaveBeenCalled();
+});
+
+test("通信が切れていても、ログアウトできる", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await screen.findByRole("button", { name: "ログアウト" });
+  window.dispatchEvent(new Event("offline"));
+
+  await press("ログアウト");
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test("ログインが済んだら、送ったパスワードの記録を残さない", async () => {
+  const queryClient = open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+  await screen.findByText("ログイン：person@example.com");
+
+  await waitFor(() =>
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0),
+  );
 });
 
 test("API がログインを確かめられなければ、知らせる", async () => {
@@ -265,7 +309,7 @@ test("API がログインを確かめられなければ、知らせる", async (
   loggedInEmail = "person@example.com";
   open("/");
 
-  await screen.findByText("API で、このログインを確かめられませんでした");
+  await screen.findByText(/^ログインを確かめられませんでした/);
 });
 
 test("ログイン済みなら、ログインの画面を飛ばす", async () => {
