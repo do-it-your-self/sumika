@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 from collections.abc import Mapping
+from dataclasses import KW_ONLY, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -16,6 +17,19 @@ from scan_pipeline.records import Decision, RecordFile
 
 logger = logging.getLogger(__name__)
 WHOLE_SCAN = "scan"
+
+
+@dataclass(frozen=True)
+class _Decided[A: Answer]:
+    """答えと、それをどう決めたか。項目の意味は Decision と同じ。"""
+
+    judge: Judge
+    answer: A
+    _: KW_ONLY
+    digest: str | None = None
+    fell_back: str | None = None
+    api_call_id: str | None = None
+    meta: dict[str, Any] | None = None
 
 
 class DecisionDesk:
@@ -41,13 +55,13 @@ class DecisionDesk:
         """subject は、何についての判断か。スキャン全体でなければ、物などの番号を渡す。"""
         judge = self._judges[point.name]
         if judge is Judge.CLAUDE:
-            return self._ask_claude(point, material, subject)
-        if judge is Judge.HUMAN:
-            answer = self._read_human_answer(point, material, subject)
+            decided = self._ask_claude(point, material, subject)
+        elif judge is Judge.HUMAN:
+            decided = _Decided(judge, self._read_human_answer(point, material, subject))
         else:
-            answer = point.rule(material)
-        self._record(point, material, subject, judge, answer)
-        return answer
+            decided = _Decided(judge, point.rule(material))
+        self._record(point, material, subject, decided)
+        return decided.answer
 
     def _read_human_answer[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str
@@ -72,41 +86,47 @@ class DecisionDesk:
 
     def _ask_claude[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str
-    ) -> A:
+    ) -> _Decided[A]:
         question = point.question(material)
         digest = self._claude.digest(question, point.answer_type)
         for record in self._records.read():
             asked = (record.point, record.subject, record.context_digest)
             if asked == (point.name, subject, digest):
-                return point.answer_type.model_validate({**record.answer, "reason": record.reason})
+                values = {**record.answer, "reason": record.reason}
+                answer = point.answer_type.model_validate(values)
+                return _Decided(
+                    Judge.CLAUDE,
+                    answer,
+                    digest=digest,
+                    api_call_id=record.api_call_id,
+                    meta=record.meta,
+                )
         try:
             reply = self._claude.ask(question, point.answer_type, f"{point.name}:{subject}")
         except ClaudeUnavailable as unavailable:
             logger.warning(
                 "「%s」は、Claude の答えを使えないので規則で決めます: %s", point.title, unavailable
             )
-            answer = point.rule(material)
-            fell_back = str(unavailable)
-            self._record(point, material, subject, Judge.RULE, answer, fell_back=fell_back)
-            return answer
-        meta = {"model": reply.model, "request_id": reply.request_id}
-        self._record(point, material, subject, Judge.CLAUDE, reply.answer, digest=digest, meta=meta)
-        return reply.answer
+            return _Decided(
+                Judge.RULE,
+                point.rule(material),
+                fell_back=str(unavailable),
+                api_call_id=unavailable.call_id,
+            )
+        meta = {"model": reply.call.model, "request_id": reply.call.request_id}
+        return _Decided(
+            Judge.CLAUDE, reply.answer, digest=digest, api_call_id=reply.call.id, meta=meta
+        )
 
     def _record(
-        self,
-        point: DecisionPoint,
-        material: BaseModel,
-        subject: str,
-        judge: Judge,
-        answer: Answer,
-        *,
-        digest: str | None = None,
-        fell_back: str | None = None,
-        meta: dict[str, Any] | None = None,
+        self, point: DecisionPoint, material: BaseModel, subject: str, decided: _Decided
     ) -> None:
-        logger.info("「%s」（%s）を %s が決めました: %s", point.title, subject, judge, answer)
+        answer = decided.answer
+        logger.info(
+            "「%s」（%s）を %s が決めました: %s", point.title, subject, decided.judge, answer
+        )
         context = material.model_dump(mode="json")
+        digest = decided.digest
         if digest is None:
             digest = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
         self._records.append(
@@ -114,13 +134,14 @@ class DecisionDesk:
                 stage_run_id=self._stage_run_id,
                 point=point.name,
                 subject=subject,
-                judge=judge,
+                judge=decided.judge,
                 answer=answer.model_dump(mode="json", exclude={"reason"}),
                 reason=answer.reason,
                 context=context,
                 context_digest=digest,
-                fell_back=fell_back,
-                meta=meta,
+                fell_back=decided.fell_back,
+                api_call_id=decided.api_call_id,
+                meta=decided.meta,
                 created_at=datetime.now(UTC),
             )
         )

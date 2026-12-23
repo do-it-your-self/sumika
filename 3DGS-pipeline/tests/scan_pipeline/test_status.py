@@ -1,10 +1,12 @@
+import anthropic
 import pytest
 
 from scan_pipeline.errors import NeedsPerson
 from scan_pipeline.status_report import print_status
 from scan_pipeline.workflow.run_lock import hold_folders
 from scan_processing.errors import ProcessingError
-from tests.scan_pipeline.samples import SampleScan
+from tests.scan_pipeline.fake_claude import FakeClaude
+from tests.scan_pipeline.samples import KEEP_OPENING, MODEL, Opening, SampleScan
 
 
 class StatusReader:
@@ -76,6 +78,24 @@ def test_tells_a_running_stage_from_one_that_was_cut_off(
         "途中 locate locate の工程",
         "途中で切れました。次に流すときに、この工程をやり直します",
     ]
+
+
+def test_counts_the_decisions_that_claude_could_not_make(
+    status: StatusReader, scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    claude = FakeClaude()
+    monkeypatch.setattr(anthropic, "Anthropic", claude.create_client)
+    text = '[judges]\nkeep_opening = "claude"\n' + MODEL
+    scan.run(text)
+    for number, answered in enumerate((500, 500, 200)):
+        claude.status = answered
+        scan.works["label"].desk.decide(KEEP_OPENING, Opening(width_m=1.0), f"opening:{number}")
+    assert status.read(text)[-2:] == [
+        "label の結果",
+        "Claude の答えを使えず、規則で決めた判断が 2 件あります。--rerun-from label で聞き直せます",
+    ]
+    scan.run(text, rerun_from="label")
+    assert status.read(text)[-1] == "label の結果"
 
 
 def test_shows_what_will_run_again(status: StatusReader, scan: SampleScan) -> None:

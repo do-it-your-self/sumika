@@ -59,6 +59,8 @@ class Decision(Record):
     """材料と聞き方の要約。同じなら、同じことを聞いている。"""
     fell_back: str | None = None
     """Claude の答えを使えず、規則で決めたときの原因。"""
+    api_call_id: str | None = None
+    """Claude に聞いた記録の id。前と同じことを聞いたときは、前の答えの id。"""
     meta: dict[str, Any] | None = None
     created_at: datetime
 
@@ -66,6 +68,8 @@ class Decision(Record):
 class ApiCall(Record):
     """Claude に 1 回聞いた記録。"""
 
+    id: str
+    stage_run_id: str
     label: str
     model: str
     request_id: str | None

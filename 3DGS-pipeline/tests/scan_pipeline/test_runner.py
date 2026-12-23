@@ -278,7 +278,9 @@ def test_an_api_call_is_recorded_in_the_folder_of_the_stage(
     monkeypatch.setattr(anthropic, "Anthropic", FakeClaude().create_client)
     scan.run('[judges]\nkeep_opening = "claude"\n' + MODEL)
     scan.works["label"].desk.decide(KEEP_OPENING, Opening(width_m=1.0))
-    assert len(api_calls(scan.work_dir / "house" / "v1").read()) == 1
+    version = scan.work_dir / "house" / "v1"
+    [call] = api_calls(version).read()
+    assert call.stage_run_id == stage_runs(version).read()[-1].id
 
 
 def test_the_budget_covers_every_folder_of_the_scan(
@@ -298,6 +300,7 @@ def test_the_budget_covers_every_folder_of_the_scan(
 
 
 def _record_spending(folder: Path, usd: float) -> None:
-    call = {"label": "x", "model": "m", "request_id": None, "input_tokens": 1, "output_tokens": 1}
+    call = {"id": "c", "stage_run_id": "r", "label": "x", "model": "m", "request_id": None}
+    call |= {"input_tokens": 1, "output_tokens": 1}
     call |= {"usd": usd, "stop_reason": "end_turn", "created_at": datetime.now(UTC)}
     api_calls(folder).append(ApiCall(**call))

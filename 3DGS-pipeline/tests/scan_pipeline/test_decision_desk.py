@@ -29,13 +29,16 @@ def open_desk(work_dir: Path, claude: FakeClaude) -> OpenDesk:
         model="some-model", input_usd_per_million=4, output_usd_per_million=20
     )
 
-    def open_one(judge: Judge, answers: dict[str, Any] | None = None) -> DecisionDesk:
+    def open_one(
+        judge: Judge, answers: dict[str, Any] | None = None, run_id: str = "run-1"
+    ) -> DecisionDesk:
+        calls = api_calls(work_dir)
         return DecisionDesk(
-            stage_run_id="run-1",
+            stage_run_id=run_id,
             judges={"keep_opening": judge, "drop_opening": judge, "land_range": Judge.HUMAN},
             answers=answers or {},
             records=decisions(work_dir),
-            claude=ClaudeJudge(settings, api_calls(work_dir), lambda: 0.0, claude.create_client),
+            claude=ClaudeJudge(settings, run_id, calls, lambda: 0.0, claude.create_client),
         )
 
     return open_one
@@ -54,6 +57,7 @@ def test_a_rule_decides_and_leaves_its_reason(open_desk: OpenDesk, work_dir: Pat
         "reason": "幅が 0.3 m",
         "context": {"width_m": 0.3},
         "fell_back": None,
+        "api_call_id": None,
         "meta": None,
     }
 
@@ -116,14 +120,23 @@ def test_claude_decides_and_leaves_its_reason(
     [record] = decisions(work_dir).read()
     assert (record.judge, record.subject, record.fell_back) == ("claude", "opening:118", None)
     assert record.meta == {"model": "some-model-1", "request_id": "req_1"}
-    assert [call.label for call in api_calls(work_dir).read()] == ["keep_opening:opening:118"]
+    [call] = api_calls(work_dir).read()
+    assert (call.label, call.id) == ("keep_opening:opening:118", record.api_call_id)
 
 
-def test_the_same_question_is_not_asked_twice(open_desk: OpenDesk, claude: FakeClaude) -> None:
+def test_the_same_question_is_not_asked_twice(
+    open_desk: OpenDesk, claude: FakeClaude, work_dir: Path
+) -> None:
     first = open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE, "opening:1")
     claude.text = '{"keep": false, "reason": "別の答え"}'
-    assert open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE, "opening:1") == first
+    desk = open_desk(Judge.CLAUDE, run_id="run-2")
+    assert desk.decide(KEEP_OPENING, WIDE, "opening:1") == first
     assert len(claude.requests) == 1
+    # 後から流した工程の記録からも、使った答えをたどれる
+    [asked, reused] = decisions(work_dir).read()
+    assert (asked.stage_run_id, reused.stage_run_id) == ("run-1", "run-2")
+    changed = {"stage_run_id", "created_at"}
+    assert reused.model_dump(exclude=changed) == asked.model_dump(exclude=changed)
 
 
 @pytest.mark.parametrize(
@@ -158,7 +171,17 @@ def test_the_rule_steps_in_when_claude_cannot_answer(
     [record] = decisions(work_dir).read()
     assert record.judge == "rule"
     assert "refusal" in record.fell_back
+    assert [record.api_call_id] == [call.id for call in api_calls(work_dir).read()]
     assert "規則で決めます" in caplog.text
+
+
+def test_the_rule_does_not_step_in_for_a_wrong_api_key(
+    open_desk: OpenDesk, claude: FakeClaude, work_dir: Path
+) -> None:
+    claude.status = 401
+    with pytest.raises(PipelineError, match="ANTHROPIC_API_KEY"):
+        open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE)
+    assert decisions(work_dir).read() == []
 
 
 def test_claude_is_asked_again_after_the_rule_stepped_in(

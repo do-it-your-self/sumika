@@ -152,7 +152,7 @@ def _open_desk(stage: Stage, settings: ScanSettings, stage_run_id: str) -> Decis
     claude = None
     if settings.claude is not None:
         calls = api_calls(folder)
-        claude = ClaudeJudge(settings.claude, calls, spent_usd, anthropic.Anthropic)
+        claude = ClaudeJudge(settings.claude, stage_run_id, calls, spent_usd, anthropic.Anthropic)
     return DecisionDesk(
         stage_run_id=stage_run_id,
         judges=settings.judges,

@@ -14,6 +14,9 @@ class FakeClaude:
         self.stop_reason = "end_turn"
         self.status = 200
         self.error: Exception | None = None
+        """答えの途中で起きる失敗。"""
+        self.body: bytes | None = None
+        """答えの代わりに返す中身。"""
         self.requests: list[dict] = []
 
     def create_client(self) -> Anthropic:
@@ -24,6 +27,8 @@ class FakeClaude:
         self.requests.append(json.loads(request.content))
         if self.status != 200:
             return httpx2.Response(self.status, json={"type": "error", "error": {}})
+        if self.body is not None:
+            return httpx2.Response(200, content=self.body)
         headers = {"content-type": "text/event-stream", "request-id": "req_1"}
         return httpx2.Response(200, headers=headers, content=self._stream())
 
