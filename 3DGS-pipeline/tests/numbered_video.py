@@ -1,4 +1,4 @@
-"""どのフレームかを画像から読み取れる、小さな動画を作る。"""
+"""テスト用の小さな動画を作る。番号を描けば、どのフレームかを画像から読み取れる。"""
 
 import subprocess
 from collections.abc import Collection, Sequence
@@ -21,18 +21,27 @@ def write_video(
     sharp: Collection[int] = (),
     options: Sequence[str] = (),
 ) -> None:
-    """上に番号の帯、下に模様を描く。sharp の番号だけ、模様をくっきりさせる。
+    """上に番号の帯、下に模様を描く。sharp の番号だけ、模様をくっきりさせる。"""
+    pictures = [_draw(number, number in sharp) for number in range(frames)]
+    write_pictures(ffmpeg, path, pictures, options)
+
+
+def write_pictures(
+    ffmpeg: str, path: Path, pictures: Sequence[np.ndarray], options: Sequence[str] = ()
+) -> None:
+    """白黒の画像を、1 本の動画にする。
 
     スマートフォンの動画と同じように、前後のフレームを使って縮め、前のまとまりを使う
     フレームがキーフレームのあとに並ぶ形にする。
     """
-    pictures = b"".join(_draw(number, number in sharp).tobytes() for number in range(frames))
+    height, width = pictures[0].shape
     command = [ffmpeg, "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray"]
-    command += ["-s", f"{WIDTH}x{HEIGHT}", "-r", str(RATE), "-i", "-"]
+    command += ["-s", f"{width}x{height}", "-r", str(RATE), "-i", "-"]
     command += ["-c:v", "libx265", "-pix_fmt", "yuv420p", "-tag:v", "hvc1", "-crf", "18"]
     command += ["-x265-params", "log-level=error:keyint=12:min-keyint=12:bframes=3:open-gop=1"]
     command += [*options, str(path)]
-    subprocess.run(command, input=pictures, check=True)
+    data = b"".join(picture.tobytes() for picture in pictures)
+    subprocess.run(command, input=data, check=True)
 
 
 def _draw(number: int, sharp: bool) -> np.ndarray:

@@ -125,6 +125,29 @@ def test_usable_frames_of_a_broken_video_look_like_the_original(
     assert len(usable) >= 30
 
 
+@pytest.mark.parametrize("transfer", ["arib-std-b67", "smpte2084"])
+def test_an_hdr_video_is_refused(
+    tools: InstalledTools, make_video: Callable[..., Path], transfer: str
+) -> None:
+    video = make_video("walk.mov", 3, options=("-vf", f"setparams=color_trc={transfer}"))
+    with pytest.raises(ProcessingError, match="walk.mov は HDR の動画なので"):
+        list_frames(tools.ffprobe, video)
+
+
+def test_a_video_marked_as_not_hdr_is_accepted(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    video = make_video("walk.mov", 3, options=("-vf", "setparams=color_trc=bt709"))
+    assert len(list_frames(tools.ffprobe, video)) == 3
+
+
+def test_a_video_without_the_times_of_its_frames_is_refused(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    with pytest.raises(ProcessingError, match="walk.hevc には、フレームを表示する時刻が入って"):
+        list_frames(tools.ffprobe, make_video("walk.hevc", 3))
+
+
 def test_a_file_without_a_picture_is_refused(tools: InstalledTools, work_dir: Path) -> None:
     sound = work_dir / "sound.mov"
     source = "anullsrc=duration=0.2"

@@ -78,5 +78,8 @@ def _read_pictures(stream: IO[bytes]) -> Iterator[np.ndarray]:
     while kind := stream.readline().strip():
         width, height = map(int, stream.readline().split())
         stream.readline()  # 明るさの最大値。いつも 255
-        data = stream.read(width * height * CHANNELS[kind])
+        size = width * height * CHANNELS[kind]
+        data = stream.read(size)
+        if len(data) < size:
+            return  # ソフトが途中で終わった。失敗していれば、open_output が理由を出す
         yield np.frombuffer(data, np.uint8).reshape(height, width, -1).squeeze()

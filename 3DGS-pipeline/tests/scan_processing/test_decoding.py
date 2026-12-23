@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -6,7 +7,8 @@ import pytest
 
 from scan_pipeline.installed_tools import InstalledTools
 from scan_processing.errors import ProcessingError
-from scan_processing.programs import read_output
+from scan_processing.programs import open_output, read_output
+from scan_processing.video import decoding
 from scan_processing.video.decoding import decode_all_gray, decode_chosen
 from scan_processing.video.frames import list_frames
 from tests.numbered_video import HEIGHT, WIDTH, read_number
@@ -39,6 +41,16 @@ def test_reads_only_the_chosen_frames(
     assert {picture.shape for _, picture in pictures} == {(72, 128, 3)}
 
 
+def test_reads_a_frame_that_is_stored_after_the_next_key_frame(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    # 11 のデータはキーフレームの 12 のあとにあるが、復号には、その前のまとまりも要る
+    video = make_video("walk.mov", 40)
+    frame = list_frames(tools.ffprobe, video)[11]
+    [(_, picture)] = decode_chosen(tools.ffmpeg, video, [(frame.pts, frame.time_s)], 128)
+    assert read_number(picture) == 11
+
+
 def test_keeps_the_colors(tools: InstalledTools, work_dir: Path) -> None:
     video = work_dir / "red.mov"
     source = "color=c=red:s=128x72:r=30:d=0.2"
@@ -69,6 +81,20 @@ def test_turns_the_picture_the_way_it_was_shot(
     assert {picture.shape for picture in pictures} == {(WIDTH, HEIGHT)}
     # 左回りに 90 度回して表示する指定なので、右回りに戻すと番号を読める
     assert [read_number(np.rot90(picture, -1)) for picture in pictures] == list(range(6))
+
+
+def test_tells_why_the_program_ended_in_the_middle_of_a_picture(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code = (
+        "import sys\n"
+        "sys.stdout.buffer.write(b'P5\\n4 4\\n255\\nabc')\n"
+        "sys.exit('メモリーが足りません')"
+    )
+    command = [sys.executable, "-X", "utf8", "-c", code]
+    monkeypatch.setattr(decoding, "open_output", lambda _: open_output(command))
+    with pytest.raises(ProcessingError, match="メモリーが足りません"):
+        list(decode_all_gray("ffmpeg", work_dir / "walk.mov", 128))
 
 
 def test_fails_when_a_chosen_frame_is_not_in_the_video(

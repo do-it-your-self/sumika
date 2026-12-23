@@ -12,6 +12,8 @@ from scan_processing.programs import read_output
 
 # 記録に失敗した所は、0xFF で埋まる。ふつうの映像のデータでは、ここまで長く続かない
 FILLED = b"\xff" * 4096
+# 明るさの表し方のうち、HDR に使う HLG と PQ
+HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
 
 
 @dataclass(frozen=True)
@@ -39,8 +41,6 @@ class Frame:
 
 def list_frames(ffprobe: str, video: Path) -> list[Frame]:
     packets = _read_packets(ffprobe, video)
-    if not packets:
-        raise ProcessingError(f"{video.name} に映像が入っていません")
     usable = find_usable(packets, find_filled_ranges(video))
     shown = [packet for packet in packets if packet.is_shown]
     shown.sort(key=lambda packet: packet.pts)
@@ -51,12 +51,26 @@ def list_frames(ffprobe: str, video: Path) -> list[Frame]:
 
 
 def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
-    """復号の順に返す。"""
-    entries = "packet=pts,pts_time,pos,size,flags"
+    """復号の順に返す。正しい写真を取り出せない動画は、理由を付けて断る。"""
+    entries = "stream=color_transfer:packet=pts,pts_time,pos,size,flags"
     output = read_output(
         [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", entries]
         + ["-of", "json=compact=1", video]
     )
+    found = json.loads(output)
+    packets = found["packets"]
+    if not packets:
+        raise ProcessingError(f"{video.name} に映像が入っていません")
+    if found["streams"][0].get("color_transfer") in HDR_TRANSFERS:
+        raise ProcessingError(
+            f"{video.name} は HDR の動画なので、写真の色が変わってしまいます。"
+            "HDR を切って撮るか、SDR に変換した動画を使ってください"
+        )
+    if any("pts" not in packet for packet in packets):
+        raise ProcessingError(
+            f"{video.name} には、フレームを表示する時刻が入っていません。"
+            "MP4 か MOV の動画を使ってください"
+        )
     return [
         Packet(
             pts=packet["pts"],
@@ -66,7 +80,7 @@ def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
             is_key="K" in packet["flags"],
             is_shown="D" not in packet["flags"],
         )
-        for packet in json.loads(output)["packets"]
+        for packet in packets
     ]
 
 

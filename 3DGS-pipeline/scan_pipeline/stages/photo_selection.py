@@ -1,10 +1,10 @@
 """フェーズ 1: 動画から、使う写真を選ぶ。"""
 
-from PIL import Image
 from pydantic import Field, PositiveInt
 
 from scan_pipeline.errors import PipelineError
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
+from scan_processing.images.jpeg import write_jpeg
 from scan_processing.video.decoding import decode_all_gray, decode_chosen
 from scan_processing.video.frames import list_frames
 from scan_processing.video.selection import (
@@ -20,8 +20,11 @@ PHOTOS = "photos"
 
 
 class ScoreParams(StageParams):
-    long_side: PositiveInt = 960
-    """点数を付けるときに縮める、画像の長い辺（画素）。"""
+    long_side: PositiveInt = 480
+    """点数を付けるときに縮める、画像の長い辺（画素）。
+
+    大きいまま付けると、暗い部屋のノイズを、くっきりした模様と取り違える。
+    """
 
 
 class ExtractParams(StageParams):
@@ -41,7 +44,11 @@ def _score(work: StageWork[ScoreParams]) -> str:
     if not scored:
         raise PipelineError(f"{video.name} に、使えるフレームがありません")
     write_frame_table(work.folders.frames / SCORES, scored)
-    return f"{len(frames)} フレームのうち、{len(scored)} フレームが使えます"
+    broken = sum(not frame.usable for frame in frames)
+    return (
+        f"{len(frames)} フレームのうち、{len(scored)} フレームが使えます（データが壊れているもの "
+        f"{broken}、復号できなかったもの {len(frames) - broken - len(scored)}）"
+    )
 
 
 def _extract(work: StageWork[ExtractParams]) -> str:
@@ -56,8 +63,7 @@ def _extract(work: StageWork[ExtractParams]) -> str:
         work.params.long_side,
     )
     for frame, (_, picture) in zip(chosen, pictures, strict=True):
-        path = photos / f"{frame.frame:06}.jpg"
-        Image.fromarray(picture).save(path, quality=work.params.quality, subsampling=0)
+        write_jpeg(photos / f"{frame.frame:06}.jpg", picture, work.params.quality)
     write_frame_table(folder / CHOSEN, chosen)
     return f"{len(chosen)} 枚の写真を選びました"
 
