@@ -9,6 +9,8 @@ from pipeline_setup.components.model import Model
 from pipeline_setup.components.node_project import NodeProject
 from pipeline_setup.components.python_environment import PythonEnvironment
 from pipeline_setup.errors import SetupError
+from pipeline_setup.locations import PIPELINE_DIR
+from pipeline_setup.sizes import gigabytes
 
 COMPONENTS = load_components()
 
@@ -43,6 +45,21 @@ def test_the_content_of_every_component_is_fixed(component):
         case ContainerImage():
             dockerfile = (component.definition_dir / "Dockerfile").read_text(encoding="utf-8")
             assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", dockerfile, re.MULTILINE)
+
+
+def test_the_readme_tells_the_same_sizes_as_the_definition():
+    readme = (PIPELINE_DIR / "README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| `(.+)` \| .+ \| (.+ GB) \| (.+ GB) \|$", readme, re.MULTILINE)
+    total = re.search(r"^\| 合計 \| \| (.+ GB) \| (.+ GB) \|$", readme, re.MULTILINE)
+
+    assert rows == [
+        (component.name, gigabytes(component.download_bytes), gigabytes(component.disk_bytes))
+        for component in COMPONENTS
+    ]
+    assert total.groups() == (
+        gigabytes(sum(component.download_bytes for component in COMPONENTS)),
+        gigabytes(sum(component.disk_bytes for component in COMPONENTS)),
+    )
 
 
 def test_selects_by_name_in_the_defined_order():
