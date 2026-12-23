@@ -59,17 +59,17 @@ def test_human_comes_before_3dgs_and_3dgs_before_ai(
 
 def test_measuring_again_with_the_same_tool_replaces_the_value(session: Session, opening: Entity):
     first = width(opening.id, "measured_3dgs", tool="a")
-    other_tool = width(opening.id, "ai_estimate", tool="a")
+    other_tool = width(opening.id, "measured_3dgs", tool="b")
+    other_source = width(opening.id, "ai_estimate", tool="a")
+    other_opening = width(save_entity(session, None, "opening").id, "measured_3dgs", tool="a")
     second = width(opening.id, "measured_3dgs", tool="a")
-    for fact in (first, other_tool, second):
+    for fact in (first, other_tool, other_source, other_opening, second):
         add_fact(session, fact)
         session.flush()
 
-    assert [first.status, other_tool.status, second.status] == [
-        "superseded",
-        "candidate",
-        "adopted",
-    ]
+    assert (first.status, second.status) == ("superseded", "adopted")
+    assert (other_tool.status, other_source.status) == ("candidate", "candidate")
+    assert other_opening.status == "adopted"
     assert second.supersedes_id == first.id
 
 
