@@ -2,6 +2,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
+import { openInEditorOnlyFromThisPc } from "./dev-server/open-in-editor.ts";
 import { rejectRelativePaths } from "./dev-server/request-path.ts";
 
 const { SCAN_DATA_DIR = "../data", BACKEND_PORT = "8000" } = loadEnv(
@@ -11,7 +12,12 @@ const { SCAN_DATA_DIR = "../data", BACKEND_PORT = "8000" } = loadEnv(
 );
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), rejectRelativePaths()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    rejectRelativePaths(),
+    openInEditorOnlyFromThisPc(),
+  ],
   server: {
     // 同じ LAN のスマートフォンなどからも開けるようにする。IPv6 は、LAN の外からも届くことがあるので使わない
     host: "0.0.0.0",
