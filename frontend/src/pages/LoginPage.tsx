@@ -18,13 +18,11 @@ export function LoginPage() {
   const [unconfirmed, setUnconfirmed] = useState<Credentials>();
   const login = useMutation({
     mutationFn: logIn,
-    onSuccess: async (result, credentials) => {
-      if (result === "codeSent") {
-        setUnconfirmed(credentials);
-        return;
-      }
-      await updateLoggedInUser(queryClient);
+    onSuccess: (result, credentials) => {
+      if (result === "codeSent") setUnconfirmed(credentials);
     },
+    // ログインできなくても、前の人はログアウトしている
+    onSettled: () => updateLoggedInUser(queryClient),
   });
 
   if (unconfirmed) {
