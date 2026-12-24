@@ -27,6 +27,8 @@ from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.properties.router import router as properties_router
 from app.property_documents.router import router as property_documents_router
+from app.rooms.router import company_router as company_rooms_router
+from app.rooms.router import viewing_router as house_rooms_router
 from app.scans.router import router as scans_router
 from app.scene.router import router as scene_router
 from app.users.router import router as users_router
@@ -67,6 +69,8 @@ app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
 app.include_router(memos_router, prefix="/api")
+app.include_router(house_rooms_router, prefix="/api")
+app.include_router(company_rooms_router, prefix="/api")
 
 
 class Health(BaseModel):

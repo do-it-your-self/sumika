@@ -12,6 +12,7 @@ import app.objects.models
 import app.photos.models
 import app.properties.models
 import app.property_documents.models
+import app.rooms.models
 import app.scans.models
 import app.scene.models
 import app.users.models  # noqa: F401
