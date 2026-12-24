@@ -1,7 +1,5 @@
 import type { WalkArea } from "../api";
-
-/** 床の上の点。家の座標の x と z（メートル）。 */
-export type FloorPoint = [x: number, z: number];
+import { type FloorPoint, isInside } from "../overhead-map/floor-outline";
 
 /** 床の上で、人が足を置く所。長さはメートル、y が上。 */
 export interface Footing {
@@ -124,15 +122,4 @@ function nearestOnLine(
     distance: Math.hypot(point[0] - at[0], point[1] - at[1]),
     share,
   };
-}
-
-/** 点から x の大きい方へ伸ばした線が、まわりの線と奇数回交わるか。 */
-export function isInside(outline: FloorPoint[], [x, z]: FloorPoint): boolean {
-  let inside = false;
-  outline.forEach(([x1, z1], i) => {
-    const [x2, z2] = outline[(i + 1) % outline.length];
-    if (z1 > z === z2 > z) return;
-    if (x < x1 + ((z - z1) / (z2 - z1)) * (x2 - x1)) inside = !inside;
-  });
-  return inside;
 }

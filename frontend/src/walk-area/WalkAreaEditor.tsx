@@ -3,27 +3,33 @@ import type { WalkArea } from "../api";
 import type { FetchFile } from "../house-viewer/download";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
-import { locateOnMap, OverheadMap } from "../overhead-map/OverheadMap";
+import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
+import { DraftLine } from "../overhead-map/Corners";
+import {
+  distanceBetween,
+  type FloorPoint,
+} from "../overhead-map/floor-outline";
+import { nameFloor } from "../overhead-map/name-floor";
+import {
+  cornerReach,
+  locateOnMap,
+  OverheadMap,
+} from "../overhead-map/OverheadMap";
+import { SmallButton } from "../overhead-map/SmallButton";
 import { useFloorPictures } from "../overhead-map/use-floor-pictures";
-import { ChoiceButtons } from "./ChoiceButtons";
-import { DraftLine, DrawnArea } from "./DrawnArea";
+import { DrawnArea } from "./DrawnArea";
 import {
   type Corner,
   type Drawing,
-  distanceBetween,
   findCorner,
   findProblem,
   findShape,
   moveCorner,
-  nameFloor,
   removeShape,
   type Shape,
   startDrawing,
 } from "./drawing";
-import type { FloorPoint } from "./surfaces";
 
-/** 角を押したとみなす広さ（画面の px）。指でも押せる大きさにする */
-const CORNER_REACH = 16;
 /** 階段で通れる幅（メートル）。目が壁に近づきすぎると 3DGS が崩れるので、階段そのものより狭くする */
 const STAIRS_WIDTH = 0.5;
 /** 向きを決めたとみなす、動かした長さ（メートル） */
@@ -126,8 +132,7 @@ export default function WalkAreaEditor({
   function press(event: PointerEvent<SVGSVGElement>) {
     if (event.button !== 0 || isSaving) return;
     const point = locateOnMap(event);
-    const pixelsPerMeter = event.currentTarget.getScreenCTM()?.a ?? 1;
-    const reach = CORNER_REACH / pixelsPerMeter;
+    const reach = cornerReach(event);
     event.currentTarget.setPointerCapture(event.pointerId);
 
     if (tool === "floors") {
@@ -280,23 +285,5 @@ export default function WalkAreaEditor({
         <p role="status">{problem ?? notice}</p>
       </div>
     </div>
-  );
-}
-
-function SmallButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-lg bg-field px-4 py-2 text-sm"
-    >
-      {children}
-    </button>
   );
 }

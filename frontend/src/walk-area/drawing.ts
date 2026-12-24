@@ -1,5 +1,11 @@
 import type { StandingPlace, WalkArea } from "../api";
-import { type FloorPoint, isInside, surfacesOf } from "./surfaces";
+import {
+  distanceBetween,
+  type FloorPoint,
+  isInside,
+} from "../overhead-map/floor-outline";
+import { nameFloor } from "../overhead-map/name-floor";
+import { surfacesOf } from "./surfaces";
 
 /** 描きかけの範囲。最初に立つ位置は、まだ置いていないことがある。 */
 export interface Drawing extends Pick<WalkArea, "floors" | "stairs"> {
@@ -98,15 +104,6 @@ export function removeShape(drawing: Drawing, { kind, index }: Shape): Drawing {
     return { ...drawing, floors: drawing.floors.toSpliced(index, 1) };
   }
   return { ...drawing, stairs: drawing.stairs.toSpliced(index, 1) };
-}
-
-export function distanceBetween(a: FloorPoint, b: FloorPoint): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]);
-}
-
-/** 階の名前。家の中の床を、低い順に 1 階、2 階と数える。 */
-export function nameFloor(floorHeights: number[], floorHeight: number): string {
-  return `${floorHeights.indexOf(floorHeight) + 1} 階`;
 }
 
 /** このまま保存できない理由。保存できれば null。 */

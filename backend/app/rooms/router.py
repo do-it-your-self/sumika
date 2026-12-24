@@ -11,7 +11,7 @@ from app.properties.models import PropertyScan
 from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
 from app.rooms.room_viewpoint import choose_viewpoint, find_cameras
-from app.rooms.schemas import HouseMap, RoomDetail, RoomInHouse, RoomShape
+from app.rooms.schemas import HouseMap, RoomDrawing, RoomInHouse, RoomShape
 from app.viewing.default_scan import default_scan_of
 from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
@@ -46,32 +46,35 @@ def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
     cameras = find_cameras(session, shown.scan_id)
     return [
         RoomInHouse(
-            **RoomDetail.model_validate(room).model_dump(),
+            **RoomShape.model_validate(room).model_dump(),
+            id=room.id,
             viewpoint=choose_viewpoint(room, cameras),
         )
         for room in rooms
     ]
 
 
-@company_router.get("", operation_id="listDrawnRooms")
-def list_drawn_rooms(own_property: OwnProperty, session: DatabaseSession) -> list[RoomDetail]:
-    rooms = _find_rooms(session, default_scan_of(own_property))
-    return [RoomDetail.model_validate(room) for room in rooms]
+@company_router.get("", operation_id="getRoomDrawing")
+def get_room_drawing(own_property: OwnProperty, session: DatabaseSession) -> RoomDrawing:
+    shown = default_scan_of(own_property)
+    return RoomDrawing(
+        floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        rooms=[RoomShape.model_validate(room) for room in _find_rooms(session, shown)],
+    )
 
 
 @company_router.put("", operation_id="saveDrawnRooms")
 def save_drawn_rooms(
     drawn: list[RoomShape], own_property: OwnProperty, session: DatabaseSession
-) -> list[RoomDetail]:
+) -> list[RoomShape]:
     """部屋を、送られたものにすべて置き換える。"""
     shown = default_scan_of(own_property)
     # 続けて 2 回送られたときに、両方の部屋が残らないように、1 つずつ順に置き換える
     session.refresh(shown, with_for_update=True)
     session.execute(delete(Room).where(Room.property_scan_id == shown.id))
-    rooms = [Room(property_scan_id=shown.id, **shape.model_dump()) for shape in drawn]
-    session.add_all(rooms)
+    session.add_all(Room(property_scan_id=shown.id, **shape.model_dump()) for shape in drawn)
     session.commit()
-    return [RoomDetail.model_validate(room) for room in rooms]
+    return drawn
 
 
 def _find_rooms(session: Session, property_scan: PropertyScan) -> Sequence[Room]:

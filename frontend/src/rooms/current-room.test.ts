@@ -1,11 +1,10 @@
 import { expect, test } from "vitest";
-import type { RoomDetail } from "../api";
+import type { RoomShape } from "../api";
 import { findCurrentFloor, findCurrentRoom } from "./current-room";
 
-function room(name: string, floor_height_m: number, left: number): RoomDetail {
+function room(name: string, floor_height_m: number, left: number): RoomShape {
   const right = left + 2;
   return {
-    id: 0,
     name,
     floor_height_m,
     outline: [

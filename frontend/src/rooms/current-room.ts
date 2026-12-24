@@ -1,6 +1,6 @@
-import type { RoomDetail } from "../api";
+import type { RoomShape } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
-import { isInside } from "./floor-outline";
+import { isInside } from "../overhead-map/floor-outline";
 
 /** 床から目までが、これより離れていたら、その階にはいない（メートル） */
 const MAX_EYE_HEIGHT = 2.2;
@@ -14,7 +14,7 @@ export function findCurrentFloor(
 }
 
 /** 今いる部屋。floor は今いる階。部屋の外にいれば undefined。 */
-export function findCurrentRoom<Room extends RoomDetail>(
+export function findCurrentRoom<Room extends RoomShape>(
   rooms: Room[],
   floor: number | undefined,
   { x, z }: Viewpoint,
