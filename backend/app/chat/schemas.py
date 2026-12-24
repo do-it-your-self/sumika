@@ -60,6 +60,16 @@ class ChatQuestion(BaseModel):
     ] = None
 
 
+class DocumentPage(BaseModel):
+    """資料に添えた、画像か PDF のページ。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    page_id: int
+    file_name: str
+    page_number: Annotated[int | None, Field(description="PDF のページ。画像なら null")]
+
+
 class DocumentBasis(BaseModel):
     """物件の資料。"""
 
@@ -68,6 +78,13 @@ class DocumentBasis(BaseModel):
     type: Literal["document"] = "document"
     document_id: int
     title: str
+    page: Annotated[
+        DocumentPage | None,
+        Field(
+            description="根拠にしたページ。物件を持つ会社の人にだけ届く。"
+            "資料の本文が根拠のときと、ほかの人には null"
+        ),
+    ] = None
 
 
 class HouseObject(BaseModel):

@@ -6,7 +6,7 @@ from anthropic.types import DocumentBlockParam
 from anthropic.types.citations_delta import Citation
 
 from app.chat.measurements import Measurement
-from app.chat.schemas import Basis, DocumentBasis
+from app.chat.schemas import Basis, DocumentBasis, DocumentPage
 
 # これより長い題名の文書を渡すと、AI の API は質問ごと断る
 MAX_TITLE_LENGTH = 500
@@ -20,6 +20,8 @@ class FilePage:
     page_number: int
     # 資料の中で、何番目のファイルか
     position: int
+    # 質問した人に見せるもの。元のファイルを見られない人には、付けない
+    shown: DocumentPage | None = None
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,10 @@ class HouseDocument:
 
     @property
     def basis(self) -> DocumentBasis:
-        return DocumentBasis(document_id=self.id, title=self.title)
+        basis = DocumentBasis(document_id=self.id, title=self.title)
+        if self.page:
+            basis = basis.model_copy(update={"page": self.page.shown})
+        return basis
 
 
 @dataclass(frozen=True)

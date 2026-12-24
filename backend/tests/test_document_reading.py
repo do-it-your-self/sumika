@@ -1,6 +1,7 @@
 """資料に添えたファイルを、AI が 1 ページずつ文章にし、チャットの答えに使う。"""
 
 import asyncio
+import json
 from base64 import b64decode
 from datetime import UTC, datetime
 from io import BytesIO
@@ -15,9 +16,9 @@ from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai_client import get_ai_client
 from app.chat.documents import read_documents
 from app.chat.evidence import Evidence
-from app.chat.router import get_ai_client
 from app.companies.models import Company
 from app.document_reading.file_reading import FileReader, get_reading_client
 from app.document_reading.page_images import (
@@ -34,7 +35,7 @@ from app.property_documents.models import (
     PropertyDocumentPage,
 )
 from app.settings import settings
-from app.uploads.storage import LocalFolder
+from app.uploads.storage import LocalFolder, get_upload_storage
 from tests.cognito_tokens import login_as
 from tests.fake_ai import FakeAi, cite_document, error_event, text_block
 from tests.sample_property import property_scan, save_property
@@ -248,7 +249,7 @@ def test_pages_become_evidence_of_the_chat(
     document.body_md = "本文"
     session.commit()
 
-    documents = read_documents(session, house)
+    documents = read_documents(session, house, can_open_files=False)
 
     assert [part.body for part in documents] == ["本文", "# red", "# lime", "# blue"]
     pages = [part.page.id for part in documents[1:]]
@@ -264,29 +265,86 @@ def test_pages_become_evidence_of_the_chat(
     )
     # 内見する人にも出すので、題名だけにする。ファイルの名前は、AI にも渡さない
     assert {part.basis.model_dump_json() for part in documents} == {
-        f'{{"type":"document","document_id":{document.id},"title":"図面"}}'
+        f'{{"type":"document","document_id":{document.id},"title":"図面","page":null}}'
     }
 
 
-def test_general_viewer_is_answered_from_the_file(
-    client: TestClient, session: Session, house: Property, document: PropertyDocument, ai: FakeAi
+@pytest.mark.parametrize(
+    ("viewer", "can_open"),
+    [
+        (login_as("person-1"), False),
+        (COMPANY, True),
+        (login_as("company-2", groups=["company"]), False),
+        # 会社のグループから外れた人
+        (login_as("company-1"), False),
+    ],
+)
+def test_only_the_owner_is_told_which_page_the_answer_is_based_on(
+    client: TestClient,
+    session: Session,
+    house: Property,
+    document: PropertyDocument,
+    ai: FakeAi,
+    viewer: dict[str, str],
+    can_open: bool,
 ):
+    """答えは、だれにも同じように返す。"""
     answer_with_color(ai)
-    attach(client, document, image("red"))
+    attach(client, document, pdf("red", "blue"))
+    attach(client, document, image("lime"))
     chat = FakeAi()
     app.dependency_overrides[get_ai_client] = chat.client
-    [page] = session.scalars(select(PropertyDocumentPage))
-    mark = f"【資料 {document.id}-{page.id}】"
-    chat.will_answer(text_block(mark[:7], mark[7:] + "赤です。", citations=[cite_document(0)]))
-
-    response = client.post(
-        f"/api/properties/{house.id}/chat", json={"question": "色は？"}, headers=login_as("p")
+    pages = [page.id for page in document.files[0].pages + document.files[1].pages]
+    mark = f"【資料 {document.id}-{pages[1]}】"
+    chat.will_answer(
+        text_block(mark[:7], mark[7:] + "青です。", citations=[cite_document(1)]),
+        text_block("\n\n緑です。", citations=[cite_document(2)]),
     )
 
-    given = chat.requests[0]["messages"][0]["content"][0]
-    assert (given["title"], given["source"]["data"]) == ("図面", "# red")
-    assert response.text.count('"answer_basis"') == 1
-    assert '"text":"赤です。"' in response.text
+    response = client.post(
+        f"/api/properties/{house.id}/chat", json={"question": "色は？"}, headers=viewer
+    )
+
+    given = chat.requests[0]["messages"][0]["content"][:3]
+    assert [block["source"]["data"] for block in given] == ["# red", "# blue", "# lime"]
+    lines = [line for line in response.text.splitlines() if line.startswith("data: ")]
+    events = [json.loads(line.removeprefix("data: ")) for line in lines]
+    bases = [event["basis"] for event in events if event["type"] == "answer_basis"]
+    assert [(basis["document_id"], basis["title"]) for basis in bases] == [
+        (document.id, "図面")
+    ] * 2
+    shown = [None, None]
+    if can_open:
+        shown = [
+            {"page_id": pages[1], "file_name": "図面", "page_number": 2},
+            {"page_id": pages[2], "file_name": "図面", "page_number": None},
+        ]
+    assert [basis["page"] for basis in bases] == shown
+
+
+def test_only_the_owner_can_see_the_page(
+    client: TestClient, session: Session, document: PropertyDocument, ai: FakeAi
+):
+    answer_with_color(ai)
+    attach(client, document, pdf("red", "blue"))
+    [_, second] = document.files[0].pages
+    url = f"/api/companies/me/property-document-pages/{second.id}/image"
+
+    response = client.get(url, headers=COMPANY)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["cache-control"] == "no-store"
+    assert color_of(response.content) == "blue"
+    for viewer, status in (
+        (login_as("company-2", groups=["company"]), 404),
+        (login_as("person-1"), 403),
+        ({}, 401),
+    ):
+        assert client.get(url, headers=viewer).status_code == status
+    with TemporaryDirectory() as another:
+        app.dependency_overrides[get_upload_storage] = lambda: LocalFolder(Path(another))
+        assert client.get(url, headers=COMPANY).status_code == 501
 
 
 @pytest.mark.parametrize(
