@@ -99,9 +99,11 @@ test.each([
   expect(send(url)).toBe(403);
 });
 
-test.each(["backend/.env", "data-old/house.spz", "data/../backend/.env"])(
-  "公開する場所の外は、絶対パスで指しても断る：%s",
-  (place) => {
-    expect(send(`${byFullPath("")}${place}`)).toBe(403);
-  },
-);
+test.each([
+  "backend/.env",
+  "uploads/properties/1/a",
+  "data-old/house.spz",
+  "data/../backend/.env",
+])("公開する場所の外は、絶対パスで指しても断る：%s", (place) => {
+  expect(send(`${byFullPath("")}${place}`)).toBe(403);
+});

@@ -35,6 +35,9 @@ __pycache__/
 *.mp4
 *.MP4
 
+# 物件の資料に添えたファイル（S3 を使わないときの置き場所）
+/uploads/
+
 # 3DGS のパイプラインの作業用フォルダー（家の写真が入る）と、そろえたソフト・モデル
 /scan-work/
 /3DGS-pipeline/installed/

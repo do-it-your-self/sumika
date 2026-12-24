@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -17,12 +24,25 @@ const WRITTEN: DocumentDetail = {
   id: 5,
   title: "設計の理由",
   body_md: "# 梁",
+  files: [
+    {
+      id: 8,
+      original_name: "図面.pdf",
+      content_type: "application/pdf",
+      bytes: 9,
+    },
+    { id: 9, original_name: "居間.jpg", content_type: "image/jpeg", bytes: 9 },
+  ],
 };
 let documents: DocumentDetail[];
 /** API が受け取ったもの。例：POST /properties/1/documents */
 let received: string[];
 /** API が、受け取らずに返す返事。受け取ったものと同じ書き方で指定する */
 let refusals: Map<string, () => Response>;
+
+function pdf(name: string) {
+  return new File(["%PDF-"], name, { type: "application/pdf" });
+}
 
 /** 資料の API の代わり。 */
 async function answer(request: Request) {
@@ -37,11 +57,17 @@ async function answer(request: Request) {
 
   if (call === "GET /properties/1/documents") return Response.json(documents);
   if (call === "POST /properties/1/documents") {
-    const created = { id: 6, ...(await request.json()) };
+    const created = { id: 6, files: [], ...(await request.json()) };
     documents = [...documents, created];
     return Response.json(created, { status: 201 });
   }
   const id = Number(path.split("/")[2]);
+  if (path.startsWith("/property-document-files/")) {
+    for (const document of documents) {
+      document.files = document.files.filter((file) => file.id !== id);
+    }
+    return new Response(null, { status: 204 });
+  }
   const document = documents.find((row) => row.id === id);
   if (!document) {
     return Response.json({ detail: "資料が見つかりません" }, { status: 404 });
@@ -50,8 +76,18 @@ async function answer(request: Request) {
     documents = documents.filter((row) => row !== document);
     return new Response(null, { status: 204 });
   }
-  Object.assign(document, await request.json());
-  return Response.json(document);
+  if (request.method === "PUT") {
+    Object.assign(document, await request.json());
+    return Response.json(document);
+  }
+  const attached = {
+    id: 10 + document.files.length,
+    original_name: "添えたファイル",
+    content_type: "application/pdf",
+    bytes: 5,
+  };
+  document.files = [...document.files, attached];
+  return Response.json(attached, { status: 201 });
 }
 
 beforeEach(() => {
@@ -86,19 +122,31 @@ function open(path: string) {
 }
 
 const save = () => screen.getByRole("button", { name: "保存する" });
+const chooser = () => screen.getByLabelText(/ファイルを選ぶか/);
+const fileNames = () =>
+  screen
+    .queryAllByRole("button", { name: /を外す$/ })
+    .map((button) => button.getAttribute("aria-label")?.replace(" を外す", ""));
 
-test("資料を書くと、一覧に出る", async () => {
+test("資料を書いて、ファイルを添えると、一覧に出る", async () => {
   open(DOCUMENTS);
   expect(await screen.findByText("書いた資料はまだありません")).toBeTruthy();
   expect(await screen.findByText("見本レジデンス 101")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "資料を書く" }));
   await user.type(screen.getByLabelText("題名"), "設計の理由");
   await user.type(screen.getByLabelText("本文（Markdown）"), "# 梁");
+  await user.upload(chooser(), [pdf("図面.pdf"), pdf("仕様書.pdf")]);
+  expect(fileNames()).toEqual(["図面.pdf", "仕様書.pdf"]);
+  expect(received).toEqual([]);
 
   await user.click(save());
 
   expect(await screen.findByRole("link", { name: "設計の理由" })).toBeTruthy();
-  expect(received).toEqual(["POST /properties/1/documents"]);
+  expect(received).toEqual([
+    "POST /properties/1/documents",
+    "POST /property-documents/6/files",
+    "POST /property-documents/6/files",
+  ]);
   expect(documents[0]).toMatchObject({ title: "設計の理由", body_md: "# 梁" });
 });
 
@@ -113,32 +161,87 @@ test("本文が無ければ、無いものとして送る", async () => {
   expect(documents[0].body_md).toBeNull();
 });
 
-test("書いた資料を直す", async () => {
+test("書いた資料を直して、ファイルを外す", async () => {
   documents = [structuredClone(WRITTEN)];
   open(DOCUMENTS);
   await user.click(await screen.findByRole("link", { name: "設計の理由" }));
+  expect(fileNames()).toEqual(["図面.pdf", "居間.jpg"]);
   expect(screen.getByLabelText("本文（Markdown）")).toHaveProperty(
     "value",
     "# 梁",
   );
   await user.clear(screen.getByLabelText("題名"));
   await user.type(screen.getByLabelText("題名"), "直した題名");
+  await user.click(screen.getByRole("button", { name: "図面.pdf を外す" }));
+  expect(fileNames()).toEqual(["居間.jpg"]);
 
   await user.click(save());
 
   expect(await screen.findByRole("link", { name: "直した題名" })).toBeTruthy();
-  expect(received).toEqual(["PUT /property-documents/5"]);
+  expect(received).toEqual([
+    "PUT /property-documents/5",
+    "DELETE /property-document-files/8",
+  ]);
 });
 
 test("やめると、何も変えない", async () => {
   documents = [structuredClone(WRITTEN)];
   open(`${DOCUMENTS}/5`);
-  await user.type(await screen.findByLabelText("題名"), "を直す");
+  await user.click(
+    await screen.findByRole("button", { name: "図面.pdf を外す" }),
+  );
+  await user.upload(chooser(), pdf("仕様書.pdf"));
 
   await user.click(screen.getByRole("link", { name: "やめる" }));
 
-  expect(await screen.findByRole("link", { name: "設計の理由" })).toBeTruthy();
+  await user.click(await screen.findByRole("link", { name: "設計の理由" }));
+  expect(fileNames()).toEqual(["図面.pdf", "居間.jpg"]);
   expect(received).toEqual([]);
+});
+
+test("途中で失敗したら、もう一度押すと、残りだけを送る", async () => {
+  open(`${DOCUMENTS}/new`);
+  await user.type(screen.getByLabelText("題名"), "設計の理由");
+  await user.upload(chooser(), [pdf("1.pdf"), pdf("2.pdf"), pdf("3.pdf")]);
+  const attach = "POST /property-documents/6/files";
+  refusals.set(attach, () => {
+    // 1 つ目は受け取り、2 つ目は通信が切れる
+    refusals.set(attach, () => {
+      throw new TypeError("通信が切れた");
+    });
+    documents[0].files = [{ ...WRITTEN.files[0], original_name: "1.pdf" }];
+    return Response.json(documents[0].files[0], { status: 201 });
+  });
+
+  await user.click(save());
+
+  expect(
+    await screen.findByText(/^「2.pdf」を保存できませんでした/),
+  ).toBeTruthy();
+  expect(fileNames()).toEqual(["1.pdf", "2.pdf", "3.pdf"]);
+
+  refusals.clear();
+  received = [];
+  await user.click(save());
+
+  await screen.findByRole("link", { name: "設計の理由" });
+  expect(received).toEqual(["PUT /property-documents/6", attach, attach]);
+  expect(documents).toHaveLength(1);
+});
+
+test("もう外れているファイルを外しても、保存できる", async () => {
+  documents = [structuredClone(WRITTEN)];
+  refusals.set("DELETE /property-document-files/8", () =>
+    Response.json({ detail: "ファイルが見つかりません" }, { status: 404 }),
+  );
+  open(`${DOCUMENTS}/5`);
+  await user.click(
+    await screen.findByRole("button", { name: "図面.pdf を外す" }),
+  );
+
+  await user.click(save());
+
+  expect(await screen.findByRole("link", { name: "設計の理由" })).toBeTruthy();
 });
 
 test("保存できなければ、API の理由を出して、入力を残す", async () => {
@@ -165,6 +268,20 @@ test("続けて 2 回押しても、1 回だけ送る", async () => {
 
   await screen.findByRole("link", { name: "設計の理由" });
   expect(received).toEqual(["POST /properties/1/documents"]);
+});
+
+test("画面のどこに落としたファイルも受け取り、添えられないものは知らせる", async () => {
+  open(`${DOCUMENTS}/new`);
+  const files = [pdf("図面.pdf"), new File([""], "内見.mp4")];
+  const drop = createEvent.drop(document.body, {
+    dataTransfer: { types: ["Files"], files },
+  });
+
+  fireEvent(document.body, drop);
+
+  expect(drop.defaultPrevented).toBe(true);
+  await waitFor(() => expect(fileNames()).toEqual(["図面.pdf"]));
+  expect(screen.getByText(/^「内見.mp4」は添えられません/)).toBeTruthy();
 });
 
 test("確かめてから、資料を消す", async () => {
