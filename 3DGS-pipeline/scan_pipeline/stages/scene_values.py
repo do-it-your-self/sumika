@@ -253,12 +253,13 @@ def _read_floors(levels: ScenePart) -> dict[str, tuple[str, float]]:
 def _describe_box(
     ref: str, box: OpeningBox, method: dict[str, Any], status: Literal["candidate"] | None
 ) -> list[Fact]:
-    width_soft, height_soft, _ = box.softness_m
+    _, edge_soft, _ = box.softness_m
+    width_soft, height_soft, _ = box.size_softness_m
     lengths = (
         ("opening.width_m", box.size_m[0], width_soft),
         ("opening.height_m", box.size_m[1], height_soft),
-        ("opening.bottom_y_m", box.low[1], height_soft),
-        ("opening.top_y_m", box.high[1], height_soft),
+        ("opening.bottom_y_m", box.low[1], edge_soft),
+        ("opening.top_y_m", box.high[1], edge_soft),
     )
     across = _tell(
         "openings", f"{method['detail']}。面に垂直な水平の向きで、どちらが外かは分からない"
@@ -273,7 +274,7 @@ def _describe_box(
                 "size": round_mm(box.size_m),
             },
             method=method,
-            uncertainty={"plus_minus": round_mm(box.softness_m)},
+            uncertainty={"plus_minus": round_mm(box.size_softness_m)},
             status=status,
         ),
         *(

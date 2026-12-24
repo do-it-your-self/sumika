@@ -30,7 +30,7 @@ class OpeningBox:
     """axes のそれぞれに沿った、箱の始まり。"""
     high: np.ndarray
     softness_m: np.ndarray
-    """axes のそれぞれに沿った、端のぼやけ。寸法がどれだけ動きうるか。"""
+    """axes のそれぞれに沿った、端の 1 つのぼやけ。端の位置がどれだけ動きうるか。"""
 
     @property
     def center(self) -> np.ndarray:
@@ -40,6 +40,14 @@ class OpeningBox:
     def size_m(self) -> np.ndarray:
         """幅、高さ、奥行き。"""
         return self.high - self.low
+
+    @property
+    def size_softness_m(self) -> np.ndarray:
+        """size_m がどれだけ動きうるか。向かい合う 2 つの端が、どちらも動きうる。
+
+        粒の端を切り落として測るので、寸法は短めに出る。端 1 つ分では、正しい寸法に届かない。
+        """
+        return 2 * self.softness_m
 
     def is_scrap(self) -> bool:
         width, height, _ = self.size_m

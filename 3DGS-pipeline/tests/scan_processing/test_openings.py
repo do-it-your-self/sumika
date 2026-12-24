@@ -42,6 +42,14 @@ def test_tells_how_soft_the_edges_are() -> None:
     assert BOX.softness_m == pytest.approx([0.06, 0.03, 0.01], abs=0.005)
 
 
+@pytest.mark.parametrize("width_m", [0.5, 1.7, 3.0])
+def test_the_real_size_is_within_the_softness(width_m: float) -> None:
+    box = measure_box(fill([-width_m / 2, 1, -0.02], [width_m / 2, 3, 0.02]))
+    assert (abs(box.size_m[:2] - [width_m, 2]) <= box.size_softness_m[:2]).all()
+    assert abs(box.low[1] - 1) <= box.softness_m[1]
+    assert abs(box.high[1] - 3) <= box.softness_m[1]
+
+
 def test_a_few_splats_floating_far_away_do_not_widen_the_window() -> None:
     box = measure_box(np.concatenate([WINDOW, fill([-1, 5, 0], [1, 6, 0], 40)]))
     assert box.size_m[1] == pytest.approx(0.97, abs=0.02)
