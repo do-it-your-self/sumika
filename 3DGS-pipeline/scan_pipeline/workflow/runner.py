@@ -85,6 +85,7 @@ def _run_stage(
         inputs=settings.inputs,
         tools=tools,
         desk=_open_desk(stage, settings, run.id),
+        remakes=afresh and bool(earlier) and earlier[-1].params == run.params,
     )
 
     def record(**changes: Any) -> None:

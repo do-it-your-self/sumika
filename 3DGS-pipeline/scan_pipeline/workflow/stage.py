@@ -26,6 +26,8 @@ class StageWork[P: StageParams]:
     inputs: ScanInputs
     tools: InstalledTools
     desk: DecisionDesk
+    remakes: bool
+    """設定が前と同じまま、流し直すように言われたか。取っておいた結果も、使わずに作り直す。"""
 
 
 def always(_work: StageWork) -> bool:
