@@ -100,23 +100,29 @@ fn read_command(words: &[String]) -> Option<(String, Ports)> {
     if !is_startup_script(script) {
         return None;
     }
-    let option = |name: &str| {
-        let at = options
-            .iter()
-            .position(|word| word.eq_ignore_ascii_case(name))?;
-        options.get(at + 1)
-    };
     let port = |name: &str, default: u16| {
-        option(name)
+        read_option(options, name)
             .and_then(|value| value.parse().ok())
             .unwrap_or(default)
     };
-    let branch = option("-Branch").map_or("main", |branch| branch);
+    let branch = read_option(options, "-Branch").unwrap_or("main");
     let ports = Ports {
         frontend: port("-FrontendPort", ports::MAIN.frontend),
         backend: port("-BackendPort", ports::MAIN.backend),
     };
     Some((branch.to_owned(), ports))
+}
+
+/// PowerShell は、-Br のような省略形と、-Branch:feature/a の形も受け取る
+fn read_option<'a>(options: &'a [String], name: &str) -> Option<&'a str> {
+    let at = options.iter().position(|word| {
+        let key = word.split(':').next().unwrap_or_default();
+        key.len() > 1 && name.to_lowercase().starts_with(&key.to_lowercase())
+    })?;
+    match options[at].split_once(':') {
+        Some((_, value)) if !value.is_empty() => Some(value),
+        _ => options.get(at + 1).map(String::as_str),
+    }
 }
 
 /// ほかのプロジェクトにある、同じ名前のスクリプトと取り違えないようにする
@@ -159,6 +165,23 @@ mod tests {
             read_command(&command(&script, &options)),
             Some(("feature/a".to_owned(), ports))
         );
+    }
+
+    #[test]
+    fn reads_every_form_that_powershell_accepts() {
+        let script = in_repository(r"scripts\startup.ps1");
+        let short = ["-Br", "feature/a", "-F", "5174", "-backend", "8001"];
+        let colon = ["-Branch:feature/a", "-F:5174", "-BackendPort:", "8001"];
+        let ports = Ports {
+            frontend: 5174,
+            backend: 8001,
+        };
+        for options in [&short[..], &colon[..]] {
+            assert_eq!(
+                read_command(&command(&script, options)),
+                Some(("feature/a".to_owned(), ports))
+            );
+        }
     }
 
     #[test]
