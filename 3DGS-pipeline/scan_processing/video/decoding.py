@@ -75,11 +75,14 @@ def _decode(
 
 def _read_pictures(stream: IO[bytes]) -> Iterator[np.ndarray]:
     """続けて並んでいる PGM（白黒）か PPM（カラー）の画像を、1 枚ずつ返す。"""
-    while kind := stream.readline().strip():
-        width, height = map(int, stream.readline().split())
-        stream.readline()  # 明るさの最大値。いつも 255
-        size = width * height * CHANNELS[kind]
+    while True:
+        # 種類、幅と高さ、明るさの最大値（いつも 255）の順に、1 行ずつ並ぶ
+        kind, sides, maximum = (stream.readline() for _ in range(3))
+        if not maximum:
+            return  # 終わったか、ソフトが途中で終わった。失敗していれば、open_output が理由を出す
+        width, height = map(int, sides.split())
+        size = width * height * CHANNELS[kind.strip()]
         data = stream.read(size)
         if len(data) < size:
-            return  # ソフトが途中で終わった。失敗していれば、open_output が理由を出す
+            return
         yield np.frombuffer(data, np.uint8).reshape(height, width, -1).squeeze()

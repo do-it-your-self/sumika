@@ -83,14 +83,11 @@ def test_turns_the_picture_the_way_it_was_shot(
     assert [read_number(np.rot90(picture, -1)) for picture in pictures] == list(range(6))
 
 
+@pytest.mark.parametrize("written", [b"P5\n4 4\n255\nabc", b"P5\n4 4\n25", b"P5\n4", b"P"])
 def test_tells_why_the_program_ended_in_the_middle_of_a_picture(
-    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch, written: bytes
 ) -> None:
-    code = (
-        "import sys\n"
-        "sys.stdout.buffer.write(b'P5\\n4 4\\n255\\nabc')\n"
-        "sys.exit('メモリーが足りません')"
-    )
+    code = f"import sys\nsys.stdout.buffer.write({written!r})\nsys.exit('メモリーが足りません')"
     command = [sys.executable, "-X", "utf8", "-c", code]
     monkeypatch.setattr(decoding, "open_output", lambda _: open_output(command))
     with pytest.raises(ProcessingError, match="メモリーが足りません"):

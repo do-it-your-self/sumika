@@ -1,3 +1,4 @@
+import struct
 from collections.abc import Callable
 from pathlib import Path
 
@@ -139,6 +140,30 @@ def test_a_video_marked_as_not_hdr_is_accepted(
 ) -> None:
     video = make_video("walk.mov", 3, options=("-vf", "setparams=color_trc=bt709"))
     assert len(list_frames(tools.ffprobe, video)) == 3
+
+
+def test_a_video_that_was_cut_off_is_refused(
+    tools: InstalledTools, make_video: Callable[..., Path], work_dir: Path
+) -> None:
+    video = make_video("walk.mp4", 120, options=("-movflags", "+faststart"))
+    data = video.read_bytes()
+    cut = work_dir / "cut.mp4"
+    cut.write_bytes(data[: len(data) // 2])
+    with pytest.raises(ProcessingError, match="cut.mp4 は 4 秒の動画ですが、[12] 秒までしか"):
+        list_frames(tools.ffprobe, cut)
+
+
+def test_a_video_whose_end_was_hidden_by_an_editor_is_accepted(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    video = make_video("walk.mp4", 120)
+    data = bytearray(video.read_bytes())
+    # 見せる長さだけを縮め、映像のデータは残す
+    length_at = data.index(b"elst") + 12
+    [length] = struct.unpack_from(">I", data, length_at)
+    struct.pack_into(">I", data, length_at, length // 2)
+    video.write_bytes(data)
+    assert len(list_frames(tools.ffprobe, video)) == 60
 
 
 def test_a_video_without_the_times_of_its_frames_is_refused(

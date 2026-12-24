@@ -14,6 +14,8 @@ from scan_processing.programs import read_output
 FILLED = b"\xff" * 4096
 # 明るさの表し方のうち、HDR に使う HLG と PQ
 HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+# 映像の長さの書き方には、これくらいまでの食い違いがある
+LENGTH_TOLERANCE_S = 1.0
 
 
 @dataclass(frozen=True)
@@ -52,7 +54,7 @@ def list_frames(ffprobe: str, video: Path) -> list[Frame]:
 
 def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
     """復号の順に返す。正しい写真を取り出せない動画は、理由を付けて断る。"""
-    entries = "stream=color_transfer:packet=pts,pts_time,pos,size,flags"
+    entries = "stream=color_transfer,duration:packet=pts,pts_time,pos,size,flags"
     output = read_output(
         [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", entries]
         + ["-of", "json=compact=1", video]
@@ -61,7 +63,8 @@ def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
     packets = found["packets"]
     if not packets:
         raise ProcessingError(f"{video.name} に映像が入っていません")
-    if found["streams"][0].get("color_transfer") in HDR_TRANSFERS:
+    [stream] = found["streams"]
+    if stream.get("color_transfer") in HDR_TRANSFERS:
         raise ProcessingError(
             f"{video.name} は HDR の動画なので、写真の色が変わってしまいます。"
             "HDR を切って撮るか、SDR に変換した動画を使ってください"
@@ -71,6 +74,7 @@ def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
             f"{video.name} には、フレームを表示する時刻が入っていません。"
             "MP4 か MOV の動画を使ってください"
         )
+    _require_whole_video(video, float(stream.get("duration", 0)), packets)
     return [
         Packet(
             pts=packet["pts"],
@@ -82,6 +86,19 @@ def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
         )
         for packet in packets
     ]
+
+
+def _require_whole_video(video: Path, length_s: float, packets: Sequence[dict[str, str]]) -> None:
+    """途中で切れた動画でも、長さの書いてある所が残っていれば、ffprobe は成功する。
+
+    フレームの数では見分けられない。編集で終わりを隠した動画も、読める数が書いてある数より少ない。
+    """
+    end_s = max(float(packet["pts_time"]) for packet in packets)
+    if end_s < length_s - LENGTH_TOLERANCE_S:
+        raise ProcessingError(
+            f"{video.name} は {length_s:.0f} 秒の動画ですが、{end_s:.0f} 秒までしか入っていません。"
+            "コピーや変換が途中で止まっていないかを確かめてください"
+        )
 
 
 def find_filled_ranges(video: Path) -> list[range]:

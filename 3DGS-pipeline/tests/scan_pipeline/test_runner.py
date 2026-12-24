@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -275,6 +276,30 @@ def test_a_rerun_that_cannot_remove_the_earlier_result_is_not_taken_for_finished
             scan.run(rerun_from="locate")
     assert scan.runs_of("cameras-1")[-1].status is RunStatus.FAILED
     assert scan.run() == ALL[1:]
+
+
+def test_a_rerun_does_not_remove_files_through_a_link(scan: SampleScan) -> None:
+    scan.run()
+    elsewhere = scan.work_dir / "elsewhere"
+    elsewhere.mkdir()
+    kept = elsewhere / "kept.txt"
+    kept.write_text("別の場所のファイル", encoding="utf-8")
+    result = scan.work_dir / "house" / "cameras-1" / "locate.txt"
+    result.unlink()
+    link_folder(result, elsewhere)
+    with pytest.raises(PipelineError, match="locate.txt は、別の場所へのリンクなので消せません"):
+        scan.run(rerun_from="locate")
+    assert kept.exists()
+
+
+def link_folder(link: Path, target: Path) -> None:
+    if sys.platform == "win32":
+        # シンボリックリンクと違って、管理者でなくても作れる
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 def test_rerun_from_does_not_skip_an_unfinished_stage_before_it(scan: SampleScan) -> None:

@@ -143,6 +143,11 @@ def _can_continue(stage: Stage, earlier: Sequence[StageRun], now: StageRun) -> b
 def _clear_outputs(stage: Stage, folder: Path) -> None:
     """前に流したときの結果を消す。"""
     for path in (folder / output for output in stage.outputs):
+        if path.is_symlink() or path.is_junction():
+            raise PipelineError(
+                f"前の結果の {path} は、別の場所へのリンクなので消せません。"
+                "リンクを取り除いてから、もう一度流してください"
+            )
         try:
             if path.is_dir():
                 shutil.rmtree(path)
