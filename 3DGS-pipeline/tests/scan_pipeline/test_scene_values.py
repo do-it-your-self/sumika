@@ -104,6 +104,12 @@ def test_measures_the_window(measured: WalkedHouse) -> None:
     assert {fact.status for fact in facts.values()} == {None}
     assert facts["opening.sill_height_m"].method["level"] == "level:2"
     assert facts["opening.width_m"].unit == "m"
+    # 寸法は両端が、端の高さは 1 つの端だけが動きうる
+    height, bottom = [
+        facts[key].uncertainty["plus_minus"] for key in ("opening.height_m", "opening.bottom_y_m")
+    ]
+    assert height == pytest.approx(2 * bottom, abs=0.0011)
+    assert box["size"][1] + height >= 1
     # 外の地面からの高さは、地面のでこぼこの分だけ、あいまいになる
     [floor, ground] = [
         facts[key].uncertainty["plus_minus"]
