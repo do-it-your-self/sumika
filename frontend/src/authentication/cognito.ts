@@ -59,7 +59,7 @@ export async function logIn({
 }: Credentials): Promise<"loggedIn" | "codeSent"> {
   // 前のログインが残っていると、Amplify が新しいログインを断る。
   // 通信が途切れて、ログイン中かどうかを確かめられなかったときに残る
-  await signOut();
+  await logOut();
 
   const { nextStep } = await signIn({ username: email, password });
   if (nextStep.signInStep === "DONE") return "loggedIn";
