@@ -38,6 +38,10 @@ pub fn start_on_free_port(branch: &str, processes: State<Processes>) -> Result<(
     let mut system = processes.lock().unwrap();
     let mut used = ports::listening()?;
     for server in servers::list(&mut system)? {
+        // 続けて押されても、同じブランチは 1 つしか起動しない
+        if server.branch == branch {
+            return Ok(());
+        }
         used.extend(server.ports.both());
     }
     start(branch, ports::find_free(&used), &mut system)
