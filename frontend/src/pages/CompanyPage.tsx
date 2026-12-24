@@ -15,7 +15,7 @@ export function CompanyPage() {
     <>
       <header className="flex items-center justify-between gap-6 border-white/10 border-b px-8 py-4">
         <div className="sm:flex sm:items-center sm:gap-4">
-          <h1 className="break-keep font-bold text-lg">
+          <h1 className="break-keep font-bold text-lg sm:shrink-0">
             sumika 会社の管理画面
           </h1>
           {/* 会社名が出たときに下の画面が動かないように、場所を空けておく */}
