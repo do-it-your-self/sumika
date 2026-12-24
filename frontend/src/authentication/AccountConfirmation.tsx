@@ -68,6 +68,7 @@ export function AccountConfirmation({
           <span className="wrap-anywhere grow">{credentials.email}</span>
           <button
             type="button"
+            aria-label="メールアドレスを入れ直す"
             className="-my-2 shrink-0 text-sm/10 underline"
             onClick={onBack}
           >

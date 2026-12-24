@@ -169,7 +169,7 @@ test("アドレスを間違えて登録したら、入れ直せる", async () =>
   await fillInCredentials();
   await press("アカウントを作る");
 
-  await press("入れ直す");
+  await press("メールアドレスを入れ直す");
   await fillInCredentials();
   await press("アカウントを作る");
 
