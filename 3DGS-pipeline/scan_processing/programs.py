@@ -1,10 +1,11 @@
 """外部のソフトを動かす。命令と、ソフトが書いた文は、ログに残す。"""
 
 import logging
+import os
 import subprocess
 import tempfile
 from collections import deque
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,12 +20,23 @@ CHECK_EVERY_S = 0.2
 NO_INPUT = subprocess.DEVNULL
 
 
-def run_program(command: Sequence[str | Path]) -> None:
-    """終わるまで待つ。長くかかるソフトの経過が分かるように、書いた文を 1 行ずつログに流す。"""
+def run_program(
+    command: Sequence[str | Path],
+    *,
+    cwd: Path | None = None,
+    variables: Mapping[str, str] | None = None,
+) -> None:
+    """終わるまで待つ。長くかかるソフトの経過が分かるように、書いた文を 1 行ずつログに流す。
+
+    variables は、今の環境変数に加えるもの。
+    """
     logger.debug("%s", subprocess.list2cmdline(command))
     streams = {"stdin": NO_INPUT, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+    place = {"cwd": cwd, "env": os.environ | (variables or {})}
     with (
-        subprocess.Popen(command, **streams, encoding="utf-8", errors="replace") as process,
+        subprocess.Popen(
+            command, **streams, **place, encoding="utf-8", errors="replace"
+        ) as process,
         ThreadPoolExecutor(1) as reader,
     ):
         try:
@@ -60,13 +72,13 @@ def read_output(command: Sequence[str | Path]) -> str:
 
 
 @contextmanager
-def open_output(command: Sequence[str | Path]) -> Iterator[IO[bytes]]:
+def open_output(command: Sequence[str | Path], *, cwd: Path | None = None) -> Iterator[IO[bytes]]:
     """標準出力を、流れてくるそばから読む。読むのをやめると、ソフトも止める。"""
     logger.debug("%s", subprocess.list2cmdline(command))
     # パイプで受けると、読まれない文がたまったときにソフトが止まるので、ファイルに書かせる
     with tempfile.TemporaryFile() as messages:
         with subprocess.Popen(
-            command, stdin=NO_INPUT, stdout=subprocess.PIPE, stderr=messages
+            command, stdin=NO_INPUT, stdout=subprocess.PIPE, stderr=messages, cwd=cwd
         ) as process:
             try:
                 yield process.stdout

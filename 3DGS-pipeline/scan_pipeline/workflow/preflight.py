@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
+from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.records import StageRun, read_runs
 from scan_pipeline.settings import ScanSettings
 from scan_pipeline.workflow.progress import StageProgress, State, check_stages
@@ -43,9 +44,12 @@ def _describe_choices(progress: StageProgress, *, can_accept: bool) -> str:
     return "\n".join([message, *progress.changes])
 
 
-def require_ready(stages: Sequence[Stage], settings: ScanSettings) -> None:
-    """入力がそろっていて使え、流しても、使う人が置いたファイルを消さないことを確かめる。"""
+def require_ready(stages: Sequence[Stage], settings: ScanSettings, tools: InstalledTools) -> None:
+    """ソフトと入力がそろっていて使え、流しても、使う人が置いたファイルを消さないことを確かめる。"""
     for stage in stages:
+        for name in stage.tools:
+            # 入っていなければ、入れ方を書いた PipelineError が出る
+            getattr(tools, name)
         _require_inputs(stage, settings)
         folder = settings.folders.get(stage.folder)
         _refuse_links(stage, folder)

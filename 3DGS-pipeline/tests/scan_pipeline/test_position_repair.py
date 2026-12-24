@@ -94,7 +94,7 @@ def test_nothing_is_done_when_the_photos_are_where_they_should_be(
     work_dir: Path, cameras: Path
 ) -> None:
     write_check(cameras, lost=1)
-    run_stages(REPAIR, read_settings(work_dir), None)
+    run_stages(REPAIR, read_settings(work_dir), FAKE_TOOLS)
     assert last_message(cameras) == "直すところはありません"
     assert list((cameras / "more_landmarks").iterdir()) == []
     assert list((cameras / "repaired").iterdir()) == []
