@@ -21,7 +21,8 @@ export function ScanPicker() {
     else setChosen([...chosen, id]);
   }
 
-  if (scans.isError) {
+  // 読み直しに失敗しただけなら、選んだものと、付けた名前を残す
+  if (scans.isLoadingError) {
     return (
       <p role="alert" className="text-red-300">
         スキャンを読み込めませんでした。時間をおいて、画面を読み込み直してください

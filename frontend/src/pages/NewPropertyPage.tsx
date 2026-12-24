@@ -101,6 +101,8 @@ export function NewPropertyPage() {
           name="listedAt"
           type="datetime-local"
           defaultValue={openedAt}
+          // 上限が無いと、年が 6 桁まで入り、続けて打った月と日がずれる
+          max="9999-12-31T23:59"
         />
       </section>
       <div className="grid gap-6">

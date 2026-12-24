@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { AnswerEvent } from "../api";
+import { client } from "../api/client.gen";
+import { HouseChat } from "./HouseChat";
+
+const user = userEvent.setup();
+const requests: Request[] = [];
+let answer: ReadableStreamDefaultController<Uint8Array>;
+
+beforeEach(() => {
+  requests.length = 0;
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  client.setConfig({
+    baseUrl: "http://localhost",
+    fetch: async (request) => {
+      requests.push(request as Request);
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          answer = controller;
+        },
+      });
+      return new Response(body);
+    },
+  });
+  render(<HouseChat scanKey="sample-house" />);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** 質問を送り、API に届くまで待つ。 */
+async function ask(question: string) {
+  const earlier = requests.length;
+  await user.type(screen.getByRole("textbox"), `${question}{Enter}`);
+  await waitFor(() => expect(requests).toHaveLength(earlier + 1));
+}
+
+function receive(...events: AnswerEvent[]) {
+  for (const event of events) {
+    answer.enqueue(
+      new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`),
+    );
+  }
+}
+
+test("答えを届いた所から出し、段落を書き終えたら根拠の札を出す", async () => {
+  await ask("窓の幅は？");
+  expect(screen.getByText("答えを考えています")).toBeTruthy();
+
+  receive(
+    { type: "answer_text", paragraph: 0, text: "約 2.00 m です。" },
+    {
+      type: "answer_basis",
+      paragraph: 0,
+      basis: {
+        type: "fact",
+        fact_id: 1,
+        name: "窓の幅",
+        source: "measured_3dgs",
+      },
+    },
+  );
+  await screen.findByText("約 2.00 m です。");
+  expect(screen.queryByText("答えを考えています")).toBeNull();
+  expect(screen.queryByText("測った値：窓の幅")).toBeNull();
+
+  receive({ type: "answer_text", paragraph: 1, text: "高さは分かりません。" });
+  await screen.findByText("測った値：窓の幅");
+});
+
+test("続けて質問すると、それまでのやり取りも送る", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_end", answer: "約 2.00 m です。" });
+  await user.type(screen.getByRole("textbox"), "高さは？");
+  await waitFor(() => expect(sendButton().disabled).toBe(false));
+  await user.click(sendButton());
+  await waitFor(() => expect(requests).toHaveLength(2));
+
+  expect(requests[1].url).toBe("http://localhost/api/scans/sample-house/chat");
+  expect(await requests[1].json()).toEqual({
+    question: "高さは？",
+    history: [{ question: "窓の幅は？", answer: "約 2.00 m です。" }],
+  });
+});
+
+test("答えている間は、次の質問を送らず、書いた文を残す", async () => {
+  await ask("窓の幅は？");
+
+  await user.type(screen.getByRole("textbox"), "高さは？{Enter}");
+
+  expect(requests).toHaveLength(1);
+  expect(sendButton().disabled).toBe(true);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(
+    "高さは？",
+  );
+});
+
+test("質問の例を続けて 2 回押しても、1 回だけ送る", async () => {
+  const example = screen.getByRole("button", { name: "窓の大きさは？" });
+  example.click();
+  example.click();
+
+  await waitFor(() => expect(requests).toHaveLength(1));
+  await screen.findByText("答えを考えています");
+  expect(requests).toHaveLength(1);
+});
+
+test("答えが途中で切れたら、同じ質問をもう一度送れる", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_text", paragraph: 0, text: "約 2" });
+  answer.close();
+
+  await user.click(
+    await screen.findByRole("button", { name: "もう一度質問する" }),
+  );
+  await waitFor(() => expect(requests).toHaveLength(2));
+
+  expect(await requests[1].json()).toEqual({
+    question: "窓の幅は？",
+    history: [],
+  });
+  expect(screen.getAllByText("窓の幅は？")).toHaveLength(1);
+  expect(screen.queryByText("約 2")).toBeNull();
+});
+
+test("次の質問をしたら、前の失敗を送り直すボタンは消える", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_failure", reason: "busy" });
+  await screen.findByRole("button", { name: "もう一度質問する" });
+
+  await ask("高さは？");
+
+  expect(screen.queryByRole("button", { name: "もう一度質問する" })).toBeNull();
+});
+
+test("チャットを閉じて開いても、会話が残る", async () => {
+  await ask("窓の幅は？");
+  await user.click(screen.getByRole("button", { name: "チャットを閉じる" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+
+  receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
+  await user.click(screen.getByRole("button", { name: "チャットを開く" }));
+
+  await screen.findByText("約 2.00 m です。");
+});
+
+test("画面を離れたら、答えの残りを受け取らない", async () => {
+  await ask("窓の幅は？");
+  cleanup();
+
+  expect(requests[0].signal.aborted).toBe(true);
+});
+
+function sendButton() {
+  return screen.getByRole<HTMLButtonElement>("button", { name: "送信" });
+}

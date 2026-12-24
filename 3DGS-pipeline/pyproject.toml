@@ -4,8 +4,15 @@ version = "0.1.0"
 description = "家の動画から、内見用のスキャンを作るパイプライン"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "httpx2>=2.18.1",
+    "anthropic>=2.25.0",
+    "filelock>=4.7.0",
     "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "pycolmap>=4.2.1",
+    "pydantic>=2.14.4",
+    "pywin32>=312 ; sys_platform == 'win32'",
+    "scipy>=1.18.1",
 ]
 
 [tool.uv]
@@ -18,11 +25,18 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 
+# 描画用の環境の Python 3.10 でも動かすファイル
+[tool.ruff.per-file-target-version]
+"scan_processing/gpu_programs/*.py" = "py310"
+"scan_processing/splats/ply.py" = "py310"
+"scan_processing/errors.py" = "py310"
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

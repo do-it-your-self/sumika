@@ -9,6 +9,7 @@ from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
 from app.authentication.access_token import verify_access_token
+from app.chat.router import router as chat_router
 from app.companies.router import router as companies_router
 from app.database import DatabaseSession, engine
 from app.errors import (
@@ -57,6 +58,7 @@ app.include_router(house_data)
 app.include_router(users_router, prefix="/api")
 app.include_router(companies_router, prefix="/api")
 app.include_router(properties_router, prefix="/api")
+app.include_router(chat_router, prefix="/api")
 
 
 class Health(BaseModel):

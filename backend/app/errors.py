@@ -60,6 +60,7 @@ async def report_unencodable_text(request: Request, error: UnicodeEncodeError) -
     """対になっていないサロゲート文字を、入力の誤りとして返す。
 
     UTF-8 に変換できないのはこの文字だけで、DB には保存できないので、入力から来たと分かる。
+    チャットの AI の答えに入っていたときは、応答を返し始めたあとに失敗するので、ここには来ない。
     ほかの文字コードで失敗したときは、サーバー側の誤りかもしれないので、500 のままにする。
     """
     if error.encoding != "utf-8":

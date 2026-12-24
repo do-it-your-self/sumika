@@ -5,6 +5,100 @@ export type ClientOptions = {
 };
 
 /**
+ * AnswerBasis
+ *
+ * 段落の根拠。1 つの段落に、いくつか届くことも、1 つも届かないこともある。
+ */
+export type AnswerBasis = {
+    /**
+     * Type
+     */
+    type?: 'answer_basis';
+    /**
+     * Paragraph
+     */
+    paragraph: number;
+    /**
+     * Basis
+     */
+    basis: ({
+        type: 'document';
+    } & DocumentBasis) | ({
+        type: 'fact';
+    } & FactBasis) | ({
+        type: 'general_knowledge';
+    } & GeneralKnowledgeBasis);
+};
+
+/**
+ * AnswerEnd
+ *
+ * 答えの終わり。
+ */
+export type AnswerEnd = {
+    /**
+     * Type
+     */
+    type?: 'answer_end';
+    /**
+     * Answer
+     *
+     * 続けて質問するときに、history に入れて送る答え
+     */
+    answer: string;
+};
+
+export type AnswerEvent = ({
+    type: 'answer_text';
+} & AnswerText) | ({
+    type: 'answer_basis';
+} & AnswerBasis) | ({
+    type: 'answer_end';
+} & AnswerEnd) | ({
+    type: 'answer_failure';
+} & AnswerFailure);
+
+/**
+ * AnswerFailure
+ *
+ * 答えられなかった、または途中で止まった。このあとには何も届かない。
+ */
+export type AnswerFailure = {
+    /**
+     * Type
+     */
+    type?: 'answer_failure';
+    /**
+     * Reason
+     *
+     * busy は混雑で、少し待つと答えられることがある。unavailable は、設定を直すまで答えられない。refused は、AI が答えるのを断った。too_long は、答えが長すぎて途中で切れた
+     */
+    reason: 'busy' | 'unavailable' | 'refused' | 'too_long';
+};
+
+/**
+ * AnswerText
+ *
+ * 段落の文の続き。
+ */
+export type AnswerText = {
+    /**
+     * Type
+     */
+    type?: 'answer_text';
+    /**
+     * Paragraph
+     *
+     * 段落の番号。0 から始まる
+     */
+    paragraph: number;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * CameraDetail
  *
  * 撮ったカメラ。長さの単位は画素。
@@ -46,6 +140,42 @@ export type CameraDetail = {
      * COLMAP のカメラの係数
      */
     params: Array<number>;
+};
+
+/**
+ * ChatQuestion
+ *
+ * 家についての質問。続けて質問するときは、それまでのやり取りも送る。
+ */
+export type ChatQuestion = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * History
+     *
+     * 古い順
+     */
+    history?: Array<ChatTurn>;
+};
+
+/**
+ * ChatTurn
+ *
+ * 前の質問と、その答え。
+ */
+export type ChatTurn = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Answer
+     *
+     * answer_end で受け取った answer
+     */
+    answer: string;
 };
 
 /**
@@ -101,6 +231,26 @@ export type CompanyDetail = {
 };
 
 /**
+ * DocumentBasis
+ *
+ * 物件の資料。
+ */
+export type DocumentBasis = {
+    /**
+     * Type
+     */
+    type?: 'document';
+    /**
+     * Document Id
+     */
+    document_id: number;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * ErrorMessage
  */
 export type ErrorMessage = {
@@ -108,6 +258,32 @@ export type ErrorMessage = {
      * Detail
      */
     detail: string;
+};
+
+/**
+ * FactBasis
+ *
+ * 採用中の値。
+ */
+export type FactBasis = {
+    /**
+     * Type
+     */
+    type?: 'fact';
+    /**
+     * Fact Id
+     */
+    fact_id: number;
+    /**
+     * Name
+     *
+     * 何の値か。窓の幅 など
+     */
+    name: string;
+    /**
+     * Source
+     */
+    source: 'measured_3dgs' | 'human_input' | 'ai_estimate';
 };
 
 /**
@@ -262,6 +438,18 @@ export type FactValue = {
     uncertainty: {
         [key: string]: unknown;
     } | null;
+};
+
+/**
+ * GeneralKnowledgeBasis
+ *
+ * この物件に限らない、一般の知識。
+ */
+export type GeneralKnowledgeBasis = {
+    /**
+     * Type
+     */
+    type?: 'general_knowledge';
 };
 
 /**
@@ -1840,6 +2028,46 @@ export type ListShowableScansResponses = {
 };
 
 export type ListShowableScansResponse = ListShowableScansResponses[keyof ListShowableScansResponses];
+
+export type AskAboutHouseData = {
+    body: ChatQuestion;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/scans/{key}/chat';
+};
+
+export type AskAboutHouseErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * チャットの API キーが設定されていない
+     */
+    503: ErrorMessage;
+};
+
+export type AskAboutHouseError = AskAboutHouseErrors[keyof AskAboutHouseErrors];
+
+export type AskAboutHouseResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type GetHealthData = {
     body?: never;

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -36,7 +36,15 @@ class NewProperty(BaseModel):
     layout: Annotated[RequiredText, Field(description="間取り。2LDK など")]
     floor_area_m2: Annotated[FiniteFloat, Field(gt=0, description="広さ（㎡）")]
     published: bool
-    listed_at: Annotated[AwareDatetime, Field(description="掲載を始める日時")]
+    listed_at: Annotated[
+        AwareDatetime,
+        # 年の打ち間違いと、DB には入っても、読み戻せない日時を断る
+        Field(
+            ge=datetime(2000, 1, 1, tzinfo=UTC),
+            lt=datetime(9999, 1, 1, tzinfo=UTC),
+            description="掲載を始める日時",
+        ),
+    ]
     scans: Annotated[list[NewPropertyScan], Field(min_length=1)]
 
     @model_validator(mode="after")

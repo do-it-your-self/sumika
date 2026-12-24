@@ -11,12 +11,17 @@ export function CompanyPage() {
     <div className="mx-auto grid max-w-5xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-bold text-2xl">物件</h1>
-        <Link
-          to="/company/properties/new"
-          className="rounded-lg bg-accent px-5 py-3 font-bold text-background"
-        >
-          物件を登録する
-        </Link>
+        <div className="flex flex-wrap items-center gap-6">
+          <Link to="/viewing" className="leading-10 underline">
+            家の中を歩く
+          </Link>
+          <Link
+            to="/company/properties/new"
+            className="rounded-lg bg-accent px-5 py-3 font-bold text-background"
+          >
+            物件を登録する
+          </Link>
+        </div>
       </div>
       {properties.isError && (
         <p role="alert" className="text-red-300">
