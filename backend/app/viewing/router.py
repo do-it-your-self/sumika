@@ -36,9 +36,11 @@ def list_listed_properties(session: DatabaseSession) -> list[PropertyDetail]:
 @router.get("/{property_id}/viewing", operation_id="getViewing", responses=NOT_FOUND)
 def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDetail:
     """選んだ物件の内見を始めるために要るもの。"""
+    shown = default_scan_of(chosen)
     return ViewingDetail(
         property_name=chosen.name,
-        start=find_start_viewpoint(session, default_scan_of(chosen).scan_id),
+        start=find_start_viewpoint(session, shown),
+        walk_area=shown.walk_area,
     )
 
 

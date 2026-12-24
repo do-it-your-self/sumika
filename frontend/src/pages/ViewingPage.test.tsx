@@ -73,6 +73,7 @@ const PROPERTY: PropertyDetail = {
 const VIEWING: ViewingDetail = {
   property_name: PROPERTY.name,
   start: { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 },
+  walk_area: null,
 };
 
 const answerObject = () =>
