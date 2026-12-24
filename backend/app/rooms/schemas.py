@@ -2,8 +2,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
+from app.floor_outline import FloorOutline
 from app.properties.schemas import RequiredText
-from app.rooms.floor_outline import FloorOutline
 from app.viewing.schemas import Viewpoint
 
 IndoorFloorHeights = Annotated[
