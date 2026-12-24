@@ -19,7 +19,7 @@ from pathlib import Path
 
 from pipeline_setup.locations import get_install_dir
 from scan_pipeline.answer_pages.asking import PAGES, ask_person
-from scan_pipeline.errors import PipelineError
+from scan_pipeline.errors import InterruptedInQueue, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.locations import get_work_dir
 from scan_pipeline.settings import load_settings
@@ -53,6 +53,13 @@ def main() -> int:
     except (PipelineError, ProcessingError) as error:
         print(f"止まりました: {error}", file=sys.stderr)
         return 1
+    except InterruptedInQueue:
+        print(
+            "中断しました。まだ始めていないので、前の結果はそのままです。やり直すには、"
+            "もう一度 --rerun-from を付けて流してください",
+            file=sys.stderr,
+        )
+        return 130
     except KeyboardInterrupt:
         if arguments.command == "answer":
             print("答えを保存せずに終わりました", file=sys.stderr)

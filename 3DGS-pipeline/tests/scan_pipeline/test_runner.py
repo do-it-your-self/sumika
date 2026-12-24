@@ -26,6 +26,12 @@ from tests.scan_pipeline.samples import (
 )
 
 ALL = ["choose", "locate", "train", "label"]
+
+
+def interrupt() -> None:
+    raise KeyboardInterrupt
+
+
 ANSWER = '[judges]\nkeep_opening = "human"\n[answers.keep_opening]\nkeep = true'
 
 
@@ -332,19 +338,46 @@ def test_only_a_stage_that_uses_the_gpu_reserves_it(
 
 
 @pytest.mark.usefixtures("own_gpu_lock")
-def test_a_rerun_that_was_stopped_while_waiting_for_the_gpu_is_not_forgotten(
-    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("rerun_from", "rest"),
+    [("locate", []), ("choose", ["locate", "train", "label"])],
+    ids=["待っていた工程からのやり直し", "前の工程からのやり直し"],
+)
+def test_the_earlier_result_can_be_used_when_stopped_while_waiting_for_the_gpu(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch, rerun_from: str, rest: list[str]
 ) -> None:
-    def interrupt() -> None:
-        raise KeyboardInterrupt
-
     scan.stages[1] = replace(scan.stages[1], uses_gpu=lambda _: True)
     scan.run()
     with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
         patch.setattr(runner, "hold_gpu", interrupt)
-        scan.run(rerun_from="locate")
+        scan.run(rerun_from=rerun_from)
     assert (scan.work_dir / "house" / "cameras-1" / "locate.txt").exists()
-    assert scan.run() == ["locate", "train", "label"]
+    # 前の工程が新しくなっていれば、前の結果は使えない
+    assert scan.run() == rest
+
+
+@pytest.mark.usefixtures("own_gpu_lock")
+def test_a_half_result_is_continued_after_stopping_while_waiting_for_the_gpu(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    half = scan.work_dir / "house" / "cameras-1" / "locate.txt"
+    found = []
+
+    def run(work: StageWork) -> str:
+        found.append(half.exists())
+        half.write_text("途中", encoding="utf-8")
+        return locate.run(work)
+
+    locate = scan.stages[1]
+    scan.stages[1] = replace(locate, uses_gpu=lambda _: True, resumable=True, run=run)
+    scan.failures["locate"] = ProcessingError("途中で止まりました")
+    with pytest.raises(ProcessingError):
+        scan.run()
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(runner, "hold_gpu", interrupt)
+        scan.run()
+    scan.run()
+    assert found == [False, True]
 
 
 @pytest.mark.usefixtures("own_gpu_lock")
@@ -362,6 +395,7 @@ def test_an_input_that_was_lost_while_waiting_does_not_remove_the_earlier_result
     with pytest.raises(PipelineError, match="walk.mov がありません"):
         scan.run(rerun_from="choose")
     assert (scan.work_dir / "house" / "frames" / "choose.txt").exists()
+    assert scan.run() == []
 
 
 def test_pointing_to_another_folder_counts_as_a_changed_setting(scan: SampleScan) -> None:

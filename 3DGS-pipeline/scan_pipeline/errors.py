@@ -5,6 +5,10 @@ class PipelineError(Exception):
     """続けられない理由。文は、そのまま使う人に見せる。"""
 
 
+class InterruptedInQueue(KeyboardInterrupt):
+    """やり直すように言われた工程を始める前に、止められた。前の結果は、そのまま残っている。"""
+
+
 class NeedsPerson(PipelineError):
     """人の答えや確認を待つために止まる。文は、何をすればよいか。"""
 

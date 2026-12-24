@@ -1,11 +1,13 @@
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 
 from scan_pipeline import __main__ as command
 from scan_pipeline.locations import WORK_DIR_VARIABLE
 from scan_pipeline.settings import ScanSettings
+from scan_pipeline.workflow import runner
 from scan_processing.errors import ProcessingError
 from tests.scan_pipeline.samples import SampleScan, write_settings
 
@@ -60,6 +62,24 @@ def test_an_interrupted_rerun_tells_to_leave_out_the_option(
     assert execute("run", "--rerun-from", "choose") == 130
     message = "中断しました。--rerun-from を付けずに、もう一度流すと、続きから進みます\n"
     assert capsys.readouterr().err == message
+
+
+def test_a_rerun_interrupted_before_it_started_tells_to_ask_again(
+    execute: Callable[..., int],
+    scan: SampleScan,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    scan.stages[1] = replace(scan.stages[1], uses_gpu=lambda _: True)
+    monkeypatch.setattr(runner, "hold_gpu", interrupt)
+    assert execute("run", "--rerun-from", "locate") == 130
+    assert "もう一度 --rerun-from を付けて" in capsys.readouterr().err
+    # 前の工程からのやり直しなら、そこまでは済んでいる
+    assert execute("run", "--rerun-from", "choose") == 130
+    assert "--rerun-from を付けずに" in capsys.readouterr().err
 
 
 def test_run_can_go_back_to_a_stage(

@@ -20,6 +20,8 @@ class Record(BaseModel):
 
 
 class RunStatus(StrEnum):
+    QUEUED = "queued"
+    """GPU の順番を待っている。前の結果には、まだ触っていない。"""
     RUNNING = "running"
     DONE = "done"
     STOPPED = "stopped"
@@ -145,8 +147,20 @@ def stage_runs(folder: Path) -> RecordFile[StageRun]:
 
 
 def read_runs(folder: Path, stage: str) -> list[StageRun]:
-    """1 つの工程の記録を、書いた順に返す。"""
-    return [run for run in stage_runs(folder).read() if run.stage == stage]
+    """1 つの工程の記録を、書いた順に返す。始めずに終わったものは除く。"""
+    return [
+        run
+        for run in stage_runs(folder).read()
+        if run.stage == stage and run.status is not RunStatus.QUEUED
+    ]
+
+
+def find_queued(folder: Path, stage: str) -> StageRun | None:
+    """工程が GPU の順番を待っていれば、その記録を返す。止められたものは返さない。"""
+    for run in stage_runs(folder).read()[-1:]:
+        if run.stage == stage and run.status is RunStatus.QUEUED and run.finished_at is None:
+            return run
+    return None
 
 
 def decisions(folder: Path) -> RecordFile[Decision]:
