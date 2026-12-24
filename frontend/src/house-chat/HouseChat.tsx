@@ -1,6 +1,8 @@
 import { type RefObject, useState } from "react";
+import type { DocumentPage } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ChatPanel } from "./ChatPanel";
+import { SourcePage } from "./SourcePage";
 import { useConversation } from "./use-conversation";
 
 interface HouseChatProps {
@@ -22,6 +24,7 @@ export function HouseChat({
 }: HouseChatProps) {
   const conversation = useConversation(propertyId, viewpointRef);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
+  const [openPage, setOpenPage] = useState<DocumentPage>();
 
   return (
     <>
@@ -39,8 +42,15 @@ export function HouseChat({
         hidden={!isOpen}
         className="h-3/5 shrink-0 p-3 landscape:h-full landscape:w-96"
       >
-        <ChatPanel conversation={conversation} onVisitObject={onVisitObject} />
+        <ChatPanel
+          conversation={conversation}
+          onVisitObject={onVisitObject}
+          onOpenPage={setOpenPage}
+        />
       </section>
+      {openPage && (
+        <SourcePage page={openPage} onClose={() => setOpenPage(undefined)} />
+      )}
     </>
   );
 }

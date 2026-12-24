@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Link } from "react-router";
+import type { DocumentPage } from "../api";
 import { Answer } from "./Answer";
 import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
@@ -12,10 +13,15 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 interface ChatPanelProps {
   conversation: Conversation;
   onVisitObject: (objectId: number) => void;
+  onOpenPage: (page: DocumentPage) => void;
 }
 
 /** 質問と答えの一覧と、質問の入力欄。 */
-export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
+export function ChatPanel({
+  conversation,
+  onVisitObject,
+  onOpenPage,
+}: ChatPanelProps) {
   const { exchanges, isAnswering, ask, stop, askAgain } = conversation;
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, exchanges, exchanges.length);
@@ -45,6 +51,7 @@ export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
               onStop={stop}
               onAskAgain={askAgain}
               onVisitObject={onVisitObject}
+              onOpenPage={onOpenPage}
             />
           </div>
         ))}
