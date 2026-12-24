@@ -11,13 +11,14 @@ from app.properties.models import PropertyScan
 from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
 from app.rooms.room_viewpoint import choose_viewpoint, find_cameras
-from app.rooms.schemas import RoomDetail, RoomInHouse, RoomShape
+from app.rooms.schemas import HouseMap, RoomDetail, RoomInHouse, RoomShape
 from app.viewing.default_scan import default_scan_of
+from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
 
-# 内見する人が、部屋の名前を見て、部屋へ移るためのもの
+# 内見する人が、今いる所を知り、部屋へ移るための地図
 viewing_router = APIRouter(
-    prefix="/properties/{property_id}/rooms",
+    prefix="/properties/{property_id}/map",
     dependencies=[Depends(verify_access_token)],
     responses=UNAUTHORIZED | NOT_FOUND,
 )
@@ -28,10 +29,17 @@ company_router = APIRouter(
 )
 
 
-@viewing_router.get("", operation_id="listHouseRooms")
-def list_house_rooms(chosen: ViewableProperty, session: DatabaseSession) -> list[RoomInHouse]:
-    """選んだ物件で、最初に見せる家の部屋。"""
+@viewing_router.get("", operation_id="getHouseMap")
+def get_house_map(chosen: ViewableProperty, session: DatabaseSession) -> HouseMap:
+    """選んだ物件で、最初に見せる家の地図。"""
     shown = default_scan_of(chosen)
+    return HouseMap(
+        floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        rooms=_rooms_to_enter(session, shown),
+    )
+
+
+def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
     rooms = _find_rooms(session, shown)
     if not rooms:
         return []

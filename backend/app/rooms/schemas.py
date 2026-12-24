@@ -32,3 +32,12 @@ class RoomInHouse(RoomDetail):
         Viewpoint | None,
         Field(description="部屋へ移ったときの視点。部屋の中で撮った写真が無ければ null"),
     ]
+
+
+class HouseMap(BaseModel):
+    """内見で見せる、上から見た家の地図の中身。"""
+
+    floor_heights_m: Annotated[
+        list[float], Field(description="家の中の床の高さ。低い順。まだ測っていなければ空")
+    ]
+    rooms: Annotated[list[RoomInHouse], Field(description="会社が描いた部屋")]

@@ -1,29 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { RoomInHouse } from "../api";
+import {
+  type CSSProperties,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { HouseMap, RoomInHouse } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import type { FloorPicture, MapArea } from "../overhead-map/draw-floors";
+import { OverheadMap } from "../overhead-map/OverheadMap";
 import { boundsOf, type FloorPoint, roomiestPoint } from "./floor-outline";
 
 /** 地図の大きさの上限（px） */
 const MAX_WIDTH = 240;
-const MAX_HEIGHT = 180;
+const MAX_HEIGHT = 240;
+/** 部屋のまわりに空ける長さ（メートル） */
+const MARGIN = 1;
 /** 名前の 1 文字の大きさ（px）。text-xs に合わせる */
 const LETTER_SIZE = 12;
 
 interface FloorMapProps {
-  rooms: RoomInHouse[];
-  /** 部屋のある階の床の高さ。下の階から並ぶ */
-  floors: number[];
+  map: HouseMap;
+  /** 階ごとの、上から見た家の図。描き終わるまでは無い */
+  pictures?: FloorPicture[];
   currentRoom?: RoomInHouse;
   currentFloor?: number;
   scene: SplatScene;
   onEnterRoom: (viewpoint: Viewpoint) => void;
 }
 
-/** 1 つの階の部屋を上から見た図。部屋を押すと、そこへ移る。 */
+/** 1 つの階を上から見た図。部屋を押すと、そこへ移る。 */
 export function FloorMap({
-  rooms,
-  floors,
+  map: { floor_heights_m: floors, rooms },
+  pictures,
   currentRoom,
   currentFloor,
   scene,
@@ -38,8 +48,12 @@ export function FloorMap({
   }
   const shownFloor = chosenFloor ?? currentFloor ?? floors[0];
 
-  // 階を切り替えても、同じ縮尺で、同じ所に出す
-  const paper = useMemo(() => fitToMap(rooms), [rooms]);
+  const picture = pictures?.find((row) => row.floorHeight === shownFloor);
+  const paper = useMemo(() => {
+    const area = findRoomsArea(rooms) ?? picture?.area;
+    if (area) return fitToMap(area);
+  }, [rooms, picture]);
+  if (!paper) return null;
 
   return (
     <>
@@ -47,6 +61,13 @@ export function FloorMap({
         className="relative"
         style={{ width: paper.width, height: paper.height }}
       >
+        {picture && (
+          <div className="absolute inset-0 overflow-hidden">
+            <div className="absolute" style={paper.cover(picture.area)}>
+              <OverheadMap picture={picture} aria-hidden />
+            </div>
+          </div>
+        )}
         {rooms
           .filter((room) => room.floor_height_m === shownFloor)
           .map((room) => (
@@ -86,16 +107,36 @@ interface Paper {
   height: number;
   /** 床の上の点の、地図の左上からの位置（px） */
   place: (point: FloorPoint) => [x: number, y: number];
+  /** 床の上の範囲に、ちょうど重なる位置と大きさ（px） */
+  cover: (area: MapArea) => CSSProperties;
 }
 
-function fitToMap(rooms: RoomInHouse[]): Paper {
-  const outlines = rooms.flatMap((room) => room.outline);
-  const { left, top, width, depth } = boundsOf(outlines);
-  const scale = Math.min(MAX_WIDTH / width, MAX_HEIGHT / depth);
+/** すべての階の部屋が入る範囲。階を切り替えても、同じ所を同じ大きさで出す。 */
+function findRoomsArea(rooms: RoomInHouse[]): MapArea | undefined {
+  if (rooms.length === 0) return;
+  const { left, top, width, depth } = boundsOf(
+    rooms.flatMap((room) => room.outline),
+  );
+  return {
+    left: left - MARGIN,
+    top: top - MARGIN,
+    width: width + MARGIN * 2,
+    height: depth + MARGIN * 2,
+  };
+}
+
+function fitToMap({ left, top, width, height }: MapArea): Paper {
+  const scale = Math.min(MAX_WIDTH / width, MAX_HEIGHT / height);
   return {
     width: width * scale,
-    height: depth * scale,
+    height: height * scale,
     place: ([x, z]) => [(x - left) * scale, (z - top) * scale],
+    cover: (area) => ({
+      left: (area.left - left) * scale,
+      top: (area.top - top) * scale,
+      width: area.width * scale,
+      height: area.height * scale,
+    }),
   };
 }
 
@@ -126,7 +167,7 @@ function RoomArea({ room, paper, isCurrent, onEnterRoom }: RoomAreaProps) {
         aria-current={isCurrent && "location"}
         disabled={!viewpoint}
         onClick={() => viewpoint && onEnterRoom(viewpoint)}
-        className="absolute inset-0 bg-white/10 focus-visible:bg-white/40 enabled:hover:bg-white/25 aria-[current=location]:bg-accent/50"
+        className="absolute inset-0 focus-visible:bg-white/40 enabled:hover:bg-white/25 aria-[current=location]:bg-accent/40"
         style={{
           clipPath: `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join()})`,
         }}
@@ -137,13 +178,13 @@ function RoomArea({ room, paper, isCurrent, onEnterRoom }: RoomAreaProps) {
       >
         <polygon
           points={corners.join(" ")}
-          className="fill-none stroke-2 stroke-panel"
+          className="fill-none stroke-white/60"
         />
       </svg>
       {isNameShown && (
         <span
           aria-hidden="true"
-          className="-translate-1/2 pointer-events-none absolute whitespace-nowrap text-xs"
+          className="-translate-1/2 pointer-events-none absolute whitespace-nowrap rounded-sm bg-panel/70 px-0.5 text-xs"
           style={{ left: labelX, top: labelY }}
         >
           {name}

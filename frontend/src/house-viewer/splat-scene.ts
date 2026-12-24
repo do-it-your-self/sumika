@@ -175,6 +175,13 @@ export class SplatScene {
     return this.shown;
   }
 
+  /** 家の粒。 */
+  get splats(): PackedSplats {
+    const splats = this.house?.packedSplats;
+    if (!splats) throw new Error("家をまだ読み込んでいません");
+    return splats;
+  }
+
   /** listener を、すぐに 1 度と、描き直すたびに呼ぶ。返した関数で止める。 */
   onDraw(listener: () => void): () => void {
     this.drawListeners.add(listener);

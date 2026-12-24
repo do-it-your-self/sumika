@@ -770,6 +770,26 @@ export type Health = {
 };
 
 /**
+ * HouseMap
+ *
+ * 内見で見せる、上から見た家の地図の中身。
+ */
+export type HouseMap = {
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順。まだ測っていなければ空
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * Rooms
+     *
+     * 会社が描いた部屋
+     */
+    rooms: Array<RoomInHouse>;
+};
+
+/**
  * HouseObject
  *
  * 家の中にある物。
@@ -3654,7 +3674,7 @@ export type DeleteMemoResponses = {
 
 export type DeleteMemoResponse = DeleteMemoResponses[keyof DeleteMemoResponses];
 
-export type ListHouseRoomsData = {
+export type GetHouseMapData = {
     body?: never;
     path: {
         /**
@@ -3663,10 +3683,10 @@ export type ListHouseRoomsData = {
         property_id: number;
     };
     query?: never;
-    url: '/api/properties/{property_id}/rooms';
+    url: '/api/properties/{property_id}/map';
 };
 
-export type ListHouseRoomsErrors = {
+export type GetHouseMapErrors = {
     /**
      * ログインしていない
      */
@@ -3681,18 +3701,16 @@ export type ListHouseRoomsErrors = {
     422: HttpValidationError;
 };
 
-export type ListHouseRoomsError = ListHouseRoomsErrors[keyof ListHouseRoomsErrors];
+export type GetHouseMapError = GetHouseMapErrors[keyof GetHouseMapErrors];
 
-export type ListHouseRoomsResponses = {
+export type GetHouseMapResponses = {
     /**
-     * Response Listhouserooms
-     *
      * Successful Response
      */
-    200: Array<RoomInHouse>;
+    200: HouseMap;
 };
 
-export type ListHouseRoomsResponse = ListHouseRoomsResponses[keyof ListHouseRoomsResponses];
+export type GetHouseMapResponse = GetHouseMapResponses[keyof GetHouseMapResponses];
 
 export type ListDrawnRoomsData = {
     body?: never;
