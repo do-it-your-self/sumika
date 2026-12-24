@@ -8,9 +8,7 @@ import {
   Color,
   MathUtils,
   PerspectiveCamera,
-  Raycaster,
   Scene,
-  Vector2,
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
@@ -182,17 +180,21 @@ export class SplatScene {
     return () => this.drawListeners.delete(listener);
   }
 
-  /** 画面の上の位置に見えている、家の表面。空のように、何も無ければ null。 */
-  findSurface([x, y]: ScreenPoint): HousePoint | null {
+  /**
+   * 画面の上の位置に見えている、家の表面。先に並べた位置を優先し、空のように、
+   * どの位置にも何も無ければ null。
+   */
+  findSurface(points: ScreenPoint[]): HousePoint | null {
     const splats = this.house?.packedSplats;
     if (!splats) return null;
-    const raycaster = new Raycaster();
-    raycaster.setFromCamera(
-      new Vector2((x * 2) / this.camera.aspect, -y * 2),
-      this.camera,
+    const origin = this.camera.position;
+    const directions = points.map(([x, y]) =>
+      new Vector3((x * 2) / this.camera.aspect, -y * 2, 0.5)
+        .unproject(this.camera)
+        .sub(origin)
+        .normalize(),
     );
-    const surface = findVisibleSurface(splats, raycaster.ray);
-    return surface?.toArray() ?? null;
+    return findVisibleSurface(splats, origin, directions)?.toArray() ?? null;
   }
 
   /** 家の中の位置が、画面のどこに、何 m 先に見えるか。後ろにあれば null。 */
