@@ -24,3 +24,14 @@ test("名前は、L 字の部屋でも、部屋の中の広い所に置く", () 
   expect(isInside(L_SHAPED, [x, z])).toBe(true);
   expect(z).toBeGreaterThan(6);
 });
+
+test("名前は、細長い部屋では、真ん中に置く", () => {
+  const corridor: FloorPoint[] = [
+    [0, 0],
+    [10, 0],
+    [10, 2],
+    [0, 2],
+  ];
+
+  expect(roomiestPoint(corridor)).toEqual([5, 1]);
+});

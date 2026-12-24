@@ -36,19 +36,20 @@ const STEPS = 24;
 /** 部屋の中で、まわりの線からいちばん離れた所。L 字の部屋でも、名前が部屋の外に出ない。 */
 export function roomiestPoint(outline: FloorPoint[]): FloorPoint {
   const { left, top, width, depth } = boundsOf(outline);
+  const [middleX, middleZ] = [left + width / 2, top + depth / 2];
   let best: FloorPoint = outline[0];
-  let bestDistance = 0;
+  let bestScore = -Infinity;
   for (let column = 1; column < STEPS; column++) {
     for (let row = 1; row < STEPS; row++) {
-      const point: FloorPoint = [
-        left + (width * column) / STEPS,
-        top + (depth * row) / STEPS,
-      ];
-      if (!isInside(outline, point)) continue;
-      const distance = distanceToEdge(outline, point);
-      if (distance > bestDistance) {
-        best = point;
-        bestDistance = distance;
+      const x = left + (width * column) / STEPS;
+      const z = top + (depth * row) / STEPS;
+      if (!isInside(outline, [x, z])) continue;
+      // 細長い部屋では、同じだけ離れた所が並ぶので、真ん中に近いほうにする
+      const fromMiddle = Math.hypot(x - middleX, z - middleZ);
+      const score = distanceToEdge(outline, [x, z]) - fromMiddle * 0.01;
+      if (score > bestScore) {
+        best = [x, z];
+        bestScore = score;
       }
     }
   }
