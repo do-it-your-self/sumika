@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 from scan_pipeline.errors import PipelineError, describe_invalid
 
@@ -46,8 +46,8 @@ class StageRun(Record):
 
     id: str
     stage: str
-    scan: str
-    """どのスキャンを流したときの記録か。"""
+    scan: str | None = None
+    """どのスキャンを流したときの記録か。これを書いていなかったバージョンの記録では、None。"""
     status: RunStatus
     params: dict[str, Any]
     """流したときの設定値。"""
@@ -61,6 +61,15 @@ class StageRun(Record):
     finished_at: datetime | None = None
     accepted: tuple[Accepted, ...] = ()
     """作ったときと違っても、この結果を使ってよいと、人が認めたもの。"""
+
+    @field_validator("params")
+    @classmethod
+    def _use_the_present_name(cls, params: dict[str, Any]) -> dict[str, Any]:
+        """入力の中身を、別の名前で書いていたバージョンの記録も、今の設定と比べられるようにする。"""
+        params = dict(params)
+        if "input_bytes" in params:
+            params["input_contents"] = params.pop("input_bytes")
+        return params
 
 
 class Decision(Record):

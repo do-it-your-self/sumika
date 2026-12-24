@@ -322,6 +322,42 @@ def test_another_version_uses_the_finished_stages_it_shares(scan: SampleScan) ->
     assert scan.run(**shared) == ["label"]
 
 
+def write_as_an_earlier_version(scan: SampleScan, folder: str) -> None:
+    """どのスキャンが流したかを書かず、入力の中身を別の名前で書いていたころの記録に変える。"""
+    path = scan.work_dir / "house" / folder / "records" / "stage_runs.jsonl"
+    text = path.read_text(encoding="utf-8")
+    assert '"scan":"house/v1",' in text
+    text = text.replace('"scan":"house/v1",', "").replace("input_contents", "input_bytes")
+    path.write_text(text, encoding="utf-8")
+
+
+def test_continues_a_scan_that_an_earlier_version_ran(scan: SampleScan) -> None:
+    scan.failures["train"] = ProcessingError("止まりました")
+    with pytest.raises(ProcessingError):
+        scan.run()
+    for folder in ("frames", "cameras-1", "v1/training"):
+        write_as_an_earlier_version(scan, folder)
+    assert scan.run() == ["train", "label"]
+    assert scan.run() == []
+
+
+def test_asks_when_nobody_knows_which_scan_ran_the_stage_before(scan: SampleScan) -> None:
+    """ほかのスキャンが流し直したのかもしれないので、長い計算を、黙ってやり直さない。"""
+    scan.run()
+    scan.failures["label"] = ProcessingError("止まりました")
+    records = scan.work_dir / "house" / "v1" / "records" / "stage_runs.jsonl"
+    before = records.read_bytes()
+    with pytest.raises(ProcessingError):
+        scan.run(rerun_from="train")
+    # train だけが流し直されたことにする
+    records.write_bytes(before)
+    (scan.work_dir / "house" / "v1" / "label.txt").touch()
+    write_as_an_earlier_version(scan, "v1/training")
+    with pytest.raises(NeedsPerson, match="前の工程の train が流し直された（どのスキャンが"):
+        scan.run()
+    assert scan.run(rerun_from="label") == ["label"]
+
+
 def test_only_a_stage_that_uses_the_gpu_reserves_it(
     scan: SampleScan, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -103,6 +103,8 @@ def _describe_rerun(rerun: StageProgress, based_on: str | None, settings: ScanSe
     """
     run = rerun.last_run
     text = f"別のスキャン（{run.scan}）が、前の工程の {run.stage} を流し直した"
+    if run.scan is None:
+        text = f"前の工程の {run.stage} が流し直された（どのスキャンが流したかの記録は無い）"
     before = [
         each
         for each in read_runs(settings.folders.get(rerun.stage.folder), run.stage)
