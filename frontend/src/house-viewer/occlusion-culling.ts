@@ -120,10 +120,14 @@ export class OcclusionCulling {
 
     const splats: Mesh = this.spark;
     const { material } = splats;
+    const { background } = scene;
     splats.material = this.fromFront;
+    // 背景は、粒を重ね終えてから足す
+    scene.background = null;
     renderer.setRenderTarget(picture);
     renderer.render(scene, camera);
     splats.material = material;
+    scene.background = background;
 
     renderer.setRenderTarget(null);
     this.finishing.render(renderer);
