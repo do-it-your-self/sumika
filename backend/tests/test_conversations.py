@@ -9,8 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai_client import get_ai_client
 from app.chat.measurements import describe_measurements
-from app.chat.router import get_ai_client
 from app.companies.models import Company
 from app.conversations.models import Conversation, Message
 from app.main import app
