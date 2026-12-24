@@ -21,7 +21,10 @@ export function App() {
       </Route>
       {/* ログインした人だけが使える画面は、この中に置く */}
       <Route element={<RequireLogin />}>
-        <Route path="/viewing" element={<ViewingPage />} />
+        <Route
+          path="/properties/:propertyId/viewing"
+          element={<ViewingPage />}
+        />
         {/* 不動産会社だけが使える画面は、この中に置く */}
         <Route element={<RequireCompany />}>
           <Route path="/company" element={<CompanyLayout />}>

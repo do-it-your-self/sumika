@@ -8,7 +8,7 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.properties.models import Property, PropertyScan
 from app.properties.schemas import PropertyDetail
-from app.scans.models import FileRef
+from app.scans.models import FileRef, Scan
 from app.scans.stored_files import find_local_file
 from app.viewing.schemas import ViewingDetail
 from app.viewing.start_viewpoint import find_start_viewpoint
@@ -35,9 +35,11 @@ def list_listed_properties(session: DatabaseSession) -> list[PropertyDetail]:
 @router.get("/{property_id}/viewing", operation_id="getViewing", responses=NOT_FOUND)
 def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDetail:
     """選んだ物件の内見を始めるために要るもの。"""
+    scan = session.get_one(Scan, _default_scan_of(chosen).scan_id)
     return ViewingDetail(
         property_name=chosen.name,
-        start=find_start_viewpoint(session, _default_scan_of(chosen).scan_id),
+        scan_key=scan.key,
+        start=find_start_viewpoint(session, scan.id),
     )
 
 

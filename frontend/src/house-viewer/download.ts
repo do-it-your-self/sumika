@@ -1,13 +1,16 @@
+/** ファイルを受け取り始める。signal で中断できる。 */
+export type FetchFile = (signal: AbortSignal) => Promise<Response>;
+
 /**
  * ファイルをダウンロードする。大きさが分かるときだけ、届いた割合（0 から 1 まで）を
  * 知らせる。signal で中断すると、残りは受け取らない。
  */
 export async function download(
-  url: string,
+  fetchFile: FetchFile,
   signal: AbortSignal,
   onProgress: (progress: number) => void,
 ): Promise<ArrayBuffer> {
-  const response = await fetch(url, { signal });
+  const response = await fetchFile(signal);
   if (!response.ok || !response.body) {
     throw new Error(`ダウンロードに失敗しました（HTTP ${response.status}）`);
   }

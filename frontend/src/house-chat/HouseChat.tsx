@@ -16,7 +16,8 @@ export function HouseChat({ scanKey }: { scanKey: string }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="absolute top-4 left-4 rounded-full bg-panel px-4 py-2.5 text-sm"
+        // 物件の名前の下に並べる
+        className="absolute top-16 left-4 rounded-full bg-panel px-4 py-2.5 text-sm"
       >
         {describeToggle(isOpen)}
       </button>

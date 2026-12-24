@@ -54,17 +54,10 @@ export class SplatScene {
     this.canvas.addEventListener("webglcontextrestored", this.restore);
   }
 
-  /**
-   * 家のファイルを展開し、start から見た姿を描く。ファイルの種類は、fileName の
-   * 拡張子で見分ける。
-   */
-  async load(
-    fileBytes: ArrayBuffer,
-    fileName: string,
-    start: Viewpoint,
-  ): Promise<void> {
+  /** 家のファイルを展開し、start から見た姿を描く。 */
+  async load(fileBytes: ArrayBuffer, start: Viewpoint): Promise<void> {
     // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
-    const packedSplats = new PackedSplats({ fileBytes, fileName });
+    const packedSplats = new PackedSplats({ fileBytes });
     // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
     const house = new SplatMesh({ packedSplats });
     this.scene.add(house);

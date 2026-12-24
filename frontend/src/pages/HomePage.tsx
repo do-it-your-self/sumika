@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
-import { getHealthOptions } from "../api/@tanstack/react-query.gen";
+import {
+  getHealthOptions,
+  listListedPropertiesOptions,
+} from "../api/@tanstack/react-query.gen";
 import { LoginStatus } from "../authentication/LoginStatus";
 import { loggedInUserOptions } from "../authentication/logged-in-user";
+import { PropertyList } from "../properties/PropertyList";
+import { PropertyListFailure } from "../properties/PropertyListFailure";
 
 export function HomePage() {
   const health = useQuery(getHealthOptions());
@@ -12,16 +16,26 @@ export function HomePage() {
     <main className="mx-auto max-w-xl p-8">
       <h1 className="font-bold text-2xl">sumika</h1>
       <p className="mt-4">API と DB：{describeHealth(health)}</p>
-      {user && (
-        <Link
-          to="/viewing"
-          className="my-6 inline-block rounded-lg bg-accent px-5 py-3 font-bold text-background"
-        >
-          家の中を歩く
-        </Link>
-      )}
       <LoginStatus />
+      {user && <ListedProperties />}
     </main>
+  );
+}
+
+/** 掲載中の物件の一覧。ログインした人だけが読める。 */
+function ListedProperties() {
+  const properties = useQuery(listListedPropertiesOptions());
+
+  return (
+    <div className="mt-6">
+      {properties.isError && <PropertyListFailure />}
+      {properties.isSuccess && (
+        <PropertyList
+          properties={properties.data}
+          emptyMessage="掲載中の物件はまだありません"
+        />
+      )}
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useState } from "react";
-import { download } from "./download";
+import { download, type FetchFile } from "./download";
 import { SplatScene } from "./splat-scene";
 import type { Viewpoint } from "./viewpoint";
 
@@ -14,7 +14,7 @@ const LOADING: SplatSceneState = { status: "loading" };
 /** container の中に家を読み込む。画面を離れると、ダウンロードを中断して片付ける。 */
 export function useSplatScene(
   containerRef: RefObject<HTMLElement | null>,
-  splatUrl: string,
+  fetchSplat: FetchFile,
   start: Viewpoint,
 ): SplatSceneState {
   const [state, setState] = useState(LOADING);
@@ -34,12 +34,12 @@ export function useSplatScene(
     const load = async () => {
       try {
         scene = new SplatScene(container);
-        const fileBytes = await download(splatUrl, signal, (progress) =>
+        const fileBytes = await download(fetchSplat, signal, (progress) =>
           show({ status: "loading", percent: Math.round(progress * 100) }),
         );
         // 展開と並べ替えにかかる時間は分からない
         show(LOADING);
-        await scene.load(fileBytes, splatUrl, start);
+        await scene.load(fileBytes, start);
         show({ status: "ready", scene });
       } catch (error) {
         if (signal.aborted) return;
@@ -54,7 +54,7 @@ export function useSplatScene(
       leaving.abort();
       scene?.dispose();
     };
-  }, [containerRef, splatUrl, start]);
+  }, [containerRef, fetchSplat, start]);
 
   return state;
 }

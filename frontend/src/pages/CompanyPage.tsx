@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { listCompanyPropertiesOptions } from "../api/@tanstack/react-query.gen";
 import { PropertyList } from "../properties/PropertyList";
+import { PropertyListFailure } from "../properties/PropertyListFailure";
 
 /** 不動産会社が、自分の物件を見て、新しく登録するための画面。 */
 export function CompanyPage() {
@@ -23,12 +24,13 @@ export function CompanyPage() {
           </Link>
         </div>
       </div>
-      {properties.isError && (
-        <p role="alert" className="text-red-300">
-          物件を読み込めませんでした。時間をおいて、画面を読み込み直してください
-        </p>
+      {properties.isError && <PropertyListFailure />}
+      {properties.isSuccess && (
+        <PropertyList
+          properties={properties.data}
+          emptyMessage="登録した物件はまだありません"
+        />
       )}
-      {properties.isSuccess && <PropertyList properties={properties.data} />}
     </div>
   );
 }
