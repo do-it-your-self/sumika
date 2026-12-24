@@ -29,6 +29,7 @@ export function listenToWalkKeys(
     (event) => {
       // Ctrl + S などは、ブラウザーの操作として通す
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isTextField(event.target)) return;
       const input = WALK_KEYS.get(event.code);
       if (!input) return;
       pressed.set(event.code, input);
@@ -54,4 +55,9 @@ export function listenToWalkKeys(
   );
 
   return () => listening.abort();
+}
+
+/** 文字を打つ所。ここで押したキーでは歩かない。 */
+function isTextField(target: EventTarget | null): boolean {
+  return target instanceof Element && target.matches("input, textarea");
 }

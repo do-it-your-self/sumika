@@ -1,0 +1,63 @@
+"""答えの根拠にする、物件の資料と、スキャンで測った値。"""
+
+from dataclasses import dataclass
+
+from anthropic.types import DocumentBlockParam
+from anthropic.types.citations_delta import Citation
+
+from app.chat.measurements import Measurement
+from app.chat.schemas import Basis, DocumentBasis
+
+
+@dataclass(frozen=True)
+class HouseDocument:
+    """物件の資料。本文は Markdown。"""
+
+    id: int
+    title: str
+    body: str
+
+
+@dataclass(frozen=True)
+class Evidence:
+    documents: list[HouseDocument]
+    measurements: list[Measurement]
+
+    def as_blocks(self) -> list[DocumentBlockParam]:
+        """AI に渡す形。資料を 1 件ずつ並べ、最後に、測った値を 1 つの文書にまとめて置く。"""
+        blocks: list[DocumentBlockParam] = [
+            {
+                "type": "document",
+                "title": document.title,
+                "source": {"type": "text", "media_type": "text/plain", "data": document.body},
+                "citations": {"enabled": True},
+            }
+            for document in self.documents
+        ]
+        if self.measurements:
+            blocks.append(
+                {
+                    "type": "document",
+                    "title": "スキャンで測った値",
+                    "source": {
+                        "type": "content",
+                        "content": [
+                            {"type": "text", "text": measurement.text}
+                            for measurement in self.measurements
+                        ],
+                    },
+                    "citations": {"enabled": True},
+                }
+            )
+        if blocks:
+            # 同じ家について続けて聞かれたときに、ここまでを読み直す時間と費用を減らす
+            blocks[-1]["cache_control"] = {"type": "ephemeral"}
+        return blocks
+
+    def bases_of(self, citation: Citation) -> list[Basis]:
+        """AI が示した場所を、どの資料か、どの値かに直す。場所は、as_blocks の並びの番号で届く。"""
+        if citation.document_index < len(self.documents):
+            document = self.documents[citation.document_index]
+            return [DocumentBasis(document_id=document.id, title=document.title)]
+        cited = self.measurements[citation.start_block_index : citation.end_block_index]
+        return [measurement.basis for measurement in cited]

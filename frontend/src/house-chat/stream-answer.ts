@@ -1,0 +1,24 @@
+import { type AnswerEvent, askAboutHouse, type ChatQuestion } from "../api";
+
+/**
+ * 質問を送り、答えを、届いたところから順に渡す。
+ * つながらないときや途中で切れたときも、最後に answer_failure を渡す。
+ */
+export async function* streamAnswer(
+  scanKey: string,
+  question: ChatQuestion,
+  signal: AbortSignal,
+): AsyncGenerator<AnswerEvent> {
+  const { stream } = await askAboutHouse({
+    path: { key: scanKey },
+    body: question,
+    signal,
+    // 標準では、失敗すると何度でも送り直す
+    sseMaxRetryAttempts: 1,
+  });
+  for await (const event of stream as AsyncIterable<AnswerEvent>) {
+    yield event;
+    if (event.type === "answer_end" || event.type === "answer_failure") return;
+  }
+  yield { type: "answer_failure", reason: "busy" };
+}
