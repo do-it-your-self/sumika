@@ -7,8 +7,8 @@ import { LogOutButton } from "../authentication/LogOutButton";
 export function CompanyPage() {
   const company = useQuery({
     ...getCurrentCompanyOptions(),
-    // 会社の登録が済んでいないことを、試し直さずに、すぐに知らせる
-    retry: false,
+    // API が理由を返したとき（会社の登録が済んでいないなど）は、試し直さずに、すぐに知らせる
+    retry: (failureCount, { detail }) => !detail && failureCount < 3,
   });
 
   return (

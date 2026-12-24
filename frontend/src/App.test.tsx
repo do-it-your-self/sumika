@@ -69,10 +69,10 @@ afterEach(() => {
 
 function open(path: string) {
   const queryClient = createQueryClient();
-  // API が失敗したときに、試し直さずに知らせる
+  // API が失敗したときに、間を空けずに試し直す
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
-    queries: { retry: false },
+    queries: { retryDelay: 0 },
   });
   render(
     <QueryClientProvider client={queryClient}>
@@ -414,7 +414,7 @@ test("一般ユーザーは、会社の管理画面を開けない", async () =>
   expect(screen.queryByText(/会社の管理画面/)).toBeNull();
 });
 
-test("会社の登録が済んでいなければ、API が返した理由を出す", async () => {
+test("会社の登録が済んでいなければ、API が返した理由をすぐに出す", async () => {
   const detail = "会社がまだ登録されていません";
   api.mockImplementation(async () =>
     Response.json({ detail }, { status: 403 }),
@@ -423,6 +423,18 @@ test("会社の登録が済んでいなければ、API が返した理由を出�
   open("/company");
 
   expect((await screen.findByText(detail)).role).toBe("alert");
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+test("会社を確かめる API が一度失敗しても、試し直して会社名を出す", async () => {
+  api.mockImplementation(async () =>
+    Response.json({ id: 1, name: "見本不動産" }),
+  );
+  api.mockRejectedValueOnce(new TypeError("API が再起動している"));
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  expect(await screen.findByText("見本不動産")).toBeTruthy();
 });
 
 test("API が会社を確かめられなければ、知らせる", async () => {
