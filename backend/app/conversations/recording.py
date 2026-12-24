@@ -6,12 +6,13 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query
 
-from app.chat.schemas import AnswerBasis, AnswerText
+from app.chat.schemas import AnswerBasis, AnswerText, ChatQuestion
 from app.conversations.models import Conversation, Message
 from app.conversations.own_conversations import OwnConversations
 from app.conversations.schemas import AnswerParagraph
 from app.database import DatabaseSession, SessionOpener
 from app.users.logged_in_person import LoggedInPerson
+from app.viewing.default_scan import default_scan_of
 from app.viewing.viewable_properties import ViewableProperty
 
 
@@ -39,10 +40,13 @@ class ConversationRecorder:
     open_session: SessionOpener
     user_id: int
     property_id: int
+    property_scan_id: int
     # 続きの質問なら、続ける会話
     conversation_id: int | None
 
-    def record(self, question: str, asked_at: datetime, answer: str, record: AnswerRecord) -> int:
+    def record(
+        self, question: ChatQuestion, asked_at: datetime, answer: str, record: AnswerRecord
+    ) -> int:
         """質問と答えを残し、会話の ID を返す。最初の質問なら、会話を新しく作る。"""
         with self.open_session() as session:
             conversation_id = self.conversation_id
@@ -54,8 +58,14 @@ class ConversationRecorder:
                 session.flush()
                 conversation_id = conversation.id
             asked = Message(
-                conversation_id=conversation_id, role="user", body=question, created_at=asked_at
+                conversation_id=conversation_id,
+                role="user",
+                body=question.question,
+                property_scan_id=self.property_scan_id,
+                created_at=asked_at,
             )
+            if question.viewpoint is not None:
+                asked.viewpoint = question.viewpoint.model_dump()
             session.add(asked)
             # 質問と答えは、ID の順に並べる
             session.flush()
@@ -90,7 +100,9 @@ def prepare_recorder(
         )
         if session.execute(continued).one_or_none() is None:
             raise HTTPException(404, "続ける会話が見つかりません")
-    return ConversationRecorder(open_session, person.id, chosen.id, conversation_id)
+    return ConversationRecorder(
+        open_session, person.id, chosen.id, default_scan_of(chosen).id, conversation_id
+    )
 
 
 Recorder = Annotated[ConversationRecorder, Depends(prepare_recorder)]

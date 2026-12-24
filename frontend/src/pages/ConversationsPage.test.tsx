@@ -29,7 +29,13 @@ const DETAIL: ConversationDetail = {
   property_name: "見本レジデンス 101",
   started_at: "2026-01-01T00:00:00Z",
   messages: [
-    { id: 1, role: "user", body: "窓の幅は？" },
+    {
+      id: 1,
+      role: "user",
+      body: "窓の幅は？",
+      viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
+    },
+    { id: 4, role: "user", body: "視点が残っていない質問", viewpoint: null },
     {
       id: 2,
       role: "assistant",
@@ -88,6 +94,11 @@ test("一覧から選んだ会話を、答えたときと同じ根拠の札と�
   expect(await screen.findByText("約 2.00 m です。")).toBeTruthy();
   expect(screen.getByText("測った値：窓の幅")).toBeTruthy();
   expect(screen.getByText("一般知識で補足")).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole("link", { name: "質問した場所を 3D で見る" })
+      .map((link) => link.getAttribute("href")),
+  ).toEqual(["/properties/7/viewing?viewpoint=1,1.5,-2,0.5,0"]);
   expect(
     screen
       .getByRole("link", { name: "窓 3 を 3D で見る" })

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import type { Destination } from "./destination";
 import type { FetchFile } from "./download";
 import { LoadFailure } from "./LoadFailure";
@@ -11,8 +11,10 @@ import { WalkControls } from "./WalkControls";
 interface HouseViewerProps {
   /** 家の Splat を受け取り始める。別の関数に替わると、家を読み直す */
   fetchSplat: FetchFile;
-  /** 最初に立つ位置と向き */
+  /** 家の最初の場所。別の所へ移ったあと、ここへ戻れる */
   start: Viewpoint;
+  /** 今の視点。はじめの値から歩き始め、歩いたり見回したりすると替わる */
+  viewpointRef: RefObject<Viewpoint>;
   /** 替わると、その視点へ移り、物を光らせる */
   destination?: Destination;
   /** 歩いたり見回したりせずに、今の視点で止める */
@@ -25,6 +27,7 @@ interface HouseViewerProps {
 export default function HouseViewer({
   fetchSplat,
   start,
+  viewpointRef,
   destination,
   isHeld = false,
   children,
@@ -41,6 +44,7 @@ export default function HouseViewer({
       <Overlay
         house={house}
         start={start}
+        viewpointRef={viewpointRef}
         destination={destination}
         isHeld={isHeld}
       >
@@ -57,6 +61,7 @@ interface OverlayProps extends Omit<HouseViewerProps, "fetchSplat"> {
 function Overlay({
   house,
   start,
+  viewpointRef,
   destination,
   isHeld = false,
   children,
@@ -70,6 +75,7 @@ function Overlay({
       <WalkControls
         scene={house.scene}
         start={start}
+        viewpointRef={viewpointRef}
         destination={destination}
         isHeld={isHeld}
       />

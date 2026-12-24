@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import type { SplatScene } from "./splat-scene";
@@ -18,28 +18,31 @@ const HIGHLIGHT_MS = 3000;
 interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
+  viewpointRef: RefObject<Viewpoint>;
   destination?: Destination;
   /** 今の視点で止める。止めている間に destination が替わったら、動けるようになってから移る */
   isHeld: boolean;
 }
 
 /**
- * キー、ドラッグ、スティックの操作で、start から家の中を歩いて見回す。
+ * キー、ドラッグ、スティックの操作で、viewpointRef の視点から家の中を歩いて見回す。
  * destination が替わると、そこへ移り、物を光らせる。
  */
 export function WalkControls({
   scene,
   start,
+  viewpointRef,
   destination,
   isHeld,
 }: WalkControlsProps) {
-  const viewpointRef = useRef(start);
   const isHeldRef = useRef(isHeld);
   isHeldRef.current = isHeld;
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
-  const [hasVisited, setHasVisited] = useState(false);
+  const [hasVisited, setHasVisited] = useState(
+    () => viewpointRef.current !== start,
+  );
 
   useEffect(() => {
     let keys = STANDING_STILL;
@@ -71,7 +74,7 @@ export function WalkControls({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [scene]);
+  }, [scene, viewpointRef]);
 
   useEffect(() => {
     if (!destination) return;
@@ -84,7 +87,7 @@ export function WalkControls({
       clearTimeout(timer);
       stopHighlight();
     };
-  }, [scene, destination]);
+  }, [scene, viewpointRef, destination]);
 
   return (
     <div hidden={isHeld}>

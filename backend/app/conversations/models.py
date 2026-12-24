@@ -33,4 +33,9 @@ class Message(Base):
     body: Mapped[str] = mapped_column(Text)
     # 答えの段落と、段落ごとの根拠。資料が消されても読み返せるように、根拠の名前も持つ。質問には無い
     paragraphs: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    # 質問したときの視点と、見ていたスキャン。視点は、そのスキャンの中でだけ意味がある。答えには無い
+    viewpoint: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    property_scan_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("property_scans.id")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

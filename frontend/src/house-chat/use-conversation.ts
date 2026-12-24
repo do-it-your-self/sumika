@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import type { Viewpoint } from "../house-viewer/viewpoint";
 import {
   type Exchange,
   historyOf,
@@ -18,7 +19,10 @@ export interface Conversation {
 }
 
 /** 家についての質問と答え。画面を開いている間の質問を、1 つの会話として残す。 */
-export function useConversation(propertyId: number): Conversation {
+export function useConversation(
+  propertyId: number,
+  viewpointRef: RefObject<Viewpoint>,
+): Conversation {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const answeringRef = useRef<AbortController | null>(null);
   // 答えが 1 つも残っていない間は無い
@@ -35,7 +39,11 @@ export function useConversation(propertyId: number): Conversation {
 
     let exchange = startExchange(earlier.length, question);
     setExchanges([...earlier, exchange]);
-    const body = { question, history: historyOf(earlier) };
+    const body = {
+      question,
+      history: historyOf(earlier),
+      viewpoint: viewpointRef.current,
+    };
     for await (const event of streamAnswer(
       propertyId,
       body,

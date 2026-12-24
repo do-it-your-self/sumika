@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.facts.schemas import FactSource
+from app.viewing.schemas import Viewpoint
 
 
 def _refuse_lone_surrogate(text: str) -> str:
@@ -52,6 +53,9 @@ class ChatQuestion(BaseModel):
 
     question: QuestionText
     history: Annotated[list[ChatTurn], Field(max_length=10, description="古い順")] = []
+    viewpoint: Annotated[
+        Viewpoint | None, Field(description="質問したときの視点。会話に残し、答えには使わない")
+    ] = None
 
 
 class DocumentBasis(BaseModel):

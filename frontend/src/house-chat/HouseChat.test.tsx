@@ -10,6 +10,8 @@ import { HouseChat } from "./HouseChat";
 const user = userEvent.setup();
 const requests: Request[] = [];
 const visited: number[] = [];
+const START = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
+const viewpointRef = { current: START };
 let answer: ReadableStreamDefaultController<Uint8Array>;
 
 beforeEach(() => {
@@ -28,8 +30,13 @@ beforeEach(() => {
     },
   });
   visited.length = 0;
+  viewpointRef.current = START;
   render(
-    <HouseChat propertyId={7} onVisitObject={(id) => visited.push(id)} />,
+    <HouseChat
+      propertyId={7}
+      viewpointRef={viewpointRef}
+      onVisitObject={(id) => visited.push(id)}
+    />,
     { wrapper: MemoryRouter },
   );
 });
@@ -94,9 +101,10 @@ test("AI が答えることを、質問する前も、答えのあとも知ら�
   expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
 });
 
-test("続けて質問すると、それまでのやり取りも送る", async () => {
+test("続けて質問すると、それまでのやり取りと、そのときの視点も送る", async () => {
   await ask("窓の幅は？");
   receive({ type: "answer_end", answer: "約 2.00 m です。" });
+  viewpointRef.current = { ...START, x: 4 };
   await user.type(screen.getByRole("textbox"), "高さは？");
   await waitFor(() => expect(sendButton().disabled).toBe(false));
   await user.click(sendButton());
@@ -106,6 +114,7 @@ test("続けて質問すると、それまでのやり取りも送る", async ()
   expect(await requests[1].json()).toEqual({
     question: "高さは？",
     history: [{ question: "窓の幅は？", answer: "約 2.00 m です。" }],
+    viewpoint: { ...START, x: 4 },
   });
 });
 
@@ -161,6 +170,7 @@ test("答えが途中で切れたら、同じ質問をもう一度送れる", as
   expect(await requests[1].json()).toEqual({
     question: "窓の幅は？",
     history: [],
+    viewpoint: START,
   });
   expect(screen.getAllByText("窓の幅は？")).toHaveLength(1);
   expect(screen.queryByText("約 2")).toBeNull();
@@ -198,6 +208,7 @@ test("答えを止めると、届いた所まで残し、すぐに次の質問�
   expect(await requests[1].json()).toEqual({
     question: "高さは？",
     history: [],
+    viewpoint: START,
   });
   expect(screen.getByText("答えを考えています")).toBeTruthy();
 });

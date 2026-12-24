@@ -43,11 +43,12 @@ def ask(
     house: Property,
     person: dict[str, str] = PERSON,
     question: str = "窓の幅は？",
+    viewpoint: dict[str, float] | None = None,
     **params: int,
 ) -> list[dict[str, Any]]:
     response = client.post(
         f"/api/properties/{house.id}/chat",
-        json={"question": question},
+        json={"question": question, "viewpoint": viewpoint},
         params=params,
         headers=person,
     )
@@ -117,6 +118,42 @@ def test_following_questions_are_kept_in_the_same_conversation(
     messages = client.get(f"/api/conversations/{first}", headers=PERSON).json()["messages"]
     assert [message["role"] for message in messages] == ["user", "assistant"] * 2
     assert [message.get("body") for message in messages[::2]] == ["窓の幅は？", "高さは？"]
+
+
+def read_viewpoints(client: TestClient, conversation: int) -> list[dict[str, float] | None]:
+    messages = client.get(f"/api/conversations/{conversation}", headers=PERSON).json()["messages"]
+    return [message["viewpoint"] for message in messages if message["role"] == "user"]
+
+
+def test_each_question_keeps_the_viewpoint_until_another_scan_is_shown(
+    client: TestClient, ai: FakeAi, house: Property, session: Session, sample: SampleScan
+):
+    here = {"x": 1.5, "y": 1.2, "z": -3.0, "yaw": 0.5, "pitch": -0.25}
+    there = here | {"x": 4.0}
+    conversation = start_conversation(client, house, viewpoint=here)
+    start_conversation(client, house, viewpoint=there, conversation_id=conversation)
+    start_conversation(client, house, conversation_id=conversation)
+
+    assert read_viewpoints(client, conversation) == [here, there, None]
+
+    house.scans[0].is_default = False
+    house.scans.append(property_scan(session, sample.scan))
+    session.commit()
+
+    assert read_viewpoints(client, conversation) == [None, None, None]
+
+
+def test_viewpoint_that_is_not_a_place_is_refused(client: TestClient, ai: FakeAi, house: Property):
+    # JSON では、無限大になる数も書ける
+    viewpoint = '{"x": 1e999, "y": 0, "z": 0, "yaw": 0, "pitch": 0}'
+    response = client.post(
+        f"/api/properties/{house.id}/chat",
+        content=f'{{"question": "幅は？", "viewpoint": {viewpoint}}}',
+        headers=PERSON | {"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert ai.requests == []
 
 
 def test_only_the_person_who_asked_can_read_the_conversation(
