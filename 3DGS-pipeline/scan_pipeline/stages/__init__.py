@@ -7,6 +7,7 @@ from scan_pipeline.stages import (
     photo_selection,
     photo_set,
     position_repair,
+    scene_values,
     splat_training,
     web_splat,
 )
@@ -21,4 +22,5 @@ STAGES: tuple[Stage, ...] = (
     *web_splat.STAGES,
     *object_labels.STAGES,
     *objects_to_keep.STAGES,
+    *scene_values.STAGES,
 )

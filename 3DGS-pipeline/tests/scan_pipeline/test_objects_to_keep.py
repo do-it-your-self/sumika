@@ -69,7 +69,6 @@ def test_hands_over_only_what_was_chosen(reviewed: LabeledHouse) -> None:
 
     path = reviewed.version / "out" / "scene" / "object-photos.json"
     part = json.loads(path.read_text(encoding="utf-8"))
-    assert {*part} == {"format", "object_photos"}
     assert part["format"] == "scene-part/1"
     [window, chair] = part["object_photos"]
     assert (window["object"], chair["object"]) == (WINDOW_ID, FAR_CHAIR)

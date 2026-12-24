@@ -29,6 +29,9 @@ def test_the_stages_run_in_this_order() -> None:
         ("land", "version", ("reference",)),
         ("link_photos", "version", ()),
         ("object_review", "version", ()),
+        ("levels", "version", ("reference",)),
+        ("openings", "version", ()),
+        ("judge_scene", "version", ()),
     ]
 
 

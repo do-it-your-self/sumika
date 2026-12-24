@@ -32,7 +32,7 @@ def _digest(material: BaseModel) -> str:
 
 
 @dataclass(frozen=True)
-class _Decided[A: Answer]:
+class Decided[A: Answer]:
     """答えと、それをどう決めたか。項目の意味は Decision と同じ。"""
 
     judge: Judge
@@ -65,15 +65,34 @@ class DecisionDesk:
         self, point: DecisionPoint[Material, A], material: Material, subject: str = WHOLE_SCAN
     ) -> A:
         """subject は、何についての判断か。スキャン全体でなければ、物などの番号を渡す。"""
+        return self.decide_each(point, {subject: material})[subject].answer
+
+    def decide_each[Material: BaseModel, A: Answer](
+        self, point: DecisionPoint[Material, A], materials: Mapping[str, Material]
+    ) -> dict[str, Decided[A]]:
+        """物ごとの判断を、まとめて求める。materials は、物などの番号ごとの材料。
+
+        人の答えが足りなければ、足りないものを全部まとめて知らせる。
+        """
         judge = self._judges[point.name]
-        if judge is Judge.CLAUDE:
-            decided = self._ask_claude(point, material, subject)
-        elif judge is Judge.HUMAN:
-            decided = _Decided(judge, self._read_human_answer(point, material, subject))
-        else:
-            decided = _Decided(judge, point.rule(material))
-        self._record(point, material, subject, decided)
-        return decided.answer
+        decided, waiting = {}, []
+        for subject, material in materials.items():
+            try:
+                if judge is Judge.CLAUDE:
+                    answered = self._ask_claude(point, material, subject)
+                elif judge is Judge.HUMAN:
+                    answer = self._read_human_answer(point, material, subject)
+                    answered = Decided(judge, answer)
+                else:
+                    answered = Decided(judge, point.rule(material))
+            except NeedsPerson as missing:
+                waiting.append(str(missing))
+                continue
+            self._record(point, material, subject, answered)
+            decided[subject] = answered
+        if waiting:
+            raise NeedsPerson("\n".join(waiting))
+        return decided
 
     def _read_human_answer[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str
@@ -117,7 +136,7 @@ class DecisionDesk:
 
     def _ask_claude[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str
-    ) -> _Decided[A]:
+    ) -> Decided[A]:
         question = point.question(material)
         digest = self._claude.digest(question, point.answer_type)
         for record in self._records.read():
@@ -125,7 +144,7 @@ class DecisionDesk:
             if asked == (point.name, subject, digest):
                 values = {**record.answer, "reason": record.reason}
                 answer = point.answer_type.model_validate(values)
-                return _Decided(
+                return Decided(
                     Judge.CLAUDE,
                     answer,
                     digest=digest,
@@ -141,19 +160,19 @@ class DecisionDesk:
             logger.warning(
                 "「%s」は、Claude の答えを使えないので規則で決めます: %s", point.title, unavailable
             )
-            return _Decided(
+            return Decided(
                 Judge.RULE,
                 point.rule(material),
                 fell_back=str(unavailable),
                 api_call_id=unavailable.call_id,
             )
         meta = {"model": reply.call.model, "request_id": reply.call.request_id}
-        return _Decided(
+        return Decided(
             Judge.CLAUDE, reply.answer, digest=digest, api_call_id=reply.call.id, meta=meta
         )
 
     def _record(
-        self, point: DecisionPoint, material: BaseModel, subject: str, decided: _Decided
+        self, point: DecisionPoint, material: BaseModel, subject: str, decided: Decided
     ) -> None:
         answer = decided.answer
         logger.info(

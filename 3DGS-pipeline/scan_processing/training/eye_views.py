@@ -12,6 +12,7 @@ import numpy as np
 import pycolmap
 from PIL import Image
 
+from scan_processing.cameras.ground import find_ground
 from scan_processing.cameras.photo_set import IMAGES, MODEL
 from scan_processing.parallel import map_in_threads
 from scan_processing.splats.rendering import render_photos
@@ -19,16 +20,8 @@ from scan_processing.splats.rendering import render_photos
 FORWARD = np.array([0.0, 0.0, 1.0])
 DOWN = np.array([0.0, 1.0, 0.0])
 """家の座標の下向き。COLMAP と同じで、y が下を向く。"""
-# 立って歩く人の頭から足元までは、このくらい離れている
-FEET_DEPTHS_M = np.linspace(1.2, 1.9, 15)
-FEET_RADIUS_M = 0.6
-MIN_FEET_POINTS = 20
-# 足元に点が足りないときは、広く見る
-AROUND_DEPTHS_M = (0.8, 2.4)
-AROUND_RADIUS_M = 1.2
-MIN_AROUND_POINTS = 30
-AROUND_QUANTILE = 0.85
 USUAL_HEAD_HEIGHT_M = 1.6
+"""足元の高さが分からないときに使う、立って歩く人の頭の高さ。"""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -65,7 +58,10 @@ def place_eye_views(
     for place, section in enumerate(sections):
         walker = path[section[len(section) // 2]]
         head = walker.tgt_origin_in_src()
-        eye = np.array([head[0], find_ground(points, head) - plan.eye_height_m, head[2]])
+        ground = find_ground(points, head)
+        if ground is None:
+            ground = head[1] + USUAL_HEAD_HEIGHT_M
+        eye = np.array([head[0], ground - plan.eye_height_m, head[2]])
         for number, turn_deg in enumerate(plan.turns_deg):
             rotation = _look_level(walker, turn_deg)
             image = pycolmap.Image(
@@ -92,28 +88,6 @@ def draw_views(python: str, splat: Path, views: pycolmap.Reconstruction, output:
     pictures = render_photos(python, splat, views, names)
     for _ in map_in_threads(save, zip(names, pictures, strict=True)):
         pass
-
-
-def find_ground(points: np.ndarray, head: np.ndarray) -> float:
-    """head の足元の高さを、y の値で返す。
-
-    足元のすぐ近くで、点の一番多い高さを選ぶ。離れた所を見ないので、段差のある所でも、となりの
-    段と取り違えない。
-    """
-    apart = np.hypot(points[:, 0] - head[0], points[:, 2] - head[2])
-    depth = points[:, 1] - head[1]
-
-    feet = depth[apart < FEET_RADIUS_M]
-    counts, edges = np.histogram(feet, FEET_DEPTHS_M)
-    if counts.sum() >= MIN_FEET_POINTS:
-        most = counts.argmax()
-        return head[1] + (edges[most] + edges[most + 1]) / 2
-    shallow, deep = AROUND_DEPTHS_M
-    around = depth[(apart < AROUND_RADIUS_M) & (depth > shallow) & (depth < deep)]
-    if len(around) >= MIN_AROUND_POINTS:
-        # 床より下にも、少しだけ間違った点がある
-        return head[1] + np.quantile(around, AROUND_QUANTILE)
-    return head[1] + USUAL_HEAD_HEIGHT_M
 
 
 def _look_level(walker: pycolmap.Rigid3d, turn_deg: float) -> np.ndarray:
