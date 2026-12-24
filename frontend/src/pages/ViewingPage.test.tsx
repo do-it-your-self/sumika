@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PropertyDetail, ViewingDetail } from "../api";
 import { client } from "../api/client.gen";
+import type { Destination } from "../house-viewer/destination";
 import type { FetchFile } from "../house-viewer/download";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { createQueryClient } from "../query-client";
@@ -25,7 +26,7 @@ vi.mock("../house-viewer/HouseViewer", async () => {
     default: (props: {
       fetchSplat: FetchFile;
       start: Viewpoint;
-      destination?: Viewpoint;
+      destination?: Destination;
     }) => {
       const [splat, setSplat] = useState("");
       useEffect(() => {
@@ -34,8 +35,14 @@ vi.mock("../house-viewer/HouseViewer", async () => {
           .then((response) => response.text())
           .then(setSplat);
       }, [props.fetchSplat]);
-      const { x } = props.destination ?? props.start;
-      return <p>{`${splat} x=${x}`}</p>;
+      const { x } = props.destination?.viewpoint ?? props.start;
+      const { splats } = props.destination ?? {};
+      return (
+        <p>
+          {`${splat} x=${x}`}
+          {splats && ` 光る粒=${splats}`}
+        </p>
+      );
     },
   };
 });
@@ -174,7 +181,8 @@ test("チャットで選んだ物が見える所へ移り、移れなければ�
       box_max: [1, 1, 1],
       thumbnail: { viewer_camera: { position: [5, 1, 0] } },
     });
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
   await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
-  await screen.findByText("選んだ物件の家 x=5");
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
   expect(screen.queryByRole("alert")).toBeNull();
 });

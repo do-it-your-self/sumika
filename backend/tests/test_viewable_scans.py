@@ -43,6 +43,7 @@ def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> 
             f"{photo}/image",
             window,
             f"{window}/photos",
+            f"{window}/splats",
             facts,
         )
     ]

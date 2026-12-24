@@ -86,3 +86,13 @@ def test_object_photos_are_in_rank_order(client: TestClient, sample: SampleScan)
 @pytest.mark.parametrize("path", ["/api/objects/0", "/api/objects/0/photos"])
 def test_unknown_object_is_not_found(client: TestClient, path: str):
     assert client.get(path).status_code == 404
+
+
+def test_splats_of_the_object_are_listed(client: TestClient, sample: SampleScan, image_dir: Path):
+    # 粒ごとの物の番号。512 番の粒の後ろに 0 番の粒が並ぶと、またがった所が 2 番と同じバイトになる
+    numbers = [2, 512, 0, 258, 2, 2]
+    (image_dir / "splat_objects").write_bytes(b"".join(n.to_bytes(2, "little") for n in numbers))
+
+    splats = client.get(f"/api/objects/{sample.door.id}/splats")
+
+    assert splats.json() == [0, 4, 5]

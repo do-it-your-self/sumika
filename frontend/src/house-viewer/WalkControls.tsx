@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import type { SplatScene } from "./splat-scene";
 import {
@@ -11,15 +12,18 @@ import {
 import { WalkStick } from "./WalkStick";
 import { listenToWalkKeys } from "./walk-keys";
 
+/** 物を光らせておく時間。過ぎたら元の色に戻し、実際の見た目を確かめられるようにする */
+const HIGHLIGHT_MS = 3000;
+
 interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
-  destination?: Viewpoint;
+  destination?: Destination;
 }
 
 /**
  * キー、ドラッグ、スティックの操作で、start から家の中を歩いて見回す。
- * destination が替わると、そこへ移る。
+ * destination が替わると、そこへ移り、物を光らせる。
  */
 export function WalkControls({ scene, start, destination }: WalkControlsProps) {
   const viewpointRef = useRef(start);
@@ -61,9 +65,16 @@ export function WalkControls({ scene, start, destination }: WalkControlsProps) {
 
   useEffect(() => {
     if (!destination) return;
-    viewpointRef.current = destination;
+    viewpointRef.current = destination.viewpoint;
     setHasVisited(true);
-  }, [destination]);
+
+    const stopHighlight = scene.highlight(destination.splats);
+    const timer = setTimeout(stopHighlight, HIGHLIGHT_MS);
+    return () => {
+      clearTimeout(timer);
+      stopHighlight();
+    };
+  }, [scene, destination]);
 
   return (
     <>

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { Destination } from "./destination";
 import type { FetchFile } from "./download";
 import { LoadFailure } from "./LoadFailure";
 import { LoadProgress } from "./LoadProgress";
@@ -11,8 +12,8 @@ interface HouseViewerProps {
   fetchSplat: FetchFile;
   /** 最初に立つ位置と向き */
   start: Viewpoint;
-  /** 替わると、その視点へ移る */
-  destination?: Viewpoint;
+  /** 替わると、その視点へ移り、物を光らせる */
+  destination?: Destination;
 }
 
 /** 家の Splat を枠いっぱいに表示し、その中を歩いて見回せるようにする。 */
@@ -38,7 +39,7 @@ export default function HouseViewer({
 interface OverlayProps {
   house: SplatSceneState;
   start: Viewpoint;
-  destination?: Viewpoint;
+  destination?: Destination;
 }
 
 function Overlay({ house, start, destination }: OverlayProps) {

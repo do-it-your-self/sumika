@@ -170,6 +170,8 @@ def _save_objects(session: Session, scan: Scan, storage: StorageRoot) -> list[Sc
         _save_file(session, scan, storage, role, role)
         for role in ("splat", "splat_labels", "splat_objects", "splat_labels_meta")
     ]
+    # 粒ごとの物の番号。1 粒に 2 バイト
+    (Path(storage.location) / "splat_objects").write_bytes(bytes([1, 0, 2, 0, 3, 0]))
     flag_set = save(
         session,
         SplatFlagSet(
