@@ -1,6 +1,6 @@
 """Cognito が出したアクセストークンを確かめる。"""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, HTTPException
@@ -20,15 +20,15 @@ public_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=5)
 
 class LoginRequired(HTTPException):
     def __init__(self) -> None:
-        super().__init__(401, "ログインが必要です", headers={"WWW-Authenticate": "Bearer"})
+        super().__init__(401, "ログインし直してください", headers={"WWW-Authenticate": "Bearer"})
 
 
 def verify_access_token(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
-) -> str:
-    """トークンの署名、発行元、期限、種類、クライアントを確かめて、持ち主の ID を返す。"""
+) -> dict[str, Any]:
+    """トークンの署名、発行元、期限、種類、クライアントを確かめて、中身を返す。"""
     if credentials is None:
         raise LoginRequired
     if not (settings.cognito_user_pool_id and settings.cognito_web_client_id):
@@ -56,8 +56,8 @@ def verify_access_token(
         raise LoginRequired
     if claims.get("client_id") != settings.cognito_web_client_id:
         raise LoginRequired
-    return claims["sub"]
+    return claims
 
 
-# ログイン中の人の、Cognito のユーザー ID。ログインしていなければ 401 を返す
-CognitoSub = Annotated[str, Depends(verify_access_token)]
+# ログイン中の人のトークンの中身。ログインしていなければ 401 を返す
+AccessTokenClaims = Annotated[dict[str, Any], Depends(verify_access_token)]

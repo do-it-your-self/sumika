@@ -1,6 +1,8 @@
 import { Route, Routes } from "react-router";
+import { RequireCompany } from "./authentication/RequireCompany";
 import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
+import { CompanyPage } from "./pages/CompanyPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { SignUpPage } from "./pages/SignUpPage";
@@ -18,6 +20,10 @@ export function App() {
       {/* ログインした人だけが使える画面は、この中に置く */}
       <Route element={<RequireLogin />}>
         <Route path="/viewing" element={<ViewingPage />} />
+        {/* 不動産会社だけが使える画面は、この中に置く */}
+        <Route element={<RequireCompany />}>
+          <Route path="/company" element={<CompanyPage />} />
+        </Route>
       </Route>
     </Routes>
   );

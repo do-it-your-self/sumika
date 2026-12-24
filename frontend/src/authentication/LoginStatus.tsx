@@ -1,13 +1,10 @@
-import {
-  onlineManager,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { getCurrentUserOptions } from "../api/@tanstack/react-query.gen";
-import { type LoggedInUser, logOut } from "./cognito";
-import { forgetLoggedInUser, loggedInUserOptions } from "./logged-in-user";
+import type { LoggedInUser } from "./cognito";
+import { LoginCheckFailure } from "./LoginCheckFailure";
+import { LogOutButton } from "./LogOutButton";
+import { loggedInUserOptions } from "./logged-in-user";
 
 /** だれがログインしているか。ログインしていなければ、ログインするための画面へのリンクを出す。 */
 export function LoginStatus() {
@@ -31,34 +28,22 @@ export function LoginStatus() {
 }
 
 function LoggedIn({ user }: { user: LoggedInUser }) {
-  const queryClient = useQueryClient();
-  const currentUser = useQuery(getCurrentUserOptions());
-  const logout = useMutation({
-    mutationFn: logOut,
-    onSuccess: () => {
-      forgetLoggedInUser(queryClient);
-      // 入力したパスワードは、React の中などにも残る。画面を読み込み直して、まとめて消す。
-      // 通信が切れているときは、画面が出なくなるので読み込み直さない
-      if (onlineManager.isOnline()) window.location.reload();
-    },
+  // 会社は一般ユーザーではないので、会社の管理画面で確かめる
+  const currentUser = useQuery({
+    ...getCurrentUserOptions(),
+    enabled: !user.isCompany,
   });
 
   return (
     <div className="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-2">
       <p className="wrap-anywhere">ログイン：{user.email}</p>
-      <button
-        type="button"
-        disabled={logout.isPending}
-        className="-my-2 leading-10 underline"
-        onClick={() => logout.mutate()}
-      >
-        ログアウト
-      </button>
-      {currentUser.isError && (
-        <p role="alert" className="w-full text-red-300">
-          ログインを確かめられませんでした。時間をおいても直らなければ、ログインし直してください
-        </p>
+      {user.isCompany && (
+        <Link to="/company" className="-my-2 leading-10 underline">
+          会社の管理画面
+        </Link>
       )}
+      <LogOutButton />
+      {currentUser.isError && <LoginCheckFailure />}
     </div>
   );
 }

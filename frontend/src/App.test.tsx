@@ -14,6 +14,7 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { client } from "./api/client.gen";
 import { createQueryClient } from "./query-client";
 
 vi.mock("aws-amplify/auth");
@@ -25,18 +26,28 @@ const reload = vi.fn();
 vi.stubGlobal("location", { ...window.location, reload });
 
 const user = userEvent.setup();
+const COMPANY = "company@example.com";
 let loggedInEmail: string | undefined;
+
+/** API の代わりに返事をする。 */
+const api = vi.fn<(request: Request) => Promise<Response>>();
+client.setConfig({
+  baseUrl: "http://localhost",
+  fetch: (request) => api(request as Request),
+});
 
 beforeEach(() => {
   loggedInEmail = undefined;
+  api.mockRejectedValue(new TypeError("API が動いていない"));
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.mocked(fetchAuthSession).mockImplementation(async () => {
     if (!loggedInEmail) return {};
+    const idToken = { payload: { email: loggedInEmail } };
+    if (loggedInEmail === COMPANY) {
+      Object.assign(idToken.payload, { "cognito:groups": ["company"] });
+    }
     return {
-      tokens: {
-        accessToken: { payload: {} },
-        idToken: { payload: { email: loggedInEmail } },
-      },
+      tokens: { accessToken: { payload: {} }, idToken },
     } satisfies AuthSession;
   });
   vi.mocked(signIn).mockImplementation(async ({ username }) => {
@@ -58,10 +69,10 @@ afterEach(() => {
 
 function open(path: string) {
   const queryClient = createQueryClient();
-  // テストでは API が動いていないので、試し直さずに失敗させる
+  // API が失敗したときに、間を空けずに試し直す
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
-    queries: { retry: false },
+    queries: { retryDelay: 0 },
   });
   render(
     <QueryClientProvider client={queryClient}>
@@ -86,8 +97,8 @@ async function press(name: string) {
   await user.click(await screen.findByRole("button", { name }));
 }
 
-async function fillInCredentials() {
-  await fillIn(/メールアドレス/, "Person@Example.com");
+async function fillInCredentials(email = "Person@Example.com") {
+  await fillIn(/メールアドレス/, email);
   await fillIn(/パスワード/, "correct horse");
 }
 
@@ -356,7 +367,6 @@ test("ログインが済んだら、送ったパスワードの記録を残さ�
 });
 
 test("API がログインを確かめられなければ、知らせる", async () => {
-  // テストでは API が動いていない
   loggedInEmail = "person@example.com";
   open("/");
 
@@ -368,4 +378,78 @@ test("ログイン済みなら、ログインの画面を飛ばす", async () =>
   open("/login");
 
   expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});
+
+test("会社がログインすると、会社の管理画面に移り、会社名を出す", async () => {
+  api.mockImplementation(async () =>
+    Response.json({ id: 1, name: "見本不動産" }),
+  );
+  open("/login");
+  await fillInCredentials(COMPANY);
+  await press("ログイン");
+
+  expect(await screen.findByText("見本不動産")).toBeTruthy();
+});
+
+test("会社がトップページを開いても、一般ユーザーとしては扱わない", async () => {
+  api.mockImplementation(async () =>
+    Response.json({ id: 1, name: "見本不動産" }),
+  );
+  loggedInEmail = COMPANY;
+  open("/");
+
+  await user.click(await screen.findByRole("link", { name: "会社の管理画面" }));
+
+  await screen.findByText("見本不動産");
+  const paths = api.mock.calls.map(([{ url }]) => new URL(url).pathname);
+  expect(paths).toContain("/api/companies/me");
+  expect(paths).not.toContain("/api/users/me");
+});
+
+test("一般ユーザーは、会社の管理画面を開けない", async () => {
+  loggedInEmail = "person@example.com";
+  open("/company");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+  expect(screen.queryByText(/会社の管理画面/)).toBeNull();
+});
+
+test("会社の登録が済んでいなければ、API が返した理由をすぐに出す", async () => {
+  const detail = "会社がまだ登録されていません";
+  api.mockImplementation(async () =>
+    Response.json({ detail }, { status: 403 }),
+  );
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  expect((await screen.findByText(detail)).role).toBe("alert");
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
+test("会社を確かめる API が一度失敗しても、試し直して会社名を出す", async () => {
+  api.mockImplementation(async () =>
+    Response.json({ id: 1, name: "見本不動産" }),
+  );
+  api.mockRejectedValueOnce(new TypeError("API が再起動している"));
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  expect(await screen.findByText("見本不動産")).toBeTruthy();
+});
+
+test("API が会社を確かめられなければ、知らせる", async () => {
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  await screen.findByText(/^ログインを確かめられませんでした/);
+});
+
+test("会社の管理画面でログアウトすると、ログインの画面に戻る", async () => {
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  await press("ログアウト");
+
+  expect(await screen.findByLabelText("パスワード")).toBeTruthy();
+  expect(signOut).toHaveBeenCalled();
 });
