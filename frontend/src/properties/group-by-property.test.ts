@@ -13,7 +13,7 @@ function conversation(id: number, property_id: number): ConversationSummary {
   };
 }
 
-test("会話を物件ごとに分け、新しい順のまま並べる", () => {
+test("物件ごとに分け、新しい順のまま並べる", () => {
   const groups = groupByProperty([
     conversation(4, 7),
     conversation(3, 8),
@@ -21,9 +21,9 @@ test("会話を物件ごとに分け、新しい順のまま並べる", () => {
   ]);
 
   expect(
-    groups.map(({ propertyId, conversations }) => [
+    groups.map(({ propertyId, items }) => [
       propertyId,
-      conversations.map(({ id }) => id),
+      items.map(({ id }) => id),
     ]),
   ).toEqual([
     [7, [4, 2]],

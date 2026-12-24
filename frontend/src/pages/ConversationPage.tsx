@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import type { ConversationDetail } from "../api";
 import { getConversationOptions } from "../api/@tanstack/react-query.gen";
 import { ConversationMessages } from "../conversation-history/ConversationMessages";
-import { describeStart } from "../conversation-history/describe-start";
+import { describeTime } from "../describe-time";
 import { retryUnlessAnswered } from "../query-client";
 
 /** 選んだ会話の、質問と答え。 */
@@ -44,7 +44,7 @@ function Conversation({ conversation }: { conversation: ConversationDetail }) {
             {conversation.property_name}
           </h2>
           <p className="text-sm text-white/70">
-            {describeStart(conversation.started_at)}
+            {describeTime(conversation.started_at)}
           </p>
         </div>
         <Link
