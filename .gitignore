@@ -5,6 +5,11 @@ dist/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+/launcher/src-tauri/gen/
+/launcher/src-tauri/target/
+
+# ブランチごとに開く作業フォルダー
+/.worktrees/
 
 # 鍵とパスワード
 .env

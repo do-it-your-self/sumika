@@ -1,0 +1,11 @@
+{
+  "identifier": "open-sumika",
+  "description": "起動した画面を、ブラウザーで開く",
+  "windows": ["main"],
+  "permissions": [
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "http://localhost:*" }]
+    }
+  ]
+}
