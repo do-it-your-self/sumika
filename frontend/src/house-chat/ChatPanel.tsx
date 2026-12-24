@@ -62,6 +62,9 @@ export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
           </>
         )}
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
+        <p className="text-white/70 text-xs">
+          AI が答えます。答えが間違っていることもあります。
+        </p>
       </div>
     </div>
   );
