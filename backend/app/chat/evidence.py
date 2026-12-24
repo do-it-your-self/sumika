@@ -1,4 +1,4 @@
-"""答えの根拠にする、物件の資料と、スキャンで測った値。"""
+"""答えの根拠にする、物件の資料、スキャンで測った値、会社が描いた部屋。"""
 
 from dataclasses import dataclass
 
@@ -85,7 +85,7 @@ class Evidence:
             blocks.append(
                 {
                     "type": "document",
-                    "title": "スキャンで測った値",
+                    "title": "スキャンで測った値と、会社が描いた部屋",
                     "source": {
                         "type": "content",
                         "content": [

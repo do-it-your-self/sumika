@@ -132,6 +132,8 @@ export type Basis = ({
 } & DocumentBasis) | ({
     type: 'fact';
 } & FactBasis) | ({
+    type: 'room';
+} & RoomBasis) | ({
     type: 'screen';
 } & ScreenBasis) | ({
     type: 'general_knowledge';
@@ -1655,6 +1657,24 @@ export type RelationTarget = {
      */
     object_id: number | null;
     label: LabelDetail | null;
+};
+
+/**
+ * RoomBasis
+ *
+ * 会社が描いた部屋。
+ */
+export type RoomBasis = {
+    /**
+     * Type
+     */
+    type?: 'room';
+    /**
+     * Objects
+     *
+     * どの部屋にあるかを示した物。部屋の名前だけなら空
+     */
+    objects: Array<HouseObject>;
 };
 
 /**

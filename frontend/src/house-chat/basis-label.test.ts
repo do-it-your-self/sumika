@@ -42,6 +42,7 @@ test("根拠の種類ごとに、別の札にする", () => {
       source: "ai_estimate",
       objects: [],
     },
+    { type: "room", objects: [{ object_id: 1, name: "窓 1" }] },
     { type: "screen" },
     { type: "general_knowledge" },
   ]);
@@ -51,6 +52,7 @@ test("根拠の種類ごとに、別の札にする", () => {
     "測った値：窓の幅",
     "人が入力した値：窓の幅",
     "AI が推定した値：窓の高さ",
+    "部屋の地図",
     "画面を見て答えた",
     "一般知識で補足",
   ]);
