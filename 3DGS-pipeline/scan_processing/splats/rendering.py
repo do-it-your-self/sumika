@@ -1,6 +1,5 @@
 """Splat を、写真を撮ったカメラと同じ位置から描く。"""
 
-import math
 import tempfile
 from collections.abc import Iterator, Sequence
 from pathlib import Path
@@ -8,10 +7,7 @@ from pathlib import Path
 import numpy as np
 import pycolmap
 
-from scan_processing.programs import open_output
-
-PROGRAM = "scan_processing.gpu_programs.render_splat"
-CODE_DIR = Path(__file__).parents[2]
+from scan_processing.other_environment import read_pictures
 
 
 def render_photos(
@@ -31,10 +27,5 @@ def render_photos(
             lens=[camera.calibration_matrix() for camera in cameras],
             size=[(camera.width, camera.height) for camera in cameras],
         )
-        with open_output([python, "-m", PROGRAM, splat, views], cwd=CODE_DIR) as stream:
-            for camera in cameras:
-                shape = (camera.height, camera.width, 3)
-                data = stream.read(math.prod(shape))
-                if len(data) < math.prod(shape):
-                    return  # 途中で終わった。open_output が理由を出す
-                yield np.frombuffer(data, np.uint8).reshape(shape)
+        shapes = [(camera.height, camera.width, 3) for camera in cameras]
+        yield from read_pictures(python, "render_splat", [splat, views], shapes)

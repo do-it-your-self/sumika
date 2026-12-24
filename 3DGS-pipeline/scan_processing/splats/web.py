@@ -8,6 +8,8 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+import numpy as np
+
 from scan_processing.programs import run_program
 
 SOG_VERSION = 2
@@ -27,6 +29,11 @@ def make_web_splat(
         inside = (-right, -top, back, -left, -bottom, front)
         options.append(f"--filter-box={','.join(map(str, inside))}")
     run_program([splat_transform, "--sog-version", str(SOG_VERSION), splat, *options, output])
+
+
+def turn_over(points: np.ndarray) -> np.ndarray:
+    """学習の座標の位置を、ブラウザーの座標にする。逆に使っても同じ。"""
+    return points * (1, -1, -1)
 
 
 def read_back(splat_transform: str, web_splat: Path, output: Path) -> None:

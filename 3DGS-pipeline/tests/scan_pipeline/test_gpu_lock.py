@@ -15,7 +15,8 @@ from scan_processing.cameras.matching import Device
 def test_the_stages_that_compare_photos_or_use_splats_take_turns() -> None:
     names = [stage.name for stage in STAGES if stage.uses_gpu is not None]
     cameras = ["colmap_match", "align_reference", "repair_register"]
-    assert names == [*cameras, "train_r1", "eye_views", "fixer", "train_r2", "evaluate"]
+    training = ["train_r1", "eye_views", "fixer", "train_r2", "evaluate"]
+    assert names == [*cameras, *training, "sam3"]
 
 
 @pytest.mark.parametrize("device", Device)

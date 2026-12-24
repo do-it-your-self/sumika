@@ -24,7 +24,8 @@ command.main()
 def test_a_program_does_not_stay_when_only_the_command_is_killed(work_dir: Path) -> None:
     # 仮想環境の python は、それだけでも子を一緒に終わらせるので、もとの python で動かす
     python = Path(sys.base_prefix, "python.exe")
-    arguments = [python, "-c", RUN_A_PROGRAM, write_settings(work_dir)]
+    settings = write_settings(work_dir, '[judges]\nlabel_list = "rule"')
+    arguments = [python, "-c", RUN_A_PROGRAM, settings]
     environment = {**os.environ, WORK_DIR_VARIABLE: str(work_dir)}
     with subprocess.Popen(arguments, stdout=subprocess.PIPE, env=environment) as command:
         assert command.stdout.readline().strip() == b"started"

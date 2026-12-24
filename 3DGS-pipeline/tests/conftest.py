@@ -9,7 +9,15 @@ from pipeline_setup.locations import get_install_dir
 from scan_pipeline.installed_tools import InstalledTools
 from tests.numbered_video import write_video
 
-USED_IN_TESTS = ("ffmpeg", "colmap", "brush", "splat-transform", "rendering-env")
+USED_IN_TESTS = (
+    "ffmpeg",
+    "colmap",
+    "brush",
+    "splat-transform",
+    "rendering-env",
+    "segmentation-env",
+    "sam3-model",
+)
 
 
 @pytest.fixture
@@ -29,7 +37,7 @@ def tools() -> InstalledTools:
     tools = InstalledTools(install_dir)
     # 入っているのに見つからなければ、探す場所が間違っているので、飛ばさずに落とす
     _ = tools.ffmpeg, tools.ffprobe, tools.colmap
-    _ = tools.brush, tools.splat_transform, tools.rendering_python
+    _ = tools.brush, tools.splat_transform, tools.rendering_python, tools.segmentation_python
     return tools
 
 

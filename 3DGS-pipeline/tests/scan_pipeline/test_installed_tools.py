@@ -39,6 +39,7 @@ def install(install_dir: Path, name: str, *programs: str) -> Path:
         ("splat_transform", "splat-transform", "node_modules/.bin/splat-transform"),
         ("rendering_python", "rendering-env", "Scripts/python"),
         ("rendering_python", "rendering-env", "bin/python"),
+        ("segmentation_python", "segmentation-env", "Scripts/python"),
     ],
 )
 def test_finds_the_programs_that_the_setup_installed(
@@ -53,6 +54,13 @@ def test_tells_how_to_install_what_is_missing(work_dir: Path) -> None:
         _ = InstalledTools(work_dir).ffmpeg
     assert str(work_dir) in str(error.value)
     assert "python -m pipeline_setup install ffmpeg" in str(error.value)
+
+
+def test_finds_the_weights_of_the_segmentation_model(work_dir: Path) -> None:
+    with pytest.raises(PipelineError, match="pipeline_setup install sam3-model"):
+        _ = InstalledTools(work_dir).sam3_weights
+    folder = install(work_dir, "sam3-model")
+    assert InstalledTools(work_dir).sam3_weights == folder
 
 
 def test_a_program_of_another_definition_is_not_used(work_dir: Path) -> None:
