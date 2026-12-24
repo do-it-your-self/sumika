@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useRef } from "react";
+import type { KeepInside } from "../walk-area/keep-inside";
 import type { Destination } from "./destination";
 import type { FetchFile } from "./download";
 import { LoadFailure } from "./LoadFailure";
@@ -15,6 +16,8 @@ interface HouseViewerProps {
   start: Viewpoint;
   /** 今の視点。はじめの値から歩き始め、歩いたり見回したりすると替わる */
   viewpointRef: RefObject<Viewpoint>;
+  /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
+  keepInside?: KeepInside;
   /** 替わると、その視点へ移り、物を光らせる */
   destination?: Destination;
   /** 歩いたり見回したりせずに、今の視点で止める */
@@ -28,6 +31,7 @@ export default function HouseViewer({
   fetchSplat,
   start,
   viewpointRef,
+  keepInside,
   destination,
   isHeld = false,
   children,
@@ -45,6 +49,7 @@ export default function HouseViewer({
         house={house}
         start={start}
         viewpointRef={viewpointRef}
+        keepInside={keepInside}
         destination={destination}
         isHeld={isHeld}
       >
@@ -62,6 +67,7 @@ function Overlay({
   house,
   start,
   viewpointRef,
+  keepInside,
   destination,
   isHeld = false,
   children,
@@ -76,6 +82,7 @@ function Overlay({
         scene={house.scene}
         start={start}
         viewpointRef={viewpointRef}
+        keepInside={keepInside}
         destination={destination}
         isHeld={isHeld}
       />
