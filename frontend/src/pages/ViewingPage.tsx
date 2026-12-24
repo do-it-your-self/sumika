@@ -5,7 +5,9 @@ import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { firstPageOf } from "../authentication/first-page";
 import { loggedInUserOptions } from "../authentication/logged-in-user";
+import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
+import { usePlacesInLink } from "../circling/question-in-link";
 import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
@@ -58,7 +60,9 @@ function House({ propertyId, viewing }: HouseProps) {
   const keepInWalkArea = useMemo(() => {
     if (walkArea) return keepInside(walkArea);
   }, [walkArea]);
-  const linked = viewpointInLink(useSearchParams()[0]);
+  const [query] = useSearchParams();
+  const [linked] = useState(() => viewpointInLink(query));
+  const askedPlaces = usePlacesInLink(query);
   const viewpointRef = useRef(linked ?? viewing.start);
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
@@ -92,6 +96,13 @@ function House({ propertyId, viewing }: HouseProps) {
                       scanKey={viewing.scan_key}
                       scene={scene}
                       circling={circling}
+                    />
+                  )}
+                  {linked && askedPlaces && !isHeld && (
+                    <AskedPlaces
+                      scene={scene}
+                      viewpoint={linked}
+                      places={askedPlaces}
                     />
                   )}
                   {!circling.isActive && (
