@@ -74,6 +74,7 @@ STAGES = (
         outputs=(SCORES,),
         run=_score,
         params_type=ScoreParams,
+        tools=("ffmpeg", "ffprobe"),
         inputs=("video",),
     ),
     Stage(
@@ -83,6 +84,7 @@ STAGES = (
         outputs=(PHOTOS, CHOSEN),
         run=_extract,
         params_type=ExtractParams,
+        tools=("ffmpeg",),
         inputs=("video",),
     ),
 )

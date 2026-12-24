@@ -28,6 +28,11 @@ class StageWork[P: StageParams]:
     desk: DecisionDesk
 
 
+def always(_work: StageWork) -> bool:
+    """いつも GPU を使う工程の uses_gpu に付ける。"""
+    return True
+
+
 @dataclass(frozen=True, kw_only=True)
 class Stage[P: StageParams]:
     name: str
@@ -39,6 +44,8 @@ class Stage[P: StageParams]:
     run: Callable[[StageWork[P]], str]
     """計算して結果を書き、結果のまとめを 1 行で返す。"""
     params_type: type[P]
+    tools: tuple[str, ...] = ()
+    """InstalledTools のうち、使うもの。"""
     inputs: tuple[str, ...] = ()
     """設定の [inputs] のうち、使うもの。"""
     check_inputs: Callable[[ScanInputs, P], None] | None = None

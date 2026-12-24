@@ -331,6 +331,7 @@ def test_only_a_stage_that_uses_the_gpu_reserves_it(
     assert scan.run("[stages.locate]\nsize = 2", "locate") == ["locate", "train", "label"]
 
 
+@pytest.mark.usefixtures("own_gpu_lock")
 def test_a_rerun_that_was_stopped_while_waiting_for_the_gpu_is_not_forgotten(
     scan: SampleScan, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -346,6 +347,7 @@ def test_a_rerun_that_was_stopped_while_waiting_for_the_gpu_is_not_forgotten(
     assert scan.run() == ["locate", "train", "label"]
 
 
+@pytest.mark.usefixtures("own_gpu_lock")
 def test_an_input_that_was_lost_while_waiting_does_not_remove_the_earlier_result(
     scan: SampleScan, monkeypatch: pytest.MonkeyPatch
 ) -> None:

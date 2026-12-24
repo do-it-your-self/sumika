@@ -82,5 +82,6 @@ STAGES = (
         outputs=(PHOTO_SET, TRAINING_SET, HELD_OUT),
         run=_make_photo_set,
         params_type=PhotoSetParams,
+        tools=("colmap",),
     ),
 )

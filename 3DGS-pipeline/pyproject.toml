@@ -25,6 +25,12 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 
+# 描画用の環境の Python 3.10 でも動かすファイル
+[tool.ruff.per-file-target-version]
+"scan_processing/gpu_programs/*.py" = "py310"
+"scan_processing/splats/ply.py" = "py310"
+"scan_processing/errors.py" = "py310"
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 

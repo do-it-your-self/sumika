@@ -44,7 +44,7 @@ def run_stages(
     with hold_folders(settings.folders.all()):
         finished = find_finished(stages, settings, rerun_from)
         remaining = stages[len(finished) :]
-        require_ready(remaining, settings)
+        require_ready(remaining, settings, tools)
         previous_id = None
         if finished:
             previous_id = finished[-1].id
@@ -66,7 +66,7 @@ def _run_stage(
     afresh なら、途中まで流した結果が残っていても、初めから流す。
     """
     # 前の工程を流している間に変わったかもしれないので、前の結果を消す前に、もう一度確かめる
-    require_ready([stage], settings)
+    require_ready([stage], settings, tools)
     folder = settings.folders.get(stage.folder)
     records = stage_runs(folder)
     earlier = read_runs(folder, stage.name)
@@ -116,7 +116,7 @@ def _run_stage(
                 record(message=WAITING_FOR_GPU)
                 with hold_gpu():
                     # 待っている間に、入力が変わったかもしれない
-                    require_ready([stage], settings)
+                    require_ready([stage], settings, tools)
                     record(message=None)
                     summary = clear_and_compute()
             else:

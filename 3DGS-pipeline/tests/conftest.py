@@ -9,6 +9,8 @@ from pipeline_setup.locations import get_install_dir
 from scan_pipeline.installed_tools import InstalledTools
 from tests.numbered_video import write_video
 
+USED_IN_TESTS = ("ffmpeg", "colmap", "brush", "splat-transform", "rendering-env")
+
 
 @pytest.fixture
 def work_dir() -> Iterator[Path]:
@@ -22,11 +24,12 @@ def tools() -> InstalledTools:
     """そろえたソフト。入っていない PC では、これを使うテストを飛ばす。"""
     install_dir = get_install_dir()
     for component in load_components():
-        if component.name in ("ffmpeg", "colmap") and not component.is_installed(install_dir):
+        if component.name in USED_IN_TESTS and not component.is_installed(install_dir):
             pytest.skip(f"{component.name} が {install_dir} に入っていません")
     tools = InstalledTools(install_dir)
     # 入っているのに見つからなければ、探す場所が間違っているので、飛ばさずに落とす
     _ = tools.ffmpeg, tools.ffprobe, tools.colmap
+    _ = tools.brush, tools.splat_transform, tools.rendering_python
     return tools
 
 

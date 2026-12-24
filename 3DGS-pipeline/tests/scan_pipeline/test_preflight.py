@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
+from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.locations import ScanInputs
 from scan_pipeline.workflow.acceptance import accept_result
 from scan_pipeline.workflow.runner import run_stages
@@ -105,6 +106,13 @@ def test_finds_an_input_that_a_later_stage_cannot_use(scan: SampleScan) -> None:
     scan.stages[2] = replace(scan.stages[2], check_inputs=refuse)
     with pytest.raises(ProcessingError, match="size が 3 だと、walk.mov は使えません"):
         scan.run("[stages.train]\nsize = 3")
+    assert scan.ran == []
+
+
+def test_finds_missing_software_of_a_later_stage(scan: SampleScan) -> None:
+    scan.stages[2] = replace(scan.stages[2], tools=("brush",))
+    with pytest.raises(PipelineError, match="brush が入っていません"):
+        run_stages(scan.stages, scan.settings(), InstalledTools(scan.work_dir))
     assert scan.ran == []
 
 

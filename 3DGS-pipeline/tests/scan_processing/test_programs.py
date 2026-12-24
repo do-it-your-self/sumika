@@ -43,6 +43,19 @@ def test_logs_the_command_and_the_messages(caplog: pytest.LogCaptureFixture) -> 
     assert caplog.messages[1] == "注意"
 
 
+def test_runs_in_the_folder_with_the_variables_added(work_dir: Path) -> None:
+    code = (
+        "import os; open('seen.txt', 'w').write(f\"{os.environ['COLOR']} {'PATH' in os.environ}\")"
+    )
+    run_program(python(code), cwd=work_dir, variables={"COLOR": "red"})
+    assert (work_dir / "seen.txt").read_text() == "red True"
+
+
+def test_reads_the_output_of_a_program_in_the_folder(work_dir: Path) -> None:
+    with open_output(python("import os; print(os.getcwd())"), cwd=work_dir) as output:
+        assert Path(output.read().decode().strip()) == work_dir
+
+
 @pytest.mark.parametrize(
     "use", ["run_program(command)", "read_output(command)", "with open_output(command): pass"]
 )
