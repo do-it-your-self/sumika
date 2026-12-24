@@ -13,6 +13,7 @@ import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
+import { RoomMap } from "../rooms/RoomMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 
@@ -52,7 +53,7 @@ function House({ propertyId, viewing }: HouseProps) {
   );
   const linked = viewpointInLink(useSearchParams()[0]);
   const viewpointRef = useRef(linked ?? viewing.start);
-  const { destination, isFailed, visit } = useObjectVisit();
+  const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
   return (
@@ -68,12 +69,21 @@ function House({ propertyId, viewing }: HouseProps) {
               isHeld={isWritingMemo}
             >
               {(scene) => (
-                <MemoLayer
-                  propertyId={propertyId}
-                  scene={scene}
-                  isWriting={isWritingMemo}
-                  onWritingChange={setIsWritingMemo}
-                />
+                <>
+                  <MemoLayer
+                    propertyId={propertyId}
+                    scene={scene}
+                    isWriting={isWritingMemo}
+                    onWritingChange={setIsWritingMemo}
+                  />
+                  <div hidden={isWritingMemo}>
+                    <RoomMap
+                      propertyId={propertyId}
+                      scene={scene}
+                      onEnterRoom={goTo}
+                    />
+                  </div>
+                </>
               )}
             </HouseViewer>
           </Suspense>
