@@ -105,19 +105,22 @@ fn read_command(words: &[String]) -> Option<(String, Ports)> {
             .and_then(|value| value.parse().ok())
             .unwrap_or(default)
     };
-    let branch = read_option(options, "-Branch").unwrap_or("main");
+    let branch = read_option(options, "Branch").unwrap_or("main");
     let ports = Ports {
-        frontend: port("-FrontendPort", ports::MAIN.frontend),
-        backend: port("-BackendPort", ports::MAIN.backend),
+        frontend: port("FrontendPort", ports::MAIN.frontend),
+        backend: port("BackendPort", ports::MAIN.backend),
     };
     Some((branch.to_owned(), ports))
 }
 
-/// PowerShell は、-Br のような省略形と、-Branch:feature/a の形も受け取る
+/// PowerShell は、-Br のような省略形や、-Branch:feature/a、--Branch、長いダッシュの形も受け取る
 fn read_option<'a>(options: &'a [String], name: &str) -> Option<&'a str> {
     let at = options.iter().position(|word| {
         let key = word.split(':').next().unwrap_or_default();
-        key.len() > 1 && name.to_lowercase().starts_with(&key.to_lowercase())
+        let short = key.trim_start_matches(['-', '–', '—', '―']);
+        short.len() < key.len()
+            && !short.is_empty()
+            && name.to_lowercase().starts_with(&short.to_lowercase())
     })?;
     match options[at].split_once(':') {
         Some((_, value)) if !value.is_empty() => Some(value),
@@ -172,11 +175,13 @@ mod tests {
         let script = in_repository(r"scripts\startup.ps1");
         let short = ["-Br", "feature/a", "-F", "5174", "-backend", "8001"];
         let colon = ["-Branch:feature/a", "-F:5174", "-BackendPort:", "8001"];
+        let double = ["--Branch", "feature/a", "--F", "5174", "--Ba", "8001"];
+        let long = ["–Branch", "feature/a", "—F:5174", "―Ba", "8001"];
         let ports = Ports {
             frontend: 5174,
             backend: 8001,
         };
-        for options in [&short[..], &colon[..]] {
+        for options in [&short[..], &colon[..], &double[..], &long[..]] {
             assert_eq!(
                 read_command(&command(&script, options)),
                 Some(("feature/a".to_owned(), ports))
