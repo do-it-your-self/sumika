@@ -1,0 +1,80 @@
+import sys
+from collections.abc import Callable
+
+import pytest
+
+from scan_pipeline import __main__ as command
+from scan_pipeline.locations import WORK_DIR_VARIABLE
+from scan_processing.errors import ProcessingError
+from tests.scan_pipeline.samples import SampleScan, write_settings
+
+
+@pytest.fixture
+def execute(scan: SampleScan, monkeypatch: pytest.MonkeyPatch) -> Callable[..., int]:
+    """見本の工程に差し替えて、コマンドを動かす。"""
+
+    def run_command(name: str, *options: str) -> int:
+        settings = str(write_settings(scan.work_dir))
+        monkeypatch.setattr(sys, "argv", ["scan_pipeline", name, settings, *options])
+        return command.main()
+
+    monkeypatch.setattr(command, "STAGES", scan.stages)
+    monkeypatch.setenv(WORK_DIR_VARIABLE, str(scan.work_dir))
+    return run_command
+
+
+def test_run_shows_each_stage_and_its_result(
+    execute: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert execute("run") == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:2] == ["[1/4] choose choose の工程", "choose の結果"]
+    assert lines[-1] == "すべての工程が済んでいます"
+    assert len(lines) == 9
+
+
+def test_run_says_why_it_stopped_once(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scan.failures["locate"] = ProcessingError("メモリーが足りません")
+    assert execute("run") == 1
+    output = capsys.readouterr()
+    assert output.err.splitlines() == ["止まりました: メモリーが足りません"]
+    assert "メモリーが足りません" not in output.out
+
+
+def test_run_can_be_interrupted(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    scan.failures["locate"] = KeyboardInterrupt()
+    assert execute("run") == 130
+    assert "続きから進みます" in capsys.readouterr().err
+
+
+def test_run_can_go_back_to_a_stage(execute: Callable[..., int], scan: SampleScan) -> None:
+    execute("run")
+    scan.ran.clear()
+    assert execute("run", "--rerun-from", "train") == 0
+    assert scan.ran == ["train", "label"]
+
+
+def test_run_refuses_a_stage_that_does_not_exist(execute: Callable[..., int]) -> None:
+    with pytest.raises(SystemExit) as error:
+        execute("run", "--rerun-from", "trane")
+    assert error.value.code == 2
+
+
+def test_status_only_looks(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert execute("status") == 0
+    assert "まだ  choose" in capsys.readouterr().out
+    assert scan.ran == []
+
+
+def test_a_mistake_in_the_settings_is_shown_without_a_traceback(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["scan_pipeline", "run", str(scan.work_dir / "none.toml")])
+    assert command.main() == 1
+    assert capsys.readouterr().err.startswith("止まりました: 設定のファイルを読めません")
