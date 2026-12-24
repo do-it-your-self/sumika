@@ -84,6 +84,16 @@ test("答えを届いた所から出し、段落を書き終えたら根拠の�
   expect(visited).toEqual([12]);
 });
 
+test("AI が答えることを、質問する前も、答えのあとも知らせる", async () => {
+  expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
+
+  await ask("窓の幅は？");
+  receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
+  await screen.findByText("約 2.00 m です。");
+
+  expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
+});
+
 test("続けて質問すると、それまでのやり取りも送る", async () => {
   await ask("窓の幅は？");
   receive({ type: "answer_end", answer: "約 2.00 m です。" });
