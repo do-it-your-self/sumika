@@ -14,7 +14,7 @@ export function CompanyLayout() {
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 border-white/10 border-b px-8 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-6 border-white/10 border-b px-4 py-4 sm:px-8">
         <Link to="/company" className="break-keep font-bold text-lg">
           sumika 会社の管理画面
         </Link>
@@ -24,7 +24,7 @@ export function CompanyLayout() {
         </p>
         <LogOutButton />
       </header>
-      <main className="p-8">
+      <main className="px-4 py-8 sm:px-8">
         {company.isError && <LoginCheckFailure reason={company.error.detail} />}
         {company.isSuccess && <Outlet />}
       </main>

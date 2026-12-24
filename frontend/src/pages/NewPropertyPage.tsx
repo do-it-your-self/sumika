@@ -49,9 +49,10 @@ export function NewPropertyPage() {
   return (
     <form
       onSubmit={submit}
-      className="mx-auto grid max-w-5xl items-start gap-6 lg:grid-cols-2"
+      onChange={() => setNoScan(false)}
+      className="mx-auto grid max-w-5xl grid-cols-1 items-start gap-6 lg:grid-cols-2"
     >
-      <section className="grid gap-5 rounded-2xl bg-panel p-6">
+      <section className="grid gap-5 rounded-2xl bg-panel p-4 sm:p-6">
         <h1 className="font-bold text-2xl">物件を登録する</h1>
         <TextField label="物件名" name="name" />
         <TextField label="住所" name="address" />
@@ -103,7 +104,7 @@ export function NewPropertyPage() {
         />
       </section>
       <div className="grid gap-6">
-        <section className="grid gap-5 rounded-2xl bg-panel p-6">
+        <section className="grid gap-5 rounded-2xl bg-panel p-4 sm:p-6">
           <h2 className="font-bold text-xl">内見で見せるスキャン</h2>
           <ScanPicker />
         </section>

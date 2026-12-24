@@ -1,7 +1,7 @@
 import type { NewProperty } from "../api";
 
 // 全角の数字と、桁区切りのカンマも受け付ける
-export const WHOLE_NUMBER = "[0-9０-９,，]{1,15}";
+export const WHOLE_NUMBER = "[0-9０-９][0-9０-９,，]{0,14}";
 export const POSITIVE_NUMBER =
   "(?=.*[1-9１-９])[0-9０-９]{1,7}([.．][0-9０-９]{1,2})?";
 

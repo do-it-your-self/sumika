@@ -19,7 +19,7 @@ export function ChoiceField({
   return (
     <fieldset className="grid justify-items-start gap-2">
       <legend className="mb-2 text-sm text-white/70">{label}</legend>
-      <div className="flex rounded-lg bg-field p-1">
+      <div className="flex flex-wrap rounded-lg bg-field p-1">
         {choices.map((choice) => (
           <label
             key={choice.value}

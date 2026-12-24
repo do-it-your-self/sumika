@@ -121,6 +121,9 @@ test("スキャンを選ばずに登録しようとしたら、知らせる", as
     "見せるスキャンを選んでください",
   );
   expect(received).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("checkbox", { name: /見本の家 1/ }));
+  expect(screen.getByRole("alert").textContent).toBe("");
 });
 
 test("続けて 2 回押しても、1 回だけ登録する", async () => {

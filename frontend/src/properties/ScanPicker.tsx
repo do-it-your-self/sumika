@@ -76,7 +76,7 @@ interface ScanChoiceProps {
 /** スキャン 1 つ。写真と名前のどこを押しても、選んだり外したりできる。 */
 function ScanChoice({ scan, checked, onToggle }: ScanChoiceProps) {
   return (
-    <label className="flex cursor-pointer items-center gap-4 p-4">
+    <label className="flex cursor-pointer flex-wrap items-center gap-4 p-4">
       <input
         type="checkbox"
         name="splat"
@@ -89,10 +89,10 @@ function ScanChoice({ scan, checked, onToggle }: ScanChoiceProps) {
         <img
           src={`/api/photos/${scan.photo_id}/image`}
           alt=""
-          className="aspect-video w-32 shrink-0 rounded-md bg-field object-cover"
+          className="aspect-video w-1/3 max-w-32 rounded-md bg-field object-cover"
         />
       )}
-      <span className="wrap-anywhere grid gap-1">
+      <span className="wrap-anywhere grid min-w-20 flex-1 gap-1">
         {scan.scan_name}
         <span className="text-sm text-white/70">{scan.splat_file_name}</span>
       </span>
