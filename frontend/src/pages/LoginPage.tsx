@@ -8,12 +8,11 @@ import {
   readCredentials,
 } from "../authentication/credentials";
 import { FormPanel } from "../authentication/FormPanel";
-import { loggedInUserOptions } from "../authentication/logged-in-user";
+import { updateLoggedInUser } from "../authentication/logged-in-user";
 import { TextField } from "../authentication/TextField";
 
 export function LoginPage() {
   const queryClient = useQueryClient();
-  const { queryKey } = loggedInUserOptions;
   const { state } = useLocation();
   // 確認コードをまだ入力していない人の、ログインの続き
   const [unconfirmed, setUnconfirmed] = useState<Credentials>();
@@ -24,7 +23,7 @@ export function LoginPage() {
         setUnconfirmed(credentials);
         return;
       }
-      await queryClient.invalidateQueries({ queryKey });
+      await updateLoggedInUser(queryClient);
     },
   });
 
