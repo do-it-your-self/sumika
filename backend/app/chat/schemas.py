@@ -1,0 +1,122 @@
+"""チャットの API が受け取る質問と、少しずつ返す答えの形。"""
+
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.facts.schemas import FactSource
+
+
+def _refuse_lone_surrogate(text: str) -> str:
+    """対になっていないサロゲート文字は、AI の API に送れない。答えを返し始める前に断る。"""
+    try:
+        text.encode()
+    except UnicodeEncodeError:
+        raise ValueError("送れない文字が入っています") from None
+    return text
+
+
+QuestionText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
+    AfterValidator(_refuse_lone_surrogate),
+]
+
+
+class ChatTurn(BaseModel):
+    """前の質問と、その答え。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: QuestionText
+    answer: Annotated[
+        str,
+        StringConstraints(min_length=1, max_length=16000),
+        AfterValidator(_refuse_lone_surrogate),
+        Field(description="answer_end で受け取った answer"),
+    ]
+
+
+class ChatQuestion(BaseModel):
+    """家についての質問。続けて質問するときは、それまでのやり取りも送る。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: QuestionText
+    history: Annotated[list[ChatTurn], Field(max_length=10, description="古い順")] = []
+
+
+class DocumentBasis(BaseModel):
+    """物件の資料。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["document"] = "document"
+    document_id: int
+    title: str
+
+
+class FactBasis(BaseModel):
+    """採用中の値。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["fact"] = "fact"
+    fact_id: int
+    name: Annotated[str, Field(description="何の値か。窓の幅 など")]
+    source: FactSource
+
+
+class GeneralKnowledgeBasis(BaseModel):
+    """この物件に限らない、一般の知識。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["general_knowledge"] = "general_knowledge"
+
+
+Basis = Annotated[DocumentBasis | FactBasis | GeneralKnowledgeBasis, Field(discriminator="type")]
+
+
+class AnswerText(BaseModel):
+    """段落の文の続き。"""
+
+    type: Literal["answer_text"] = "answer_text"
+    paragraph: Annotated[int, Field(description="段落の番号。0 から始まる")]
+    text: str
+
+
+class AnswerBasis(BaseModel):
+    """段落の根拠。1 つの段落に、いくつか届くことも、1 つも届かないこともある。"""
+
+    type: Literal["answer_basis"] = "answer_basis"
+    paragraph: int
+    basis: Basis
+
+
+class AnswerEnd(BaseModel):
+    """答えの終わり。"""
+
+    type: Literal["answer_end"] = "answer_end"
+    answer: Annotated[str, Field(description="続けて質問するときに、history に入れて送る答え")]
+
+
+class AnswerFailure(BaseModel):
+    """答えられなかった、または途中で止まった。このあとには何も届かない。"""
+
+    type: Literal["answer_failure"] = "answer_failure"
+    reason: Annotated[
+        Literal["busy", "unavailable", "refused", "too_long"],
+        Field(
+            description="busy は混雑で、少し待つと答えられることがある。"
+            "unavailable は、設定を直すまで答えられない。"
+            "refused は、AI が答えるのを断った。"
+            "too_long は、答えが長すぎて途中で切れた"
+        ),
+    ]
+
+
+# type 文で書くと、画面用の型にも、この名前で載る
+type AnswerEvent = Annotated[
+    AnswerText | AnswerBasis | AnswerEnd | AnswerFailure, Field(discriminator="type")
+]
