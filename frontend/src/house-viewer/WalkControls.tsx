@@ -19,14 +19,23 @@ interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
   destination?: Destination;
+  /** 今の視点で止める。止めている間に destination が替わったら、動けるようになってから移る */
+  isHeld: boolean;
 }
 
 /**
  * キー、ドラッグ、スティックの操作で、start から家の中を歩いて見回す。
  * destination が替わると、そこへ移り、物を光らせる。
  */
-export function WalkControls({ scene, start, destination }: WalkControlsProps) {
+export function WalkControls({
+  scene,
+  start,
+  destination,
+  isHeld,
+}: WalkControlsProps) {
   const viewpointRef = useRef(start);
+  const isHeldRef = useRef(isHeld);
+  isHeldRef.current = isHeld;
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
@@ -50,6 +59,7 @@ export function WalkControls({ scene, start, destination }: WalkControlsProps) {
         setHasLooked(true);
       }),
       scene.animate((seconds) => {
+        if (isHeldRef.current) return scene.viewpoint;
         const input = combineInputs([keys, stickRef.current]);
         const from = viewpointRef.current;
         const walked = walk(from, input, seconds);
@@ -77,7 +87,7 @@ export function WalkControls({ scene, start, destination }: WalkControlsProps) {
   }, [scene, destination]);
 
   return (
-    <>
+    <div hidden={isHeld}>
       {/* 別の階へ移ると、歩いては戻れない */}
       {hasVisited && (
         <button
@@ -99,7 +109,7 @@ export function WalkControls({ scene, start, destination }: WalkControlsProps) {
         />
         <ControlsHint learned={hasWalked && hasLooked} />
       </div>
-    </>
+    </div>
   );
 }
 

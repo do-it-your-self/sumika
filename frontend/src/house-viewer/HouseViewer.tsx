@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import type { Destination } from "./destination";
 import type { FetchFile } from "./download";
 import { LoadFailure } from "./LoadFailure";
 import { LoadProgress } from "./LoadProgress";
+import type { SplatScene } from "./splat-scene";
 import { type SplatSceneState, useSplatScene } from "./use-splat-scene";
 import type { Viewpoint } from "./viewpoint";
 import { WalkControls } from "./WalkControls";
@@ -14,6 +15,10 @@ interface HouseViewerProps {
   start: Viewpoint;
   /** 替わると、その視点へ移り、物を光らせる */
   destination?: Destination;
+  /** 歩いたり見回したりせずに、今の視点で止める */
+  isHeld?: boolean;
+  /** 読み込んだ家に重ねるもの */
+  children?: (scene: SplatScene) => ReactNode;
 }
 
 /** 家の Splat を枠いっぱいに表示し、その中を歩いて見回せるようにする。 */
@@ -21,6 +26,8 @@ export default function HouseViewer({
   fetchSplat,
   start,
   destination,
+  isHeld = false,
+  children,
 }: HouseViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const house = useSplatScene(containerRef, fetchSplat, start);
@@ -31,23 +38,42 @@ export default function HouseViewer({
         ref={containerRef}
         className="size-full cursor-grab touch-none bg-background active:cursor-grabbing"
       />
-      <Overlay house={house} start={start} destination={destination} />
+      <Overlay
+        house={house}
+        start={start}
+        destination={destination}
+        isHeld={isHeld}
+      >
+        {children}
+      </Overlay>
     </div>
   );
 }
 
-interface OverlayProps {
+interface OverlayProps extends Omit<HouseViewerProps, "fetchSplat"> {
   house: SplatSceneState;
-  start: Viewpoint;
-  destination?: Destination;
 }
 
-function Overlay({ house, start, destination }: OverlayProps) {
+function Overlay({
+  house,
+  start,
+  destination,
+  isHeld = false,
+  children,
+}: OverlayProps) {
   if (house.status === "loading") {
     return <LoadProgress percent={house.percent} />;
   }
   if (house.status === "failed") return <LoadFailure />;
   return (
-    <WalkControls scene={house.scene} start={start} destination={destination} />
+    <>
+      <WalkControls
+        scene={house.scene}
+        start={start}
+        destination={destination}
+        isHeld={isHeld}
+      />
+      {children?.(house.scene)}
+    </>
   );
 }

@@ -1,0 +1,72 @@
+import { type PointerEvent, useRef } from "react";
+import type { ScreenPoint } from "../house-viewer/splat-scene";
+import { Handwriting } from "./Handwriting";
+import type { Stroke } from "./strokes";
+
+interface WritingSurfaceProps {
+  strokes: Stroke[];
+  onChange: (strokes: Stroke[]) => void;
+}
+
+/** 家の表示いっぱいに重ね、ペン、指、マウスで線を書く所。 */
+export function WritingSurface({ strokes, onChange }: WritingSurfaceProps) {
+  // 2 本目の指で線が飛ばないように、先に触れた 1 つだけを追う
+  const heldPointerRef = useRef<number | null>(null);
+  // 画面に出る前に次の点が届いても、つながるようにする
+  const strokesRef = useRef(strokes);
+  strokesRef.current = strokes;
+
+  function change(next: Stroke[]) {
+    strokesRef.current = next;
+    onChange(next);
+  }
+
+  return (
+    <div
+      role="img"
+      aria-label="メモを書く所"
+      className="absolute inset-0 cursor-crosshair touch-none overflow-hidden"
+      onPointerDown={(event) => {
+        if (heldPointerRef.current !== null || event.button !== 0) return;
+        heldPointerRef.current = event.pointerId;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        change([...strokesRef.current, [pointOf(event)]]);
+      }}
+      onPointerMove={(event) => {
+        if (event.pointerId !== heldPointerRef.current) return;
+        const writing = strokesRef.current.at(-1) ?? [];
+        change([
+          ...strokesRef.current.slice(0, -1),
+          [...writing, pointOf(event)],
+        ]);
+      }}
+      onLostPointerCapture={(event) => {
+        if (event.pointerId === heldPointerRef.current) {
+          heldPointerRef.current = null;
+        }
+      }}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="-0.5 -0.5 1 1"
+        className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
+      >
+        <Handwriting strokes={strokes} />
+      </svg>
+    </div>
+  );
+}
+
+function pointOf(event: PointerEvent<HTMLElement>): ScreenPoint {
+  const { left, top, width, height } =
+    event.currentTarget.getBoundingClientRect();
+  return [
+    round((event.clientX - left - width / 2) / height),
+    round((event.clientY - top - height / 2) / height),
+  ];
+}
+
+/** 画面の 1 px より細かい違いは残さない。 */
+function round(value: number): number {
+  return Math.round(value * 10_000) / 10_000;
+}

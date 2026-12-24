@@ -13,21 +13,12 @@ from app.companies.models import Company
 from app.database import DatabaseSession
 from app.memos.models import Memo
 from app.properties.models import Property, PropertyScan
-from app.users.current_user import find_or_create_user
-from app.users.models import User
+from app.users.logged_in_person import LoggedInPerson
 from app.viewing.viewable_properties import is_viewable_by
 
 
-def find_memo_author(claims: AccessTokenClaims, session: DatabaseSession) -> User:
-    """メモを書く人。一般ユーザーも会社も、自分のメモを書ける。"""
-    return find_or_create_user(claims["sub"], session)
-
-
-MemoAuthor = Annotated[User, Depends(find_memo_author)]
-
-
 def find_own_memo(
-    memo_id: int, author: MemoAuthor, claims: AccessTokenClaims, session: DatabaseSession
+    memo_id: int, author: LoggedInPerson, claims: AccessTokenClaims, session: DatabaseSession
 ) -> Memo:
     row = session.scalar(
         select(Memo)
