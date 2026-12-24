@@ -222,6 +222,17 @@ def test_an_answer_in_the_settings_file_is_not_hidden(
         open_page("land_range", text)
 
 
+def test_the_reference_scan_must_be_there_to_answer_again(
+    house: LabeledHouse, open_page: Callable[..., Page]
+) -> None:
+    """済んだあとで片づけても流せるので、答え直すときに初めて要る。"""
+    house.answer_land(LAND)
+    reference = house.settings().inputs.reference
+    reference.rename(reference.with_name("away"))
+    with pytest.raises(PipelineError, match="reference に戻してください"):
+        open_page("land_range")
+
+
 def test_a_broken_answer_is_pointed_out(house: LabeledHouse) -> None:
     house.answer_land(LAND)
     (house.version / "review" / "land_range.json").write_text("{", encoding="utf-8")
