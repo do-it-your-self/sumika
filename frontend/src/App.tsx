@@ -7,6 +7,7 @@ import { CompanyPage } from "./pages/CompanyPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 
@@ -33,6 +34,7 @@ export function App() {
           </Route>
         </Route>
       </Route>
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

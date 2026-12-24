@@ -400,6 +400,18 @@ test("API がログインを確かめられなければ、知らせる", async (
   await screen.findByText(/^ログインを確かめられませんでした/);
 });
 
+test.each(["/unknown", "/company/unknown"])(
+  "無いアドレス %s を開いたら、知らせて、トップページに戻れる",
+  async (path) => {
+    open(path);
+    await screen.findByText("ページが見つかりません");
+
+    await user.click(screen.getByRole("link", { name: "トップページへ" }));
+
+    expect(await screen.findByText(/^API と DB/)).toBeTruthy();
+  },
+);
+
 test("ログインしていない人には、物件の一覧を読みに行かない", async () => {
   open("/");
 
