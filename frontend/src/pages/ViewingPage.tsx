@@ -9,6 +9,7 @@ import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
 import { fetchSplat } from "../viewing/fetch-splat";
@@ -48,6 +49,7 @@ function House({ propertyId, viewing }: HouseProps) {
     [propertyId],
   );
   const { destination, isFailed, visit } = useObjectVisit();
+  useObjectInLink(visit);
   return (
     <div className="relative flex h-full flex-col landscape:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1">
@@ -66,7 +68,7 @@ function House({ propertyId, viewing }: HouseProps) {
             role="alert"
             className="absolute inset-x-4 top-28 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
           >
-            この物の場所へ移れませんでした。もう一度押してください。
+            この物の場所へ移れませんでした。
           </p>
         )}
       </div>

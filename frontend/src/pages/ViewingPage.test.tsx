@@ -75,6 +75,13 @@ const VIEWING: ViewingDetail = {
   start: { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 },
 };
 
+const answerObject = () =>
+  Response.json({
+    box_min: [0, 0, 0],
+    box_max: [1, 1, 1],
+    thumbnail: { viewer_camera: { position: [5, 1, 0] } },
+  });
+
 let answers: Record<string, () => Response>;
 
 beforeEach(() => {
@@ -175,14 +182,17 @@ test("チャットで選んだ物が見える所へ移り、移れなければ�
   await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
   await screen.findByRole("alert");
 
-  answers["/api/objects/12"] = () =>
-    Response.json({
-      box_min: [0, 0, 0],
-      box_max: [1, 1, 1],
-      thumbnail: { viewer_camera: { position: [5, 1, 0] } },
-    });
+  answers["/api/objects/12"] = answerObject;
   answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
   await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
   await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("物を指すリンクで開くと、その物が見える所から始まり、物が光る", async () => {
+  answers["/api/objects/12"] = answerObject;
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
+  open("/properties/7/viewing?object=12");
+
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
 });
