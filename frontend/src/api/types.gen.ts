@@ -1538,6 +1538,105 @@ export type RelationTarget = {
 };
 
 /**
+ * RoomDetail
+ *
+ * 描いた部屋。
+ */
+export type RoomDetail = {
+    /**
+     * Name
+     *
+     * 部屋の名前。リビングなど
+     */
+    name: string;
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Id
+     */
+    id: number;
+};
+
+/**
+ * RoomInHouse
+ *
+ * 内見で見せる部屋。
+ */
+export type RoomInHouse = {
+    /**
+     * Name
+     *
+     * 部屋の名前。リビングなど
+     */
+    name: string;
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * 部屋へ移ったときの視点。部屋の中で撮った写真が無ければ null
+     */
+    viewpoint: Viewpoint | null;
+};
+
+/**
+ * RoomShape
+ *
+ * 部屋の、会社が描く所。
+ */
+export type RoomShape = {
+    /**
+     * Name
+     *
+     * 部屋の名前。リビングなど
+     */
+    name: string;
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
+};
+
+/**
  * ScanDetail
  *
  * スキャンと、その座標の値。
@@ -3382,6 +3481,137 @@ export type DeleteMemoResponses = {
 };
 
 export type DeleteMemoResponse = DeleteMemoResponses[keyof DeleteMemoResponses];
+
+export type ListHouseRoomsData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/rooms';
+};
+
+export type ListHouseRoomsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListHouseRoomsError = ListHouseRoomsErrors[keyof ListHouseRoomsErrors];
+
+export type ListHouseRoomsResponses = {
+    /**
+     * Response Listhouserooms
+     *
+     * Successful Response
+     */
+    200: Array<RoomInHouse>;
+};
+
+export type ListHouseRoomsResponse = ListHouseRoomsResponses[keyof ListHouseRoomsResponses];
+
+export type ListDrawnRoomsData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/rooms';
+};
+
+export type ListDrawnRoomsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListDrawnRoomsError = ListDrawnRoomsErrors[keyof ListDrawnRoomsErrors];
+
+export type ListDrawnRoomsResponses = {
+    /**
+     * Response Listdrawnrooms
+     *
+     * Successful Response
+     */
+    200: Array<RoomDetail>;
+};
+
+export type ListDrawnRoomsResponse = ListDrawnRoomsResponses[keyof ListDrawnRoomsResponses];
+
+export type SaveDrawnRoomsData = {
+    /**
+     * Drawn
+     */
+    body: Array<RoomShape>;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/rooms';
+};
+
+export type SaveDrawnRoomsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveDrawnRoomsError = SaveDrawnRoomsErrors[keyof SaveDrawnRoomsErrors];
+
+export type SaveDrawnRoomsResponses = {
+    /**
+     * Response Savedrawnrooms
+     *
+     * Successful Response
+     */
+    200: Array<RoomDetail>;
+};
+
+export type SaveDrawnRoomsResponse = SaveDrawnRoomsResponses[keyof SaveDrawnRoomsResponses];
 
 export type GetWalkAreaDrawingData = {
     body?: never;

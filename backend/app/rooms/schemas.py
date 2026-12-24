@@ -1,0 +1,34 @@
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+
+from app.floor_outline import FloorOutline
+from app.properties.schemas import RequiredText
+from app.viewing.schemas import Viewpoint
+
+
+class RoomShape(BaseModel):
+    """部屋の、会社が描く所。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: Annotated[RequiredText, Field(description="部屋の名前。リビングなど")]
+    floor_height_m: Annotated[
+        FiniteFloat, Field(description="床の高さ（メートル）。視点の y と同じ向きに測る")
+    ]
+    outline: FloorOutline
+
+
+class RoomDetail(RoomShape):
+    """描いた部屋。"""
+
+    id: int
+
+
+class RoomInHouse(RoomDetail):
+    """内見で見せる部屋。"""
+
+    viewpoint: Annotated[
+        Viewpoint | None,
+        Field(description="部屋へ移ったときの視点。部屋の中で撮った写真が無ければ null"),
+    ]

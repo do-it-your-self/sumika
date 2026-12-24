@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.facts.adoption import adopted_facts
 from app.photos.first_photo import first_photo_id_of
 from app.photos.models import Photo
-from app.photos.viewer_camera import viewer_camera_of
+from app.photos.viewer_camera import floor_direction_of, viewer_camera_of
 from app.properties.models import PropertyScan
 from app.scene.models import Level
 from app.viewing.schemas import Viewpoint
@@ -43,9 +43,8 @@ def _stand_at_first_photo(session: Session, scan_id: int) -> Viewpoint:
     floors = find_indoor_floor_heights(session, scan_id)
     if floors:
         y = min(floors) + EYE_HEIGHT
-    qx, qy, qz, qw = camera.quaternion
-    yaw = math.atan2(2 * (qx * qz + qw * qy), 1 - 2 * (qx * qx + qy * qy))
-    return Viewpoint(x=x, y=y, z=z, yaw=yaw, pitch=0)
+    direction_x, direction_z = floor_direction_of(camera)
+    return Viewpoint(x=x, y=y, z=z, yaw=math.atan2(-direction_x, -direction_z), pitch=0)
 
 
 def find_indoor_floor_heights(session: Session, scan_id: int) -> list[float]:
