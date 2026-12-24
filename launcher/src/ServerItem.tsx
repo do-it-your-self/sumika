@@ -12,7 +12,9 @@ export function ServerItem({ server, isOperating, onStop }: ServerItemProps) {
   return (
     <li className="flex items-center gap-2 rounded-lg bg-panel p-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <p className="truncate font-bold">{server.branch}</p>
+        <p title={server.branch} className="truncate font-bold">
+          {server.branch}
+        </p>
         <Status server={server} />
       </div>
       {server.isReady && (

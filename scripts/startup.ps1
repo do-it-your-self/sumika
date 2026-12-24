@@ -12,6 +12,8 @@
 .EXAMPLE
     .\startup.bat -Branch feature/example -FrontendPort 5174 -BackendPort 8001
 #>
+# ランチャーは、動いているもののブランチとポートを引数の名前で見分けるので、名前を省けないようにする
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [string] $Branch = "main",
     [int] $FrontendPort = 5173,
