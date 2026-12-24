@@ -1,0 +1,63 @@
+"""Cognito が出したアクセストークンを確かめる。"""
+
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
+
+from app.settings import settings
+
+# ユーザープールの ID は、「リージョン_文字列」の形をしている
+REGION = settings.cognito_user_pool_id.split("_")[0]
+ISSUER = f"https://cognito-idp.{REGION}.amazonaws.com/{settings.cognito_user_pool_id}"
+
+# 署名を確かめる公開鍵。Cognito から取ったものを、しばらく使い回す。
+# 応答を待つ間はほかのリクエストも止まりやすいので、タイムアウトを既定の 30 秒より短くする
+public_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=5)
+
+
+class LoginRequired(HTTPException):
+    def __init__(self) -> None:
+        super().__init__(401, "ログインが必要です", headers={"WWW-Authenticate": "Bearer"})
+
+
+def verify_access_token(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
+    ],
+) -> str:
+    """トークンの署名、発行元、期限、種類、クライアントを確かめて、持ち主の ID を返す。"""
+    if credentials is None:
+        raise LoginRequired
+    if not (settings.cognito_user_pool_id and settings.cognito_web_client_id):
+        # 設定が足りないのはサーバー側の問題で、ログインし直しても直らない
+        raise RuntimeError("COGNITO_USER_POOL_ID と COGNITO_WEB_CLIENT_ID を設定してください")
+
+    token = credentials.credentials
+    try:
+        claims = jwt.decode(
+            token,
+            public_keys.get_signing_key_from_jwt(token),
+            algorithms=["RS256"],
+            issuer=ISSUER,
+            # 発行の時刻は見ない。サーバーの時計が少し遅れるだけで、出たばかりのトークンを断るため
+            options={"require": ["exp", "sub"], "verify_iat": False},
+        )
+    except PyJWKClientConnectionError:
+        # 公開鍵を取れないのはサーバー側の問題で、ログインし直しても直らない
+        raise
+    except (InvalidTokenError, PyJWKClientError) as error:
+        raise LoginRequired from error
+
+    # アクセストークンには aud が無く、どのクライアントから出たかは client_id に入っている
+    if claims.get("token_use") != "access":
+        raise LoginRequired
+    if claims.get("client_id") != settings.cognito_web_client_id:
+        raise LoginRequired
+    return claims["sub"]
+
+
+# ログイン中の人の、Cognito のユーザー ID。ログインしていなければ 401 を返す
+CognitoSub = Annotated[str, Depends(verify_access_token)]

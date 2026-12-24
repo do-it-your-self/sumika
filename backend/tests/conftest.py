@@ -3,11 +3,13 @@
 from collections.abc import Iterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from jwt import PyJWKClient
 from sqlalchemy import Connection, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -18,10 +20,15 @@ development = make_url(settings.database_url)
 settings.database_url = development.set(database=f"{development.database}_test").render_as_string(
     hide_password=False
 )
+# ログインも、本物の Cognito ではなく、テスト用の値で確かめる
+settings.cognito_user_pool_id = "ap-northeast-1_TestPool"
+settings.cognito_web_client_id = "test-web-client"
 
+from app.authentication import access_token  # noqa: E402
 from app.database import engine, get_session  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.cognito_tokens import PUBLIC_KEYS  # noqa: E402
 from tests.sample_scan import SampleScan, save_sample_scan  # noqa: E402
 
 BACKEND_DIR = Path(__file__).parent.parent
@@ -71,6 +78,22 @@ def client(connection: Connection) -> Iterator[TestClient]:
     app.dependency_overrides[get_session] = get_test_session
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def cognito_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cognito が公開している鍵の代わりに、テスト用の鍵を渡す。"""
+
+    def fetch_data(client: PyJWKClient) -> dict[str, Any]:
+        assert client.uri == (
+            "https://cognito-idp.ap-northeast-1.amazonaws.com"
+            "/ap-northeast-1_TestPool/.well-known/jwks.json"
+        )
+        return PUBLIC_KEYS
+
+    monkeypatch.setattr(PyJWKClient, "fetch_data", fetch_data)
+    # 前のテストで取った鍵を使い回さない
+    monkeypatch.setattr(access_token, "public_keys", PyJWKClient(access_token.public_keys.uri))
 
 
 @pytest.fixture

@@ -17,6 +17,7 @@ from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.scans.router import router as scans_router
 from app.scene.router import router as scene_router
+from app.users.router import router as users_router
 
 
 @asynccontextmanager
@@ -38,6 +39,7 @@ app.include_router(photos_router, prefix="/api")
 app.include_router(scene_router, prefix="/api")
 app.include_router(facts_router, prefix="/api")
 app.include_router(kinds_router, prefix="/api")
+app.include_router(users_router, prefix="/api")
 
 
 class Health(BaseModel):

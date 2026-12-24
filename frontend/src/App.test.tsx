@@ -1,0 +1,371 @@
+// @vitest-environment jsdom
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  type AuthSession,
+  confirmSignUp,
+  fetchAuthSession,
+  resendSignUpCode,
+  signIn,
+  signOut,
+  signUp,
+} from "aws-amplify/auth";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+import { createQueryClient } from "./query-client";
+
+vi.mock("aws-amplify/auth");
+vi.mock("./pages/ViewingPage", () => ({
+  ViewingPage: () => <p>家の中</p>,
+}));
+
+const reload = vi.fn();
+vi.stubGlobal("location", { ...window.location, reload });
+
+const user = userEvent.setup();
+let loggedInEmail: string | undefined;
+
+beforeEach(() => {
+  loggedInEmail = undefined;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.mocked(fetchAuthSession).mockImplementation(async () => {
+    if (!loggedInEmail) return {};
+    return {
+      tokens: {
+        accessToken: { payload: {} },
+        idToken: { payload: { email: loggedInEmail } },
+      },
+    } satisfies AuthSession;
+  });
+  vi.mocked(signIn).mockImplementation(async ({ username }) => {
+    // Amplify は、前のログインが残っていると断る
+    if (loggedInEmail) throw cognitoError("UserAlreadyAuthenticatedException");
+    loggedInEmail = username;
+    return { isSignedIn: true, nextStep: { signInStep: "DONE" } };
+  });
+  vi.mocked(signOut).mockImplementation(async () => {
+    loggedInEmail = undefined;
+  });
+});
+
+afterEach(() => {
+  window.dispatchEvent(new Event("online"));
+  cleanup();
+  vi.resetAllMocks();
+});
+
+function open(path: string) {
+  const queryClient = createQueryClient();
+  // テストでは API が動いていないので、試し直さずに失敗させる
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { retry: false },
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return queryClient;
+}
+
+/** Cognito が返すエラー。種類は name で見分ける。 */
+function cognitoError(name: string, message = "message from Cognito") {
+  return Object.assign(new Error(message), { name });
+}
+
+async function fillIn(label: RegExp, value: string) {
+  await user.type(await screen.findByLabelText(label), value);
+}
+
+async function press(name: string) {
+  await user.click(await screen.findByRole("button", { name }));
+}
+
+async function fillInCredentials() {
+  await fillIn(/メールアドレス/, "Person@Example.com");
+  await fillIn(/パスワード/, "correct horse");
+}
+
+const credentials = {
+  username: "person@example.com",
+  password: "correct horse",
+};
+
+test("ログインしていなければログインの画面を出し、ログインしたら、開こうとした画面に戻す", async () => {
+  open("/viewing");
+  await fillInCredentials();
+  expect(screen.queryByText("家の中")).toBeNull();
+
+  await press("ログイン");
+
+  expect(await screen.findByText("家の中")).toBeTruthy();
+  expect(signIn).toHaveBeenCalledWith(credentials);
+});
+
+test("アカウントを作って、届いたコードを入れると、そのままログインする", async () => {
+  open("/viewing");
+  await user.click(
+    await screen.findByRole("link", { name: "アカウントを作る" }),
+  );
+  await fillInCredentials();
+  await press("アカウントを作る");
+  expect(signUp).toHaveBeenCalledWith(credentials);
+
+  await screen.findByText("person@example.com");
+  await fillIn(/に届いたコード/, " １２３456 ");
+  await press("確認してログインする");
+
+  expect(await screen.findByText("家の中")).toBeTruthy();
+  expect(confirmSignUp).toHaveBeenCalledWith({
+    username: "person@example.com",
+    confirmationCode: "123456",
+  });
+  expect(signIn).toHaveBeenCalledWith(credentials);
+});
+
+test("コードを入れないままだった人がログインすると、コードを送り直して続きに進む", async () => {
+  vi.mocked(signIn).mockResolvedValueOnce({
+    isSignedIn: false,
+    nextStep: { signInStep: "CONFIRM_SIGN_UP" },
+  });
+  open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+
+  await fillIn(/に届いたコード/, "123456");
+  expect(resendSignUpCode).toHaveBeenCalledWith({
+    username: "person@example.com",
+  });
+  await press("確認してログインする");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});
+
+test("確認のあとのログインに失敗しても、同じコードでやり直せる", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError("NetworkError"));
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "123456");
+  await press("確認してログインする");
+  await screen.findByText("つながりませんでした。通信の状態を確かめてください");
+
+  // Cognito は、確認の済んだ人のコードを受け付けない
+  vi.mocked(confirmSignUp).mockRejectedValueOnce(
+    cognitoError("NotAuthorizedException"),
+  );
+  await press("確認してログインする");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});
+
+test("アドレスを間違えて登録したら、入れ直せる", async () => {
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+
+  await press("メールアドレスを入れ直す");
+  await fillInCredentials();
+  await press("アカウントを作る");
+
+  await screen.findByLabelText(/に届いたコード/);
+  expect(signUp).toHaveBeenCalledTimes(2);
+});
+
+test("「ログイン」を続けて 2 回押しても、1 回だけログインする", async () => {
+  open("/login");
+  await fillInCredentials();
+  const button = screen.getByRole("button", { name: "ログイン" });
+
+  button.click();
+  button.click();
+
+  await screen.findByText("ログイン：person@example.com");
+  expect(signIn).toHaveBeenCalledTimes(1);
+});
+
+test("確認の返事を待つ間は、コードを送り直しても、もう一度押せない", async () => {
+  vi.mocked(confirmSignUp).mockReturnValueOnce(new Promise(() => {}));
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "123456");
+  await press("確認してログインする");
+
+  await press("コードを送り直す");
+  await screen.findByText("コードを送り直しました");
+
+  const button = screen.getByRole("button", { name: "確認してログインする" });
+  expect(button).toHaveProperty("disabled", true);
+});
+
+test("通信が途切れて前のログインが残っていても、ログインし直せる", async () => {
+  loggedInEmail = "person@example.com";
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
+  open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});
+
+test.each([
+  ["NotAuthorizedException", "メールアドレスかパスワードが違います"],
+  ["NetworkError", "つながりませんでした。通信の状態を確かめてください"],
+  [
+    "InternalErrorException",
+    "うまくいきませんでした。時間をおいて試してください",
+  ],
+])("ログインできなければ、理由を出す：%s", async (name, message) => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError(name));
+  open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+
+  expect((await screen.findByText(message)).role).toBe("alert");
+});
+
+test("通信が切れているときに押しても、待たせずに知らせる", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError("NetworkError"));
+  open("/login");
+  await fillInCredentials();
+  window.dispatchEvent(new Event("offline"));
+
+  await press("ログイン");
+
+  await screen.findByText("つながりませんでした。通信の状態を確かめてください");
+});
+
+test("続けて間違えてロックされている間は、パスワードが違うとは言わない", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(
+    cognitoError("NotAuthorizedException", "Password attempts exceeded"),
+  );
+  open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+
+  await screen.findByText("回数の上限に達しました。時間をおいて試してください");
+});
+
+test.each([
+  [
+    "UsernameExistsException",
+    "このメールアドレスは登録済みです。ログインしてください",
+  ],
+  [
+    "InvalidPasswordException",
+    "パスワードは、英小文字を含む 8 文字以上にしてください",
+  ],
+  [
+    "InvalidParameterException",
+    "入力の形が正しくありません。もう一度確かめてください",
+  ],
+])("アカウントを作れなければ、理由を出す：%s", async (name, message) => {
+  vi.mocked(signUp).mockRejectedValueOnce(cognitoError(name));
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+
+  expect((await screen.findByText(message)).role).toBe("alert");
+});
+
+test("コードを送り直すと、前のエラーを消して、送り直したことを知らせる", async () => {
+  vi.mocked(confirmSignUp).mockRejectedValueOnce(
+    cognitoError("CodeMismatchException"),
+  );
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "000000");
+  await press("確認してログインする");
+  await screen.findByText("確認コードが違います");
+
+  await press("コードを送り直す");
+
+  await screen.findByText("コードを送り直しました");
+  expect(screen.queryByText("確認コードが違います")).toBeNull();
+  expect(resendSignUpCode).toHaveBeenCalledWith({
+    username: "person@example.com",
+  });
+});
+
+test("ログアウトすると、ログインしていない表示に戻り、前の人のデータと入力を捨てる", async () => {
+  loggedInEmail = "person@example.com";
+  const queryClient = open("/");
+  queryClient.setQueryData(["その人だけのデータ"], "会話");
+
+  await press("ログアウト");
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(signOut).toHaveBeenCalled();
+  expect(queryClient.getQueryData(["その人だけのデータ"])).toBeUndefined();
+  expect(reload).toHaveBeenCalled();
+});
+
+test("トークンの更新の途中でログアウトすると、更新が済んでから消す", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await screen.findByRole("button", { name: "ログアウト" });
+  let finishRefresh = () => {};
+  vi.mocked(fetchAuthSession).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRefresh = () => resolve({});
+    }),
+  );
+
+  await press("ログアウト");
+  expect(signOut).not.toHaveBeenCalled();
+  finishRefresh();
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(signOut).toHaveBeenCalled();
+});
+
+test("通信が切れていても、ログアウトできる", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await screen.findByRole("button", { name: "ログアウト" });
+  window.dispatchEvent(new Event("offline"));
+  // 期限の切れたトークンは、更新できない
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
+
+  await press("ログアウト");
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test("ログインが済んだら、送ったパスワードの記録を残さない", async () => {
+  const queryClient = open("/login");
+  await fillInCredentials();
+  await press("ログイン");
+  await screen.findByText("ログイン：person@example.com");
+
+  await waitFor(() =>
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0),
+  );
+});
+
+test("API がログインを確かめられなければ、知らせる", async () => {
+  // テストでは API が動いていない
+  loggedInEmail = "person@example.com";
+  open("/");
+
+  await screen.findByText(/^ログインを確かめられませんでした/);
+});
+
+test("ログイン済みなら、ログインの画面を飛ばす", async () => {
+  loggedInEmail = "person@example.com";
+  open("/login");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});

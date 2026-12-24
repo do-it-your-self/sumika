@@ -20,6 +20,9 @@ class ErrorMessage(BaseModel):
 NOT_FOUND: dict[int | str, dict[str, Any]] = {
     404: {"model": ErrorMessage, "description": "指定したものが無い"}
 }
+UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorMessage, "description": "ログインしていない"}
+}
 
 
 def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Row:
