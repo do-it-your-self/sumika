@@ -13,7 +13,9 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
+import { SightWatch } from "./sight-watch";
 import { tintSplats } from "./tint-splats";
 import type { Viewpoint } from "./viewpoint";
 import { findVisibleSurface } from "./visible-surface";
@@ -28,6 +30,15 @@ const MAX_PIXELS = 1920 * 1080;
 const MAX_FRAME_SECONDS = 0.1;
 /** 粒を並べた位置からこれより離れたら、並べ直すまで描かない（メートル）。歩く間は届かない長さ */
 const MAX_SORT_LAG = 1;
+/** 点が見えるかを調べるときに、点の周りを描く広さ（度）と、縦と横の画素数 */
+const SIGHT_ANGLE = 0.5;
+const SIGHT_PIXELS = 4;
+/** 画面のすぐ外の点も調べる広さ。画面の高さが 1。点に付けて出す物が、画面に入ることがある */
+const SIGHT_MARGIN = 0.2;
+/** 点のある表面そのものを、手前を遮る物とみなさないために空ける長さ（メートル） */
+const SURFACE_DEPTH = 0.2;
+/** 手前がこれより濃く隠れていたら、見えないとみなす */
+const HIDDEN_ALPHA = 0.5;
 /** 光らせる色。木や壁に多い暖かい色に紛れない水色 */
 const HIGHLIGHT_COLOR = new Color(0.1, 0.85, 1);
 
@@ -46,6 +57,14 @@ export class SplatScene {
   private readonly drawListeners = new Set<() => void>();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
+  private readonly sightTarget = new WebGLRenderTarget(
+    SIGHT_PIXELS,
+    SIGHT_PIXELS,
+    { depthBuffer: false },
+  );
+  private readonly sightWatch = new SightWatch((point) =>
+    this.isVisible(point),
+  );
   private house?: SplatMesh;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
@@ -62,6 +81,8 @@ export class SplatScene {
       antialias: false,
       powerPreference: "high-performance",
     });
+    // 背景は scene に持たせる。ほかの所へ描くときは、透明な所から重ねる
+    this.renderer.setClearAlpha(0);
     this.canvas = this.renderer.domElement;
     this.canvas.className = "size-full";
     container.append(this.canvas);
@@ -131,6 +152,7 @@ export class SplatScene {
       const viewpoint = advance(seconds);
       if (!this.arriveAt(viewpoint)) return;
       const resized = this.fitToDisplay();
+      this.sightWatch.update(viewpoint, now);
       // 見える物が変わらない間は描かない。描き続けると、止まっていても GPU を使い切る
       if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
 
@@ -182,6 +204,19 @@ export class SplatScene {
     return { at: [(x * this.camera.aspect) / 2, -y / 2], distance };
   }
 
+  /**
+   * point が画面かそのすぐ外で、maxDistance m 以内にある間、手前の壁などに隠れずに見えるかを、
+   * 動くたびに調べて onChange で知らせる。返した関数で止める。
+   */
+  watchSight(
+    point: HousePoint,
+    maxDistance: number,
+    onChange: (isVisible: boolean) => void,
+  ): () => void {
+    const needsCheck = () => this.isNearScreen(point, maxDistance);
+    return this.sightWatch.add(point, needsCheck, onChange);
+  }
+
   /** 今の画面を、縦 height px に縮めた絵にする。 */
   capture(height: number): HTMLCanvasElement {
     const picture = document.createElement("canvas");
@@ -197,11 +232,61 @@ export class SplatScene {
 
   dispose(): void {
     this.canvas.removeEventListener("webglcontextrestored", this.restore);
+    this.sightTarget.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
     this.renderer.forceContextLoss();
     this.canvas.remove();
+  }
+
+  private isNearScreen(point: HousePoint, maxDistance: number): boolean {
+    const seen = this.locate(point);
+    if (!seen || seen.distance > maxDistance) return false;
+    const [x, y] = seen.at;
+    return (
+      Math.abs(x) <= this.camera.aspect / 2 + SIGHT_MARGIN &&
+      Math.abs(y) <= 0.5 + SIGHT_MARGIN
+    );
+  }
+
+  /** 視点から point の手前までにある粒だけを、point の周りだけ描き、どれだけ隠れたかを見る。 */
+  private async isVisible(point: HousePoint): Promise<boolean> {
+    const target = new Vector3(...point);
+    const distance = target.distanceTo(this.camera.position) - SURFACE_DEPTH;
+    if (distance <= this.camera.near) return true;
+    const sight = new PerspectiveCamera(
+      SIGHT_ANGLE,
+      1,
+      this.camera.near,
+      distance,
+    );
+    sight.position.copy(this.camera.position);
+    sight.lookAt(target);
+
+    const { autoUpdate, clipXY } = this.spark;
+    // 画面を描くための粒の順番を、この向きに並べ直させない
+    this.spark.autoUpdate = false;
+    // 中心が狭い画角の外にある大きな粒も描く
+    this.spark.clipXY = Number.MAX_VALUE;
+    this.renderer.setRenderTarget(this.sightTarget);
+    this.renderer.render(this.spark, sight);
+    this.renderer.setRenderTarget(null);
+    this.spark.autoUpdate = autoUpdate;
+    this.spark.clipXY = clipXY;
+
+    const pixels = new Uint8Array(SIGHT_PIXELS * SIGHT_PIXELS * 4);
+    await this.renderer.readRenderTargetPixelsAsync(
+      this.sightTarget,
+      0,
+      0,
+      SIGHT_PIXELS,
+      SIGHT_PIXELS,
+      pixels,
+    );
+    const alphas = pixels.filter((_, index) => index % 4 === 3);
+    const total = alphas.reduce((sum, alpha) => sum + alpha, 0);
+    return total / alphas.length / 255 < HIDDEN_ALPHA;
   }
 
   /**
