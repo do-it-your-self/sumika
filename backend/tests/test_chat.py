@@ -44,6 +44,9 @@ pytestmark = pytest.mark.usefixtures("house")
 PROPERTY_ID = 7
 CHAT = f"/api/properties/{PROPERTY_ID}/chat"
 
+# 会話に入れて送れる、一番長い質問と答え
+LONGEST_TURN = {"question": "あ" * 1000, "answer": "あ" * 16000}
+
 
 @pytest.fixture
 def house(session: Session, sample: SampleScan, owner: Company) -> Property:
@@ -172,6 +175,10 @@ def test_ai_receives_the_evidence_and_the_conversation_so_far(
     assert measured["source"]["content"] == [
         {"type": "text", "text": measurement.text} for measurement in evidence.measurements
     ]
+    # これが無いと、AI は、文ごとの根拠を示さない
+    assert [document["citations"] for document in (design, equipment, measured)] == [
+        {"enabled": True}
+    ] * 3
 
 
 def test_house_is_read_from_the_database(client: TestClient, ai: FakeAi, sample: SampleScan):
@@ -414,6 +421,16 @@ def test_answer_without_an_end_is_told(
             ["body", "history", 0, "answer"],
             id="lone-surrogate-in-history",
         ),
+        pytest.param(
+            {"question": "幅は？", "history": [LONGEST_TURN] * 11},
+            ["body", "history"],
+            id="too-many-turns",
+        ),
+        pytest.param(
+            {"question": "幅は？", "history": [{"question": "高さは？", "answer": "あ" * 16001}]},
+            ["body", "history", 0, "answer"],
+            id="too-long-answer-in-history",
+        ),
     ],
 )
 def test_invalid_question_is_refused_before_asking_the_ai(
@@ -425,6 +442,14 @@ def test_invalid_question_is_refused_before_asking_the_ai(
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [loc]
     assert ai.requests == []
+
+
+def test_longest_conversation_is_accepted(client: TestClient, ai: FakeAi, sample: SampleScan):
+    ai.will_answer(text_block("はい。"))
+
+    answer = ask(client, question="あ" * 1000, history=[LONGEST_TURN] * 10)
+
+    assert answer[-1]["type"] == "answer_end"
 
 
 def test_broken_text_from_the_ai_is_not_reported_as_an_invalid_question(

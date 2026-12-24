@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -126,6 +133,28 @@ test("答えている間は、次の質問を送らず、書いた文を残す",
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(
     "高さは？",
   );
+});
+
+test("文字の変換を決める Enter では送らず、Shift + Enter では改行する", async () => {
+  const question = screen.getByRole<HTMLTextAreaElement>("textbox");
+  await user.type(question, "窓の幅は？");
+
+  // 2 つ目は、変換中だと知らせないブラウザーの Enter
+  for (const converting of [{ isComposing: true }, { keyCode: 229 }]) {
+    const enter = createEvent.keyDown(question, {
+      key: "Enter",
+      ...converting,
+    });
+    fireEvent(question, enter);
+    // 止めると、変換が決まらない
+    expect(enter.defaultPrevented).toBe(false);
+  }
+  await user.type(question, "{Shift>}{Enter}{/Shift}高さは？");
+  expect(question.value).toBe("窓の幅は？\n高さは？");
+  expect(requests).toHaveLength(0);
+
+  await user.type(question, "{Enter}");
+  await waitFor(() => expect(requests).toHaveLength(1));
 });
 
 test("質問の例を続けて 2 回押しても、1 回だけ送る", async () => {
