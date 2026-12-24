@@ -21,9 +21,9 @@ const readData = {
     queryKey[0] !== loggedInUserOptions.queryKey[0],
 };
 
-/** ログインが済んだことを、画面に伝える。前の人のログインが残っていて、その人の画面が開いていることもある。 */
+/** だれがログインしているかを読み直す。前の人のデータは捨てる。 */
 export async function updateLoggedInUser(queryClient: QueryClient) {
-  // 開いている画面のデータは、次の人のものを読み直す。API を待つ間も、ログインは済んだことにする
+  // 開いている画面のデータは、次の人のものを読み直す。API の返事は待たない
   void queryClient.resetQueries(readData);
   await queryClient.invalidateQueries({
     queryKey: loggedInUserOptions.queryKey,

@@ -440,30 +440,105 @@ test("会社がログインすると、会社の管理画面に移り、会社�
   expect(await screen.findByText("見本不動産")).toBeTruthy();
 });
 
-test("前の会社の画面が開いたあとに、次の会社のログインが済んだら、会社名も入れ替える", async () => {
-  let name = "前の会社";
-  api.mockImplementation(async () => Response.json({ id: 1, name }));
-  loggedInEmail = COMPANY;
-  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
-    cognitoError("NetworkError"),
-  );
-  open("/login");
-  await fillInCredentials(COMPANY);
+/** 前の人のトークンの更新が終わる前にボタンを押し、待つ間に、別のウィンドウから戻る。 */
+async function pressDuringRefresh(name: string) {
   let finishRefresh = () => {};
   vi.mocked(fetchAuthSession).mockReturnValueOnce(
     new Promise((resolve) => {
       finishRefresh = () => resolve({});
     }),
   );
-  await press("ログイン");
-  // 別のウィンドウから戻ると、残っていた前の会社のログインを読み直す
+  await press(name);
+  // 残っていた前の人のログインを読み直す
+  const readings = vi.mocked(fetchAuthSession).mock.calls.length;
   window.dispatchEvent(new Event("visibilitychange"));
-  await screen.findByText("前の会社");
-
-  name = "次の会社";
+  await waitFor(() =>
+    expect(vi.mocked(fetchAuthSession).mock.calls.length).toBeGreaterThan(
+      readings,
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
   finishRefresh();
+}
+
+function leavePreviousLogin(email: string) {
+  loggedInEmail = email;
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
+}
+
+test("前の会社のログインが残っていても、その会社の画面は開かず、次の会社の画面に移る", async () => {
+  let name = "前の会社";
+  api.mockImplementation(async () => Response.json({ id: 1, name }));
+  leavePreviousLogin(COMPANY);
+  const queryClient = open("/login");
+  queryClient.setQueryData(["前の人だけのデータ"], "会話");
+  await fillInCredentials(COMPANY);
+
+  await pressDuringRefresh("ログイン");
+  expect(screen.queryByText("前の会社")).toBeNull();
+  name = "次の会社";
 
   expect(await screen.findByText("次の会社")).toBeTruthy();
+  expect(queryClient.getQueryData(["前の人だけのデータ"])).toBeUndefined();
+});
+
+test("前の人のログインが残っていても、ログインに失敗したら、理由を出す", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(
+    cognitoError("NotAuthorizedException"),
+  );
+  leavePreviousLogin("previous@example.com");
+  open("/login");
+  await fillInCredentials();
+
+  await pressDuringRefresh("ログイン");
+
+  await screen.findByText("メールアドレスかパスワードが違います");
+  expect(screen.queryByText(/previous@example.com/)).toBeNull();
+});
+
+test("前の人のログインが残っていても、確認がまだの人は、コードの入力に進む", async () => {
+  vi.mocked(signIn).mockResolvedValueOnce({
+    isSignedIn: false,
+    nextStep: { signInStep: "CONFIRM_SIGN_UP" },
+  });
+  leavePreviousLogin("previous@example.com");
+  open("/login");
+  await fillInCredentials();
+
+  await pressDuringRefresh("ログイン");
+
+  expect(await screen.findByLabelText(/に届いたコード/)).toBeTruthy();
+});
+
+test("前の人のログインが残っていても、確認のあとのログインに失敗したら、理由を出す", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError("NetworkError"));
+  leavePreviousLogin("previous@example.com");
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "123456");
+
+  await pressDuringRefresh("確認してログインする");
+
+  await screen.findByText("つながりませんでした。通信の状態を確かめてください");
+  expect(screen.queryByText(/previous@example.com/)).toBeNull();
+});
+
+test("前の人のログインが残っていても、確認コードを間違えたら、入れ直せる", async () => {
+  vi.mocked(confirmSignUp).mockRejectedValueOnce(
+    cognitoError("CodeMismatchException"),
+  );
+  leavePreviousLogin("previous@example.com");
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "000000");
+
+  await press("確認してログインする");
+
+  await screen.findByText("確認コードが違います");
 });
 
 test("会社がトップページを開いても、一般ユーザーとしては扱わない", async () => {

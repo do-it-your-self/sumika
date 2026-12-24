@@ -22,9 +22,9 @@ export function AccountConfirmation({
   const confirmation = useMutation({
     mutationFn: async (code: string) => {
       await confirmAccount(credentials.email, code);
-      await logIn(credentials);
+      // ログインできなくても、前の人はログアウトしている
+      await logIn(credentials).finally(() => updateLoggedInUser(queryClient));
     },
-    onSuccess: () => updateLoggedInUser(queryClient),
   });
   const resending = useMutation({
     mutationFn: () => resendCode(credentials.email),
