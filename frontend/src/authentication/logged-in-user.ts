@@ -1,4 +1,8 @@
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+  type Query,
+  type QueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { getLoggedInUser } from "./cognito";
 
 /** ログイン中の人。ログインしていなければ null。 */
@@ -11,11 +15,23 @@ export const loggedInUserOptions = queryOptions({
   retry: false,
 });
 
-/** ログインしていない状態にする。次の人に見えないように、前の人が読んだデータも捨てる。 */
-export function forgetLoggedInUser(queryClient: QueryClient) {
-  const { queryKey } = loggedInUserOptions;
-  queryClient.removeQueries({
-    predicate: (query) => query.queryKey[0] !== queryKey[0],
+/** ログイン中の人が読んだデータ。ログイン中の人が変わったら、次の人に見えないように捨てる。 */
+const readData = {
+  predicate: ({ queryKey }: Query) =>
+    queryKey[0] !== loggedInUserOptions.queryKey[0],
+};
+
+/** ログインが済んだことを、画面に伝える。前の人のログインが残っていて、その人の画面が開いていることもある。 */
+export async function updateLoggedInUser(queryClient: QueryClient) {
+  // 開いている画面のデータは、次の人のものを読み直す。API を待つ間も、ログインは済んだことにする
+  void queryClient.resetQueries(readData);
+  await queryClient.invalidateQueries({
+    queryKey: loggedInUserOptions.queryKey,
   });
-  queryClient.setQueryData(queryKey, null);
+}
+
+/** ログインしていない状態にする。 */
+export function forgetLoggedInUser(queryClient: QueryClient) {
+  queryClient.removeQueries(readData);
+  queryClient.setQueryData(loggedInUserOptions.queryKey, null);
 }

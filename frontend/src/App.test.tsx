@@ -415,6 +415,32 @@ test("会社がログインすると、会社の管理画面に移り、会社�
   expect(await screen.findByText("見本不動産")).toBeTruthy();
 });
 
+test("前の会社の画面が開いたあとに、次の会社のログインが済んだら、会社名も入れ替える", async () => {
+  let name = "前の会社";
+  api.mockImplementation(async () => Response.json({ id: 1, name }));
+  loggedInEmail = COMPANY;
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
+  open("/login");
+  await fillInCredentials(COMPANY);
+  let finishRefresh = () => {};
+  vi.mocked(fetchAuthSession).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRefresh = () => resolve({});
+    }),
+  );
+  await press("ログイン");
+  // 別のウィンドウから戻ると、残っていた前の会社のログインを読み直す
+  window.dispatchEvent(new Event("visibilitychange"));
+  await screen.findByText("前の会社");
+
+  name = "次の会社";
+  finishRefresh();
+
+  expect(await screen.findByText("次の会社")).toBeTruthy();
+});
+
 test("会社がトップページを開いても、一般ユーザーとしては扱わない", async () => {
   api.mockImplementation(async () =>
     Response.json({ id: 1, name: "見本不動産" }),

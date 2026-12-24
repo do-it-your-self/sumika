@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { confirmAccount, logIn, resendCode } from "./cognito";
 import type { Credentials } from "./credentials";
 import { FormPanel } from "./FormPanel";
-import { loggedInUserOptions } from "./logged-in-user";
+import { updateLoggedInUser } from "./logged-in-user";
 import { TextField } from "./TextField";
 
 interface AccountConfirmationProps {
@@ -19,13 +19,12 @@ export function AccountConfirmation({
   onBack,
 }: AccountConfirmationProps) {
   const queryClient = useQueryClient();
-  const { queryKey } = loggedInUserOptions;
   const confirmation = useMutation({
     mutationFn: async (code: string) => {
       await confirmAccount(credentials.email, code);
       await logIn(credentials);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey }),
+    onSuccess: () => updateLoggedInUser(queryClient),
   });
   const resending = useMutation({
     mutationFn: () => resendCode(credentials.email),
