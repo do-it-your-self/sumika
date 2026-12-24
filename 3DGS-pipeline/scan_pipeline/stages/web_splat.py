@@ -4,7 +4,7 @@ from typing import Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
+from scan_pipeline.workflow.stage import Stage, StageParams, StageWork, always
 from scan_processing.splats.ply import count_splats
 from scan_processing.splats.web import make_web_splat, read_back
 from scan_processing.training.brush import SPLAT
@@ -64,5 +64,7 @@ STAGES = (
         params_type=WebSplatParams,
         tools=("splat_transform",),
         if_program_fails=CHECK_BOX,
+        # .sog の圧縮に GPU を使う
+        uses_gpu=always,
     ),
 )
