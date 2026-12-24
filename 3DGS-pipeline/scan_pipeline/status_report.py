@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from scan_pipeline.records import StageRun, decisions
+from scan_pipeline.records import StageRun, decisions, find_queued
 from scan_pipeline.settings import ScanSettings
 from scan_pipeline.workflow.progress import StageProgress, State, check_stages
 from scan_pipeline.workflow.run_lock import is_held
@@ -14,8 +14,12 @@ def print_status(stages: Sequence[Stage], settings: ScanSettings) -> None:
     print("状態  工程")
     for progress in check_stages(stages, settings):
         stage = progress.stage
+        folder = settings.folders.get(stage.folder)
+        queued = find_queued(folder, stage.name)
+        if queued is not None and is_held(folder):
+            progress = StageProgress(stage, State.RUNNING, queued)
         print(f"{progress.state}  {stage.name:<18}{stage.title}")
-        for line in _details(progress, settings.folders.get(stage.folder)):
+        for line in _details(progress, folder):
             print(f"      {line}")
 
 

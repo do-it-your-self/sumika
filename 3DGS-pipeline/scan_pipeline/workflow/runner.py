@@ -12,7 +12,7 @@ import anthropic
 
 from scan_pipeline.decisions.claude_judge import ClaudeJudge
 from scan_pipeline.decisions.desk import DecisionDesk
-from scan_pipeline.errors import NeedsPerson, PipelineError
+from scan_pipeline.errors import InterruptedInQueue, NeedsPerson, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.records import (
     RunStatus,
@@ -74,7 +74,7 @@ def _run_stage(
         id=uuid4().hex,
         stage=stage.name,
         scan=settings.name,
-        status=RunStatus.RUNNING,
+        status=RunStatus.QUEUED,
         params=settings.affecting[stage.name],
         based_on=previous_id,
         started_at=datetime.now(UTC),
@@ -93,9 +93,13 @@ def _run_stage(
         records.append(run)
 
     def finish(status: RunStatus, message: str) -> None:
+        if run.status is RunStatus.QUEUED:
+            # 始めていないので、前の結果はそのまま使える
+            status = RunStatus.QUEUED
         record(status=status, message=message, finished_at=datetime.now(UTC))
 
     def clear_and_compute() -> str:
+        record(status=RunStatus.RUNNING, cleared=continues, message=None)
         if continues:
             logger.info(
                 "途中まで流した結果があるので、続きから流します。"
@@ -108,8 +112,6 @@ def _run_stage(
         return _compute(stage, work)
 
     continues = not afresh and _can_continue(stage, earlier, run)
-    # 流し直すと決めたことは、GPU の順番を待つ間に止められても残す
-    record(cleared=continues)
     with write_to(settings.folders.version / "logs" / f"{stage.name}.log"):
         try:
             if stage.uses_gpu is not None and stage.uses_gpu(work):
@@ -117,15 +119,16 @@ def _run_stage(
                 with hold_gpu():
                     # 待っている間に、入力が変わったかもしれない
                     require_ready([stage], settings, tools)
-                    record(message=None)
                     summary = clear_and_compute()
             else:
                 summary = clear_and_compute()
         except NeedsPerson as error:
             finish(RunStatus.STOPPED, str(error))
             raise
-        except KeyboardInterrupt:
+        except KeyboardInterrupt as error:
             finish(RunStatus.FAILED, "途中で止められました")
+            if afresh and run.status is RunStatus.QUEUED:
+                raise InterruptedInQueue from error
             raise
         except Exception as error:
             logger.debug("失敗しました", exc_info=True)

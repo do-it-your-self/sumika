@@ -113,6 +113,25 @@ def test_shows_that_a_stage_waits_for_the_gpu(
     assert while_running == [state, started, following]
 
 
+@pytest.mark.usefixtures("own_gpu_lock")
+def test_shows_the_earlier_result_after_stopping_while_waiting_for_the_gpu(
+    status: StatusReader, scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    scan.stages[1] = replace(scan.stages[1], uses_gpu=lambda _: True)
+    scan.run()
+    finished = status.read()
+    monkeypatch.setattr(runner, "hold_gpu", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        scan.run(rerun_from="locate")
+    assert status.read() == finished
+    # ほかの工程を流している間も、待っているとは見なさない
+    with hold_folders([scan.work_dir / "house" / "cameras-1"]):
+        assert status.read() == finished
+
+
 def test_shows_the_differences_that_were_accepted(status: StatusReader, scan: SampleScan) -> None:
     text = "[stages.locate]\nsize = 2"
     scan.run()
