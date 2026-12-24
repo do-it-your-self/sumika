@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { MemoDetail } from "../api";
+import { Handwriting } from "../handwriting/Handwriting";
+import { boundsOf, STROKE_WIDTH, type Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
-import { Handwriting } from "./Handwriting";
 import { nameMemo } from "./memo-name";
-import { boundsOf, STROKE_WIDTH, type Stroke } from "./strokes";
 import type { useMemos } from "./use-memos";
 
 /** これより遠い札は出さない（m）。別の部屋の札で、画面が埋まらないようにする */

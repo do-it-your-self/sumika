@@ -132,6 +132,8 @@ export type Basis = ({
 } & DocumentBasis) | ({
     type: 'fact';
 } & FactBasis) | ({
+    type: 'screen';
+} & ScreenBasis) | ({
     type: 'general_knowledge';
 } & GeneralKnowledgeBasis);
 
@@ -206,9 +208,13 @@ export type ChatQuestion = {
      */
     history?: Array<ChatTurn>;
     /**
-     * 質問したときの視点。会話に残し、答えには使わない
+     * 質問したときの視点。画面を囲んだ質問では、囲んだときの視点。会話に残し、答えには使わない
      */
     viewpoint?: Viewpoint | null;
+    /**
+     * 画面を囲んで質問するときだけ送る
+     */
+    screen?: CircledScreen | null;
 };
 
 /**
@@ -227,6 +233,68 @@ export type ChatTurn = {
      * answer_end で受け取った answer
      */
     answer: string;
+};
+
+/**
+ * Circle
+ *
+ * 画面をペンで囲んだ所。
+ */
+export type Circle = {
+    /**
+     * Line
+     *
+     * 囲んだ線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    line: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Object Id
+     *
+     * 囲んだ物。壁の一部など、物でない所なら null
+     */
+    object_id: number | null;
+};
+
+/**
+ * CircledPlace
+ *
+ * 質問のときに囲んだ所と、そこにある物。
+ */
+export type CircledPlace = {
+    /**
+     * Line
+     *
+     * 囲んだ線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    line: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * 壁の一部など、物でない所なら null
+     */
+    object: HouseObject | null;
+};
+
+/**
+ * CircledScreen
+ *
+ * ペンで囲んだ画面。
+ */
+export type CircledScreen = {
+    /**
+     * Circles
+     */
+    circles: Array<Circle>;
+    /**
+     * Picture
+     *
+     * 囲んだ線を描いた、画面の JPEG の画像。答えるときに見て、残さない
+     */
+    picture: string;
 };
 
 /**
@@ -1505,6 +1573,12 @@ export type QuestionMessage = {
      * 質問したときの視点。残っていないか、家のスキャンが替わったら null
      */
     viewpoint: Viewpoint | null;
+    /**
+     * Circled
+     *
+     * 画面を囲んだ所。線は、viewpoint から見た画面での位置。囲んでいなければ null
+     */
+    circled: Array<CircledPlace> | null;
 };
 
 /**
@@ -1789,6 +1863,18 @@ export type SceneFacts = {
 };
 
 /**
+ * ScreenBasis
+ *
+ * 質問に付いた、画面の絵。
+ */
+export type ScreenBasis = {
+    /**
+     * Type
+     */
+    type?: 'screen';
+};
+
+/**
  * SecurityNote
  *
  * 窓かドア 1 つについての、防犯の指摘。
@@ -2001,6 +2087,12 @@ export type ViewingDetail = {
      * Property Name
      */
     property_name: string;
+    /**
+     * Scan Key
+     *
+     * 見せる家のスキャン。物の一覧を読むときに使う
+     */
+    scan_key: string;
     /**
      * 最初に立つ位置と向き
      */
@@ -2869,6 +2961,14 @@ export type AskAboutHouseErrors = {
      * 指定したものが無い
      */
     404: ErrorMessage;
+    /**
+     * 画面の絵や会話が大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * 画面の絵が JPEG ではない
+     */
+    415: ErrorMessage;
     /**
      * Validation Error
      */

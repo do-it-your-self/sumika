@@ -1,6 +1,9 @@
+import { PenLine } from "lucide-react";
 import { useRef } from "react";
 import { Link } from "react-router";
 import type { DocumentPage } from "../api";
+import { CircledPlaces } from "../circling/CircledPlaces";
+import type { Circling } from "../circling/use-circling";
 import { Answer } from "./Answer";
 import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
@@ -12,6 +15,8 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 
 interface ChatPanelProps {
   conversation: Conversation;
+  circling: Circling;
+  canCircle: boolean;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -19,6 +24,8 @@ interface ChatPanelProps {
 /** 質問と答えの一覧と、質問の入力欄。 */
 export function ChatPanel({
   conversation,
+  circling,
+  canCircle,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -44,7 +51,12 @@ export function ChatPanel({
       >
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">
-            <Question>{exchange.question}</Question>
+            <div className="grid justify-items-end gap-2">
+              <Question>{exchange.question}</Question>
+              {exchange.circled && (
+                <CircledPlaces places={exchange.circled.places} />
+              )}
+            </div>
             <Answer
               exchange={exchange}
               isLatest={exchange === exchanges.at(-1)}
@@ -68,11 +80,38 @@ export function ChatPanel({
             <Examples onAsk={ask} />
           </>
         )}
+        <CirclingRow circling={circling} canCircle={canCircle} />
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
         <p className="text-white/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>
       </div>
+    </div>
+  );
+}
+
+/** 次の質問に付ける囲みと、囲み始めるボタン。 */
+function CirclingRow({
+  circling,
+  canCircle,
+}: Pick<ChatPanelProps, "circling" | "canCircle">) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        disabled={!canCircle}
+        onClick={circling.start}
+        className="flex items-center gap-1.5 rounded-lg bg-field px-3 py-2 disabled:opacity-60"
+      >
+        <PenLine aria-hidden="true" className="size-4" />
+        画面を囲んで聞く
+      </button>
+      {circling.view && (
+        <CircledPlaces
+          places={circling.view.places}
+          onRemove={circling.remove}
+        />
+      )}
     </div>
   );
 }

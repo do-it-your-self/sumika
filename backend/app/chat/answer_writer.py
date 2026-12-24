@@ -3,19 +3,26 @@
 import re
 from collections.abc import Iterator
 
-from app.chat.prompt import GENERAL_KNOWLEDGE_MARK
+from app.chat.prompt import GENERAL_KNOWLEDGE_MARK, SCREEN_MARK
 from app.chat.schemas import (
     AnswerBasis,
     AnswerText,
     Basis,
     DocumentBasis,
     GeneralKnowledgeBasis,
+    ScreenBasis,
 )
 
-# 段落の切れ目は、空いた行か、一般の知識で書いたことを示す印。
+# 段落の先頭に書かれ、その段落の根拠の種類を示す印
+KIND_MARKS: dict[str, Basis] = {
+    GENERAL_KNOWLEDGE_MARK: GeneralKnowledgeBasis(),
+    SCREEN_MARK: ScreenBasis(),
+}
+
+# 段落の切れ目は、空いた行か、根拠の種類を示す印。
 # 資料の印は、切れ目ではなく、今の段落の根拠になる
 BREAK_OR_MARK = re.compile(
-    rf"\s*\n\s*\n\s*|\s*(?P<general>{re.escape(GENERAL_KNOWLEDGE_MARK)})\s*"
+    rf"\s*\n\s*\n\s*|\s*(?P<kind>{'|'.join(map(re.escape, KIND_MARKS))})\s*"
     r"|【資料 ?(?P<document>\d+(?:-\d+)?)】"
 )
 UNFINISHED_DOCUMENT_MARK = re.compile(r"(?:【(?:資(?:料 ?(?:\d+-?\d*)?)?)?)?\Z")
@@ -49,8 +56,8 @@ class AnswerWriter:
                 yield from self._attach_document(found["document"])
                 continue
             self._start_paragraph()
-            if found["general"]:
-                yield from self._attach(self._paragraph, GeneralKnowledgeBasis())
+            if found["kind"]:
+                yield from self._attach(self._paragraph, KIND_MARKS[found["kind"]])
         ready, self._pending = _split_unfinished_break(self._pending)
         yield from self._write(ready)
 
@@ -95,9 +102,13 @@ class AnswerWriter:
 
 def _split_unfinished_break(text: str) -> tuple[str, str]:
     """今出してよい文と、続きが届くまで、切れ目や印かどうかが分からない末尾に分ける。"""
-    mark = GENERAL_KNOWLEDGE_MARK
     unfinished = max(
-        *(length for length in range(len(mark)) if text.endswith(mark[:length])),
+        *(
+            length
+            for mark in KIND_MARKS
+            for length in range(len(mark))
+            if text.endswith(mark[:length])
+        ),
         len(UNFINISHED_DOCUMENT_MARK.search(text)[0]),
     )
     ready = text[: len(text) - unfinished].rstrip()
