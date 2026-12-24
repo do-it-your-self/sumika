@@ -28,10 +28,15 @@ class AlignmentAcceptance(Answer):
 
 
 def is_walk_in_place(check: AlignmentCheck) -> bool:
-    """歩いた道筋が、わずかな写真を除いて、正しい場所にあると分かっているか。"""
-    unsure = [section.photos for section in check.sections if not section.in_place]
+    """歩いた道筋が、わずかな写真を除いて、正しい場所にあると分かっているか。
+
+    ずれていると分かった区間は、写真が少なくても直せるので、1 つも見逃さない。
+    """
+    away = [section for section in check.sections if not section.in_place]
+    unsure = [section.photos for section in away]
     return (
-        check.photos_placed - sum(unsure) >= MIN_SURE_SHARE * check.photos_placed
+        all(section.off_m is None for section in away)
+        and check.photos_placed - sum(unsure) >= MIN_SURE_SHARE * check.photos_placed
         and max(unsure, default=0) <= MAX_UNSURE_PHOTOS
     )
 
@@ -53,7 +58,8 @@ def _judge_by_rule(check: AlignmentCheck) -> AlignmentAcceptance:
         f"{check.photos_checked} 枚のうち {check.photos_doubtful} 枚"
         f"（{check.photos_doubtful / check.photos_checked:.1%}）では、外れた目印のほうが多い"
         f"（受け入れる基準は、順に {MIN_PLACED_SHARE:.0%} 以上、{MIN_SURE_SHARE:.0%} 以上で"
-        f"分からない所が続くのは {MAX_UNSURE_PHOTOS} 枚まで、{MIN_LANDMARKS} 枚以上、"
+        f"分からない所が続くのは {MAX_UNSURE_PHOTOS} 枚まで、ずれていると分かった所は無し、"
+        f"{MIN_LANDMARKS} 枚以上、"
         f"{MAX_DOUBTFUL_SHARE:.0%} 以下）"
     )
     if check.unplaced:
