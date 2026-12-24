@@ -11,20 +11,20 @@ COMPANY_GROUP = "company"
 
 
 def require_general_user(claims: AccessTokenClaims) -> str:
-    if _is_company(claims):
+    if is_company(claims):
         raise HTTPException(403, "一般ユーザーだけが使えます")
     return claims["sub"]
 
 
 def require_company(claims: AccessTokenClaims) -> str:
-    if not _is_company(claims):
+    if not is_company(claims):
         raise HTTPException(
             403, "不動産会社だけが使えます。会社のアカウントでログインし直してください"
         )
     return claims["sub"]
 
 
-def _is_company(claims: dict[str, Any]) -> bool:
+def is_company(claims: dict[str, Any]) -> bool:
     # どのグループにも入っていない人のトークンには、この項目が無い
     return COMPANY_GROUP in claims.get("cognito:groups", [])
 

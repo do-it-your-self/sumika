@@ -1,5 +1,13 @@
 import { QueryClient } from "@tanstack/react-query";
 
+/** API が理由を返したとき（見られない物件など）は、試し直さずに、すぐに知らせる。 */
+export function retryUnlessAnswered(
+  failureCount: number,
+  { detail }: { detail?: unknown },
+) {
+  return !detail && failureCount < 3;
+}
+
 /** 画面とテストの両方で、同じ設定のものを使う。 */
 export function createQueryClient() {
   return new QueryClient({

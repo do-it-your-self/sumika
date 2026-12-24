@@ -7,6 +7,8 @@ uv run python -m scan_pipeline run scan.toml --rerun-from frames_extract
 uv run python -m scan_pipeline accept scan.toml frames_extract
                                                   済んだあとで設定などが変わった工程の結果を、
                                                   作り直さずに使う
+uv run python -m scan_pipeline answer scan.toml land_range
+                                                  人が決めることを、ブラウザーのページで答える
 
 設定のファイルの書き方は、settings.py にある。
 """
@@ -16,6 +18,7 @@ import sys
 from pathlib import Path
 
 from pipeline_setup.locations import get_install_dir
+from scan_pipeline.answer_pages.asking import PAGES, ask_person
 from scan_pipeline.errors import PipelineError
 from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.locations import get_work_dir
@@ -39,6 +42,8 @@ def main() -> int:
             changes = accept_result(STAGES, settings, arguments.stage)
             print(f"{arguments.stage} の結果を、作り直さずに使います。認めた変更:")
             print(*changes, sep="\n")
+        elif arguments.command == "answer":
+            print(ask_person(STAGES, settings, arguments.point, arguments.port))
         else:
             show_on_screen()
             end_programs_with_this_process()
@@ -49,6 +54,9 @@ def main() -> int:
         print(f"止まりました: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
+        if arguments.command == "answer":
+            print("答えを保存せずに終わりました", file=sys.stderr)
+            return 130
         again = "もう一度流すと"
         if arguments.command == "run" and arguments.rerun_from is not None:
             again = "--rerun-from を付けずに、もう一度流すと"
@@ -68,13 +76,16 @@ def _parse_arguments() -> argparse.Namespace:
     accept = commands.add_parser(
         "accept", help="済んだあとで設定などが変わった工程の結果を、作り直さずに使う"
     )
-    for command in (status, run, accept):
+    answer = commands.add_parser("answer", help="人が決めることを、ブラウザーのページで答える")
+    for command in (status, run, accept, answer):
         command.add_argument("settings", type=Path, help="スキャンの設定のファイル（TOML）")
     a_stage = {"choices": [stage.name for stage in STAGES], "metavar": "工程"}
     run.add_argument(
         "--rerun-from", **a_stage, help="この工程と、後ろの工程を、済んでいてもやり直す"
     )
     accept.add_argument("stage", **a_stage, help="今の結果を使う工程")
+    answer.add_argument("point", choices=[*PAGES], metavar="判断", help="答える判断の名前")
+    answer.add_argument("--port", type=int, default=5200, help="ページを出すポート（標準は 5200）")
     return parser.parse_args()
 
 

@@ -5,11 +5,7 @@ import { defineConfig } from "vitest/config";
 import { serveAllowedFilesOnly } from "./dev-server/allowed-files.ts";
 import { openInEditorOnlyFromThisPc } from "./dev-server/open-in-editor.ts";
 
-const { SCAN_DATA_DIR = "../data", BACKEND_PORT = "8000" } = loadEnv(
-  "development",
-  ".",
-  ["SCAN_", "BACKEND_"],
-);
+const { BACKEND_PORT = "8000" } = loadEnv("development", ".", "BACKEND_");
 
 export default defineConfig({
   plugins: [
@@ -26,8 +22,8 @@ export default defineConfig({
     // 画面と API を同じアドレスに見せて、開発中に CORS の設定を要らなくする
     proxy: { "/api": `http://127.0.0.1:${BACKEND_PORT}` },
     fs: {
-      // 画面に要るものだけを渡す。家のスキャンはリポジトリに入れないので、置き場所を開発サーバーに教える
-      allow: ["index.html", "src", "node_modules", SCAN_DATA_DIR],
+      // 画面に要るものだけを渡す。家のスキャンは、見てよい人かを確かめる API だけが渡す
+      allow: ["index.html", "src", "node_modules"],
       // ファイルの場所を、プラグインが中身を作る前にも確かめる
       strict: "extended",
     },

@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, createProperty, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getScan, getSceneFacts, listCompanyProperties, listEntityFacts, listFactKeys, listObjectPhotos, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, CreatePropertyData, CreatePropertyError, CreatePropertyResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse } from '../types.gen';
+import { addEntityFact, adoptFact, createProperty, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getPropertySplat, getScan, getSceneFacts, getViewing, listCompanyProperties, listEntityFacts, listFactKeys, listListedProperties, listObjectPhotos, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, CreatePropertyData, CreatePropertyError, CreatePropertyResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -394,6 +394,66 @@ export const listShowableScansOptions = (options?: Options<ListShowableScansData
         return data;
     },
     queryKey: listShowableScansQueryKey(options)
+});
+
+export const listListedPropertiesQueryKey = (options?: Options<ListListedPropertiesData>) => createQueryKey('listListedProperties', options);
+
+/**
+ * List Listed Properties
+ *
+ * 掲載中の物件を、新しく掲載した順に返す。
+ */
+export const listListedPropertiesOptions = (options?: Options<ListListedPropertiesData>) => queryOptions<ListListedPropertiesResponse, ListListedPropertiesError, ListListedPropertiesResponse, ReturnType<typeof listListedPropertiesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listListedProperties({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listListedPropertiesQueryKey(options)
+});
+
+export const getViewingQueryKey = (options: Options<GetViewingData>) => createQueryKey('getViewing', options);
+
+/**
+ * Get Viewing
+ *
+ * 選んだ物件の内見を始めるために要るもの。
+ */
+export const getViewingOptions = (options: Options<GetViewingData>) => queryOptions<GetViewingResponse, GetViewingError, GetViewingResponse, ReturnType<typeof getViewingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getViewing({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getViewingQueryKey(options)
+});
+
+export const getPropertySplatQueryKey = (options: Options<GetPropertySplatData>) => createQueryKey('getPropertySplat', options);
+
+/**
+ * Get Property Splat
+ *
+ * 選んだ物件で、最初に見せる家の Splat。
+ */
+export const getPropertySplatOptions = (options: Options<GetPropertySplatData>) => queryOptions<GetPropertySplatResponse, GetPropertySplatError, GetPropertySplatResponse, ReturnType<typeof getPropertySplatQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertySplat({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertySplatQueryKey(options)
 });
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);

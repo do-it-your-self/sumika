@@ -1,36 +1,89 @@
-import { lazy, Suspense, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useCallback } from "react";
+import { Link, useParams } from "react-router";
+import type { ViewingDetail } from "../api";
+import { getViewingOptions } from "../api/@tanstack/react-query.gen";
+import { firstPageOf } from "../authentication/first-page";
+import { loggedInUserOptions } from "../authentication/logged-in-user";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
-import { getHouseToView } from "../viewing/house-to-view";
+import { retryUnlessAnswered } from "../query-client";
+import { fetchSplat } from "../viewing/fetch-splat";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
 const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
 
+/** 選んだ物件の、家の中を歩く画面。 */
 export function ViewingPage() {
+  const propertyId = Number(useParams().propertyId);
+  const viewing = useQuery({
+    ...getViewingOptions({ path: { property_id: propertyId } }),
+    retry: retryUnlessAnswered,
+  });
+
   return (
-    <main className="h-dvh overflow-hidden text-white">
-      <ErrorBoundary fallback={<LoadFailure />}>
-        <House />
-      </ErrorBoundary>
+    <main className="relative h-dvh overflow-hidden text-white">
+      {viewing.isPending && <LoadProgress />}
+      {viewing.isLoadingError && (
+        <ViewingFailure reason={viewing.error.detail} />
+      )}
+      {viewing.data && <House propertyId={propertyId} viewing={viewing.data} />}
+      {!viewing.data && <PropertyBar />}
     </main>
   );
 }
 
-function House() {
-  // 開いている間は同じ値を渡し続ける。作り直した値を渡すと、家も読み直される
-  const [{ scanKey, splatUrl, start }] = useState(getHouseToView);
+interface HouseProps {
+  propertyId: number;
+  viewing: ViewingDetail;
+}
+
+function House({ propertyId, viewing }: HouseProps) {
+  // 開いている間は同じ関数を渡し続ける。作り直した関数を渡すと、家も読み直される
+  const fetchHouse = useCallback(
+    (signal: AbortSignal) => fetchSplat(propertyId, signal),
+    [propertyId],
+  );
   return (
     <div className="relative flex h-full flex-col landscape:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
-            <HouseViewer splatUrl={splatUrl} start={start} />
+            <HouseViewer fetchSplat={fetchHouse} start={viewing.start} />
           </Suspense>
         </ErrorBoundary>
+        <PropertyBar name={viewing.property_name} />
       </div>
-      <HouseChat scanKey={scanKey} />
+      <HouseChat scanKey={viewing.scan_key} />
+    </div>
+  );
+}
+
+/** reason は、API が返した理由。つながらなかったときや、サーバーの誤りのときは、文ではない。 */
+function ViewingFailure({ reason }: { reason: unknown }) {
+  if (typeof reason !== "string") return <LoadFailure />;
+  return (
+    <p
+      role="alert"
+      className="absolute inset-0 grid place-content-center p-8 text-center"
+    >
+      {reason}
+    </p>
+  );
+}
+
+/** 見ている物件の名前と、一覧に戻るリンク。 */
+function PropertyBar({ name }: { name?: string }) {
+  const { data: user } = useQuery(loggedInUserOptions);
+  if (!user) return null;
+  return (
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] items-center gap-4 rounded-full bg-panel px-5 text-sm">
+      <Link to={firstPageOf(user)} className="shrink-0 leading-10 underline">
+        一覧へ戻る
+      </Link>
+      {name && <h1 className="truncate font-bold">{name}</h1>}
     </div>
   );
 }

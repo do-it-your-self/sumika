@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>名前が合っている物</title>
+    <link rel="stylesheet" href="page.css" />
+    <style>
+      header,
+      section {
+        padding: 24px 24px 0;
+      }
+
+      section {
+        padding-top: 48px;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: 28px;
+        line-height: 1.4;
+      }
+
+      .objects {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+        gap: 16px;
+      }
+
+      .object {
+        position: relative;
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        grid-template-rows: 1fr 1fr;
+        gap: 4px;
+        height: 280px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        background: #eceff2;
+      }
+
+      .object img {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        object-fit: contain;
+      }
+
+      .object img:first-child {
+        grid-row: 1 / 3;
+      }
+
+      .object p {
+        grid-area: 1 / 1 / 3 / 3;
+        place-self: center;
+        color: var(--quiet);
+      }
+
+      .object::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: 6px solid transparent;
+        border-radius: 6px;
+      }
+
+      .object:hover::after {
+        border-color: var(--line);
+      }
+
+      .object[aria-pressed="true"]::after {
+        border-color: var(--chosen);
+      }
+
+      .object[aria-pressed="true"]::before {
+        content: "✓";
+        position: absolute;
+        top: 0;
+        right: 0;
+        z-index: 1;
+        width: 40px;
+        border-radius: 0 6px;
+        color: #fff;
+        background: var(--chosen);
+        font-size: 24px;
+        line-height: 40px;
+      }
+
+      footer {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 24px;
+        margin-top: 48px;
+        padding: 16px 24px;
+        border-top: 1px solid var(--line);
+        background: #fff;
+      }
+
+      .note:empty + .confirm {
+        visibility: hidden;
+      }
+
+      @media (max-width: 460px) {
+        .objects {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>名前が合っている物</h1>
+      <p>赤い枠の中が、見出しの名前のとおりなら、クリックして選んでください。</p>
+    </header>
+    <main></main>
+    <footer>
+      <button class="main decide" type="button"></button>
+      <p class="note" role="alert"></p>
+      <button class="confirm" type="button">このまま決める</button>
+    </footer>
+    <script type="module">
+      import { sendAnswer } from "./answer.js";
+
+      const page = await (await fetch("page.json")).json();
+      const decide = document.querySelector(".decide");
+      const confirm = document.querySelector(".confirm");
+      const note = document.querySelector(".note");
+      const draftName = `object_review:${page.material}`;
+      const kept = new Set(page.answer.keep);
+
+      // 物は何百個にもなるので、途中で閉じても、選んだところから続けられるようにする
+      const draft = localStorage.getItem(draftName);
+      if (draft !== null) {
+        kept.clear();
+        JSON.parse(draft).forEach((number) => kept.add(number));
+      }
+
+      function showCount() {
+        decide.textContent = `選んだ ${kept.size} 個を残す`;
+      }
+
+      function makeCard(object) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "object";
+        card.setAttribute("aria-pressed", kept.has(object.id));
+        for (const photo of object.photos) {
+          const image = document.createElement("img");
+          image.loading = "lazy";
+          image.src = photo;
+          image.alt = "";
+          card.append(image);
+        }
+        if (object.photos.length === 0) {
+          const missing = document.createElement("p");
+          missing.textContent = "どの写真にも写っていません";
+          card.append(missing);
+        }
+        card.addEventListener("click", () => {
+          if (!kept.delete(object.id)) {
+            kept.add(object.id);
+          }
+          card.setAttribute("aria-pressed", kept.has(object.id));
+          localStorage.setItem(draftName, JSON.stringify([...kept]));
+          note.textContent = "";
+          showCount();
+        });
+        return card;
+      }
+
+      for (const label of page.labels) {
+        const section = document.createElement("section");
+        const title = document.createElement("h2");
+        title.textContent = label.name;
+        const objects = document.createElement("div");
+        objects.className = "objects";
+        objects.append(...label.objects.map(makeCard));
+        section.append(title, objects);
+        document.querySelector("main").append(section);
+      }
+      showCount();
+
+      decide.addEventListener("click", () => {
+        const unchosen = page.labels.filter(
+          (label) => !label.objects.some((object) => kept.has(object.id)),
+        );
+        if (unchosen.length > 0) {
+          const names = unchosen.map((label) => label.name).join("、");
+          note.textContent = `1 つも選んでいない名前があります（${names}）`;
+          return;
+        }
+        send();
+      });
+      confirm.addEventListener("click", send);
+
+      function send() {
+        sendAnswer({ keep: [...kept] }, [decide, confirm], note);
+      }
+    </script>
+  </body>
+</html>

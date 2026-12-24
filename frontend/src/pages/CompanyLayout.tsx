@@ -3,13 +3,13 @@ import { Link, Outlet } from "react-router";
 import { getCurrentCompanyOptions } from "../api/@tanstack/react-query.gen";
 import { LoginCheckFailure } from "../authentication/LoginCheckFailure";
 import { LogOutButton } from "../authentication/LogOutButton";
+import { retryUnlessAnswered } from "../query-client";
 
 /** 会社の管理画面の枠。中の画面は、会社を確かめられてから出す。 */
 export function CompanyLayout() {
   const company = useQuery({
     ...getCurrentCompanyOptions(),
-    // API が理由を返したとき（会社の登録が済んでいないなど）は、試し直さずに、すぐに知らせる
-    retry: (failureCount, { detail }) => !detail && failureCount < 3,
+    retry: retryUnlessAnswered,
   });
 
   return (
