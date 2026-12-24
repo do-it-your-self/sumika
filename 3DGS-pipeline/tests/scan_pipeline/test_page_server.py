@@ -25,10 +25,16 @@ class Opened:
         return answer.get("fault")
 
     def ask(
-        self, method: str, path: str, body: bytes | None = None, kind: str = "application/json"
+        self,
+        method: str,
+        path: str,
+        body: bytes | None = None,
+        kind: str = "application/json",
+        host: str = HOST,
     ) -> tuple[int, dict[str, str], bytes]:
         connection = HTTPConnection(HOST, self.server.server_port, timeout=10)
-        connection.request(method, path, body, {"Content-Type": kind})
+        headers = {"Content-Type": kind, "Host": f"{host}:{self.server.server_port}"}
+        connection.request(method, path, body, headers)
         reply = connection.getresponse()
         return reply.status, dict(reply.getheaders()), reply.read()
 
@@ -74,6 +80,19 @@ def test_an_answer_from_another_site_is_not_taken(opened: Opened, path: str, kin
     """ほかのサイトのページは、JSON だと名乗っては送れない。"""
     assert opened.ask("POST", path, b"{}", kind)[0] == 404
     assert opened.taken == []
+
+
+@pytest.mark.parametrize(("method", "path"), [("GET", "/"), ("HEAD", "/"), ("POST", "/answer")])
+def test_a_name_that_was_pointed_here_is_refused(opened: Opened, method: str, path: str) -> None:
+    """ほかのサイトの名前の指す先が、このパソコンに書き換えられていても、応えない。"""
+    status, _, body = opened.ask(method, path, b"{}", host="evil.example")
+    assert status == 421
+    assert "ページ" not in body.decode()
+    assert opened.taken == []
+
+
+def test_the_page_opens_as_localhost_too(opened: Opened) -> None:
+    assert opened.ask("GET", "/", host="localhost")[0] == 200
 
 
 def test_a_port_in_use_is_pointed_out(opened: Opened, work_dir: Path) -> None:
