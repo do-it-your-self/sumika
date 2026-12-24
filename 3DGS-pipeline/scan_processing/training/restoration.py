@@ -7,6 +7,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from scan_processing.errors import ProcessingError
 from scan_processing.programs import run_program
 
 CONTAINER = "sumika-fixer"
@@ -40,3 +41,11 @@ def restore_pictures(fixer: Fixer, pictures: Path, output: Path) -> None:
         run_program(command)
     finally:
         run_program(remove)
+    # 成功として終わっても、全部の画面が書き出されたとは限らない
+    names = {path.name for path in pictures.iterdir()}
+    missing = sorted(names - {path.name for path in output.iterdir()})
+    if missing:
+        raise ProcessingError(
+            f"{len(names)} 枚の画面のうち {len(missing)} 枚が、直されずに終わりました"
+            f"（{missing[0]} など）"
+        )
