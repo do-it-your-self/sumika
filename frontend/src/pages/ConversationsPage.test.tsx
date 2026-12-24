@@ -88,8 +88,11 @@ test("一覧から選んだ会話を、答えたときと同じ根拠の札と�
   expect(await screen.findByText("約 2.00 m です。")).toBeTruthy();
   expect(screen.getByText("測った値：窓の幅")).toBeTruthy();
   expect(screen.getByText("一般知識で補足")).toBeTruthy();
-  // 物へ移るボタンは、家を表示していないので出さない
-  expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(
+    screen
+      .getByRole("link", { name: "窓 3 を 3D で見る" })
+      .getAttribute("href"),
+  ).toBe("/properties/7/viewing?object=5");
   expect(
     screen.getByRole("link", { name: "内見する" }).getAttribute("href"),
   ).toBe("/properties/7/viewing");
