@@ -53,3 +53,20 @@ test("根拠の種類ごとに、別の札にする", () => {
     "一般知識で補足",
   ]);
 });
+
+test("元のページを開ける資料は、ページごとに別の札にする", () => {
+  const page = { page_id: 5, file_name: "設備.pdf", page_number: 2 };
+  const picture = { page_id: 6, file_name: "間取り.png", page_number: null };
+
+  const labels = labelBases([
+    { type: "document", document_id: 1, title: "設備の一覧", page },
+    { type: "document", document_id: 1, title: "設備の一覧", page: picture },
+    { type: "document", document_id: 1, title: "設備の一覧", page: null },
+  ]);
+
+  expect(labels).toEqual([
+    { type: "document", text: "物件資料：設備の一覧" },
+    { type: "document", text: "物件資料：設備の一覧 2 ページ目", page },
+    { type: "document", text: "物件資料：設備の一覧", page: picture },
+  ]);
+});

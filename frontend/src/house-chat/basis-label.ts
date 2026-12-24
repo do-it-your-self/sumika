@@ -1,8 +1,11 @@
+import type { DocumentPage } from "../api";
 import type { Basis } from "./conversation";
 
 export interface BasisLabel {
   type: Basis["type"];
   text: string;
+  /** 押すと開ける、元のページ */
+  page?: DocumentPage;
 }
 
 const FACT_SOURCES = {
@@ -11,8 +14,33 @@ const FACT_SOURCES = {
   ai_estimate: "AI が推定した値",
 };
 
-/** 段落の根拠を、札の言葉にする。同じ種類の根拠は、1 つの札にまとめる。 */
+/**
+ * 段落の根拠を、札の言葉にする。同じ種類の根拠は、1 つの札にまとめる。
+ * 元のページを開けるものは、ページごとに別の札にする。
+ */
 export function labelBases(bases: Basis[]): BasisLabel[] {
+  const pages = bases.flatMap((basis) => {
+    if (basis.type !== "document" || !basis.page) return [];
+    return [labelPage(basis.title, basis.page)];
+  });
+  return [...labelKinds(bases.filter((basis) => !hasPage(basis))), ...pages];
+}
+
+function hasPage(basis: Basis) {
+  return basis.type === "document" && Boolean(basis.page);
+}
+
+function labelPage(title: string, page: DocumentPage): BasisLabel {
+  const text = `物件資料：${title}`;
+  if (page.page_number === null) return { type: "document", text, page };
+  return {
+    type: "document",
+    text: `${text} ${page.page_number} ページ目`,
+    page,
+  };
+}
+
+function labelKinds(bases: Basis[]): BasisLabel[] {
   const labels = new Map<string, { type: Basis["type"]; names: Set<string> }>();
   for (const basis of bases) {
     const { title, name } = describe(basis);

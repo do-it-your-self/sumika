@@ -1,4 +1,5 @@
 import { BookOpen, FileText, Ruler } from "lucide-react";
+import type { DocumentPage } from "../api";
 import { type BasisLabel, labelBases } from "./basis-label";
 import type { Exchange, FailureReason, Paragraph } from "./conversation";
 import { ObjectButtons } from "./ObjectButtons";
@@ -11,6 +12,7 @@ interface AnswerProps {
   onStop: () => void;
   onAskAgain: () => void;
   onVisitObject: (objectId: number) => void;
+  onOpenPage: (page: DocumentPage) => void;
 }
 
 /** 質問への答え。段落ごとに、何を根拠にしたかを札で示す。 */
@@ -20,6 +22,7 @@ export function Answer({
   onStop,
   onAskAgain,
   onVisitObject,
+  onOpenPage,
 }: AnswerProps) {
   const { paragraphs, progress } = exchange;
   const isAnswering = progress.type === "answering";
@@ -32,6 +35,7 @@ export function Answer({
           paragraph={paragraph}
           isWriting={isAnswering && paragraph === paragraphs.at(-1)}
           onVisitObject={onVisitObject}
+          onOpenPage={onOpenPage}
         />
       ))}
       {isAnswering && paragraphs.length === 0 && <Waiting />}
@@ -58,12 +62,15 @@ interface AnswerParagraphProps {
   isWriting: boolean;
   /** 家を表示していない画面では渡さない。物へ移るボタンも出さない */
   onVisitObject?: (objectId: number) => void;
+  /** 元のページを横に出せない画面では渡さない */
+  onOpenPage?: (page: DocumentPage) => void;
 }
 
 export function AnswerParagraph({
   paragraph,
   isWriting,
   onVisitObject,
+  onOpenPage,
 }: AnswerParagraphProps) {
   const labels = labelBases(paragraph.bases);
   return (
@@ -79,7 +86,7 @@ export function AnswerParagraph({
       {!isWriting && labels.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {labels.map((label) => (
-            <Basis key={label.text} label={label} />
+            <Basis key={keyOf(label)} label={label} onOpenPage={onOpenPage} />
           ))}
         </ul>
       )}
@@ -93,8 +100,34 @@ const BASIS_ICONS = {
   general_knowledge: BookOpen,
 };
 
-function Basis({ label }: { label: BasisLabel }) {
+/** 同じ資料に添えた画像は、札の言葉が同じになる。 */
+function keyOf({ text, page }: BasisLabel) {
+  if (page) return page.page_id;
+  return text;
+}
+
+interface BasisProps {
+  label: BasisLabel;
+  onOpenPage?: (page: DocumentPage) => void;
+}
+
+function Basis({ label, onOpenPage }: BasisProps) {
   const Icon = BASIS_ICONS[label.type];
+  const { page } = label;
+  if (page && onOpenPage) {
+    return (
+      <li>
+        <button
+          type="button"
+          onClick={() => onOpenPage(page)}
+          className="flex gap-1.5 rounded-md bg-field px-2 py-1 text-left text-accent text-xs"
+        >
+          <Icon aria-hidden="true" className="size-4 shrink-0" />
+          {label.text}
+        </button>
+      </li>
+    );
+  }
   return (
     <li className="flex gap-1.5 rounded-md bg-field px-2 py-1 text-white/80 text-xs">
       <Icon aria-hidden="true" className="size-4 shrink-0" />

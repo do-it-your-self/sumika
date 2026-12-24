@@ -117,7 +117,12 @@ def test_answer_tells_what_each_paragraph_is_based_on(
         {
             "type": "answer_basis",
             "paragraph": 0,
-            "basis": {"type": "document", "document_id": 12, "title": "設備の一覧"},
+            "basis": {
+                "type": "document",
+                "document_id": 12,
+                "title": "設備の一覧",
+                "page": None,
+            },
         },
         {"type": "answer_text", "paragraph": 1, "text": "幅は約 2.00 m です。"},
         {
@@ -209,6 +214,7 @@ def test_answer_is_based_on_the_documents_of_the_property(
         "type": "document",
         "document_id": reason.id,
         "title": "設計の理由",
+        "page": None,
     }
     given = [block for block in ai.requests[0]["messages"][0]["content"] if "title" in block]
     assert [block["title"] for block in given] == ["設計の理由", "スキャンで測った値"]
@@ -241,7 +247,12 @@ def test_document_is_told_even_when_the_ai_forgets_to_cite(
         {
             "type": "answer_basis",
             "paragraph": 0,
-            "basis": {"type": "document", "document_id": 12, "title": "設備の一覧"},
+            "basis": {
+                "type": "document",
+                "document_id": 12,
+                "title": "設備の一覧",
+                "page": None,
+            },
         },
         {"type": "answer_text", "paragraph": 0, "text": "2020 年に交換しています。"},
         # 続けて質問するときに、AI が自分の書き方を見られるように、印を残す

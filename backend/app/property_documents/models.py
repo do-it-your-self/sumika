@@ -42,7 +42,9 @@ class PropertyDocumentFile(Base):
 
     storage_root: Mapped[StorageRoot] = relationship()
     pages: Mapped[list["PropertyDocumentPage"]] = relationship(
-        order_by="PropertyDocumentPage.page_number", cascade="all, delete-orphan"
+        order_by="PropertyDocumentPage.page_number",
+        cascade="all, delete-orphan",
+        back_populates="file",
     )
 
 
@@ -57,3 +59,5 @@ class PropertyDocumentPage(Base):
     page_number: Mapped[int]
     # Markdown
     text: Mapped[str] = mapped_column(Text)
+
+    file: Mapped[PropertyDocumentFile] = relationship(back_populates="pages")

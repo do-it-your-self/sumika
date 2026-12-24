@@ -377,6 +377,10 @@ export type DocumentBasis = {
      * Title
      */
     title: string;
+    /**
+     * 根拠にしたページ。物件を持つ会社の人にだけ届く。資料の本文が根拠のときと、ほかの人には null
+     */
+    page?: DocumentPage | null;
 };
 
 /**
@@ -427,6 +431,28 @@ export type DocumentFileDetail = {
      * Bytes
      */
     bytes: number;
+};
+
+/**
+ * DocumentPage
+ *
+ * 資料に添えた、画像か PDF のページ。
+ */
+export type DocumentPage = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * File Name
+     */
+    file_name: string;
+    /**
+     * Page Number
+     *
+     * PDF のページ。画像なら null
+     */
+    page_number: number | null;
 };
 
 /**
@@ -3288,6 +3314,52 @@ export type DeletePropertyDocumentFileResponses = {
 };
 
 export type DeletePropertyDocumentFileResponse = DeletePropertyDocumentFileResponses[keyof DeletePropertyDocumentFileResponses];
+
+export type GetPropertyDocumentPageImageData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-document-pages/{page_id}/image';
+};
+
+export type GetPropertyDocumentPageImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPropertyDocumentPageImageError = GetPropertyDocumentPageImageErrors[keyof GetPropertyDocumentPageImageErrors];
+
+export type GetPropertyDocumentPageImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyDocumentPageImageResponse = GetPropertyDocumentPageImageResponses[keyof GetPropertyDocumentPageImageResponses];
 
 export type ListMemosData = {
     body?: never;
