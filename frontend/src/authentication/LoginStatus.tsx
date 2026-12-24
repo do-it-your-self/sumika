@@ -45,6 +45,9 @@ function LoggedIn({ user }: { user: LoggedInUser }) {
       <Link to="/conversations" className="-my-2 leading-10 underline">
         会話の履歴
       </Link>
+      <Link to="/memos" className="-my-2 leading-10 underline">
+        メモの一覧
+      </Link>
       <LogOutButton />
       {currentUser.isError && <LoginCheckFailure />}
     </div>

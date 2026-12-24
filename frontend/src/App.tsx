@@ -9,6 +9,7 @@ import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { MemosPage } from "./pages/MemosPage";
 import { NewDocumentPage } from "./pages/NewDocumentPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -37,6 +38,7 @@ export function App() {
           <Route index element={null} />
           <Route path=":conversationId" element={<ConversationPage />} />
         </Route>
+        <Route path="/memos" element={<MemosPage />} />
         {/* 不動産会社だけが使える画面は、この中に置く */}
         <Route element={<RequireCompany />}>
           <Route path="/company" element={<CompanyLayout />}>
