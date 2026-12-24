@@ -6,9 +6,7 @@ import {
   useRef,
 } from "react";
 import type { FloorPicture } from "./draw-floors";
-
-/** 図の上の位置。家の座標の x と z で、長さはメートル。 */
-export type MapPoint = [x: number, z: number];
+import type { FloorPoint } from "./floor-outline";
 
 interface OverheadMapProps extends SVGProps<SVGSVGElement> {
   picture: FloorPicture;
@@ -56,7 +54,7 @@ export function locateOnMap({
   currentTarget,
   clientX,
   clientY,
-}: PointerEvent<SVGSVGElement>): MapPoint {
+}: PointerEvent<SVGSVGElement>): FloorPoint {
   const toMap = currentTarget.getScreenCTM()?.inverse();
   const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(toMap);
   return [x, y];

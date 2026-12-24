@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { FloorPoint } from "../overhead-map/floor-outline";
 import {
   type Drawing,
   findCorner,
@@ -7,7 +8,6 @@ import {
   moveCorner,
   removeShape,
 } from "./drawing";
-import type { FloorPoint } from "./surfaces";
 
 const HEIGHTS = [0, 3];
 const OUTLINE: FloorPoint[] = [

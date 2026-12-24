@@ -3,24 +3,27 @@ import type { WalkArea } from "../api";
 import type { FetchFile } from "../house-viewer/download";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
+import { DraftLine } from "../overhead-map/Corners";
+import {
+  distanceBetween,
+  type FloorPoint,
+} from "../overhead-map/floor-outline";
+import { nameFloor } from "../overhead-map/name-floor";
 import { locateOnMap, OverheadMap } from "../overhead-map/OverheadMap";
 import { useFloorPictures } from "../overhead-map/use-floor-pictures";
-import { ChoiceButtons } from "./ChoiceButtons";
-import { DraftLine, DrawnArea } from "./DrawnArea";
+import { DrawnArea } from "./DrawnArea";
 import {
   type Corner,
   type Drawing,
-  distanceBetween,
   findCorner,
   findProblem,
   findShape,
   moveCorner,
-  nameFloor,
   removeShape,
   type Shape,
   startDrawing,
 } from "./drawing";
-import type { FloorPoint } from "./surfaces";
 
 /** 角を押したとみなす広さ（画面の px）。指でも押せる大きさにする */
 const CORNER_REACH = 16;

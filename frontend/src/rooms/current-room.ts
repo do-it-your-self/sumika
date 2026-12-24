@@ -1,6 +1,6 @@
 import type { RoomDetail } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
-import { isInside } from "./floor-outline";
+import { isInside } from "../overhead-map/floor-outline";
 
 /** 床から目までが、これより離れていたら、その階にはいない（メートル） */
 const MAX_EYE_HEIGHT = 2.2;

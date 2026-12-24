@@ -9,8 +9,13 @@ import type { HouseMap, RoomInHouse } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import type { FloorPicture, MapArea } from "../overhead-map/draw-floors";
+import {
+  boundsOf,
+  type FloorPoint,
+  roomiestPoint,
+} from "../overhead-map/floor-outline";
+import { nameFloor } from "../overhead-map/name-floor";
 import { OverheadMap } from "../overhead-map/OverheadMap";
-import { boundsOf, type FloorPoint, roomiestPoint } from "./floor-outline";
 
 /** 地図の大きさの上限（px） */
 const MAX_WIDTH = 240;
@@ -85,7 +90,7 @@ export function FloorMap({
       </div>
       {floors.length > 1 && (
         <div className="flex gap-1">
-          {floors.map((floor, index) => (
+          {floors.map((floor) => (
             <button
               key={floor}
               type="button"
@@ -93,7 +98,7 @@ export function FloorMap({
               onClick={() => setChosenFloor(floor)}
               className="flex-1 rounded-md leading-9 hover:bg-white/10 aria-pressed:bg-white/20"
             >
-              {index + 1} 階
+              {nameFloor(floors, floor)}
             </button>
           ))}
         </div>
