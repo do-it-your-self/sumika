@@ -1,8 +1,11 @@
 import csv
 import re
+import sqlite3
 import tempfile
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +20,7 @@ from scan_pipeline.settings import load_settings
 from scan_pipeline.stages import camera_positions, photo_set, position_repair
 from scan_pipeline.workflow.runner import run_stages
 from scan_processing.cameras.alignment import AlignmentCheck, SectionCheck, Spread
+from scan_processing.cameras.matching import Device, guess_camera, match_photos
 from scan_processing.video.selection import ScoredFrame, write_frame_table
 from tests.camera_models import make_model
 from tests.scan_pipeline.samples import write_settings
@@ -270,3 +274,21 @@ reason = "ずれているのは庭だけ"
     (cameras / "aligned" / "check.json").write_text(worse.model_dump_json(), encoding="utf-8")
     with pytest.raises(NeedsPerson, match="今の材料を見て決めたものではない"):
         run_stages([gate], settings, None, rerun_from="alignment_gate")
+
+
+def test_matching_continues_from_the_pairs_that_are_done(
+    house: PlacedHouse, tools: InstalledTools, work_dir: Path
+) -> None:
+    photos = house.work_dir / "house" / "frames" / "photos"
+    names = sorted(path.name for path in photos.iterdir())[:4]
+    camera = guess_camera(photos / names[0], 0.7)
+    pairs = list(combinations(names, 2))
+    database = work_dir / "matches.db"
+    match_photos(tools.colmap, database, photos, names, camera, pairs[:2], Device.GPU)
+    with closing(sqlite3.connect(database)) as connection, connection:
+        # 済んだ組に印を付ける。もう一度見比べれば、消えてしまう
+        connection.execute("update two_view_geometries set config = 7")
+    match_photos(tools.colmap, database, photos, names, camera, pairs, Device.GPU)
+    with closing(sqlite3.connect(database)) as connection:
+        rows = connection.execute("select config from two_view_geometries").fetchall()
+    assert (len(rows), rows.count((7,))) == (6, 2)

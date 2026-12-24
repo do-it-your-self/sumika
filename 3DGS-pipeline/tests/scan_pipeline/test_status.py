@@ -76,7 +76,7 @@ def test_tells_a_running_stage_from_one_that_was_cut_off(
     assert detail.endswith("から流しています")
     assert status.read()[2:4] == [
         "途中 locate locate の工程",
-        "途中で切れました。次に流すときに、この工程をやり直します",
+        "途中で切れました。次に流すと、この工程から進みます",
     ]
 
 
@@ -115,6 +115,17 @@ def test_stages_after_a_new_one_will_run_again(status: StatusReader, scan: Sampl
     scan.stages.insert(1, new)
     states = [line.split()[0] for line in status.read() if line.endswith("の工程")]
     assert states == ["済み", "まだ", "古い", "古い"]
+
+
+def test_shows_that_another_scan_ran_a_shared_stage_again(
+    status: StatusReader, scan: SampleScan
+) -> None:
+    scan.run()
+    scan.run(version="house/v2", training="house/v1/training", rerun_from="train")
+    assert status.read()[-2:] == [
+        "変更 label label の工程",
+        "別のスキャン（house/v2）が、前の工程の train を流し直した",
+    ]
 
 
 def test_a_changed_setting_leaves_the_later_stages_as_they_are(

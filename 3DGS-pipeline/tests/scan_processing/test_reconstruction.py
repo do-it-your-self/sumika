@@ -139,3 +139,46 @@ def test_tells_when_no_photo_could_be_placed(
 ) -> None:
     with pytest.raises(ProcessingError, match="写真どうしの対応が足りず"):
         solve(work_dir, monkeypatch, [])
+
+
+def test_continues_from_the_positions_that_were_solved_together(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = make_model(
+        {name: look_from(center) for name, center in walk().items()},
+        points_seen=dict.fromkeys(walk(), 5),
+    )
+    commands = []
+
+    def run_colmap(_colmap: str, command: str, options: dict[str, Any]) -> None:
+        commands.append(command)
+        output = options["output_path"]
+        if command == "global_mapper":
+            output = output / "0"
+            output.mkdir()
+        elif commands.count("mapper") == 1:
+            raise ProcessingError("途中で止まりました")
+        else:
+            assert names_in(pycolmap.Reconstruction(options["input_path"])) == set(walk())
+        model.write(output)
+
+    def run() -> None:
+        times = {name: STEP_S * step for step, name in enumerate(walk())}
+        folders = (Path("matches"), Path("photos"), times, work_dir / "m")
+        solve_positions("colmap", *folders, min_points=5, max_jump=10)
+
+    monkeypatch.setattr(reconstruction, "run_colmap", run_colmap)
+    with pytest.raises(ProcessingError):
+        run()
+    run()
+    assert commands == ["global_mapper", "mapper", "mapper"]
+    assert not (work_dir / "m" / "unfinished").exists()
+
+
+def test_positions_that_were_not_written_completely_are_solved_again(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (work_dir / "m" / "unfinished" / "trusted").mkdir(parents=True)
+    centers = {name: look_from(center) for name, center in walk().items()}
+    models = [make_model(centers, points_seen=dict.fromkeys(centers, 5))]
+    assert solve(work_dir, monkeypatch, models) == set(centers)

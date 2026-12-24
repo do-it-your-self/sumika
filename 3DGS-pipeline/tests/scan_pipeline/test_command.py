@@ -51,11 +51,15 @@ def test_run_can_be_interrupted(
     assert "続きから進みます" in capsys.readouterr().err
 
 
-def test_run_can_go_back_to_a_stage(execute: Callable[..., int], scan: SampleScan) -> None:
+def test_run_can_go_back_to_a_stage(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
     execute("run")
     scan.ran.clear()
+    capsys.readouterr()
     assert execute("run", "--rerun-from", "train") == 0
     assert scan.ran == ["train", "label"]
+    assert capsys.readouterr().out.startswith("[3/4] train train の工程\n")
 
 
 def test_run_refuses_a_stage_that_does_not_exist(execute: Callable[..., int]) -> None:
@@ -78,3 +82,18 @@ def test_a_mistake_in_the_settings_is_shown_without_a_traceback(
     monkeypatch.setattr(sys, "argv", ["scan_pipeline", "run", str(scan.work_dir / "none.toml")])
     assert command.main() == 1
     assert capsys.readouterr().err.startswith("止まりました: 設定のファイルを読めません")
+
+
+def test_accept_keeps_the_result_and_shows_what_changed(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    execute("run")
+    scan.video.write_bytes(b"another video")
+    capsys.readouterr()
+    assert execute("accept", "choose") == 0
+    [first, change] = capsys.readouterr().out.splitlines()
+    assert first == "choose の結果を、作り直さずに使います。認めた変更:"
+    assert change.endswith("video: 5 → 13")
+    scan.ran.clear()
+    assert execute("run") == 0
+    assert scan.ran == []

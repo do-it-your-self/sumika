@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,7 +11,9 @@ from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.records import ApiCall, RunStatus, api_calls, decisions, stage_runs
+from scan_pipeline.workflow import runner
 from scan_pipeline.workflow.run_lock import hold_folders, is_held
+from scan_pipeline.workflow.stage import StageWork
 from scan_processing.errors import ProcessingError, ProgramFailed
 from tests.scan_pipeline.fake_claude import FakeClaude
 from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, MODEL, Opening, SampleScan
@@ -41,8 +45,10 @@ def test_continues_from_the_stage_that_failed(scan: SampleScan) -> None:
 def test_records_the_start_and_the_end_of_a_run(scan: SampleScan) -> None:
     before = datetime.now(UTC)
     scan.run("[stages.locate]\nsize = 5")
-    [started, finished] = scan.runs_of("cameras-1")
+    [started, cleared, finished] = scan.runs_of("cameras-1")
     assert (started.stage, started.status, started.message) == ("locate", RunStatus.RUNNING, None)
+    assert (started.scan, started.cleared) == ("house/v1", False)
+    assert cleared == started.model_copy(update={"cleared": True})
     assert started.finished_at is None
     assert started.params["stages"] == {"locate": {"size": 5}}
     assert started.params["folders"] == {"frames": "house/frames"}
@@ -50,7 +56,7 @@ def test_records_the_start_and_the_end_of_a_run(scan: SampleScan) -> None:
     assert (finished.status, finished.message) == (RunStatus.DONE, "locate の結果")
     assert before <= started.started_at <= finished.finished_at
     changed = {"status", "message", "finished_at"}
-    assert finished.model_dump(exclude=changed) == started.model_dump(exclude=changed)
+    assert finished.model_dump(exclude=changed) == cleared.model_dump(exclude=changed)
 
 
 @pytest.mark.parametrize(
@@ -113,8 +119,9 @@ def test_stops_when_a_setting_of_a_finished_stage_changed(scan: SampleScan) -> N
     with pytest.raises(NeedsPerson) as error:
         scan.run("[stages.locate]\nsize = 2")
     message = str(error.value)
-    assert "locate（locate の工程）が済んだあとで、設定か入力が変わっています" in message
+    assert "locate（locate の工程）が済んだあとで、結果を左右するものが変わっています" in message
     assert "--rerun-from locate" in message
+    assert "accept で locate を認めてください" in message
     assert message.splitlines()[1:] == ["stages.locate.size: 1 → 2"]
     assert scan.ran == []
     assert (scan.work_dir / "house" / "cameras-1" / "locate.txt").read_text() == "1"
@@ -182,6 +189,29 @@ def test_a_rerun_without_the_video_does_not_remove_the_earlier_result(scan: Samp
         scan.run(rerun_from="choose")
     assert (scan.work_dir / "house" / "frames" / "choose.txt").exists()
     assert scan.run() == []
+
+
+def test_an_input_that_was_lost_while_running_does_not_remove_the_earlier_result(
+    scan: SampleScan,
+) -> None:
+    reference = scan.work_dir / "house" / "reference"
+    reference.mkdir()
+    choose = scan.stages[0]
+    scan.stages[1] = replace(scan.stages[1], inputs=("reference",))
+    scan.run()
+
+    def lose_the_reference(work: StageWork) -> str:
+        reference.rmdir()
+        return choose.run(work)
+
+    scan.stages[0] = replace(choose, run=lose_the_reference)
+    with pytest.raises(PipelineError, match="reference がありません"):
+        scan.run(rerun_from="choose")
+    assert scan.ran == ["choose"]
+    assert (scan.work_dir / "house" / "cameras-1" / "locate.txt").exists()
+    # 残っている結果は古いので、入力が戻れば作り直す
+    reference.mkdir()
+    assert scan.run() == ALL[1:]
 
 
 def test_a_changed_setting_of_an_unfinished_stage_is_just_used(scan: SampleScan) -> None:
@@ -265,19 +295,29 @@ def test_another_version_uses_the_finished_stages_it_shares(scan: SampleScan) ->
     assert scan.run(**shared) == ["label"]
 
 
-def test_a_shared_stage_that_ran_again_makes_the_later_results_old(scan: SampleScan) -> None:
-    scan.run()
-    scan.run(version="house/v2", training="house/v1/training", rerun_from="train")
-    assert scan.run() == ["label"]
+def test_only_a_stage_that_uses_the_gpu_reserves_it(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @contextmanager
+    def hold_gpu() -> Iterator[None]:
+        scan.ran.append("GPU を取る")
+        yield
+        scan.ran.append("GPU を離す")
+
+    monkeypatch.setattr(runner, "hold_gpu", hold_gpu)
+    scan.stages[1] = replace(scan.stages[1], uses_gpu=True)
+    assert scan.run() == ["choose", "GPU を取る", "locate", "GPU を離す", "train", "label"]
 
 
 def test_pointing_to_another_folder_counts_as_a_changed_setting(scan: SampleScan) -> None:
     scan.run()
     with pytest.raises(NeedsPerson) as error:
         scan.run(cameras="house/cameras-2")
-    assert scan.ran == ["locate"]
+    assert scan.ran == []
     assert "--rerun-from train" in str(error.value)
     assert "folders.cameras: house/cameras-1 → house/cameras-2" in str(error.value)
+    # locate がまだ済んでいないので、train の今の結果を使うことはできない
+    assert "accept" not in str(error.value)
 
 
 @pytest.mark.parametrize("folder", ["frames", "cameras-1", "v1/training", "v1"])

@@ -27,20 +27,36 @@ class RunStatus(StrEnum):
     FAILED = "failed"
 
 
+class Accepted(Record):
+    """済んだあとで変わったものがあっても、結果を作り直さずに使うと、人が認めた記録。"""
+
+    params: dict[str, Any]
+    """認めたときの設定値。"""
+    based_on: str | None
+    """認めたときの、1 つ前の工程を流した記録の id。"""
+    accepted_at: datetime
+
+
 class StageRun(Record):
-    """工程を 1 回流した記録。始めたときと終わったときに、同じ id で 1 行ずつ書く。"""
+    """工程を 1 回流した記録。何かが変わるたびに、同じ id で 1 行書く。最後の行が今の状態。"""
 
     id: str
     stage: str
+    scan: str
+    """どのスキャンを流したときの記録か。"""
     status: RunStatus
     params: dict[str, Any]
     """流したときの設定値。"""
     based_on: str | None
     """1 つ前の工程を流した記録の id。前の工程が流し直されたことに、これで気づく。"""
+    cleared: bool = False
+    """前の結果を消し終えたか。その前に止まったときは、前の結果が一部残っているかもしれない。"""
     message: str | None = None
     """結果のまとめか、止まった理由。"""
     started_at: datetime
     finished_at: datetime | None = None
+    accepted: tuple[Accepted, ...] = ()
+    """作ったときと違っても、この結果を使ってよいと、人が認めたもの。"""
 
 
 class Decision(Record):
@@ -124,6 +140,11 @@ def _is_complete(line: bytes) -> bool:
 
 def stage_runs(folder: Path) -> RecordFile[StageRun]:
     return RecordFile(folder / "records" / "stage_runs.jsonl", StageRun)
+
+
+def read_runs(folder: Path, stage: str) -> list[StageRun]:
+    """1 つの工程の記録を、書いた順に返す。"""
+    return [run for run in stage_runs(folder).read() if run.stage == stage]
 
 
 def decisions(folder: Path) -> RecordFile[Decision]:

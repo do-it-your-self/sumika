@@ -11,7 +11,7 @@ from scipy import ndimage
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
-from scan_pipeline.records import stage_runs
+from scan_pipeline.records import read_runs
 from scan_pipeline.settings import load_settings
 from scan_pipeline.stages import photo_selection
 from scan_pipeline.stages.photo_selection import STAGES
@@ -154,7 +154,7 @@ def test_tells_broken_frames_from_those_that_were_not_decoded(
         photo_selection, "decode_all_gray", lambda *given: islice(decode_all_gray(*given), 30)
     )
     select_photos(tools, work_dir)
-    [_, scored, *_] = stage_runs(work_dir / "house" / "frames").read()
+    [*_, scored] = read_runs(work_dir / "house" / "frames", "frames_score")
     assert scored.message == (
         "40 フレームのうち、30 フレームが使えます"
         "（データが壊れているもの 4、復号できなかったもの 6）"

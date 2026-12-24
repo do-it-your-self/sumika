@@ -20,9 +20,8 @@ from scan_processing.cameras.matching import (
     Device,
     choose_pairs,
     count_matched_pairs,
-    find_features,
     guess_camera,
-    match_pairs,
+    match_photos,
 )
 from scan_processing.cameras.reconstruction import solve_positions
 from scan_processing.cameras.reference import (
@@ -102,14 +101,13 @@ def _match(work: StageWork[MatchParams]) -> str:
     names = [frame.photo_name for frame in frames]
     photos = work.folders.frames / PHOTOS
     matches = work.folders.cameras / MATCHES
-    matches.mkdir()
+    matches.mkdir(exist_ok=True)
     device = work.params.device
     (matches / DEVICE).write_text(device, encoding="utf-8")
-    database = matches / DATABASE
     camera = guess_camera(photos / names[0], work.params.focal_ratio)
-    find_features(work.tools.colmap, database, photos, names, camera, device)
     pairs = choose_pairs(names, work.params.nearby, work.params.revisit_every)
-    match_pairs(work.tools.colmap, database, pairs, device)
+    database = matches / DATABASE
+    match_photos(work.tools.colmap, database, photos, names, camera, pairs, device)
     found = count_matched_pairs(database)
     return f"{len(names)} 枚の写真の {len(pairs)} 組を見比べ、{found} 組で同じ点が見つかりました"
 
@@ -193,6 +191,8 @@ STAGES = (
         run=_match,
         params_type=MatchParams,
         if_program_fails=CHECK_GPU,
+        uses_gpu=True,
+        resumable=True,
     ),
     Stage(
         name="colmap_map",
@@ -202,6 +202,7 @@ STAGES = (
         run=_solve,
         params_type=SolveParams,
         if_program_fails=CHECK_LENS,
+        resumable=True,
     ),
     Stage(
         name="align_reference",
@@ -212,5 +213,6 @@ STAGES = (
         params_type=AlignParams,
         inputs=("reference",),
         if_program_fails=CHECK_GPU,
+        uses_gpu=True,
     ),
 )

@@ -348,6 +348,7 @@ STAGES = (
         inputs=("reference",),
         decisions=(REPAIR_REFERENCE_PHOTOS,),
         if_program_fails=CHECK_GPU,
+        uses_gpu=True,
     ),
     Stage(
         name="repair_move",

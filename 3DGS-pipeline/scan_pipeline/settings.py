@@ -63,6 +63,8 @@ INPUT_CONTENTS = "input_contents"
 
 @dataclass(frozen=True)
 class ScanSettings:
+    name: str
+    """ほかのスキャンと見分ける名前。version のフォルダーを、設定に書いたとおりに使う。"""
     folders: ScanFolders
     inputs: ScanInputs
     params: Mapping[str, StageParams]
@@ -91,6 +93,7 @@ def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSe
     inputs = ScanInputs(**_resolve(written.inputs, work_dir))
     contents = describe_contents(inputs)
     return ScanSettings(
+        name=written.folders.version,
         folders=ScanFolders(**_resolve(written.folders, work_dir)),
         inputs=inputs,
         params=dict(written.stages),
