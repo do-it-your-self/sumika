@@ -22,6 +22,8 @@ PHOTOS = "images"
 MODEL = "sparse/0"
 # 見上げたり見下ろしたりした写真があっても、下向きの平均は y 軸の近くになる
 MAX_TILT_DEG = 45
+# 見上げたり見下ろしたりしても、横の軸の平均は縮まないので、わずかな差では横倒しと決めない
+SIDEWAYS_TIMES = 2
 
 
 @dataclass(frozen=True)
@@ -70,12 +72,18 @@ def _read_model(folder: Path) -> pycolmap.Reconstruction:
 
 
 def _require_y_down(images: Sequence[pycolmap.Image]) -> None:
-    downs = [image.cam_from_world().rotation.matrix()[1] for image in images]
-    down = np.mean(downs, axis=0)
+    rotations = [image.cam_from_world().rotation.matrix() for image in images]
+    side, down, _ = np.mean(rotations, axis=0)
+    # 歩きながら向きを変えると、縦の軸のほかは打ち消し合う。横倒しで保存した写真では、横の軸が残る
+    if np.linalg.norm(side) > SIDEWAYS_TIMES * np.linalg.norm(down):
+        down = side
+        if side[1] < 0:
+            # 右と左のどちらに倒したかで、向きが逆になる
+            down = -side
     if down[1] < np.linalg.norm(down) * np.cos(np.radians(MAX_TILT_DEG)):
         raise ProcessingError(
             "基準のスキャンの撮影位置を、y 軸が下を向く座標にしてください。写真の下向きの平均が、"
-            f"y 軸から {MAX_TILT_DEG} 度より離れています（写真が横倒しでも、こうなります）"
+            f"y 軸から {MAX_TILT_DEG} 度より離れています（写真が上下逆さまでも、こうなります）"
         )
 
 

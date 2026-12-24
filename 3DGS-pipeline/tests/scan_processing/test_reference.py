@@ -100,6 +100,42 @@ def test_refuses_coordinates_whose_y_axis_does_not_point_down(
         load_reference(write_reference(work_dir, model))
 
 
+def roll(degrees: float) -> pycolmap.Rigid3d:
+    """奥行きの軸のまわりの回転。"""
+    return pycolmap.Rigid3d(pycolmap.Rotation3d(np.array([0, 0, np.radians(degrees)])), [0, 0, 0])
+
+
+@pytest.mark.parametrize("degrees", [90, -90])
+def test_accepts_photos_that_were_saved_sideways(work_dir: Path, degrees: float) -> None:
+    # 向きは少しかたよっていて、縦の軸のほかも、打ち消し合いきらない
+    poses = {f"{turn}.png": look_from([0, 0, 0], turn) for turn in range(0, 300, 30)}
+    sideways = {name: roll(degrees) * pose for name, pose in poses.items()}
+    reference = load_reference(write_reference(work_dir, make_model(sideways)))
+    assert len(reference.poses) == 10
+
+
+@pytest.mark.parametrize("degrees", [90, -90, 50])
+def test_refuses_sideways_photos_whose_y_axis_does_not_point_down(
+    work_dir: Path, degrees: float
+) -> None:
+    poses = {f"{turn}.png": look_from([0, 0, 0], turn) for turn in range(0, 360, 30)}
+    model = make_model({name: roll(90) * pose for name, pose in poses.items()})
+    model.transform(pycolmap.Sim3d(1, tilt(degrees), [0, 0, 0]))
+    with pytest.raises(ProcessingError, match="y 軸が下を向く座標にしてください"):
+        load_reference(write_reference(work_dir, model))
+
+
+def test_refuses_a_sideways_axis_when_the_photos_look_one_way(work_dir: Path) -> None:
+    """z 軸が上を向く座標で、どの写真も同じほうを向くと、横の軸が y 軸に重なる。"""
+    upright = pycolmap.Rotation3d(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]], float))
+    poses = {
+        f"{degrees}.png": pycolmap.Rigid3d(tilt(degrees) * upright, [0, 0, 0])
+        for degrees in (-30, 0, 30)
+    }
+    with pytest.raises(ProcessingError, match="y 軸が下を向く座標にしてください"):
+        load_reference(write_reference(work_dir, make_model(poses)))
+
+
 def test_accepts_photos_that_look_up_and_down(work_dir: Path) -> None:
     poses = {
         f"{number}.png": pycolmap.Rigid3d(tilt(degrees), [0, 0, 0])
