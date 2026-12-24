@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.companies.models import Company
 from app.properties.models import Property, PropertyScan
 from app.properties.schemas import NewProperty
+from app.properties.showable_scans import IS_SHOWABLE
 from app.scans.models import FileRef
 
 
@@ -31,9 +32,7 @@ def _find_scans_of_splats(session: Session, splat_file_ids: list[int]) -> dict[i
     スキャンの番号は受け取らずに、ここで引く。別のスキャンのファイルと組み合わさらないようにする。
     """
     rows = session.execute(
-        select(FileRef.id, FileRef.scan_id).where(
-            FileRef.id.in_(splat_file_ids), FileRef.role == "splat"
-        )
+        select(FileRef.id, FileRef.scan_id).where(FileRef.id.in_(splat_file_ids), IS_SHOWABLE)
     )
     scan_ids = {file_id: scan_id for file_id, scan_id in rows}
     if len(scan_ids) < len(splat_file_ids):

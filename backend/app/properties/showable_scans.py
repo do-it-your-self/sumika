@@ -2,20 +2,23 @@
 
 from pathlib import PurePosixPath
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.photos.first_photo import first_photo_id_of
 from app.properties.schemas import ShowableScan
 from app.scans.models import FileRef, Scan
 
+# 内見で見せられる Splat のファイル。最初に立つ位置を写真から決めるので、撮った写真も要る
+IS_SHOWABLE = and_(FileRef.role == "splat", first_photo_id_of(FileRef.scan_id).is_not(None))
+
 
 def find_showable_scans(session: Session) -> list[ShowableScan]:
-    """Splat のあるスキャンを、新しい順に返す。"""
+    """内見で見せられるスキャンを、新しい順に返す。"""
     rows = session.execute(
         select(FileRef.id, FileRef.path, Scan.name, first_photo_id_of(Scan.id))
         .join(Scan, FileRef.scan_id == Scan.id)
-        .where(FileRef.role == "splat")
+        .where(IS_SHOWABLE)
         .order_by(FileRef.id.desc())
     )
     return [
