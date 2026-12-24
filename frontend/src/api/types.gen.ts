@@ -99,6 +99,16 @@ export type AnswerText = {
 };
 
 /**
+ * Body_attachPropertyDocumentFile
+ */
+export type BodyAttachPropertyDocumentFile = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * CameraDetail
  *
  * 撮ったカメラ。長さの単位は画素。
@@ -268,6 +278,36 @@ export type DocumentDetail = {
      * Body Md
      */
     body_md: string | null;
+    /**
+     * Files
+     */
+    files: Array<DocumentFileDetail>;
+};
+
+/**
+ * DocumentFileDetail
+ *
+ * 資料に添えたファイル。
+ */
+export type DocumentFileDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Original Name
+     *
+     * アップロードしたときのファイル名
+     */
+    original_name: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Bytes
+     */
+    bytes: number;
 };
 
 /**
@@ -283,7 +323,7 @@ export type DocumentText = {
     /**
      * Body Md
      *
-     * 本文（Markdown）。まだ書いていなければ null
+     * 本文（Markdown）。ファイルだけの資料なら null
      */
     body_md: string | null;
 };
@@ -2439,6 +2479,98 @@ export type UpdatePropertyDocumentResponses = {
 };
 
 export type UpdatePropertyDocumentResponse = UpdatePropertyDocumentResponses[keyof UpdatePropertyDocumentResponses];
+
+export type AttachPropertyDocumentFileData = {
+    body: BodyAttachPropertyDocumentFile;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-documents/{document_id}/files';
+};
+
+export type AttachPropertyDocumentFileErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * PDF でも画像でもない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AttachPropertyDocumentFileError = AttachPropertyDocumentFileErrors[keyof AttachPropertyDocumentFileErrors];
+
+export type AttachPropertyDocumentFileResponses = {
+    /**
+     * Successful Response
+     */
+    201: DocumentFileDetail;
+};
+
+export type AttachPropertyDocumentFileResponse = AttachPropertyDocumentFileResponses[keyof AttachPropertyDocumentFileResponses];
+
+export type DeletePropertyDocumentFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-document-files/{file_id}';
+};
+
+export type DeletePropertyDocumentFileErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePropertyDocumentFileError = DeletePropertyDocumentFileErrors[keyof DeletePropertyDocumentFileErrors];
+
+export type DeletePropertyDocumentFileResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePropertyDocumentFileResponse = DeletePropertyDocumentFileResponses[keyof DeletePropertyDocumentFileResponses];
 
 export type GetHealthData = {
     body?: never;

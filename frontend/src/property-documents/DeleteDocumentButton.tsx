@@ -12,7 +12,7 @@ interface DeleteDocumentButtonProps {
   document: DocumentDetail;
 }
 
-/** 資料を消すボタン。 */
+/** 資料を、添えたファイルごと消すボタン。 */
 export function DeleteDocumentButton({
   propertyId,
   document,
@@ -35,7 +35,7 @@ export function DeleteDocumentButton({
   function confirmAndDelete() {
     // 資料を保存している間は消さない
     if (queryClient.isMutating()) return;
-    const question = `「${document.title}」を消します。元に戻せません。`;
+    const question = `「${document.title}」を、添えたファイルごと消します。元に戻せません。`;
     if (!window.confirm(question)) return;
     deletion.mutate({ path: { document_id: document.id } });
   }
@@ -48,7 +48,7 @@ export function DeleteDocumentButton({
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-3xl">
+    <div className="mx-auto mt-10 max-w-5xl">
       <button
         type="button"
         disabled={deletion.isPending}

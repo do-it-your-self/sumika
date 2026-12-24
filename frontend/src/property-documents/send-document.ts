@@ -1,7 +1,9 @@
 import {
+  attachPropertyDocumentFile,
   createPropertyDocument,
   type DocumentDetail,
   type DocumentText,
+  deletePropertyDocumentFile,
   updatePropertyDocument,
 } from "../api";
 import { readReason } from "./explain-failure";
@@ -39,5 +41,29 @@ export async function sendText(
     return updated.data;
   } catch (error) {
     throw new SendFailure("資料", error);
+  }
+}
+
+/** 資料にファイルを添える。 */
+export async function sendFile(documentId: number, file: File) {
+  try {
+    const attached = await attachPropertyDocumentFile({
+      path: { document_id: documentId },
+      body: { file },
+      throwOnError: true,
+    });
+    return attached.data;
+  } catch (error) {
+    throw new SendFailure(`「${file.name}」`, error);
+  }
+}
+
+/** 資料からファイルを外す。もう外れていれば、何もしない。 */
+export async function removeFile(fileId: number) {
+  const { error, response } = await deletePropertyDocumentFile({
+    path: { file_id: fileId },
+  });
+  if (error && response?.status !== 404) {
+    throw new SendFailure("ファイルを外したこと", error);
   }
 }

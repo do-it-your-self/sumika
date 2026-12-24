@@ -5,8 +5,11 @@ import type { DocumentDetail, DocumentText } from "../api";
 import { listPropertyDocumentsQueryKey } from "../api/@tanstack/react-query.gen";
 import { TextAreaField } from "../form-fields/TextAreaField";
 import { TextField } from "../form-fields/TextField";
+import { identify } from "./choose-files";
+import { FileDropZone } from "./FileDropZone";
+import { FileRow } from "./FileRow";
 import { PropertyName } from "./PropertyName";
-import { sendText } from "./send-document";
+import { useDocumentDraft } from "./use-document-draft";
 
 interface DocumentFormProps {
   title: string;
@@ -15,7 +18,7 @@ interface DocumentFormProps {
   document?: DocumentDetail;
 }
 
-/** 資料の題名と本文を書く画面。 */
+/** 資料の題名と本文を書き、ファイルを添える画面。 */
 export function DocumentForm({
   title,
   propertyId,
@@ -23,12 +26,12 @@ export function DocumentForm({
 }: DocumentFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const draft = useDocumentDraft(propertyId, document);
   const listPath = `/company/properties/${propertyId}/documents`;
   const saving = useMutation({
-    mutationFn: (text: DocumentText) =>
-      sendText(propertyId, document?.id, text),
-    // 一覧に戻ったときに、前の一覧が見えないようにする
-    onSuccess: () =>
+    mutationFn: draft.save,
+    // 途中で失敗しても、送れた分は変わっている。一覧に戻ったときに、前の一覧が見えないようにする
+    onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: listPropertyDocumentsQueryKey({
           path: { property_id: propertyId },
@@ -48,8 +51,11 @@ export function DocumentForm({
   }
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl">
-      <fieldset disabled={saving.isPending} className="grid grid-cols-1 gap-6">
+    <form onSubmit={submit} className="mx-auto max-w-5xl">
+      <fieldset
+        disabled={saving.isPending}
+        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+      >
         <section className="grid gap-5 rounded-2xl bg-panel p-4 sm:p-6">
           <div className="grid gap-1">
             <h1 className="font-bold text-2xl">{title}</h1>
@@ -69,14 +75,47 @@ export function DocumentForm({
             defaultValue={document?.body_md ?? ""}
           />
         </section>
+        <section className="grid gap-3 rounded-2xl bg-panel p-4 sm:p-6 lg:row-span-2">
+          <h2 className="mb-2 font-bold text-xl">PDF・画像</h2>
+          <FileDropZone onChoose={draft.choose} disabled={saving.isPending} />
+          <ul className="grid gap-2">
+            {draft.attached.map((file) => (
+              <FileRow
+                key={file.id}
+                name={file.original_name}
+                type={file.content_type}
+                bytes={file.bytes}
+                onRemove={() => draft.remove(file.id)}
+              />
+            ))}
+            {draft.chosen.map((file) => (
+              <FileRow
+                key={identify(file)}
+                name={file.name}
+                type={file.type}
+                bytes={file.size}
+                onRemove={() => draft.cancelChoice(file)}
+              />
+            ))}
+          </ul>
+          <div role="alert" className="wrap-anywhere text-red-300 text-sm">
+            {draft.refusals.map((reason) => (
+              <p key={reason}>{reason}</p>
+            ))}
+          </div>
+        </section>
         <div className="grid gap-2">
           {/* 文が出てもボタンが動かないように、場所を空けておく */}
-          <p
-            role="alert"
-            className="wrap-anywhere min-h-10 text-red-300 text-sm"
-          >
-            {saving.error?.message}
-          </p>
+          <div className="wrap-anywhere min-h-10 text-sm">
+            <p role="alert" className="text-red-300">
+              {saving.error?.message}
+            </p>
+            <p role="status">
+              {saving.isPending &&
+                draft.chosen.length > 0 &&
+                `ファイルを送っています（残り ${draft.chosen.length}）`}
+            </p>
+          </div>
           <div className="flex items-center gap-6">
             <button
               type="submit"
