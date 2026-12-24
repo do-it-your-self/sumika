@@ -16,6 +16,7 @@ import {
 } from "../overhead-map/floor-outline";
 import { nameFloor } from "../overhead-map/name-floor";
 import { OverheadMap } from "../overhead-map/OverheadMap";
+import { PlanOnMap } from "./PlanOnMap";
 
 /** 地図の大きさの上限（px） */
 const MAX_WIDTH = 240;
@@ -26,6 +27,7 @@ const MARGIN = 1;
 const LETTER_SIZE = 12;
 
 interface FloorMapProps {
+  propertyId: number;
   map: HouseMap;
   /** 階ごとの、上から見た家の図。描き終わるまでは無い */
   pictures?: FloorPicture[];
@@ -37,7 +39,8 @@ interface FloorMapProps {
 
 /** 1 つの階を上から見た図。部屋を押すと、そこへ移る。 */
 export function FloorMap({
-  map: { floor_heights_m: floors, rooms },
+  propertyId,
+  map: { floor_heights_m: floors, floor_plans, rooms },
   pictures,
   currentRoom,
   currentFloor,
@@ -53,6 +56,7 @@ export function FloorMap({
   }
   const shownFloor = chosenFloor ?? currentFloor ?? floors[0];
 
+  const plan = floor_plans.find((row) => row.floor_height_m === shownFloor);
   const picture = pictures?.find((row) => row.floorHeight === shownFloor);
   const paper = useMemo(() => {
     const area = findRoomsArea(rooms) ?? picture?.area;
@@ -66,7 +70,14 @@ export function FloorMap({
         className="relative"
         style={{ width: paper.width, height: paper.height }}
       >
-        {picture && (
+        {plan && (
+          <PlanOnMap
+            propertyId={propertyId}
+            plan={plan}
+            viewBox={paper.viewBox}
+          />
+        )}
+        {picture && !plan && (
           <div className="absolute inset-0 overflow-hidden">
             <div className="absolute" style={paper.cover(picture.area)}>
               <OverheadMap picture={picture} aria-hidden />
@@ -110,6 +121,8 @@ export function FloorMap({
 interface Paper {
   width: number;
   height: number;
+  /** 地図に入る床の範囲。家の座標で描く SVG に渡す */
+  viewBox: string;
   /** 床の上の点の、地図の左上からの位置（px） */
   place: (point: FloorPoint) => [x: number, y: number];
   /** 床の上の範囲に、ちょうど重なる位置と大きさ（px） */
@@ -135,6 +148,7 @@ function fitToMap({ left, top, width, height }: MapArea): Paper {
   return {
     width: width * scale,
     height: height * scale,
+    viewBox: `${left} ${top} ${width} ${height}`,
     place: ([x, z]) => [(x - left) * scale, (z - top) * scale],
     cover: (area) => ({
       left: (area.left - left) * scale,
@@ -172,7 +186,7 @@ function RoomArea({ room, paper, isCurrent, onEnterRoom }: RoomAreaProps) {
         aria-current={isCurrent && "location"}
         disabled={!viewpoint}
         onClick={() => viewpoint && onEnterRoom(viewpoint)}
-        className="absolute inset-0 focus-visible:bg-white/40 enabled:hover:bg-white/25 aria-[current=location]:bg-accent/40"
+        className="absolute inset-0 focus-visible:bg-accent/60 enabled:hover:bg-accent/25 aria-[current=location]:bg-accent/40"
         style={{
           clipPath: `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join()})`,
         }}

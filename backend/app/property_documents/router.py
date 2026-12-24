@@ -1,15 +1,15 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import DatabaseSession
 from app.document_reading.file_reading import FileReader
-from app.document_reading.page_images import render_page
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.property_documents.attachments import MAX_FILE_BYTES, attach_file, delete_content
+from app.property_documents.image_response import IMAGE_RESPONSES, respond_with_image
 from app.property_documents.models import PropertyDocument
 from app.property_documents.ownership import OwnDocument, OwnFile, OwnPage, OwnProperty
 from app.property_documents.schemas import DocumentDetail, DocumentFileDetail, DocumentText
@@ -120,16 +120,8 @@ def delete_property_document_file(
     "/property-document-pages/{page_id}/image",
     operation_id="getPropertyDocumentPageImage",
     response_class=Response,
-    responses={
-        200: {"content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}},
-        501: {"model": ErrorMessage, "description": "ファイルが、ほかの保存先にある"},
-    },
+    responses=IMAGE_RESPONSES,
 )
 def get_property_document_page_image(page: OwnPage, storage: UploadStorage) -> Response:
     """チャットの答えの根拠にしたページの画像。添えたファイルが画像なら、その画像。"""
-    file = page.file
-    if file.storage_root.location != storage.location:
-        raise HTTPException(501, "このファイルは、ほかの保存先にあるので返せません")
-    image = render_page(storage.read(file.path), file.content_type, page.page_number)
-    # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
-    return Response(image.jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return respond_with_image(storage, page.file, page.page_number)

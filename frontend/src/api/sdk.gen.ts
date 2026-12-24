@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetHouseMapData, GetHouseMapErrors, GetHouseMapResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageErrors, GetPropertyDocumentPageImageResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetRoomDrawingData, GetRoomDrawingErrors, GetRoomDrawingResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, GetWalkAreaDrawingData, GetWalkAreaDrawingErrors, GetWalkAreaDrawingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListSecurityNotesData, ListSecurityNotesErrors, ListSecurityNotesResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveWalkAreaData, SaveWalkAreaErrors, SaveWalkAreaResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses, WriteSecurityNoteTextsData, WriteSecurityNoteTextsErrors, WriteSecurityNoteTextsResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetFloorPlanDrawingData, GetFloorPlanDrawingErrors, GetFloorPlanDrawingResponses, GetFloorPlanImageData, GetFloorPlanImageErrors, GetFloorPlanImageResponses, GetHealthData, GetHealthResponses, GetHouseMapData, GetHouseMapErrors, GetHouseMapResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPlanCandidateImageData, GetPlanCandidateImageErrors, GetPlanCandidateImageResponses, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageErrors, GetPropertyDocumentPageImageResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetRoomDrawingData, GetRoomDrawingErrors, GetRoomDrawingResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, GetWalkAreaDrawingData, GetWalkAreaDrawingErrors, GetWalkAreaDrawingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListSecurityNotesData, ListSecurityNotesErrors, ListSecurityNotesResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveFloorPlansData, SaveFloorPlansErrors, SaveFloorPlansResponses, SaveWalkAreaData, SaveWalkAreaErrors, SaveWalkAreaResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses, WriteSecurityNoteTextsData, WriteSecurityNoteTextsErrors, WriteSecurityNoteTextsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -485,6 +485,50 @@ export const saveDrawnRooms = <ThrowOnError extends boolean = false>(options: Op
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Get Floor Plan Image
+ *
+ * 見せるのは、会社が間取り図に選んだ画像だけ。資料のほかの画像は、ここからは見られない。
+ */
+export const getFloorPlanImage = <ThrowOnError extends boolean = false>(options: Options<GetFloorPlanImageData, ThrowOnError>): RequestResult<GetFloorPlanImageResponses, GetFloorPlanImageErrors, ThrowOnError> => (options.client ?? client).get<GetFloorPlanImageResponses, GetFloorPlanImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/map/floor-plans/{floor_plan_id}/image',
+    ...options
+});
+
+/**
+ * Get Floor Plan Drawing
+ */
+export const getFloorPlanDrawing = <ThrowOnError extends boolean = false>(options: Options<GetFloorPlanDrawingData, ThrowOnError>): RequestResult<GetFloorPlanDrawingResponses, GetFloorPlanDrawingErrors, ThrowOnError> => (options.client ?? client).get<GetFloorPlanDrawingResponses, GetFloorPlanDrawingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans',
+    ...options
+});
+
+/**
+ * Save Floor Plans
+ *
+ * 間取り図を、送られたものにすべて置き換える。
+ */
+export const saveFloorPlans = <ThrowOnError extends boolean = false>(options: Options<SaveFloorPlansData, ThrowOnError>): RequestResult<SaveFloorPlansResponses, SaveFloorPlansErrors, ThrowOnError> => (options.client ?? client).put<SaveFloorPlansResponses, SaveFloorPlansErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Plan Candidate Image
+ */
+export const getPlanCandidateImage = <ThrowOnError extends boolean = false>(options: Options<GetPlanCandidateImageData, ThrowOnError>): RequestResult<GetPlanCandidateImageResponses, GetPlanCandidateImageErrors, ThrowOnError> => (options.client ?? client).get<GetPlanCandidateImageResponses, GetPlanCandidateImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/image',
+    ...options
 });
 
 /**

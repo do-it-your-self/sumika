@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
+from app.floor_plans.schemas import FloorPlanInHouse, PlacedFloorPlan
+from app.floor_plans.shown_plans import find_floor_plans
 from app.properties.models import PropertyScan
 from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
@@ -35,6 +37,9 @@ def get_house_map(chosen: ViewableProperty, session: DatabaseSession) -> HouseMa
     shown = default_scan_of(chosen)
     return HouseMap(
         floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        floor_plans=[
+            FloorPlanInHouse.model_validate(plan) for plan in find_floor_plans(session, shown)
+        ],
         rooms=_rooms_to_enter(session, shown),
     )
 
@@ -59,6 +64,9 @@ def get_room_drawing(own_property: OwnProperty, session: DatabaseSession) -> Roo
     shown = default_scan_of(own_property)
     return RoomDrawing(
         floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        floor_plans=[
+            PlacedFloorPlan.model_validate(plan) for plan in find_floor_plans(session, shown)
+        ],
         rooms=[RoomShape.model_validate(room) for room in _find_rooms(session, shown)],
     )
 

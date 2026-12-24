@@ -7,6 +7,7 @@ import { CompanyPage } from "./pages/CompanyPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
+import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemosPage } from "./pages/MemosPage";
@@ -54,6 +55,10 @@ export function App() {
             <Route
               path="properties/:propertyId/rooms"
               element={<RoomsPage />}
+            />
+            <Route
+              path="properties/:propertyId/floor-plans"
+              element={<FloorPlansPage />}
             />
             <Route
               path="properties/:propertyId/security"

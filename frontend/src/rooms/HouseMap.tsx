@@ -49,11 +49,14 @@ interface MapPanelProps extends HouseMapProps {
 function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   const [isOpen, setIsOpen] = useState(hasRoomForMap);
   const { room, floor } = useCurrentPlace(scene, map);
-  const { floor_heights_m } = map;
+  const { floor_heights_m, floor_plans, rooms } = map;
   const pictures = useQuery({
     queryKey: ["floor-pictures", propertyId, floor_heights_m],
     queryFn: () => drawFloors(scene.splats, floor_heights_m),
-    enabled: isOpen,
+    // すべての階に間取り図があれば、要らない。部屋も無ければ、地図の範囲を決めるのに使う
+    enabled:
+      isOpen &&
+      (rooms.length === 0 || floor_plans.length < floor_heights_m.length),
     // 描くのに 1 秒ほどかかるので、地図を閉じても、内見の間は持っておく
     staleTime: Infinity,
     gcTime: 0,
@@ -84,6 +87,7 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
       </div>
       {isOpen && (
         <FloorMap
+          propertyId={propertyId}
           map={map}
           pictures={pictures.data}
           currentRoom={room}

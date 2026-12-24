@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import type { RoomShape } from "../api";
 import {
   getHouseMapQueryKey,
@@ -8,6 +8,7 @@ import {
   getRoomDrawingQueryKey,
   saveDrawnRoomsMutation,
 } from "../api/@tanstack/react-query.gen";
+import { SavedPlan } from "../floor-plans/SavedPlan";
 import {
   readReason,
   retryUnlessExplained,
@@ -64,9 +65,17 @@ export function RoomsPage() {
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="grid gap-1">
-        <h1 className="font-bold text-2xl">部屋</h1>
-        <PropertyName propertyId={propertyId} />
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="grid gap-1">
+          <h1 className="font-bold text-2xl">部屋</h1>
+          <PropertyName propertyId={propertyId} />
+        </div>
+        <Link
+          to={`/company/properties/${propertyId}/floor-plans`}
+          className="underline"
+        >
+          間取り図を重ねる
+        </Link>
       </div>
       {drawing.data?.floor_heights_m.length === 0 && (
         <p>この家は、床の高さがまだ測られていないので、部屋を描けません</p>
@@ -77,6 +86,12 @@ export function RoomsPage() {
             fetchSplat={fetchHouse}
             floorHeights={drawing.data.floor_heights_m}
             saved={drawing.data.rooms}
+            underlay={(floorHeight) => {
+              const plan = drawing.data.floor_plans.find(
+                (row) => row.floor_height_m === floorHeight,
+              );
+              return plan && <SavedPlan propertyId={propertyId} plan={plan} />;
+            }}
             isSaving={saving.isPending}
             notice={notice}
             onSave={save}

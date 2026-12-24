@@ -43,7 +43,7 @@ let drawing: RoomDrawing;
 let sent: RoomShape[][];
 
 beforeEach(() => {
-  drawing = { floor_heights_m: [0, 3], rooms: [] };
+  drawing = { floor_heights_m: [0, 3], floor_plans: [], rooms: [] };
   sent = [];
   client.setConfig({
     baseUrl: "http://localhost",
