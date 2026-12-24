@@ -164,7 +164,7 @@ def test_ai_receives_the_evidence_and_the_conversation_so_far(
         "設計の資料",
         "サッシはアルミと樹脂の複合。",
     )
-    assert equipment["title"] == "設備の一覧"
+    assert (equipment["title"], equipment["context"]) == ("設備の一覧", "資料 12")
     assert measured["source"]["content"] == [
         {"type": "text", "text": measurement.text} for measurement in evidence.measurements
     ]
@@ -201,6 +201,23 @@ def test_answer_is_based_on_the_documents_of_the_property(
     given = [block for block in ai.requests[0]["messages"][0]["content"] if "title" in block]
     assert [block["title"] for block in given] == ["設計の理由", "スキャンで測った値"]
     assert given[0]["source"]["data"] == "# 梁\n見せる仕上げにした。"
+
+
+def test_document_is_told_even_when_the_ai_forgets_to_cite(
+    client: TestClient, ai: FakeAi, evidence: Evidence
+):
+    ai.will_answer(text_block("【資料", " 12】2020 年に交換しています。"))
+
+    assert ask(client) == [
+        {
+            "type": "answer_basis",
+            "paragraph": 0,
+            "basis": {"type": "document", "document_id": 12, "title": "設備の一覧"},
+        },
+        {"type": "answer_text", "paragraph": 0, "text": "2020 年に交換しています。"},
+        # 続けて質問するときに、AI が自分の書き方を見られるように、印を残す
+        {"type": "answer_end", "answer": "【資料 12】2020 年に交換しています。"},
+    ]
 
 
 def test_long_title_does_not_stop_the_chat(

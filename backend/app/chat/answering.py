@@ -24,7 +24,7 @@ TEMPORARY_ERRORS = ("rate_limit_error", "overloaded_error", "api_error", "timeou
 async def answer_question(
     client: AsyncAnthropic, evidence: Evidence, question: ChatQuestion
 ) -> AsyncIterator[AnswerEvent]:
-    writer = AnswerWriter()
+    writer = AnswerWriter([document.basis for document in evidence.documents])
     try:
         async with client.messages.stream(
             model=settings.chat_model,
