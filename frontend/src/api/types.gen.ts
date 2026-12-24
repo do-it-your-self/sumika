@@ -3320,12 +3320,12 @@ export type ListDrawnRoomsData = {
     body?: never;
     path: {
         /**
-         * Property Scan Id
+         * Property Id
          */
-        property_scan_id: number;
+        property_id: number;
     };
     query?: never;
-    url: '/api/companies/me/property-scans/{property_scan_id}/rooms';
+    url: '/api/companies/me/properties/{property_id}/rooms';
 };
 
 export type ListDrawnRoomsErrors = {
@@ -3367,12 +3367,12 @@ export type SaveDrawnRoomsData = {
     body: Array<RoomShape>;
     path: {
         /**
-         * Property Scan Id
+         * Property Id
          */
-        property_scan_id: number;
+        property_id: number;
     };
     query?: never;
-    url: '/api/companies/me/property-scans/{property_scan_id}/rooms';
+    url: '/api/companies/me/properties/{property_id}/rooms';
 };
 
 export type SaveDrawnRoomsErrors = {

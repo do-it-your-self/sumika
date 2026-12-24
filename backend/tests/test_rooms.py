@@ -36,7 +36,7 @@ def house(session: Session, sample: SampleScan, owner: Company) -> Property:
 
 @pytest.fixture
 def drawn_rooms(house: Property) -> str:
-    return f"/api/companies/me/property-scans/{house.scans[0].id}/rooms"
+    return f"/api/companies/me/properties/{house.id}/rooms"
 
 
 def viewpoint_of(client: TestClient, house: Property) -> Any:

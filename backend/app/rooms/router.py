@@ -8,7 +8,7 @@ from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
 from app.properties.models import PropertyScan
-from app.properties.ownership import OwnPropertyScan
+from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
 from app.rooms.room_viewpoint import choose_viewpoint, find_cameras
 from app.rooms.schemas import RoomDetail, RoomInHouse, RoomShape
@@ -17,15 +17,18 @@ from app.viewing.viewable_properties import ViewableProperty
 
 # 内見する人が、部屋の名前を見て、部屋へ移るためのもの
 viewing_router = APIRouter(
-    prefix="/properties",
+    prefix="/properties/{property_id}/rooms",
     dependencies=[Depends(verify_access_token)],
     responses=UNAUTHORIZED | NOT_FOUND,
 )
-# 不動産会社が、自分の物件の部屋を描くためのもの
-company_router = APIRouter(prefix="/companies/me", responses=UNAUTHORIZED | FORBIDDEN | NOT_FOUND)
+# 不動産会社が、自分の物件で最初に見せるスキャンに、部屋を描くためのもの
+company_router = APIRouter(
+    prefix="/companies/me/properties/{property_id}/rooms",
+    responses=UNAUTHORIZED | FORBIDDEN | NOT_FOUND,
+)
 
 
-@viewing_router.get("/{property_id}/rooms", operation_id="listHouseRooms")
+@viewing_router.get("", operation_id="listHouseRooms")
 def list_house_rooms(chosen: ViewableProperty, session: DatabaseSession) -> list[RoomInHouse]:
     """選んだ物件で、最初に見せる家の部屋。"""
     shown = default_scan_of(chosen)
@@ -42,20 +45,22 @@ def list_house_rooms(chosen: ViewableProperty, session: DatabaseSession) -> list
     ]
 
 
-@company_router.get("/property-scans/{property_scan_id}/rooms", operation_id="listDrawnRooms")
-def list_drawn_rooms(own_scan: OwnPropertyScan, session: DatabaseSession) -> list[RoomDetail]:
-    return [RoomDetail.model_validate(room) for room in _find_rooms(session, own_scan)]
+@company_router.get("", operation_id="listDrawnRooms")
+def list_drawn_rooms(own_property: OwnProperty, session: DatabaseSession) -> list[RoomDetail]:
+    rooms = _find_rooms(session, default_scan_of(own_property))
+    return [RoomDetail.model_validate(room) for room in rooms]
 
 
-@company_router.put("/property-scans/{property_scan_id}/rooms", operation_id="saveDrawnRooms")
+@company_router.put("", operation_id="saveDrawnRooms")
 def save_drawn_rooms(
-    drawn: list[RoomShape], own_scan: OwnPropertyScan, session: DatabaseSession
+    drawn: list[RoomShape], own_property: OwnProperty, session: DatabaseSession
 ) -> list[RoomDetail]:
     """部屋を、送られたものにすべて置き換える。"""
+    shown = default_scan_of(own_property)
     # 続けて 2 回送られたときに、両方の部屋が残らないように、1 つずつ順に置き換える
-    session.refresh(own_scan, with_for_update=True)
-    session.execute(delete(Room).where(Room.property_scan_id == own_scan.id))
-    rooms = [Room(property_scan_id=own_scan.id, **shape.model_dump()) for shape in drawn]
+    session.refresh(shown, with_for_update=True)
+    session.execute(delete(Room).where(Room.property_scan_id == shown.id))
+    rooms = [Room(property_scan_id=shown.id, **shape.model_dump()) for shape in drawn]
     session.add_all(rooms)
     session.commit()
     return [RoomDetail.model_validate(room) for room in rooms]

@@ -453,7 +453,7 @@ export const listHouseRooms = <ThrowOnError extends boolean = false>(options: Op
  */
 export const listDrawnRooms = <ThrowOnError extends boolean = false>(options: Options<ListDrawnRoomsData, ThrowOnError>): RequestResult<ListDrawnRoomsResponses, ListDrawnRoomsErrors, ThrowOnError> => (options.client ?? client).get<ListDrawnRoomsResponses, ListDrawnRoomsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/companies/me/property-scans/{property_scan_id}/rooms',
+    url: '/api/companies/me/properties/{property_id}/rooms',
     ...options
 });
 
@@ -464,7 +464,7 @@ export const listDrawnRooms = <ThrowOnError extends boolean = false>(options: Op
  */
 export const saveDrawnRooms = <ThrowOnError extends boolean = false>(options: Options<SaveDrawnRoomsData, ThrowOnError>): RequestResult<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError> => (options.client ?? client).put<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/companies/me/property-scans/{property_scan_id}/rooms',
+    url: '/api/companies/me/properties/{property_id}/rooms',
     ...options,
     headers: {
         'Content-Type': 'application/json',
