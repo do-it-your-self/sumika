@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
   createEvent,
@@ -10,8 +12,9 @@ import {
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AnswerEvent } from "../api";
+import type { AnswerEvent, DocumentPage } from "../api";
 import { client } from "../api/client.gen";
+import { createQueryClient } from "../query-client";
 import { HouseChat } from "./HouseChat";
 
 const user = userEvent.setup();
@@ -39,11 +42,13 @@ beforeEach(() => {
   visited.length = 0;
   viewpointRef.current = START;
   render(
-    <HouseChat
-      propertyId={7}
-      viewpointRef={viewpointRef}
-      onVisitObject={(id) => visited.push(id)}
-    />,
+    <QueryClientProvider client={createQueryClient()}>
+      <HouseChat
+        propertyId={7}
+        viewpointRef={viewpointRef}
+        onVisitObject={(id) => visited.push(id)}
+      />
+    </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
 });
@@ -305,6 +310,73 @@ test("画面を離れたら、答えの残りを受け取らない", async () =>
   cleanup();
 
   expect(requests[0].signal.aborted).toBe(true);
+});
+
+/** 資料を根拠にした答えを受け取る。page は、会社の人にだけ届く。 */
+async function receiveFromDocument(page: DocumentPage | null) {
+  await ask("給湯器は？");
+  receive(
+    {
+      type: "answer_basis",
+      paragraph: 0,
+      basis: { type: "document", document_id: 1, title: "設備", page },
+    },
+    { type: "answer_text", paragraph: 0, text: "2021 年に設置しました。" },
+    { type: "answer_end", answer: "2021 年に設置しました。" },
+  );
+  answer.close();
+  await screen.findByText(/物件資料：設備/);
+}
+
+const PAGE = { page_id: 5, file_name: "設備.pdf", page_number: 2 };
+
+test("札を押すと元のページを出し、閉じると札に戻る", async () => {
+  // jsdom には、この 2 つが無い
+  URL.createObjectURL = () => "blob:page";
+  URL.revokeObjectURL = () => {};
+  await receiveFromDocument(PAGE);
+  client.setConfig({
+    fetch: async (request) => {
+      requests.push(request as Request);
+      return new Response("page", {
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    },
+  });
+  const label = screen.getByRole("button", {
+    name: "物件資料：設備 2 ページ目",
+  });
+
+  await user.click(label);
+
+  const image = await screen.findByRole("img", { name: "設備.pdf 2 ページ目" });
+  await waitFor(() => expect(image.getAttribute("src")).toBe("blob:page"));
+  expect(requests[1].url).toBe(
+    "http://localhost/api/companies/me/property-document-pages/5/image",
+  );
+
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(document.activeElement).toBe(label);
+});
+
+test("元のページが消えていたら、理由を出す", async () => {
+  await receiveFromDocument(PAGE);
+  client.setConfig({
+    fetch: async () =>
+      Response.json({ detail: "ページが見つかりません" }, { status: 404 }),
+  });
+
+  await user.click(screen.getByRole("button", { name: /物件資料：設備/ }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("ページが見つかりません");
+});
+
+test("元のページを見られない人の札は、押せない", async () => {
+  await receiveFromDocument(null);
+
+  expect(screen.queryByRole("button", { name: /物件資料/ })).toBeNull();
 });
 
 function sendButton() {
