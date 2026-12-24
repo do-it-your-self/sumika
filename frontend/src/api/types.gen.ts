@@ -205,6 +205,10 @@ export type ChatQuestion = {
      * 古い順
      */
     history?: Array<ChatTurn>;
+    /**
+     * 質問したときの視点。会話に残し、答えには使わない
+     */
+    viewpoint?: Viewpoint | null;
 };
 
 /**
@@ -1407,6 +1411,10 @@ export type QuestionMessage = {
      * Body
      */
     body: string;
+    /**
+     * 質問したときの視点。残っていないか、家のスキャンが替わったら null
+     */
+    viewpoint: Viewpoint | null;
 };
 
 /**

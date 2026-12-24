@@ -3,9 +3,16 @@ from sqlalchemy import select
 
 from app.conversations.models import Conversation, Message
 from app.conversations.own_conversations import OwnConversations, ReadableConversation
-from app.conversations.schemas import ConversationDetail, ConversationSummary
+from app.conversations.schemas import (
+    AnswerMessage,
+    ConversationDetail,
+    ConversationSummary,
+    QuestionMessage,
+)
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED
+from app.properties.models import PropertyScan
+from app.viewing.default_scan import default_scan_of
 
 router = APIRouter(prefix="/conversations", responses=UNAUTHORIZED)
 
@@ -45,13 +52,21 @@ def list_conversations(
 def get_conversation(found: ReadableConversation) -> ConversationDetail:
     """自分の会話の、質問と答え。"""
     conversation, chosen = found
-    return ConversationDetail.model_validate(
-        {
-            "id": conversation.id,
-            "property_id": chosen.id,
-            "property_name": chosen.name,
-            "started_at": conversation.started_at,
-            "messages": conversation.messages,
-        },
-        from_attributes=True,
+    shown = default_scan_of(chosen)
+    return ConversationDetail(
+        id=conversation.id,
+        property_id=chosen.id,
+        property_name=chosen.name,
+        started_at=conversation.started_at,
+        messages=[_describe_message(message, shown) for message in conversation.messages],
     )
+
+
+def _describe_message(message: Message, shown: PropertyScan) -> QuestionMessage | AnswerMessage:
+    if message.role == "assistant":
+        return AnswerMessage.model_validate(message)
+    question = QuestionMessage.model_validate(message)
+    if message.property_scan_id != shown.id:
+        # 別のスキャンでは、同じ視点でも、違う所が見える
+        question.viewpoint = None
+    return question

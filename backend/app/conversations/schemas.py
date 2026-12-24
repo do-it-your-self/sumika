@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.chat.schemas import Basis
+from app.viewing.schemas import Viewpoint
 
 
 class AnswerParagraph(BaseModel):
@@ -21,6 +22,10 @@ class QuestionMessage(BaseModel):
     id: int
     role: Literal["user"]
     body: str
+    viewpoint: Annotated[
+        Viewpoint | None,
+        Field(description="質問したときの視点。残っていないか、家のスキャンが替わったら null"),
+    ]
 
 
 class AnswerMessage(BaseModel):

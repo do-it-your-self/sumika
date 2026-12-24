@@ -78,7 +78,7 @@ async def ask_about_house(
             record.add(event)
         if isinstance(event, AnswerEnd):
             conversation_id = await run_in_threadpool(
-                recorder.record, question.question, asked_at, event.answer, record
+                recorder.record, question, asked_at, event.answer, record
             )
             yield ConversationSaved(conversation_id=conversation_id)
         yield event

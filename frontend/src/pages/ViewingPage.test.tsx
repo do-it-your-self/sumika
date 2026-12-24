@@ -19,13 +19,13 @@ vi.mock("../authentication/cognito", () => ({
   getLoggedInUser: async () => ({ email: "person@example.com", ...viewer }),
   logOut: async () => {},
 }));
-// 3D は描けないので、渡された家と、最初に立つ位置を、文字で出す
+// 3D は描けないので、渡された家と、立つ位置を、文字で出す
 vi.mock("../house-viewer/HouseViewer", async () => {
   const { useEffect, useState } = await import("react");
   return {
     default: (props: {
       fetchSplat: FetchFile;
-      start: Viewpoint;
+      viewpointRef: { current: Viewpoint };
       destination?: Destination;
     }) => {
       const [splat, setSplat] = useState("");
@@ -35,7 +35,7 @@ vi.mock("../house-viewer/HouseViewer", async () => {
           .then((response) => response.text())
           .then(setSplat);
       }, [props.fetchSplat]);
-      const { x } = props.destination?.viewpoint ?? props.start;
+      const { x } = props.destination?.viewpoint ?? props.viewpointRef.current;
       const { splats } = props.destination ?? {};
       return (
         <p>
@@ -195,4 +195,10 @@ test("物を指すリンクで開くと、その物が見える所から始ま�
   open("/properties/7/viewing?object=12");
 
   await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
+});
+
+test("視点を指すリンクで開くと、その視点から始まる", async () => {
+  open("/properties/7/viewing?viewpoint=3,1.5,2,0,0");
+
+  await screen.findByText(/選んだ物件の家 x=3/);
 });

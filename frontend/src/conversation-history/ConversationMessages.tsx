@@ -2,7 +2,9 @@ import type { ConversationDetail } from "../api";
 import { AnswerParagraph } from "../house-chat/Answer";
 import { objectsOf } from "../house-chat/objects-in-answer";
 import { Question } from "../house-chat/Question";
+import { linkToViewpoint } from "../viewing/viewpoint-in-link";
 import { ObjectLinks } from "./ObjectLinks";
+import { SceneLink } from "./SceneLink";
 
 type Message = ConversationDetail["messages"][number];
 
@@ -35,7 +37,18 @@ interface MessageBodyProps {
 }
 
 function MessageBody({ propertyId, message }: MessageBodyProps) {
-  if (message.role === "user") return <Question>{message.body}</Question>;
+  if (message.role === "user") {
+    return (
+      <div className="grid justify-items-end gap-2">
+        <Question>{message.body}</Question>
+        {message.viewpoint && (
+          <SceneLink to={linkToViewpoint(propertyId, message.viewpoint)}>
+            質問した場所を 3D で見る
+          </SceneLink>
+        )}
+      </div>
+    );
+  }
   const { paragraphs } = message;
   return (
     <div className="grid gap-4">

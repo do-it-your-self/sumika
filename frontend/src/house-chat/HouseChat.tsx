@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { type RefObject, useState } from "react";
+import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ChatPanel } from "./ChatPanel";
 import { useConversation } from "./use-conversation";
 
 interface HouseChatProps {
   propertyId: number;
+  /** 今の視点。質問と一緒に残す */
+  viewpointRef: RefObject<Viewpoint>;
   /** 答えに出てきた物を選んだとき */
   onVisitObject: (objectId: number) => void;
 }
@@ -12,8 +15,12 @@ interface HouseChatProps {
  * 家について質問するチャット。家の表示と並べて置く。
  * 閉じている間も、会話は残り、答えの続きも届く。
  */
-export function HouseChat({ propertyId, onVisitObject }: HouseChatProps) {
-  const conversation = useConversation(propertyId);
+export function HouseChat({
+  propertyId,
+  viewpointRef,
+  onVisitObject,
+}: HouseChatProps) {
+  const conversation = useConversation(propertyId, viewpointRef);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
 
   return (
