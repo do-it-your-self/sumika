@@ -24,7 +24,7 @@ TEMPORARY_CLIENT_ERRORS = (408, 429)
 async def answer_question(
     client: AsyncAnthropic, evidence: Evidence, question: ChatQuestion
 ) -> AsyncIterator[AnswerEvent]:
-    writer = AnswerWriter([document.basis for document in evidence.documents])
+    writer = AnswerWriter({document.number: document.basis for document in evidence.documents})
     try:
         async with client.messages.stream(
             model=settings.chat_model,
