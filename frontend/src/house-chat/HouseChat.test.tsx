@@ -25,7 +25,7 @@ beforeEach(() => {
       return new Response(body);
     },
   });
-  render(<HouseChat scanKey="sample-house" />);
+  render(<HouseChat propertyId={7} />);
 });
 
 afterEach(() => {
@@ -83,7 +83,7 @@ test("続けて質問すると、それまでのやり取りも送る", async ()
   await user.click(sendButton());
   await waitFor(() => expect(requests).toHaveLength(2));
 
-  expect(requests[1].url).toBe("http://localhost/api/scans/sample-house/chat");
+  expect(requests[1].url).toBe("http://localhost/api/properties/7/chat");
   expect(await requests[1].json()).toEqual({
     question: "高さは？",
     history: [{ question: "窓の幅は？", answer: "約 2.00 m です。" }],

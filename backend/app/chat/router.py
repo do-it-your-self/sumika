@@ -8,13 +8,16 @@ from fastapi.sse import EventSourceResponse
 
 from app.authentication.access_token import verify_access_token
 from app.chat.answering import answer_question
+from app.chat.documents import read_documents
 from app.chat.evidence import Evidence
 from app.chat.measurements import describe_measurements
 from app.chat.schemas import AnswerEvent, ChatQuestion
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
+from app.scans.models import Scan
 from app.settings import settings
-from app.viewing.viewable_scans import ViewableScan
+from app.viewing.default_scan import default_scan_of
+from app.viewing.viewable_properties import ViewableProperty
 
 router = APIRouter()
 
@@ -30,13 +33,14 @@ def get_ai_client() -> AsyncAnthropic:
     return AsyncAnthropic(api_key=api_key, timeout=AI_TIMEOUT)
 
 
-def collect_evidence(scan: ViewableScan, session: DatabaseSession) -> Evidence:
+def collect_evidence(chosen: ViewableProperty, session: DatabaseSession) -> Evidence:
     """答えを返し始める前に、DB から要るものをすべて読む。返している間は、DB の接続を持たない。"""
-    return Evidence(documents=[], measurements=describe_measurements(session, scan))
+    scan = session.get_one(Scan, default_scan_of(chosen).scan_id)
+    return Evidence(read_documents(session, chosen), describe_measurements(session, scan))
 
 
 @router.post(
-    "/scans/{key}/chat",
+    "/properties/{property_id}/chat",
     operation_id="askAboutHouse",
     # AI の利用には費用がかかるので、ログインした人だけに答える
     dependencies=[Depends(verify_access_token)],

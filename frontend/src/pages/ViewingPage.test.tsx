@@ -36,7 +36,9 @@ vi.mock("../house-viewer/HouseViewer", async () => {
 });
 
 vi.mock("../house-chat/HouseChat", () => ({
-  HouseChat: ({ scanKey }: { scanKey: string }) => <p>チャット {scanKey}</p>,
+  HouseChat: ({ propertyId }: { propertyId: number }) => (
+    <p>チャット {propertyId}</p>
+  ),
 }));
 
 const PROPERTY: PropertyDetail = {
@@ -53,7 +55,6 @@ const PROPERTY: PropertyDetail = {
 };
 const VIEWING: ViewingDetail = {
   property_name: PROPERTY.name,
-  scan_key: "sample-house",
   start: { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 },
 };
 
@@ -113,7 +114,7 @@ test("トップページで選んだ物件の家に入り、一覧に戻れる",
 
   expect(await screen.findByText("選んだ物件の家 x=1")).toBeTruthy();
   expect(screen.getByRole("heading").textContent).toBe("見本レジデンス 101");
-  expect(screen.getByText("チャット sample-house")).toBeTruthy();
+  expect(screen.getByText("チャット 7")).toBeTruthy();
 
   await clickLink(/一覧へ戻る/);
   expect(await screen.findByText("見本県見本市 1-2-3")).toBeTruthy();

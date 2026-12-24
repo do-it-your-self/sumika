@@ -1,4 +1,4 @@
-"""公開していない物件の家を、写真や寸法、チャットからも見せないこと。"""
+"""公開していない物件の家を、写真や寸法からも見せないこと。"""
 
 from typing import Any
 
@@ -6,11 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.chat.router import get_ai_client
 from app.companies.models import Company
-from app.main import app
 from tests.cognito_tokens import login_as
-from tests.fake_ai import FakeAi, text_block
 from tests.sample_property import (
     LISTED,
     NOT_LISTED_YET,
@@ -32,9 +29,6 @@ FORMER_COMPANY = login_as("company-1")
 
 def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> set[int]:
     """家の情報を返す API と、事実を書き込む API の、それぞれの返事。成功は、どれも 200 とする。"""
-    ai = FakeAi()
-    ai.will_answer(text_block("はい"))
-    app.dependency_overrides[get_ai_client] = ai.client
     scan = f"/api/scans/{sample.scan.key}"
     photo = f"/api/photos/{sample.front_photo.id}"
     window = f"/api/objects/{sample.window.id}"
@@ -53,7 +47,6 @@ def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> 
         )
     ]
     responses += [
-        client.post(f"{scan}/chat", json={"question": "窓の幅は？"}, headers=viewer),
         client.post(facts, json=NEW_WIDTH, headers=viewer),
         client.post(f"/api/facts/{sample.window_width.id}/adopt", headers=viewer),
     ]
@@ -108,10 +101,8 @@ def test_only_companies_can_see_a_house_without_a_property(
 def test_hidden_house_looks_like_one_that_does_not_exist(client: TestClient, sample: SampleScan):
     def details(photo_id: int, key: str) -> list[str]:
         photo = client.get(f"/api/photos/{photo_id}", headers=PERSON)
-        chat = client.post(
-            f"/api/scans/{key}/chat", json={"question": "窓の幅は？"}, headers=PERSON
-        )
-        return [photo.json()["detail"], chat.json()["detail"]]
+        scan = client.get(f"/api/scans/{key}", headers=PERSON)
+        return [photo.json()["detail"], scan.json()["detail"]]
 
     hidden = details(sample.front_photo.id, sample.scan.key)
     missing = details(0, "no-such-house")
