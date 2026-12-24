@@ -37,6 +37,16 @@ const DETAIL: ConversationDetail = {
       circled: null,
     },
     {
+      id: 5,
+      role: "user",
+      body: "これは何？",
+      viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
+      circled: [
+        { line: [[0, 0]], object: { object_id: 5, name: "窓 3" } },
+        { line: [[0, 0]], object: null },
+      ],
+    },
+    {
       id: 4,
       role: "user",
       body: "視点が残っていない質問",
@@ -105,7 +115,13 @@ test("一覧から選んだ会話を、答えたときと同じ根拠の札と�
     screen
       .getAllByRole("link", { name: "質問した場所を 3D で見る" })
       .map((link) => link.getAttribute("href")),
-  ).toEqual(["/properties/7/viewing?viewpoint=1,1.5,-2,0.5,0"]);
+  ).toEqual([
+    "/properties/7/viewing?viewpoint=1,1.5,-2,0.5,0",
+    "/properties/7/viewing?viewpoint=1,1.5,-2,0.5,0&conversation=3&question=5",
+  ]);
+  expect(screen.getByRole("list", { name: "囲んだ所" }).textContent).toBe(
+    "窓 3囲んだ所",
+  );
   expect(
     screen
       .getByRole("link", { name: "窓 3 を 3D で見る" })
