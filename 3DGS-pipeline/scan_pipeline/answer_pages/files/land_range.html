@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>敷地の範囲</title>
+    <link rel="stylesheet" href="page.css" />
+    <style>
+      .choosing {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        padding: 24px;
+      }
+
+      .plan {
+        position: relative;
+        flex: none;
+        width: min(calc(100vh - 48px), 100vw - 48px);
+        aspect-ratio: 1;
+      }
+
+      .plan img,
+      .plan svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .plan svg {
+        cursor: crosshair;
+        touch-action: none;
+      }
+
+      polygon {
+        fill: rgb(9 105 218 / 18%);
+        fill-rule: evenodd;
+        stroke: var(--chosen);
+        stroke-width: 4;
+      }
+
+      circle {
+        fill: #fff;
+        stroke: var(--chosen);
+        stroke-width: 5;
+        cursor: grab;
+      }
+
+      .side {
+        flex: 1 1 280px;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .area {
+        min-height: 1.4em;
+        font-size: 32px;
+        line-height: 1.4;
+      }
+
+      .buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-width: 320px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="choosing">
+      <div class="plan">
+        <img src="plan.png" alt="家を真上から見た図" />
+        <svg viewBox="0 0 1 1"><polygon></polygon></svg>
+      </div>
+      <div class="side">
+        <div>
+          <h1>敷地の範囲</h1>
+          <p>敷地の角を、順にクリックしてください。角は、ドラッグで動かせます。</p>
+        </div>
+        <p class="area"></p>
+        <div class="buttons">
+          <button class="undo" type="button">最後の角を消す</button>
+          <button class="main decide" type="button">この範囲に決める</button>
+          <button class="skip" type="button" title="敷地の外の物も、すべて残します">
+            範囲を決めずに進む
+          </button>
+          <p class="note" role="alert"></p>
+        </div>
+      </div>
+    </main>
+    <script type="module">
+      import { sendAnswer } from "./answer.js";
+
+      const plan = await (await fetch("page.json")).json();
+      const svg = document.querySelector("svg");
+      const polygon = document.querySelector("polygon");
+      const area = document.querySelector(".area");
+      const undo = document.querySelector(".undo");
+      const decide = document.querySelector(".decide");
+      const skip = document.querySelector(".skip");
+      const note = document.querySelector(".note");
+      const corners = plan.answer.corners;
+      let dragged = null;
+
+      svg.setAttribute("viewBox", `0 0 ${plan.size_px} ${plan.size_px}`);
+
+      /** 図の画素を、ブラウザーの座標の x と z（m）にする。 */
+      function toMetres(event) {
+        const place = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+          svg.getScreenCTM().inverse(),
+        );
+        const inPlan = (value) => Math.min(Math.max(value, 0), plan.size_px);
+        return [
+          plan.left_m + inPlan(place.x) * plan.metres_per_pixel,
+          plan.top_m + inPlan(place.y) * plan.metres_per_pixel,
+        ];
+      }
+
+      function toPixels([x, z]) {
+        return [(x - plan.left_m) / plan.metres_per_pixel, (z - plan.top_m) / plan.metres_per_pixel];
+      }
+
+      function measureArea() {
+        let sum = 0;
+        corners.forEach(([x, z], number) => {
+          const [nextX, nextZ] = corners[(number + 1) % corners.length];
+          sum += x * nextZ - nextX * z;
+        });
+        return Math.abs(sum) / 2;
+      }
+
+      function draw() {
+        polygon.setAttribute("points", corners.map(toPixels).join(" "));
+        svg.querySelectorAll("circle").forEach((circle) => circle.remove());
+        corners.forEach((corner, number) => {
+          const circle = document.createElementNS(svg.namespaceURI, "circle");
+          const [x, y] = toPixels(corner);
+          circle.setAttribute("cx", x);
+          circle.setAttribute("cy", y);
+          circle.setAttribute("r", 11);
+          circle.dataset.number = number;
+          svg.append(circle);
+        });
+        area.textContent = "";
+        if (corners.length >= 3) {
+          area.textContent = `約 ${Math.round(measureArea())} m²`;
+        }
+        undo.disabled = corners.length === 0;
+        decide.disabled = corners.length < 3;
+      }
+
+      svg.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) {
+          return;
+        }
+        svg.setPointerCapture(event.pointerId);
+        if (event.target.dataset.number === undefined) {
+          corners.push(toMetres(event));
+          dragged = corners.length - 1;
+        } else {
+          dragged = Number(event.target.dataset.number);
+        }
+        draw();
+      });
+      svg.addEventListener("pointermove", (event) => {
+        if (dragged !== null) {
+          corners[dragged] = toMetres(event);
+          draw();
+        }
+      });
+      for (const end of ["pointerup", "pointercancel"]) {
+        svg.addEventListener(end, () => {
+          dragged = null;
+        });
+      }
+      undo.addEventListener("click", () => {
+        corners.pop();
+        draw();
+      });
+      decide.addEventListener("click", () => sendAnswer({ corners }, [undo, decide, skip], note));
+      skip.addEventListener("click", () => sendAnswer({ corners: [] }, [undo, decide, skip], note));
+      draw();
+    </script>
+  </body>
+</html>

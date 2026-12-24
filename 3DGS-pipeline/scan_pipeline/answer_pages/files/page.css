@@ -1,0 +1,73 @@
+:root {
+  --text: #1f2328;
+  --quiet: #59636e;
+  --line: #d1d9e0;
+  --chosen: #0969da;
+  --wrong: #c62828;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: #fff;
+  font: 16px/1.6 system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #f3f5f7;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--chosen);
+  outline-offset: 2px;
+}
+
+button.main {
+  border-color: var(--chosen);
+  color: #fff;
+  background: var(--chosen);
+}
+
+button.main:hover {
+  background: #0757b4;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.note {
+  min-height: 1.6em;
+  color: var(--wrong);
+}
+
+.saved {
+  max-width: 640px;
+  margin: 20vh auto 0;
+  padding: 0 24px;
+}

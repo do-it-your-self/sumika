@@ -22,6 +22,7 @@ every = 30
 <判断の名前> = "human"
 
 # human に任せた判断の答え。material は、見て決めた材料の印で、答えを待って止まったときに出る
+# 答えるページのある判断は、answer で開くページで答えれば、書かなくてよい
 [answers.<判断の名前>]
 material = "0a1b2c3d"
 reason = "そう決めた理由"
@@ -52,6 +53,7 @@ from pydantic import (
 
 from scan_pipeline.decisions.claude_judge import ClaudeSettings
 from scan_pipeline.decisions.point import Judge
+from scan_pipeline.decisions.saved_answers import read_answer
 from scan_pipeline.errors import PipelineError, describe_invalid
 from scan_pipeline.input_contents import describe_contents
 from scan_pipeline.locations import ScanFolders, ScanInputs, folders_before
@@ -92,16 +94,26 @@ def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSe
         raise PipelineError(f"{path} が正しくありません\n{describe_invalid(error)}") from error
     inputs = ScanInputs(**_resolve(written.inputs, work_dir))
     contents = describe_contents(inputs)
+    folders = ScanFolders(**_resolve(written.folders, work_dir))
+    judges = {name: Judge(judge) for name, judge in written.judges}
+    answers = written.answers.model_dump(exclude_none=True)
+    for point in (point for stage in stages for point in stage.decisions if point.has_page):
+        if point.name not in answers:
+            saved = read_answer(folders.version, point.name)
+            if saved is not None:
+                answers[point.name] = saved
     return ScanSettings(
         # 末尾に / を足しただけで、別のスキャンと見なさないようにする
         name=PurePosixPath(written.folders.version).as_posix(),
-        folders=ScanFolders(**_resolve(written.folders, work_dir)),
+        folders=folders,
         inputs=inputs,
         params=dict(written.stages),
-        judges={name: Judge(judge) for name, judge in written.judges},
-        answers=written.answers.model_dump(exclude_none=True),
+        judges=judges,
+        answers=answers,
         claude=written.claude,
-        affecting={stage.name: _pick_affecting(written, stage, contents) for stage in stages},
+        affecting={
+            stage.name: _pick_affecting(written, stage, contents, answers) for stage in stages
+        },
     )
 
 
@@ -192,7 +204,10 @@ def _resolve(paths: BaseModel, work_dir: Path) -> dict[str, Path]:
 
 
 def _pick_affecting(
-    written: BaseModel, stage: Stage, contents: Mapping[str, Any]
+    written: BaseModel,
+    stage: Stage,
+    contents: Mapping[str, Any],
+    answers: Mapping[str, dict[str, Any]],
 ) -> dict[str, Any]:
     points = {point.name for point in stage.decisions}
     affecting = written.model_dump(
@@ -202,9 +217,8 @@ def _pick_affecting(
             "inputs": set(stage.inputs),
             "stages": {stage.name},
             "judges": points,
-            "answers": points,
         },
-        exclude_none=True,
     )
+    affecting["answers"] = {name: answers[name] for name in points if name in answers}
     affecting[INPUT_CONTENTS] = {name: contents[name] for name in stage.inputs if name in contents}
     return affecting

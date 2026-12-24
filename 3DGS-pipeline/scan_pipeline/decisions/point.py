@@ -45,6 +45,8 @@ class DecisionPoint[Material: BaseModel, A: Answer]:
     """Claude への聞き方。答えを使えないときは規則で決めるので、rule も要る。"""
     find_fault: Callable[[Material, A], str | None] | None = None
     """答えが材料と食い違っている所を、文で返す。無ければ None。人と Claude の答えを確かめる。"""
+    has_page: bool = False
+    """人が答えるための、ブラウザーのページがあるか。"""
 
     def judges(self) -> tuple[Judge, ...]:
         """任せられる役。"""

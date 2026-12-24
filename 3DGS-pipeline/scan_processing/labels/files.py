@@ -13,6 +13,10 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 PREFIX = "splat-labels"
+NAMES_FILE = f"{PREFIX}.bin"
+OBJECTS_FILE = f"{PREFIX}-objects.bin"
+TABLE_FILE = f"{PREFIX}.json"
+FILES = (NAMES_FILE, OBJECTS_FILE, TABLE_FILE)
 OBJECT_TYPE = np.dtype("<u2")
 
 
@@ -77,15 +81,15 @@ def describe_file(path: Path) -> LabeledFile:
 
 
 def write_labels(folder: Path, splats: LabeledSplats) -> None:
-    (folder / f"{PREFIX}.bin").write_bytes(splats.labels.astype(np.uint8).tobytes())
-    (folder / f"{PREFIX}-objects.bin").write_bytes(splats.objects.astype(OBJECT_TYPE).tobytes())
+    (folder / NAMES_FILE).write_bytes(splats.labels.astype(np.uint8).tobytes())
+    (folder / OBJECTS_FILE).write_bytes(splats.objects.astype(OBJECT_TYPE).tobytes())
     table = splats.table.model_dump_json(indent=1)
-    (folder / f"{PREFIX}.json").write_text(table, encoding="utf-8")
+    (folder / TABLE_FILE).write_text(table, encoding="utf-8")
 
 
 def read_labels(folder: Path) -> LabeledSplats:
     return LabeledSplats(
-        np.fromfile(folder / f"{PREFIX}.bin", np.uint8),
-        np.fromfile(folder / f"{PREFIX}-objects.bin", OBJECT_TYPE),
-        LabelTable.model_validate_json((folder / f"{PREFIX}.json").read_text(encoding="utf-8")),
+        np.fromfile(folder / NAMES_FILE, np.uint8),
+        np.fromfile(folder / OBJECTS_FILE, OBJECT_TYPE),
+        LabelTable.model_validate_json((folder / TABLE_FILE).read_text(encoding="utf-8")),
     )
