@@ -6,8 +6,8 @@ import { useConversation } from "./use-conversation";
  * 家について質問するチャット。家の表示と並べて置く。
  * 閉じている間も、会話は残り、答えの続きも届く。
  */
-export function HouseChat({ scanKey }: { scanKey: string }) {
-  const conversation = useConversation(scanKey);
+export function HouseChat({ propertyId }: { propertyId: number }) {
+  const conversation = useConversation(propertyId);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
 
   return (

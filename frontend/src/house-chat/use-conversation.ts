@@ -18,7 +18,7 @@ export interface Conversation {
 }
 
 /** 家についての質問と答え。画面を開いている間だけ残る。 */
-export function useConversation(scanKey: string): Conversation {
+export function useConversation(propertyId: number): Conversation {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const answeringRef = useRef<AbortController | null>(null);
 
@@ -34,7 +34,11 @@ export function useConversation(scanKey: string): Conversation {
     let exchange = startExchange(earlier.length, question);
     setExchanges([...earlier, exchange]);
     const body = { question, history: historyOf(earlier) };
-    for await (const event of streamAnswer(scanKey, body, answering.signal)) {
+    for await (const event of streamAnswer(
+      propertyId,
+      body,
+      answering.signal,
+    )) {
       // 止めたあとに届いたものは、書き足さない
       if (answering.signal.aborted) return;
       exchange = receiveEvent(exchange, event);

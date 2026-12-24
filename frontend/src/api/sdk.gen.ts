@@ -233,7 +233,7 @@ export const listShowableScans = <ThrowOnError extends boolean = false>(options?
  */
 export const askAboutHouse = <ThrowOnError extends boolean = false>(options: Options<AskAboutHouseData, ThrowOnError, unknown>): Promise<ServerSentEventsResult<AskAboutHouseResponses>> => (options.client ?? client).sse.post<AskAboutHouseResponses, AskAboutHouseErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/scans/{key}/chat',
+    url: '/api/properties/{property_id}/chat',
     ...options,
     headers: {
         'Content-Type': 'application/json',

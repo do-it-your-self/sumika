@@ -67,7 +67,6 @@ def test_viewing_starts_level_where_the_first_photo_was_taken(
 
     assert response.json() == {
         "property_name": "見本レジデンス 101",
-        "scan_key": sample.scan.key,
         "start": {"x": 1, "y": 0, "z": 0, "yaw": pytest.approx(math.pi / 2), "pitch": 0},
     }
 
@@ -103,7 +102,6 @@ def test_viewing_shows_the_default_scan(
     viewing = client.get(f"/api/properties/{house.id}/viewing", headers=PERSON).json()
     splat = client.get(f"/api/properties/{house.id}/splat", headers=PERSON)
 
-    assert viewing["scan_key"] == "another-house"
     assert viewing["start"]["x"] == 7
     assert splat.content == b"another house"
     # 次にこのブラウザーを使う人が、保存されたものを取り出せないようにする

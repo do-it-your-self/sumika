@@ -1474,12 +1474,6 @@ export type ViewingDetail = {
      */
     property_name: string;
     /**
-     * Scan Key
-     *
-     * 見せる家のスキャンの key。家についての質問に使う
-     */
-    scan_key: string;
-    /**
      * 最初に立つ位置と向き
      */
     start: Viewpoint;
@@ -2167,12 +2161,12 @@ export type AskAboutHouseData = {
     body: ChatQuestion;
     path: {
         /**
-         * Key
+         * Property Id
          */
-        key: string;
+        property_id: number;
     };
     query?: never;
-    url: '/api/scans/{key}/chat';
+    url: '/api/properties/{property_id}/chat';
 };
 
 export type AskAboutHouseErrors = {

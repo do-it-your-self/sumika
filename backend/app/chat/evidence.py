@@ -8,6 +8,9 @@ from anthropic.types.citations_delta import Citation
 from app.chat.measurements import Measurement
 from app.chat.schemas import Basis, DocumentBasis
 
+# これより長い題名の文書を渡すと、AI の API は質問ごと断る
+MAX_TITLE_LENGTH = 500
+
 
 @dataclass(frozen=True)
 class HouseDocument:
@@ -28,7 +31,7 @@ class Evidence:
         blocks: list[DocumentBlockParam] = [
             {
                 "type": "document",
-                "title": document.title,
+                "title": document.title[:MAX_TITLE_LENGTH],
                 "source": {"type": "text", "media_type": "text/plain", "data": document.body},
                 "citations": {"enabled": True},
             }

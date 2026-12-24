@@ -56,7 +56,7 @@ function House({ propertyId, viewing }: HouseProps) {
         </ErrorBoundary>
         <PropertyBar name={viewing.property_name} />
       </div>
-      <HouseChat scanKey={viewing.scan_key} />
+      <HouseChat propertyId={propertyId} />
     </div>
   );
 }

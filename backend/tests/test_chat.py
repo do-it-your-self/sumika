@@ -1,6 +1,8 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -15,8 +17,11 @@ from app.chat.measurements import describe_measurements
 from app.chat.prompt import CITATION_REMINDER
 from app.chat.router import collect_evidence, get_ai_client
 from app.chat.schemas import ChatQuestion
+from app.companies.models import Company
 from app.database import get_session
 from app.main import app
+from app.properties.models import Property
+from app.property_documents.models import PropertyDocument
 from app.settings import settings
 from tests.cognito_tokens import login_as
 from tests.fake_ai import (
@@ -30,11 +35,29 @@ from tests.fake_ai import (
     start_answer,
     text_block,
 )
-from tests.sample_scan import SampleScan
+from tests.sample_property import property_scan, save_property
+from tests.sample_scan import SampleScan, save, save_sample_scan
 
-pytestmark = pytest.mark.usefixtures("listed_sample")
+pytestmark = pytest.mark.usefixtures("house")
 
-CHAT = "/api/scans/sample-house/chat"
+PROPERTY_ID = 7
+CHAT = f"/api/properties/{PROPERTY_ID}/chat"
+
+
+@pytest.fixture
+def house(session: Session, sample: SampleScan, owner: Company) -> Property:
+    """見本の家を見せる、掲載中の物件。"""
+    return save_property(session, owner, [property_scan(session, sample.scan)], id=PROPERTY_ID)
+
+
+def save_document(
+    session: Session, house: Property, title: str, body_md: str | None
+) -> PropertyDocument:
+    now = datetime.now(UTC)
+    document = PropertyDocument(
+        property_id=house.id, title=title, body_md=body_md, created_at=now, updated_at=now
+    )
+    return save(session, document)
 
 
 @pytest.fixture
@@ -152,6 +175,93 @@ def test_house_is_read_from_the_database(client: TestClient, ai: FakeAi, sample:
     _, basis, _ = ask(client)
 
     assert basis["basis"]["name"] == "床の高さ"
+
+
+def test_answer_is_based_on_the_documents_of_the_property(
+    client: TestClient, ai: FakeAi, session: Session, house: Property, sample: SampleScan
+):
+    """同じ家を見せるほかの物件の資料と、本文の無い資料は使わない。"""
+    neighbor = save_property(
+        session, session.get_one(Company, house.company_id), [property_scan(session, sample.scan)]
+    )
+    save_document(session, neighbor, "ほかの物件の資料", "ほかの物件の本文")
+    save_document(session, house, "図面だけの資料", None)
+    save_document(session, house, "空の資料", " \n")
+    reason = save_document(session, house, "設計の理由", "# 梁\n見せる仕上げにした。")
+    ai.will_answer(text_block("見せる仕上げです。", citations=[cite_document(0)]))
+
+    _, basis, _ = ask(client)
+
+    assert basis["basis"] == {
+        "type": "document",
+        "document_id": reason.id,
+        "title": "設計の理由",
+    }
+    given = [block for block in ai.requests[0]["messages"][0]["content"] if "title" in block]
+    assert [block["title"] for block in given] == ["設計の理由", "スキャンで測った値"]
+    assert given[0]["source"]["data"] == "# 梁\n見せる仕上げにした。"
+
+
+def test_long_title_does_not_stop_the_chat(
+    client: TestClient, ai: FakeAi, session: Session, house: Property
+):
+    """AI に渡す題名だけを短くし、画面には、書いたとおりの題名を返す。"""
+    save_document(session, house, "あ" * 501, "見せる仕上げにした。")
+    ai.will_answer(text_block("見せる仕上げです。", citations=[cite_document(0)]))
+
+    _, basis, _ = ask(client)
+
+    assert ai.requests[0]["messages"][0]["content"][0]["title"] == "あ" * 500
+    assert basis["basis"]["title"] == "あ" * 501
+
+
+def test_measurements_are_of_the_scan_shown_first(
+    client: TestClient,
+    ai: FakeAi,
+    session: Session,
+    house: Property,
+    image_dir: Path,
+):
+    another = save_sample_scan(session, "another-house", image_dir)
+    house.scans[0].is_default = False
+    house.scans.append(property_scan(session, another.scan))
+    session.commit()
+    ai.will_answer(text_block("0 m です。", citations=[cite_measurements(0, 0, 1)]))
+
+    _, basis, _ = ask(client)
+
+    shown = describe_measurements(session, another.scan)[0]
+    assert basis["basis"]["fact_id"] == shown.basis.fact_id
+
+
+@pytest.mark.parametrize(
+    ("published", "viewer", "status"),
+    [
+        (True, login_as("person-1"), 200),
+        (True, login_as("company-2", groups=["company"]), 200),
+        (False, login_as("company-1", groups=["company"]), 200),
+        (False, login_as("company-2", groups=["company"]), 404),
+        (False, login_as("person-1"), 404),
+    ],
+)
+def test_only_people_who_can_see_the_property_can_ask(
+    client: TestClient,
+    ai: FakeAi,
+    session: Session,
+    house: Property,
+    published: bool,
+    viewer: dict[str, str],
+    status: int,
+):
+    save_document(session, house, "設計の理由", "見せる仕上げにした。")
+    house.published = published
+    session.commit()
+    ai.will_answer(text_block("はい。"))
+
+    response = client.post(CHAT, json={"question": "梁は？"}, headers=viewer)
+
+    assert response.status_code == status
+    assert bool(ai.requests) == (status == 200)
 
 
 def test_database_is_released_before_the_ai_is_asked(
@@ -294,8 +404,8 @@ def test_only_logged_in_people_can_ask(client: TestClient, ai: FakeAi, sample: S
     assert ai.requests == []
 
 
-def test_unknown_scan_is_not_found(client: TestClient, ai: FakeAi):
-    response = client.post("/api/scans/no-such-house/chat", json={"question": "窓の幅は？"})
+def test_unknown_property_is_not_found(client: TestClient, ai: FakeAi):
+    response = client.post("/api/properties/0/chat", json={"question": "窓の幅は？"})
 
     assert response.status_code == 404
     assert ai.requests == []

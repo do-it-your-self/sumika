@@ -5,13 +5,13 @@ import { type AnswerEvent, askAboutHouse, type ChatQuestion } from "../api";
  * つながらないときや途中で切れたときも、最後に answer_failure を渡す。
  */
 export async function* streamAnswer(
-  scanKey: string,
+  propertyId: number,
   question: ChatQuestion,
   signal: AbortSignal,
 ): AsyncGenerator<AnswerEvent> {
   try {
     const { stream } = await askAboutHouse({
-      path: { key: scanKey },
+      path: { property_id: propertyId },
       body: question,
       signal,
       // 標準では、失敗すると何度でも送り直す
