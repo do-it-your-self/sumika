@@ -34,6 +34,7 @@ pub fn list_servers(processes: State<Processes>) -> Result<Vec<Server>, String> 
 /// 動いているものはそのままにして、空いているポートで起動する
 #[tauri::command(async)]
 pub fn start_on_free_port(branch: &str, processes: State<Processes>) -> Result<(), String> {
+    branches::check_can_start(branch)?;
     let mut system = processes.lock().unwrap();
     let mut used = ports::listening()?;
     for server in servers::list(&mut system)? {
@@ -45,6 +46,8 @@ pub fn start_on_free_port(branch: &str, processes: State<Processes>) -> Result<(
 /// main のポートで動いているものを止めて、そのポートで起動する
 #[tauri::command(async)]
 pub fn start_on_main_port(branch: &str, processes: State<Processes>) -> Result<(), String> {
+    // 起動できないブランチのために、動いているものを止めない
+    branches::check_can_start(branch)?;
     let mut system = processes.lock().unwrap();
     for server in servers::list(&mut system)? {
         if server.is_on_main_port || server.branch == branch {
