@@ -5,6 +5,7 @@ import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
 import type { Conversation } from "./use-conversation";
 import { useFollowEnd } from "./use-follow-end";
+import { useKeepFocus } from "./use-keep-focus";
 
 const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", "ドアの幅は？"];
 
@@ -18,14 +19,22 @@ export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
   const { exchanges, isAnswering, ask, stop, askAgain } = conversation;
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, exchanges, exchanges.length);
+  const rememberFocus = useKeepFocus(listRef);
 
   return (
-    <div className="flex h-full flex-col rounded-2xl bg-panel text-sm/relaxed">
+    // biome-ignore lint/a11y/noStaticElementInteractions: 操作を受けるのではなく、中で選ばれたものを覚える
+    <div
+      onFocus={rememberFocus}
+      className="flex h-full flex-col rounded-2xl bg-panel text-sm/relaxed"
+    >
       <div
         ref={listRef}
         role="log"
+        aria-label="質問と答え"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードで選んで、矢印キーで読み進める
+        tabIndex={0}
         aria-busy={isAnswering}
-        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain p-4"
+        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain rounded-t-2xl p-4 -outline-offset-2"
       >
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">
