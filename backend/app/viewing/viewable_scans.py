@@ -1,4 +1,4 @@
-"""だれが、どの家のスキャンと写真を見てよいか。
+"""だれが、どの家のスキャンと、その写真や物、事実を見てよいか。
 
 見てよい物件に付いているものを見られる。まだどの物件にも付いていないものは、会社だけが見られる。
 会社は、写真を見て、物件に付けるスキャンを選ぶため。
@@ -7,43 +7,25 @@
 from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
-from sqlalchemy import ColumnElement, exists, or_, select
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy import ColumnElement, Select, exists, or_, select
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.authentication.access_token import AccessTokenClaims
 from app.authentication.roles import is_company
 from app.companies.models import Company
-from app.database import DatabaseSession
+from app.database import Base, DatabaseSession
+from app.facts.models import Entity, Fact
+from app.objects.models import SceneObject
 from app.photos.models import Photo
 from app.properties.models import Property, PropertyScan
 from app.scans.models import Scan
 from app.viewing.viewable_properties import is_viewable_by
 
 
-def find_viewable_scan(key: str, claims: AccessTokenClaims, session: DatabaseSession) -> Scan:
-    scan = session.scalars(
-        select(Scan).where(Scan.key == key, _is_scan_viewable(claims, Scan.id))
-    ).one_or_none()
-    if scan is None:
-        # 公開していない家があることも知らせないように、無いときと同じ返事にする
-        raise HTTPException(404, f"{key} というスキャンはありません")
-    return scan
-
-
-def find_viewable_photo(
-    photo_id: int, claims: AccessTokenClaims, session: DatabaseSession
-) -> Photo:
-    photo = session.scalars(
-        select(Photo).where(Photo.id == photo_id, _is_scan_viewable(claims, Photo.scan_id))
-    ).one_or_none()
-    if photo is None:
-        raise HTTPException(404, f"ID {photo_id} の写真はありません")
-    return photo
-
-
-def _is_scan_viewable(
-    claims: dict[str, Any], scan_id: InstrumentedAttribute[int]
+def is_scan_viewable_by(
+    claims: dict[str, Any], scan_id: InstrumentedAttribute[Any]
 ) -> ColumnElement[bool]:
+    """見てよいスキャンのものだけに絞る条件。scan_id は、スキャンを指す列。"""
     is_on_viewable_property = exists().where(
         PropertyScan.scan_id == scan_id,
         PropertyScan.property_id == Property.id,
@@ -55,6 +37,56 @@ def _is_scan_viewable(
     return is_on_viewable_property
 
 
-# パスの {key} や {photo_id} が指すもの。見てよい人でなければ、無いときと同じ 404 を返す
+def find_viewable_scan(key: str, claims: AccessTokenClaims, session: DatabaseSession) -> Scan:
+    query = select(Scan).where(Scan.key == key, is_scan_viewable_by(claims, Scan.id))
+    return _get_one(session, query, f"{key} というスキャンはありません")
+
+
+def find_viewable_photo(
+    photo_id: int, claims: AccessTokenClaims, session: DatabaseSession
+) -> Photo:
+    query = select(Photo).where(Photo.id == photo_id, is_scan_viewable_by(claims, Photo.scan_id))
+    return _get_one(session, query, f"ID {photo_id} の写真はありません")
+
+
+def find_viewable_object(
+    object_id: int, claims: AccessTokenClaims, session: DatabaseSession
+) -> SceneObject:
+    query = select(SceneObject).where(
+        SceneObject.id == object_id, is_scan_viewable_by(claims, SceneObject.scan_id)
+    )
+    return _get_one(session, query, f"ID {object_id} の物はありません")
+
+
+def find_viewable_entity(
+    entity_id: int, claims: AccessTokenClaims, session: DatabaseSession
+) -> Entity:
+    query = select(Entity).where(
+        Entity.id == entity_id, is_scan_viewable_by(claims, Entity.scan_id)
+    )
+    return _get_one(session, query, f"ID {entity_id} の対象はありません")
+
+
+def find_viewable_fact(fact_id: int, claims: AccessTokenClaims, session: DatabaseSession) -> Fact:
+    query = (
+        select(Fact)
+        .join(Entity, Fact.subject_entity_id == Entity.id)
+        .where(Fact.id == fact_id, is_scan_viewable_by(claims, Entity.scan_id))
+    )
+    return _get_one(session, query, f"ID {fact_id} の事実はありません")
+
+
+def _get_one[Row: Base](session: Session, query: Select[tuple[Row]], missing: str) -> Row:
+    row = session.scalars(query).one_or_none()
+    if row is None:
+        # 公開していない家があることも知らせないように、無いときと見てはいけないときを区別しない
+        raise HTTPException(404, missing)
+    return row
+
+
+# パスの {key} や {photo_id} などが指すもの。見てよい人でなければ、無いときと同じ 404 を返す
 ViewableScan = Annotated[Scan, Depends(find_viewable_scan)]
 ViewablePhoto = Annotated[Photo, Depends(find_viewable_photo)]
+ViewableObject = Annotated[SceneObject, Depends(find_viewable_object)]
+ViewableEntity = Annotated[Entity, Depends(find_viewable_entity)]
+ViewableFact = Annotated[Fact, Depends(find_viewable_fact)]

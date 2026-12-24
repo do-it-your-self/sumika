@@ -2,14 +2,11 @@
 
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import DataError
-from sqlalchemy.orm import Session
-
-from app.database import Base
 
 
 class ErrorMessage(BaseModel):
@@ -26,13 +23,6 @@ UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
 FORBIDDEN: dict[int | str, dict[str, Any]] = {
     403: {"model": ErrorMessage, "description": "ログインしていても、この役では使えない"}
 }
-
-
-def get_or_404[Row: Base](session: Session, model: type[Row], row_id: int) -> Row:
-    row = session.get(model, row_id)
-    if row is None:
-        raise HTTPException(404, f"{model.__tablename__} に ID {row_id} の行はありません")
-    return row
 
 
 async def report_validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
