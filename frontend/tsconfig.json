@@ -11,7 +11,8 @@
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "vite.config.ts", "openapi-ts.config.ts"]
+  "include": ["src", "dev-server", "vite.config.ts", "openapi-ts.config.ts"]
 }
