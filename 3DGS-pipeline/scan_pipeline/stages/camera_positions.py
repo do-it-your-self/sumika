@@ -133,7 +133,7 @@ def _align(work: StageWork[AlignParams]) -> str:
     reference = load_reference(work.inputs.reference)
     check_photos(reference)
     _require_landmarks(reference, work.params.landmark_every)
-    landmarks = choose_landmarks(reference, work.params.landmark_every)
+    landmarks = choose_landmarks(reference, list(reference.poses), work.params.landmark_every)
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames[:: work.params.photo_every]]
     aligned = cameras / ALIGNED
@@ -153,7 +153,7 @@ def _align(work: StageWork[AlignParams]) -> str:
     check = measure_alignment(
         model,
         reference,
-        photos=len(frames),
+        {frame.photo_name: frame.time_s for frame in frames},
         landmarks_tried=len(landmarks),
         close_m=work.params.close_m,
     )

@@ -43,6 +43,8 @@ class DecisionPoint[Material: BaseModel, A: Answer]:
     """しきい値と式で決める。無ければ、人だけが決められる。"""
     question: Callable[[Material], Question] | None = None
     """Claude への聞き方。答えを使えないときは規則で決めるので、rule も要る。"""
+    find_fault: Callable[[Material, A], str | None] | None = None
+    """答えが材料と食い違っている所を、文で返す。無ければ None。人と Claude の答えを確かめる。"""
 
     def judges(self) -> tuple[Judge, ...]:
         """任せられる役。"""

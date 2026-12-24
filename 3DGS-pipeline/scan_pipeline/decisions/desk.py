@@ -6,7 +6,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import KW_ONLY, dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, get_args
 
 from pydantic import BaseModel, ValidationError
 
@@ -88,20 +88,27 @@ class DecisionDesk:
             unused = ""
             if given is not None:
                 unused = "今ある答えは、今の材料を見て決めたものではないので、使いません。"
-            items = "、".join(point.answer_type.model_fields)
             raise NeedsPerson(
                 f"「{point.title}」を、人が決めてください。{unused}設定のファイルの [{table}] に "
-                f'{MATERIAL} = "{mark}" と {items} を書いて、もう一度流すと進みます。\n'
+                f'{MATERIAL} = "{mark}" と {_list_items(point.answer_type)} を書いて、'
+                "もう一度流すと進みます。\n"
                 f"材料: {material.model_dump_json()}"
             )
         try:
-            return point.answer_type.model_validate(
+            answer = point.answer_type.model_validate(
                 {name: value for name, value in given.items() if name != MATERIAL}
             )
         except ValidationError as error:
             raise PipelineError(
                 f"設定のファイルの [{table}] が正しくありません\n{describe_invalid(error)}"
             ) from error
+        fault = _find_fault(point, material, answer)
+        if fault is not None:
+            raise PipelineError(
+                f"設定のファイルの [{table}] が、材料と合いません: {fault}\n"
+                f"材料: {material.model_dump_json()}"
+            )
+        return answer
 
     def _ask_claude[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str
@@ -122,6 +129,9 @@ class DecisionDesk:
                 )
         try:
             reply = self._claude.ask(question, point.answer_type, f"{point.name}:{subject}")
+            fault = _find_fault(point, material, reply.answer)
+            if fault is not None:
+                raise ClaudeUnavailable(f"答えが材料と合わない: {fault}", reply.call.id)
         except ClaudeUnavailable as unavailable:
             logger.warning(
                 "「%s」は、Claude の答えを使えないので規則で決めます: %s", point.title, unavailable
@@ -163,3 +173,26 @@ class DecisionDesk:
                 created_at=datetime.now(UTC),
             )
         )
+
+
+def _find_fault[Material: BaseModel, A: Answer](
+    point: DecisionPoint[Material, A], material: Material, answer: A
+) -> str | None:
+    if point.find_fault is None:
+        return None
+    return point.find_fault(material, answer)
+
+
+def _list_items(answer_type: type[BaseModel]) -> str:
+    """答えに書く項目の名前。表を並べる項目には、表の中の項目も添える。"""
+    names = []
+    for name, field in answer_type.model_fields.items():
+        tables = [item for item in get_args(field.annotation) if _is_table(item)]
+        if tables:
+            name = f"{name}（{_list_items(tables[0])} の表の並び）"
+        names.append(name)
+    return "、".join(names)
+
+
+def _is_table(item: Any) -> bool:
+    return isinstance(item, type) and issubclass(item, BaseModel)

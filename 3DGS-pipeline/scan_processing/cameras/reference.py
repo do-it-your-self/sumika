@@ -105,9 +105,8 @@ def check_photos(reference: ReferenceScan) -> None:
         pass
 
 
-def choose_landmarks(reference: ReferenceScan, every: int) -> list[str]:
-    """目印にする写真を選ぶ。every 枚ごとに、一番くっきりした 1 枚にする。"""
-    names = list(reference.poses)
+def choose_landmarks(reference: ReferenceScan, names: Sequence[str], every: int) -> list[str]:
+    """目印にする写真を names から選ぶ。every 枚ごとに、一番くっきりした 1 枚にする。"""
     paths = [reference.folder / name for name in names]
     blurs = dict(zip(names, map_in_threads(measure_photo_blur, paths), strict=True))
     return [

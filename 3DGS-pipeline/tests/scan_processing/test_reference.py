@@ -140,5 +140,7 @@ def test_the_sharpest_photo_of_every_few_becomes_a_landmark(work_dir: Path) -> N
     blurs = {"1.png": 3, "2.png": 1, "3.png": 2, "4.png": 2, "5.png": 3, "6.png": 0, "7.png": 3}
     model = make_model({name: look_from([0, 0, 0]) for name in blurs})
     write_photos(write_reference(work_dir, model), blurs)
-    landmarks = choose_landmarks(load_reference(work_dir), every=3)
-    assert landmarks == ["images/2.png", "images/6.png", "images/7.png"]
+    reference = load_reference(work_dir)
+    names = list(reference.poses)
+    assert choose_landmarks(reference, names, 3) == ["images/2.png", "images/6.png", "images/7.png"]
+    assert choose_landmarks(reference, names[2:5], 3) == ["images/3.png"]

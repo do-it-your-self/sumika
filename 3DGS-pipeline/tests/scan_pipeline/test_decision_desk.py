@@ -9,15 +9,23 @@ import pytest
 
 from scan_pipeline.decisions.claude_judge import ClaudeJudge, ClaudeSettings
 from scan_pipeline.decisions.desk import DecisionDesk, mark_material
-from scan_pipeline.decisions.point import Judge
+from scan_pipeline.decisions.point import Answer, Judge
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.records import api_calls, decisions
 from tests.scan_pipeline.fake_claude import FakeClaude
 from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, Opening, Verdict
 
+
+def _refuse_to_drop_a_wide_one(opening: Opening, verdict: Verdict) -> str | None:
+    if opening.width_m >= 1 and not verdict.keep:
+        return "1 m 以上の窓は捨てられません"
+    return None
+
+
 WIDE = Opening(width_m=1.0)
 SEEN = mark_material(WIDE)
 """WIDE を見て決めた答えに添える印。"""
+KEEP_WIDE_OPENING = replace(KEEP_OPENING, find_fault=_refuse_to_drop_a_wide_one)
 OpenDesk = Callable[..., DecisionDesk]
 
 
@@ -140,6 +148,33 @@ def test_a_wrong_answer_of_a_person_is_pointed_out(open_desk: OpenDesk) -> None:
     assert "\nkeep: " in str(error.value)
 
 
+def test_an_answer_of_a_person_that_does_not_fit_the_material_is_pointed_out(
+    open_desk: OpenDesk, work_dir: Path
+) -> None:
+    def drop(opening: Opening) -> Verdict:
+        answer = {"material": mark_material(opening), "keep": False, "reason": "図面に無い"}
+        return open_desk(Judge.HUMAN, {"keep_opening": answer}).decide(KEEP_WIDE_OPENING, opening)
+
+    with pytest.raises(PipelineError) as error:
+        drop(WIDE)
+    assert not isinstance(error.value, NeedsPerson)
+    assert "[answers.keep_opening] が、材料と合いません: 1 m 以上の窓は" in str(error.value)
+    assert '{"width_m":1.0}' in str(error.value)
+    assert decisions(work_dir).read() == []
+    assert drop(Opening(width_m=0.9)).keep is False
+
+
+def test_tells_a_person_what_to_write_in_every_row_of_a_table(open_desk: OpenDesk) -> None:
+    class Openings(Answer):
+        openings: list[Opening]
+        rooms: list[str]
+
+    point = replace(LAND_RANGE, answer_type=Openings)
+    with pytest.raises(NeedsPerson) as error:
+        open_desk(Judge.HUMAN).decide(point, WIDE)
+    assert " と reason、openings（width_m の表の並び）、rooms を書いて" in str(error.value)
+
+
 def test_claude_decides_and_leaves_its_reason(
     open_desk: OpenDesk, claude: FakeClaude, work_dir: Path
 ) -> None:
@@ -211,6 +246,19 @@ def test_the_rule_does_not_step_in_for_a_wrong_api_key(
     with pytest.raises(PipelineError, match="ANTHROPIC_API_KEY"):
         open_desk(Judge.CLAUDE).decide(KEEP_OPENING, WIDE)
     assert decisions(work_dir).read() == []
+
+
+def test_the_rule_steps_in_when_the_answer_of_claude_does_not_fit_the_material(
+    open_desk: OpenDesk, claude: FakeClaude, work_dir: Path
+) -> None:
+    claude.text = '{"keep": false, "reason": "写真に写っていない"}'
+    answer = open_desk(Judge.CLAUDE).decide(KEEP_WIDE_OPENING, WIDE)
+    assert answer == Verdict(keep=True, reason="幅が 1.0 m")
+    [record] = decisions(work_dir).read()
+    assert (record.judge, record.answer) == ("rule", {"keep": True})
+    assert "1 m 以上の窓は捨てられません" in record.fell_back
+    [call] = api_calls(work_dir).read()
+    assert record.api_call_id == call.id
 
 
 def test_claude_is_asked_again_after_the_rule_stepped_in(

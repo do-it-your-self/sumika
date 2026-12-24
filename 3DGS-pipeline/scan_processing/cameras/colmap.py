@@ -25,6 +25,25 @@ def write_list(path: Path, lines: Iterable[str]) -> Path:
     return path
 
 
+def register_photos(
+    colmap: str, database: Path, model: Path, output: Path
+) -> pycolmap.Reconstruction:
+    """database にあって model に無い写真を足して、output に書く。もとの写真の位置は動かさない。"""
+    run_colmap(
+        colmap,
+        "image_registrator",
+        {
+            "database_path": database,
+            "input_path": model,
+            "output_path": output,
+            # 足す写真のカメラは分かっているので、合わせ直さない
+            "Mapper.ba_refine_focal_length": 0,
+            "Mapper.ba_refine_extra_params": 0,
+        },
+    )
+    return pycolmap.Reconstruction(output)
+
+
 def leave_out(model: pycolmap.Reconstruction, image_ids: Iterable[int]) -> None:
     """写真をモデルから外す。その写真でしか見えていない点も消える。"""
     for image_id in image_ids:

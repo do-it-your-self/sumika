@@ -5,10 +5,10 @@ from pydantic import Field
 from scan_pipeline.decision_points.alignment_acceptance import ALIGNMENT_ACCEPTANCE
 from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.errors import NeedsPerson
-from scan_pipeline.stages.camera_positions import ALIGNED, CHECK, MODEL
+from scan_pipeline.stages.camera_positions import MODEL
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
+from scan_pipeline.stages.position_repair import LEFT_OUT, find_positions, read_check
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
-from scan_processing.cameras.alignment import AlignmentCheck
 from scan_processing.cameras.colmap import write_list
 from scan_processing.cameras.photo_set import choose_held_out, pick_photos, undistort_photos
 from scan_processing.video.selection import read_frame_table, write_frame_table
@@ -27,16 +27,19 @@ class PhotoSetParams(StageParams):
 
 
 def _accept(work: StageWork[StageParams]) -> str:
-    text = (work.folders.cameras / ALIGNED / CHECK).read_text(encoding="utf-8")
-    check = AlignmentCheck.model_validate_json(text)
+    check = read_check(find_positions(work.folders.cameras))
     answer = work.desk.decide(ALIGNMENT_ACCEPTANCE, check)
     if not answer.accept:
         name = ALIGNMENT_ACCEPTANCE.name
         raise NeedsPerson(
-            f"撮影位置が基準のスキャンに合っていないので、先へ進めません。\n理由: {answer.reason}\n"
+            "撮影位置が基準のスキャンに合っていると確かめられないので、先へ進めません。\n"
+            f"理由: {answer.reason}\n"
             f'このまま進めてよければ、設定のファイルの [judges] に {name} = "human" を、'
             f'[answers.{name}] に material = "{mark_material(check)}" と accept = true と reason を'
-            "書いて、もう一度流してください"
+            "書いて、もう一度流してください。やり直すときは、[stages.align_reference] の "
+            "landmark_every を小さくして目印を増やすか、[stages.repair_register] や "
+            "[stages.repair_move] の設定を変え、変えた工程の名前を --rerun-from に付けて流して"
+            "ください"
         )
     return f"撮影位置を受け入れました: {answer.reason}"
 
@@ -44,11 +47,12 @@ def _accept(work: StageWork[StageParams]) -> str:
 def _make_photo_set(work: StageWork[PhotoSetParams]) -> str:
     cameras = work.folders.cameras
     frames = read_frame_table(work.folders.frames / CHOSEN)
+    left_out = (cameras / LEFT_OUT).read_text(encoding="utf-8").split()
     placed = undistort_photos(
         work.tools.colmap,
-        cameras / ALIGNED / MODEL,
+        find_positions(cameras) / MODEL,
         work.folders.frames / PHOTOS,
-        {frame.photo_name for frame in frames},
+        {frame.photo_name for frame in frames} - {*left_out},
         cameras / PHOTO_SET,
         work.params.quality,
     )
