@@ -177,6 +177,33 @@ test("アドレスを間違えて登録したら、入れ直せる", async () =>
   expect(signUp).toHaveBeenCalledTimes(2);
 });
 
+test("「ログイン」を続けて 2 回押しても、1 回だけログインする", async () => {
+  open("/login");
+  await fillInCredentials();
+  const button = screen.getByRole("button", { name: "ログイン" });
+
+  button.click();
+  button.click();
+
+  await screen.findByText("ログイン：person@example.com");
+  expect(signIn).toHaveBeenCalledTimes(1);
+});
+
+test("確認の返事を待つ間は、コードを送り直しても、もう一度押せない", async () => {
+  vi.mocked(confirmSignUp).mockReturnValueOnce(new Promise(() => {}));
+  open("/signup");
+  await fillInCredentials();
+  await press("アカウントを作る");
+  await fillIn(/に届いたコード/, "123456");
+  await press("確認してログインする");
+
+  await press("コードを送り直す");
+  await screen.findByText("コードを送り直しました");
+
+  const button = screen.getByRole("button", { name: "確認してログインする" });
+  expect(button).toHaveProperty("disabled", true);
+});
+
 test("通信が途切れて前のログインが残っていても、ログインし直せる", async () => {
   loggedInEmail = "person@example.com";
   vi.mocked(fetchAuthSession).mockRejectedValueOnce(

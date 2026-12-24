@@ -39,7 +39,6 @@ export function AccountConfirmation({
     <FormPanel
       title="メールを確認する"
       submitLabel="確認してログインする"
-      isPending={confirmation.isPending}
       error={confirmation.error ?? resending.error}
       notice={resending.isSuccess && "コードを送り直しました"}
       onSubmit={(form) => {

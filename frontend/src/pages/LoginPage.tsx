@@ -40,7 +40,6 @@ export function LoginPage() {
     <FormPanel
       title="sumika にログイン"
       submitLabel="ログイン"
-      isPending={login.isPending}
       error={login.error}
       onSubmit={(form) => login.mutate(readCredentials(form))}
       footer={

@@ -1,3 +1,4 @@
+import { useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type SubmitEvent, useEffect } from "react";
 import { describeError } from "./error-message";
 
@@ -6,7 +7,6 @@ interface FormPanelProps {
   /** 入力欄 */
   children: ReactNode;
   submitLabel: string;
-  isPending: boolean;
   error: Error | null;
   /** エラーと同じ場所に出す知らせ */
   notice?: ReactNode;
@@ -21,12 +21,16 @@ export function FormPanel({
   title,
   children,
   submitLabel,
-  isPending,
   error,
   notice,
   onSubmit,
   footer,
 }: FormPanelProps) {
+  const queryClient = useQueryClient();
+  // ログインが同時に 2 つ動くと、ログアウトしても、使えるトークンが残る。
+  // 前の画面で送ったものも、終わるまで待つ
+  const isSending = useIsMutating() > 0;
+
   // 画面には短い文しか出さないので、元のエラーはコンソールに残す
   useEffect(() => {
     if (error) console.error(error);
@@ -34,6 +38,8 @@ export function FormPanel({
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    // 押した直後は、まだボタンが押せる。続けて押しても、1 回だけ送る
+    if (queryClient.isMutating()) return;
     onSubmit(new FormData(event.currentTarget));
   }
 
@@ -55,7 +61,7 @@ export function FormPanel({
           </div>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isSending}
             className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-60"
           >
             {submitLabel}

@@ -30,7 +30,6 @@ export function SignUpPage() {
     <FormPanel
       title="アカウントを作る"
       submitLabel="アカウントを作る"
-      isPending={signUp.isPending}
       error={signUp.error}
       onSubmit={(form) => signUp.mutate(readCredentials(form))}
       footer={
