@@ -1,4 +1,4 @@
-"""公開していない物件の家を、写真とチャットからも見せないこと。"""
+"""公開していない物件の家を、写真や寸法、チャットからも見せないこと。"""
 
 from typing import Any
 
@@ -19,6 +19,7 @@ from tests.sample_property import (
     save_property,
 )
 from tests.sample_scan import SampleScan
+from tests.test_facts import NEW_WIDTH
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -30,17 +31,35 @@ FORMER_COMPANY = login_as("company-1")
 
 
 def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> set[int]:
-    """写真の情報、写真の画像、チャットの、それぞれの返事。"""
+    """家の情報を返す API と、事実を書き込む API の、それぞれの返事。成功は、どれも 200 とする。"""
     ai = FakeAi()
     ai.will_answer(text_block("はい"))
     app.dependency_overrides[get_ai_client] = ai.client
+    scan = f"/api/scans/{sample.scan.key}"
     photo = f"/api/photos/{sample.front_photo.id}"
-    chat = f"/api/scans/{sample.scan.key}/chat"
-    return {
-        client.get(photo, headers=viewer).status_code,
-        client.get(f"{photo}/image", headers=viewer).status_code,
-        client.post(chat, json={"question": "窓の幅は？"}, headers=viewer).status_code,
-    }
+    window = f"/api/objects/{sample.window.id}"
+    facts = f"/api/entities/{sample.window_opening.entity_id}/facts"
+    responses = [
+        client.get(path, headers=viewer)
+        for path in (
+            scan,
+            f"{scan}/objects",
+            f"{scan}/scene-facts",
+            photo,
+            f"{photo}/image",
+            window,
+            f"{window}/photos",
+            facts,
+        )
+    ]
+    responses += [
+        client.post(f"{scan}/chat", json={"question": "窓の幅は？"}, headers=viewer),
+        client.post(facts, json=NEW_WIDTH, headers=viewer),
+        client.post(f"/api/facts/{sample.window_width.id}/adopt", headers=viewer),
+    ]
+    listed = client.get("/api/scans", headers=viewer).json()
+    assert [row["id"] for row in listed] == [sample.scan.id] * responses[0].is_success
+    return {200 if response.is_success else response.status_code for response in responses}
 
 
 @pytest.mark.parametrize("viewer", [PERSON, OWNER, ANOTHER_COMPANY])

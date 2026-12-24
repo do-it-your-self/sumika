@@ -27,6 +27,7 @@ class SampleScan:
     door: SceneObject
     tree: SceneObject
     window_opening: Opening
+    window_width: Fact
     door_opening: Opening
     level: Level
 
@@ -82,7 +83,7 @@ def save_sample_scan(session: Session, key: str, image_dir: Path) -> SampleScan:
 
     window_opening = _save_opening(session, window, "window")
     door_opening = _save_opening(session, door, "door")
-    save_fact(session, window_opening.entity_id, "opening.width_m", 2.0, unit="m")
+    window_width = save_fact(session, window_opening.entity_id, "opening.width_m", 2.0, unit="m")
     save_fact(
         session,
         window_opening.entity_id,
@@ -111,6 +112,7 @@ def save_sample_scan(session: Session, key: str, image_dir: Path) -> SampleScan:
         door=door,
         tree=tree,
         window_opening=window_opening,
+        window_width=window_width,
         door_opening=door_opening,
         level=level,
     )

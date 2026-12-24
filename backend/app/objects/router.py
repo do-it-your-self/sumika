@@ -3,20 +3,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND, get_or_404
+from app.errors import NOT_FOUND
 from app.objects.details import describe_object
 from app.objects.models import Label, ObjectPhoto, SceneObject
 from app.objects.schemas import ObjectDetail, ObjectPhotoDetail, ObjectSummary
 from app.photos.models import Photo
 from app.photos.viewer_camera import viewer_camera_of
-from app.scans.lookup import RequestedScan
+from app.viewing.viewable_scans import ViewableObject, ViewableScan
 
 router = APIRouter()
 
 
 @router.get("/scans/{key}/objects", operation_id="listScanObjects", responses=NOT_FOUND)
 def list_scan_objects(
-    scan: RequestedScan, session: DatabaseSession, label: str | None = None
+    scan: ViewableScan, session: DatabaseSession, label: str | None = None
 ) -> list[ObjectSummary]:
     """スキャンの物の一覧。label に英語名（window など）を渡すと、その名前の物だけを返す。"""
     query = (
@@ -32,21 +32,20 @@ def list_scan_objects(
 
 
 @router.get("/objects/{object_id}", operation_id="getObject", responses=NOT_FOUND)
-def get_object(object_id: int, session: DatabaseSession) -> ObjectDetail:
+def get_object(chosen: ViewableObject, session: DatabaseSession) -> ObjectDetail:
     """物 1 つと、採用中の値、一番よく写っている写真とそのカメラ。"""
-    return describe_object(session, get_or_404(session, SceneObject, object_id))
+    return describe_object(session, chosen)
 
 
 @router.get("/objects/{object_id}/photos", operation_id="listObjectPhotos", responses=NOT_FOUND)
-def list_object_photos(object_id: int, session: DatabaseSession) -> list[ObjectPhotoDetail]:
+def list_object_photos(chosen: ViewableObject, session: DatabaseSession) -> list[ObjectPhotoDetail]:
     """物が写っている写真を、よく写っている順に返す。"""
-    get_or_404(session, SceneObject, object_id)
     query = (
         select(ObjectPhoto)
         .options(
             joinedload(ObjectPhoto.photo).options(joinedload(Photo.scan), joinedload(Photo.camera))
         )
-        .where(ObjectPhoto.object_id == object_id)
+        .where(ObjectPhoto.object_id == chosen.id)
         .order_by(ObjectPhoto.rank)
     )
     return [

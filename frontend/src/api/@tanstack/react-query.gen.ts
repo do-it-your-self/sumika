@@ -44,7 +44,7 @@ export const listScansQueryKey = (options?: Options<ListScansData>) => createQue
 /**
  * List Scans
  *
- * スキャンの一覧。
+ * 見てよいスキャンの一覧。
  */
 export const listScansOptions = (options?: Options<ListScansData>) => queryOptions<ListScansResponse, ListScansError, ListScansResponse, ReturnType<typeof listScansQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

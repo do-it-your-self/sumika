@@ -58,7 +58,7 @@ def values(facts: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {key: fact["value"] for key, fact in facts.items()}
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_scan_and_its_scene_are_served_by_the_api(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -81,7 +81,7 @@ def test_scan_and_its_scene_are_served_by_the_api(
     assert values(door["facts"]) == {"opening.confirmed": "not_opening"}
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_value_is_served_with_how_it_was_measured(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):

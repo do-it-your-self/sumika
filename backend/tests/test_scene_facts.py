@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from tests.sample_scan import SampleScan, save_sample_scan
 
-pytestmark = pytest.mark.usefixtures("logged_in")
+pytestmark = pytest.mark.usefixtures("logged_in", "listed_sample")
 
 
 def test_scene_facts_gather_levels_openings_and_relations(
