@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, CreatePropertyData, CreatePropertyErrors, CreatePropertyResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -272,6 +272,52 @@ export const getPropertySplat = <ThrowOnError extends boolean = false>(options: 
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/properties/{property_id}/splat',
     ...options
+});
+
+/**
+ * List Property Documents
+ *
+ * 物件の資料を、書いた順に返す。
+ */
+export const listPropertyDocuments = <ThrowOnError extends boolean = false>(options: Options<ListPropertyDocumentsData, ThrowOnError>): RequestResult<ListPropertyDocumentsResponses, ListPropertyDocumentsErrors, ThrowOnError> => (options.client ?? client).get<ListPropertyDocumentsResponses, ListPropertyDocumentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/documents',
+    ...options
+});
+
+/**
+ * Create Property Document
+ */
+export const createPropertyDocument = <ThrowOnError extends boolean = false>(options: Options<CreatePropertyDocumentData, ThrowOnError>): RequestResult<CreatePropertyDocumentResponses, CreatePropertyDocumentErrors, ThrowOnError> => (options.client ?? client).post<CreatePropertyDocumentResponses, CreatePropertyDocumentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/documents',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Property Document
+ */
+export const deletePropertyDocument = <ThrowOnError extends boolean = false>(options: Options<DeletePropertyDocumentData, ThrowOnError>): RequestResult<DeletePropertyDocumentResponses, DeletePropertyDocumentErrors, ThrowOnError> => (options.client ?? client).delete<DeletePropertyDocumentResponses, DeletePropertyDocumentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-documents/{document_id}',
+    ...options
+});
+
+/**
+ * Update Property Document
+ */
+export const updatePropertyDocument = <ThrowOnError extends boolean = false>(options: Options<UpdatePropertyDocumentData, ThrowOnError>): RequestResult<UpdatePropertyDocumentResponses, UpdatePropertyDocumentErrors, ThrowOnError> => (options.client ?? client).put<UpdatePropertyDocumentResponses, UpdatePropertyDocumentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-documents/{document_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

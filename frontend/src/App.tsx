@@ -4,10 +4,13 @@ import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
+import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { NewDocumentPage } from "./pages/NewDocumentPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
@@ -33,6 +36,11 @@ export function App() {
           <Route path="/company" element={<CompanyLayout />}>
             <Route index element={<CompanyPage />} />
             <Route path="properties/new" element={<NewPropertyPage />} />
+            <Route path="properties/:propertyId/documents">
+              <Route index element={<PropertyDocumentsPage />} />
+              <Route path="new" element={<NewDocumentPage />} />
+              <Route path=":documentId" element={<EditDocumentPage />} />
+            </Route>
           </Route>
         </Route>
       </Route>
