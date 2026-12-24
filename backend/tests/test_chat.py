@@ -1,5 +1,6 @@
 import asyncio
 import json
+import threading
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -264,24 +265,27 @@ def test_only_people_who_can_see_the_property_can_ask(
     assert bool(ai.requests) == (status == 200)
 
 
-def test_database_is_released_before_the_ai_is_asked(
-    client: TestClient, ai: FakeAi, sample: SampleScan, session: Session
+def test_database_is_released_while_the_ai_is_writing(
+    client: TestClient, ai: FakeAi, session: Session
 ):
-    steps = []
+    released = threading.Event()
+    released_while_writing = []
 
     def get_watched_session() -> Iterator[Session]:
         yield session
-        steps.append("DB を閉じた")
+        released.set()
 
-    def respond() -> httpx2.Response:
-        steps.append("AI に質問した")
-        return httpx2.Response(200, content=encode_events([*start_answer(), *end_answer()]))
+    async def write_until_released() -> AsyncIterator[bytes]:
+        yield encode_events(start_answer())
+        # DB を閉じるのと AI への質問は同時に進むので、閉じるのを待ってから、残りを書く
+        released_while_writing.append(await asyncio.to_thread(released.wait, 5))
+        yield encode_events(end_answer())
 
     app.dependency_overrides[get_session] = get_watched_session
-    ai.respond = respond
+    ai.respond = lambda: httpx2.Response(200, content=write_until_released())
     ask(client)
 
-    assert steps == ["DB を閉じた", "AI に質問した"]
+    assert released_while_writing == [True]
 
 
 def test_answer_is_returned_while_the_ai_is_still_writing(evidence: Evidence):
