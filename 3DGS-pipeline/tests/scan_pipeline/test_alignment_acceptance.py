@@ -22,6 +22,12 @@ def make_lost_section(photos: int, start_s: float = 600) -> SectionCheck:
     return make_section(photos, start_s).model_copy(update=lost)
 
 
+def make_away_section(photos: int, start_s: float = 500) -> SectionCheck:
+    """ずれていると分かった区間。"""
+    away = {"in_place": False, "off_m": 2.7, "turn_deg": 25.1}
+    return make_section(photos, start_s).model_copy(update=away)
+
+
 def make_check(**changes) -> AlignmentCheck:
     """どの値も、受け入れる基準ちょうどの確認の結果。"""
     values = {
@@ -89,16 +95,27 @@ def test_only_a_few_photos_may_be_somewhere_unknown(lost: int, in_place: bool) -
     assert is_walk_in_place(make_check(sections=sections)) == in_place
 
 
+def test_a_place_known_to_be_wrong_is_never_left() -> None:
+    """何枚も続かなくても、直し方が分かっている。"""
+    check = make_check(sections=[make_section(1799), make_away_section(1)])
+    assert not is_walk_in_place(check)
+    answer = ALIGNMENT_ACCEPTANCE.rule(check)
+    assert not answer.accept
+    assert "1 枚（2.7 m・25.1 度ずれている）" in answer.reason
+
+
 def test_nothing_is_pointed_out_when_every_photo_is_where_it_should_be() -> None:
     check = make_check(photos_placed=2000, unplaced=[], sections=[make_section(2000)])
     assert ALIGNMENT_ACCEPTANCE.rule(check).reason.endswith("、5% 以下）")
 
 
 def test_lists_the_longest_places_first() -> None:
-    away = make_section(5, start_s=500).model_copy(
-        update={"in_place": False, "off_m": 2.7, "turn_deg": 25.1}
-    )
-    places = [make_lost_section(2, 200), away, make_lost_section(3, 300), make_lost_section(4, 400)]
+    places = [
+        make_lost_section(2, 200),
+        make_away_section(5),
+        make_lost_section(3, 300),
+        make_lost_section(4, 400),
+    ]
     assert list_places(places) == (
         "動画の 500.0〜502.5 秒の 5 枚（2.7 m・25.1 度ずれている）、"
         "動画の 400.0〜402.0 秒の 4 枚（目印が足りない）、"
