@@ -162,6 +162,30 @@ def test_the_plan_is_shown_to_those_who_can_view_the_house(
     assert [status_of(house, viewer) for viewer in viewers] == [200, 404, 404]
 
 
+def test_images_that_are_not_chosen_are_kept_from_viewers(client: TestClient, house: Property):
+    before = attach(client, house, "前の間取り図.png", draw_image("red"))["file_id"]
+    chosen = attach(client, house, "間取り図.png", draw_image("blue"))["file_id"]
+
+    def place_and_find_image(file_id: int) -> str:
+        client.put(plans_url(house), json=[place(file_id)], headers=OWNER)
+        [plan] = shown_plans(client, house)
+        return f"/api/properties/{house.id}/map/floor-plans/{plan['id']}/image"
+
+    before_url = place_and_find_image(before)
+    chosen_url = place_and_find_image(chosen)
+
+    # 選び直すと、前の画像は見られなくなる
+    assert client.get(before_url, headers=PERSON).status_code == 404
+    with Image.open(BytesIO(client.get(chosen_url, headers=PERSON).content)) as image:
+        red, _, blue = image.getpixel((5, 5))
+        assert blue > 200 > red
+    for url in (
+        f"/api/companies/me/properties/{house.id}/documents",
+        f"{plans_url(house)}/candidates/{before}/image",
+    ):
+        assert client.get(url, headers=PERSON).status_code == 403
+
+
 def test_pins_on_the_same_place_are_refused(client: TestClient, house: Property):
     file_id = attach(client, house, "間取り図.png", draw_image("red"))["file_id"]
 
