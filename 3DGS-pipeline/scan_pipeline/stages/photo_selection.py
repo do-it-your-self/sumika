@@ -4,6 +4,7 @@ from pydantic import Field, PositiveInt
 
 from scan_pipeline.errors import PipelineError
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
+from scan_processing.images.blur import LONG_SIDE
 from scan_processing.images.jpeg import write_jpeg
 from scan_processing.video.decoding import decode_all_gray, decode_chosen
 from scan_processing.video.frames import list_frames
@@ -20,11 +21,8 @@ PHOTOS = "photos"
 
 
 class ScoreParams(StageParams):
-    long_side: PositiveInt = 480
-    """点数を付けるときに縮める、画像の長い辺（画素）。
-
-    大きいまま付けると、暗い部屋のノイズを、くっきりした模様と取り違える。
-    """
+    long_side: PositiveInt = LONG_SIDE
+    """点数を付けるときに縮める、画像の長い辺（画素）。"""
 
 
 class ExtractParams(StageParams):
@@ -63,7 +61,7 @@ def _extract(work: StageWork[ExtractParams]) -> str:
         work.params.long_side,
     )
     for frame, (_, picture) in zip(chosen, pictures, strict=True):
-        write_jpeg(photos / f"{frame.frame:06}.jpg", picture, work.params.quality)
+        write_jpeg(photos / frame.photo_name, picture, work.params.quality)
     write_frame_table(folder / CHOSEN, chosen)
     return f"{len(chosen)} 枚の写真を選びました"
 

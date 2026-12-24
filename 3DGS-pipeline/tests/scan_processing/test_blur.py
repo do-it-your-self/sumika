@@ -1,8 +1,11 @@
+from pathlib import Path
+
 import numpy as np
 import pytest
+from PIL import Image
 from scipy import ndimage
 
-from scan_processing.images.blur import measure_blur
+from scan_processing.images.blur import measure_blur, measure_photo_blur
 
 
 @pytest.fixture
@@ -34,3 +37,16 @@ def test_an_edge_keeps_two_elevenths_of_its_steepness() -> None:
 
 def test_a_flat_picture_is_blurry() -> None:
     assert measure_blur(np.full((90, 160), 128, np.uint8)) == 1
+
+
+def test_grain_does_not_make_a_shaken_photo_look_sharp(work_dir: Path) -> None:
+    y, x = np.mgrid[0:720, 0:960]
+    pattern = 128 + 60 * np.sign(np.sin(x / 27) * np.sin(y / 27))
+    noise = np.random.default_rng(0).normal(0, 1, pattern.shape)
+    # 明るい所で少しぶれた写真と、暗い所で大きくぶれて、ざらつきも多い写真
+    bright = (ndimage.gaussian_filter(pattern, 3) + 4 * noise).clip(0, 255).astype(np.uint8)
+    dark = (ndimage.gaussian_filter(pattern, 9) + 8 * noise).clip(0, 255).astype(np.uint8)
+    Image.fromarray(bright).save(work_dir / "bright.png")
+    Image.fromarray(dark).save(work_dir / "dark.png")
+    assert measure_blur(dark) < measure_blur(bright)
+    assert measure_photo_blur(work_dir / "dark.png") > measure_photo_blur(work_dir / "bright.png")

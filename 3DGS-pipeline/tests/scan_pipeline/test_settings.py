@@ -21,6 +21,7 @@ def test_fills_in_what_the_file_leaves_out(scan: SampleScan) -> None:
         house / "v1",
     )
     assert settings.inputs.video == house / "input" / "walk.mov"
+    assert settings.inputs.reference == house / "reference"
     assert settings.params["locate"] == SampleParams(size=1)
     assert settings.judges == {"keep_opening": Judge.RULE, "land_range": Judge.HUMAN}
     assert settings.answers == {}
@@ -139,7 +140,7 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"choose": {"size": 1}},
         "judges": {},
         "answers": {},
-        "input_bytes": {"video": 5},
+        "input_contents": {"video": 5},
     }
     assert affecting["label"] == {
         "folders": {
@@ -151,7 +152,7 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"label": {"size": 1}},
         "judges": {"keep_opening": "human", "land_range": "human"},
         "answers": {"keep_opening": {"keep": True}},
-        "input_bytes": {},
+        "input_contents": {},
     }
 
 

@@ -47,6 +47,8 @@ class ScanFolders:
 class ScanInputs:
     video: Path
     """家の中を歩いて撮った動画。"""
+    reference: Path
+    """同じ家の、メートルの撮影位置が分かっている写真のフォルダー。"""
 
 
 def folders_before(name: FolderName) -> list[FolderName]:

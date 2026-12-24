@@ -21,6 +21,10 @@ class InstalledTools:
     def ffprobe(self) -> str:
         return self._find_program("ffmpeg", "*/bin", "ffprobe")
 
+    @property
+    def colmap(self) -> str:
+        return self._find_program("colmap", "bin", "colmap")
+
     def _find_program(self, component_name: str, folder_pattern: str, program: str) -> str:
         component = self._components[component_name]
         folders = component.folder(self._install_dir).glob(folder_pattern)

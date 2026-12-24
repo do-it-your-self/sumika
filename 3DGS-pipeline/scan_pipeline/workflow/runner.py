@@ -20,7 +20,7 @@ from scan_pipeline.workflow.progress import State, check_stage
 from scan_pipeline.workflow.run_lock import hold_folders
 from scan_pipeline.workflow.stage import Stage, StageWork
 from scan_pipeline.workflow.stage_log import write_to
-from scan_processing.errors import ProcessingError
+from scan_processing.errors import ProcessingError, ProgramFailed
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def run_stages(
                 if progress.state is State.CHANGED:
                     changes = "\n".join(progress.changes)
                     raise NeedsPerson(
-                        f"{stage.name}（{stage.title}）が済んだあとで、設定か動画が変わっています。"
+                        f"{stage.name}（{stage.title}）が済んだあとで、設定か入力が変わっています。"
                         f"もとに戻すか、--rerun-from {stage.name} を付けて流し直してください\n"
                         f"{changes}"
                     )
@@ -86,7 +86,7 @@ def _run_stage(
     with write_to(settings.folders.version / "logs" / f"{stage.name}.log"):
         try:
             _clear_outputs(stage, folder)
-            summary = stage.run(work)
+            summary = _compute(stage, work)
         except NeedsPerson as error:
             finish(RunStatus.STOPPED, str(error))
             raise
@@ -134,6 +134,14 @@ def _clear_outputs(stage: Stage, folder: Path) -> None:
                 f"前の結果の {error.filename} を消せません。"
                 "ほかのソフトで開いていたら、閉じてからもう一度流してください"
             ) from error
+
+
+def _compute(stage: Stage, work: StageWork) -> str:
+    try:
+        return stage.run(work)
+    except ProgramFailed as error:
+        # ソフトの文だけでは、どこを直せばよいのか分からないことが多い
+        raise ProgramFailed(f"{error}\n{stage.if_program_fails}".rstrip()) from error
 
 
 def _describe(error: Exception) -> str:

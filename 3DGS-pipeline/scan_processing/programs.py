@@ -3,17 +3,34 @@
 import logging
 import subprocess
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections import deque
+from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
 
-from scan_processing.errors import ProcessingError
+from scan_processing.errors import ProgramFailed
 
 logger = logging.getLogger(__name__)
 SHOWN_ERROR_LINES = 10
 # 端末に打った文字を渡さない。ffmpeg は q を受け取ると、途中でも成功として終わる
 NO_INPUT = subprocess.DEVNULL
+
+
+def run_program(command: Sequence[str | Path]) -> None:
+    """終わるまで待つ。長くかかるソフトの経過が分かるように、書いた文を 1 行ずつログに流す。"""
+    logger.debug("%s", subprocess.list2cmdline(command))
+    last_lines = deque(maxlen=SHOWN_ERROR_LINES)
+    streams = {"stdin": NO_INPUT, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+    with subprocess.Popen(command, **streams, encoding="utf-8", errors="replace") as process:
+        try:
+            for line in process.stdout:
+                logger.debug("%s", line.rstrip())
+                last_lines.append(line.rstrip())
+        except BaseException:
+            process.kill()
+            raise
+    _check(command, process.returncode, last_lines)
 
 
 def read_output(command: Sequence[str | Path]) -> str:
@@ -49,7 +66,11 @@ def _finish(command: Sequence[str | Path], returncode: int, messages: str) -> No
     messages = messages.strip()
     if messages:
         logger.debug("%s", messages)
+    _check(command, returncode, messages.splitlines()[-SHOWN_ERROR_LINES:])
+
+
+def _check(command: Sequence[str | Path], returncode: int, last_lines: Collection[str]) -> None:
     if returncode != 0:
         name = Path(command[0]).stem
-        last_lines = "\n".join(messages.splitlines()[-SHOWN_ERROR_LINES:])
-        raise ProcessingError(f"{name} が失敗しました（終了コード {returncode}）\n{last_lines}")
+        message = f"{name} が失敗しました（終了コード {returncode}）"
+        raise ProgramFailed("\n".join([message, *last_lines]))

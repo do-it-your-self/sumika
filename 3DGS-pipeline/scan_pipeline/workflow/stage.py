@@ -42,3 +42,5 @@ class Stage[P: StageParams]:
     inputs: tuple[str, ...] = ()
     """設定の [inputs] のうち、使うもの。"""
     decisions: tuple[DecisionPoint, ...] = ()
+    if_program_fails: str = ""
+    """外部のソフトが失敗したときに、使う人に確かめてもらうこと。"""

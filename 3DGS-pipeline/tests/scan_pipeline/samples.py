@@ -54,11 +54,11 @@ max_usd = 1
 
 
 def write_settings(work_dir: Path, text: str = "", **folders: str) -> Path:
-    """フォルダーと動画だけを書いた設定に、text を足す。"""
+    """フォルダーと入力だけを書いた設定に、text を足す。"""
     paths = {"frames": "house/frames", "cameras": "house/cameras-1", "version": "house/v1"}
     paths |= folders
     lines = ["[folders]", *(f'{name} = "{path}"' for name, path in paths.items())]
-    lines += ["[inputs]", 'video = "house/input/walk.mov"', text]
+    lines += ["[inputs]", 'video = "house/input/walk.mov"', 'reference = "house/reference"', text]
     path = work_dir / "scan.toml"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path

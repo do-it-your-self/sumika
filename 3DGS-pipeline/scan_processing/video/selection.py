@@ -19,6 +19,11 @@ class ScoredFrame:
     time_s: float
     blur: float
 
+    @property
+    def photo_name(self) -> str:
+        """このフレームを取り出した写真の、ファイルの名前。"""
+        return f"{self.frame:06}.jpg"
+
 
 def score_frames(
     frames: Sequence[Frame], pictures: Iterable[tuple[int, np.ndarray]]

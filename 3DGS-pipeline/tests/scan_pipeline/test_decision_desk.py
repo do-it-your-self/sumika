@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -7,7 +8,7 @@ from typing import Any
 import pytest
 
 from scan_pipeline.decisions.claude_judge import ClaudeJudge, ClaudeSettings
-from scan_pipeline.decisions.desk import DecisionDesk
+from scan_pipeline.decisions.desk import DecisionDesk, mark_material
 from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.records import api_calls, decisions
@@ -15,6 +16,8 @@ from tests.scan_pipeline.fake_claude import FakeClaude
 from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, Opening, Verdict
 
 WIDE = Opening(width_m=1.0)
+SEEN = mark_material(WIDE)
+"""WIDE を見て決めた答えに添える印。"""
 OpenDesk = Callable[..., DecisionDesk]
 
 
@@ -76,17 +79,42 @@ def test_waits_for_a_person_who_has_not_answered(open_desk: OpenDesk, work_dir: 
         open_desk(Judge.HUMAN).decide(LAND_RANGE, WIDE)
     message = str(error.value)
     assert "「敷地の範囲」を、人が決めてください" in message
-    assert "[answers.land_range] に reason、keep を書いて" in message
+    assert f'[answers.land_range] に material = "{SEEN}" と reason、keep を書いて' in message
+    assert "使いません" not in message
     assert '{"width_m":1.0}' in message
     assert decisions(work_dir).read() == []
 
 
 def test_uses_the_answer_of_a_person(open_desk: OpenDesk, work_dir: Path) -> None:
-    answers = {"keep_opening": {"keep": False, "reason": "図面に無い"}}
+    answers = {"keep_opening": {"material": SEEN, "keep": False, "reason": "図面に無い"}}
     answer = open_desk(Judge.HUMAN, answers).decide(KEEP_OPENING, WIDE)
     assert answer == Verdict(keep=False, reason="図面に無い")
     [record] = decisions(work_dir).read()
     assert (record.judge, record.answer, record.reason) == ("human", {"keep": False}, "図面に無い")
+
+
+@pytest.mark.parametrize(
+    "given",
+    [{"material": SEEN, "keep": True, "reason": "広い"}, {"keep": True, "reason": "広い"}, True],
+    ids=["of another material", "without a mark", "not a table"],
+)
+@pytest.mark.parametrize("subject", ["scan", "opening:1"])
+def test_an_answer_is_used_only_for_the_material_it_was_given_for(
+    open_desk: OpenDesk, work_dir: Path, given: Any, subject: str
+) -> None:
+    def decide(answer: Any) -> Verdict:
+        answers = {"keep_opening": answer}
+        if subject != "scan":
+            answers = {"keep_opening": {subject: answer}}
+        return open_desk(Judge.HUMAN, answers).decide(KEEP_OPENING, narrower, subject)
+
+    narrower = Opening(width_m=0.9)
+    with pytest.raises(NeedsPerson, match="今ある答えは、今の材料を見て決めたもので") as error:
+        decide(given)
+    assert decisions(work_dir).read() == []
+    # 案内された印を添えて答え直すと、使われる
+    [mark] = re.findall(r'material = "(\w+)"', str(error.value))
+    assert decide({"material": mark, "keep": False, "reason": "狭い"}).reason == "狭い"
 
 
 def test_names_the_subject_that_a_person_has_to_answer(open_desk: OpenDesk) -> None:
@@ -95,7 +123,8 @@ def test_names_the_subject_that_a_person_has_to_answer(open_desk: OpenDesk) -> N
 
 
 def test_a_person_answers_for_each_subject(open_desk: OpenDesk) -> None:
-    answers = {"keep_opening": {"opening:1": {"keep": False, "reason": "図面に無い"}}}
+    answer = {"material": SEEN, "keep": False, "reason": "図面に無い"}
+    answers = {"keep_opening": {"opening:1": answer}}
     desk = open_desk(Judge.HUMAN, answers)
     assert desk.decide(KEEP_OPENING, WIDE, "opening:1").keep is False
     with pytest.raises(NeedsPerson, match=r'\[answers\.keep_opening\."opening:2"\]'):
@@ -103,7 +132,7 @@ def test_a_person_answers_for_each_subject(open_desk: OpenDesk) -> None:
 
 
 def test_a_wrong_answer_of_a_person_is_pointed_out(open_desk: OpenDesk) -> None:
-    answers = {"keep_opening": {"keep": "たぶん", "reason": "x"}}
+    answers = {"keep_opening": {"material": SEEN, "keep": "たぶん", "reason": "x"}}
     with pytest.raises(PipelineError) as error:
         open_desk(Judge.HUMAN, answers).decide(KEEP_OPENING, WIDE)
     assert not isinstance(error.value, NeedsPerson)

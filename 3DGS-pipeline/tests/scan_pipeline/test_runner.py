@@ -1,14 +1,16 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 import anthropic
 import pytest
 
+from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.records import ApiCall, RunStatus, api_calls, decisions, stage_runs
 from scan_pipeline.workflow.run_lock import hold_folders, is_held
-from scan_processing.errors import ProcessingError
+from scan_processing.errors import ProcessingError, ProgramFailed
 from tests.scan_pipeline.fake_claude import FakeClaude
 from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, MODEL, Opening, SampleScan
 
@@ -56,7 +58,8 @@ def test_records_the_start_and_the_end_of_a_run(scan: SampleScan) -> None:
     [
         (NeedsPerson("範囲を決めてください"), RunStatus.STOPPED, "範囲を決めてください"),
         (PipelineError("動画がありません"), RunStatus.FAILED, "動画がありません"),
-        (ProcessingError("ffmpeg が失敗しました"), RunStatus.FAILED, "ffmpeg が失敗しました"),
+        (ProcessingError("写真が足りません"), RunStatus.FAILED, "写真が足りません"),
+        (ProgramFailed("ffmpeg が失敗しました"), RunStatus.FAILED, "ffmpeg が失敗しました"),
         (KeyError("size"), RunStatus.FAILED, "KeyError: 'size'"),
         (KeyboardInterrupt(), RunStatus.FAILED, "途中で止められました"),
     ],
@@ -71,6 +74,24 @@ def test_records_why_a_stage_stopped(
     assert (last_run.status, last_run.message) == (status, message)
     assert last_run.finished_at is not None
     assert scan.run() == ["locate", "train", "label"]
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ProgramFailed("colmap が失敗しました"), "colmap が失敗しました\nGPU を確かめてください"),
+        (ProcessingError("写真が足りません"), "写真が足りません"),
+    ],
+)
+def test_tells_what_to_check_when_a_program_failed(
+    scan: SampleScan, error: ProcessingError, message: str
+) -> None:
+    scan.stages[1] = replace(scan.stages[1], if_program_fails="GPU を確かめてください")
+    scan.failures["locate"] = error
+    with pytest.raises(type(error)) as raised:
+        scan.run()
+    assert str(raised.value) == message
+    assert scan.runs_of("cameras-1")[-1].message == message
 
 
 def test_a_run_that_was_cut_off_is_run_again(scan: SampleScan) -> None:
@@ -92,7 +113,7 @@ def test_stops_when_a_setting_of_a_finished_stage_changed(scan: SampleScan) -> N
     with pytest.raises(NeedsPerson) as error:
         scan.run("[stages.locate]\nsize = 2")
     message = str(error.value)
-    assert "locate（locate の工程）が済んだあとで、設定か動画が変わっています" in message
+    assert "locate（locate の工程）が済んだあとで、設定か入力が変わっています" in message
     assert "--rerun-from locate" in message
     assert message.splitlines()[1:] == ["stages.locate.size: 1 → 2"]
     assert scan.ran == []
@@ -128,7 +149,24 @@ def test_a_video_that_was_replaced_counts_as_a_changed_setting(scan: SampleScan)
     scan.video.write_bytes(b"another video")
     with pytest.raises(NeedsPerson) as error:
         scan.run()
-    assert str(error.value).splitlines()[1:] == ["input_bytes.video: 5 → 13"]
+    assert str(error.value).splitlines()[1:] == ["input_contents.video: 5 → 13"]
+
+
+def test_a_reference_whose_poses_were_corrected_counts_as_a_changed_setting(
+    scan: SampleScan,
+) -> None:
+    poses = scan.work_dir / "house" / "reference" / "sparse" / "0" / "images.bin"
+    poses.parent.mkdir(parents=True)
+    poses.write_bytes(b"x=1.0")
+    scan.stages[1] = replace(scan.stages[1], inputs=("reference",))
+    scan.run()
+    poses.write_bytes(b"x=1.1")
+    with pytest.raises(NeedsPerson, match="--rerun-from locate") as error:
+        scan.run()
+    [change] = str(error.value).splitlines()[1:]
+    assert change.startswith("input_contents.reference.sparse/0: ")
+    poses.write_bytes(b"x=1.0")
+    assert scan.run() == []
 
 
 def test_a_finished_stage_does_not_need_its_video_any_more(scan: SampleScan) -> None:
@@ -290,8 +328,10 @@ def test_a_decision_is_recorded_with_the_run_it_was_made_in(scan: SampleScan) ->
 
 
 def test_a_decision_uses_the_judges_and_answers_of_the_settings(scan: SampleScan) -> None:
-    scan.run('[answers.land_range]\nkeep = true\nreason = "図面どおり"')
-    answer = scan.works["label"].desk.decide(LAND_RANGE, Opening(width_m=1.0))
+    wide = Opening(width_m=1.0)
+    answer = f'material = "{mark_material(wide)}"\nkeep = true\nreason = "図面どおり"'
+    scan.run(f"[answers.land_range]\n{answer}")
+    answer = scan.works["label"].desk.decide(LAND_RANGE, wide)
     assert answer.reason == "図面どおり"
 
 
