@@ -22,7 +22,7 @@ export function LogOutButton() {
     <button
       type="button"
       disabled={logout.isPending}
-      className="-my-2 shrink-0 leading-10 underline"
+      className="-my-2 shrink-0 leading-10 underline disabled:opacity-60"
       onClick={() => logout.mutate()}
     >
       ログアウト
