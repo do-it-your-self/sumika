@@ -9,6 +9,7 @@ from scan_pipeline.decision_points.object_review import (
     ObjectsToReview,
     ObjectToReview,
 )
+from scan_pipeline.errors import PipelineError
 from scan_pipeline.input_contents import describe_contents
 from scan_pipeline.locations import ScanInputs
 from scan_pipeline.stages.object_labels import SPLIT, list_masks, read_points, read_views
@@ -47,6 +48,10 @@ class PhotoParams(StageParams):
 
 
 def describe_land(inputs: ScanInputs) -> LandToDraw:
+    if not inputs.reference.exists():
+        raise PipelineError(
+            f"敷地の範囲を決めるには、基準のスキャンが要ります。{inputs.reference} に戻してください"
+        )
     return LandToDraw(reference=describe_contents(inputs)["reference"][REFERENCE_MODEL])
 
 
