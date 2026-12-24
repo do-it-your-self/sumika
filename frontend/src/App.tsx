@@ -4,6 +4,8 @@ import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
+import { ConversationPage } from "./pages/ConversationPage";
+import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -31,6 +33,10 @@ export function App() {
           path="/properties/:propertyId/viewing"
           element={<ViewingPage />}
         />
+        <Route path="/conversations" element={<ConversationsPage />}>
+          <Route index element={null} />
+          <Route path=":conversationId" element={<ConversationPage />} />
+        </Route>
         {/* 不動産会社だけが使える画面は、この中に置く */}
         <Route element={<RequireCompany />}>
           <Route path="/company" element={<CompanyLayout />}>

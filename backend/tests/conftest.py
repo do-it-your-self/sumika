@@ -26,7 +26,7 @@ settings.cognito_web_client_id = "test-web-client"
 
 from app.authentication import access_token  # noqa: E402
 from app.companies.models import Company  # noqa: E402
-from app.database import engine, get_session  # noqa: E402
+from app.database import engine, get_session, get_session_opener  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
 from tests.cognito_tokens import PUBLIC_KEYS, login_as  # noqa: E402
@@ -73,11 +73,15 @@ def session(connection: Connection) -> Iterator[Session]:
 
 @pytest.fixture
 def client(connection: Connection) -> Iterator[TestClient]:
+    def open_test_session() -> Session:
+        return Session(connection, join_transaction_mode="create_savepoint")
+
     def get_test_session() -> Iterator[Session]:
-        with Session(connection, join_transaction_mode="create_savepoint") as session:
+        with open_test_session() as session:
             yield session
 
     app.dependency_overrides[get_session] = get_test_session
+    app.dependency_overrides[get_session_opener] = lambda: open_test_session
     yield TestClient(app)
     app.dependency_overrides.clear()
 

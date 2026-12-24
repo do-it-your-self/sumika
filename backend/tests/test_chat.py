@@ -104,7 +104,10 @@ def test_answer_tells_what_each_paragraph_is_based_on(
         text_block("\n\n【一般", "知識】給湯器の寿命は 10 年ほどです。"),
     )
 
-    assert ask(client) == [
+    *answer, saved, end = ask(client)
+
+    assert saved["type"] == "conversation_saved"
+    assert [*answer, end] == [
         {"type": "answer_text", "paragraph": 0, "text": "給湯器は"},
         {"type": "answer_text", "paragraph": 0, "text": "2020 年のものです。"},
         {
@@ -174,7 +177,7 @@ def test_ai_receives_the_evidence_and_the_conversation_so_far(
 def test_house_is_read_from_the_database(client: TestClient, ai: FakeAi, sample: SampleScan):
     ai.will_answer(text_block("0 m です。", citations=[cite_measurements(0, 0, 1)]))
 
-    _, basis, _ = ask(client)
+    _, basis, *_ = ask(client)
 
     assert basis["basis"]["name"] == "床の高さ"
 
@@ -192,7 +195,7 @@ def test_answer_is_based_on_the_documents_of_the_property(
     reason = save_document(session, house, "設計の理由", "# 梁\n見せる仕上げにした。")
     ai.will_answer(text_block("見せる仕上げです。", citations=[cite_document(0)]))
 
-    _, basis, _ = ask(client)
+    _, basis, *_ = ask(client)
 
     assert basis["basis"] == {
         "type": "document",
@@ -209,7 +212,9 @@ def test_document_is_told_even_when_the_ai_forgets_to_cite(
 ):
     ai.will_answer(text_block("【資料", " 12】2020 年に交換しています。"))
 
-    assert ask(client) == [
+    *answer, _, end = ask(client)
+
+    assert [*answer, end] == [
         {
             "type": "answer_basis",
             "paragraph": 0,
@@ -228,7 +233,7 @@ def test_long_title_does_not_stop_the_chat(
     save_document(session, house, "あ" * 501, "見せる仕上げにした。")
     ai.will_answer(text_block("見せる仕上げです。", citations=[cite_document(0)]))
 
-    _, basis, _ = ask(client)
+    _, basis, *_ = ask(client)
 
     assert ai.requests[0]["messages"][0]["content"][0]["title"] == "あ" * 500
     assert basis["basis"]["title"] == "あ" * 501
@@ -247,7 +252,7 @@ def test_measurements_are_of_the_scan_shown_first(
     session.commit()
     ai.will_answer(text_block("0 m です。", citations=[cite_measurements(0, 0, 1)]))
 
-    _, basis, _ = ask(client)
+    _, basis, *_ = ask(client)
 
     shown = describe_measurements(session, another.scan)[0]
     assert basis["basis"]["fact_id"] == shown.basis.fact_id
@@ -391,6 +396,7 @@ def test_answer_without_an_end_is_told(
         pytest.param({"question": " \n"}, ["body", "question"], id="empty"),
         pytest.param({"question": "あ" * 1001}, ["body", "question"], id="too-long"),
         pytest.param({"question": "幅は\ud800"}, ["body", "question"], id="lone-surrogate"),
+        pytest.param({"question": "幅は\0"}, ["body", "question"], id="nul"),
         pytest.param(
             {"question": "幅は？", "history": [{"question": "高さは？", "answer": "\ud800"}]},
             ["body", "history", 0, "answer"],

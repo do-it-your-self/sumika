@@ -16,10 +16,18 @@ def _refuse_lone_surrogate(text: str) -> str:
     return text
 
 
+def _refuse_nul(text: str) -> str:
+    """DB に残せない NUL 文字を、答えを返し始める前に断る。"""
+    if "\0" in text:
+        raise ValueError("使えない文字が入っています")
+    return text
+
+
 QuestionText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=1000),
     AfterValidator(_refuse_lone_surrogate),
+    AfterValidator(_refuse_nul),
 ]
 
 
@@ -88,7 +96,10 @@ class GeneralKnowledgeBasis(BaseModel):
     type: Literal["general_knowledge"] = "general_knowledge"
 
 
-Basis = Annotated[DocumentBasis | FactBasis | GeneralKnowledgeBasis, Field(discriminator="type")]
+# type 文で書くと、画面用の型にも、この名前で載る
+type Basis = Annotated[
+    DocumentBasis | FactBasis | GeneralKnowledgeBasis, Field(discriminator="type")
+]
 
 
 class AnswerText(BaseModel):
@@ -105,6 +116,13 @@ class AnswerBasis(BaseModel):
     type: Literal["answer_basis"] = "answer_basis"
     paragraph: int
     basis: Basis
+
+
+class ConversationSaved(BaseModel):
+    """質問と答えを、会話に残した。answer_end の直前に届く。"""
+
+    type: Literal["conversation_saved"] = "conversation_saved"
+    conversation_id: Annotated[int, Field(description="続けて質問するときに送る")]
 
 
 class AnswerEnd(BaseModel):
@@ -129,7 +147,7 @@ class AnswerFailure(BaseModel):
     ]
 
 
-# type 文で書くと、画面用の型にも、この名前で載る
 type AnswerEvent = Annotated[
-    AnswerText | AnswerBasis | AnswerEnd | AnswerFailure, Field(discriminator="type")
+    AnswerText | AnswerBasis | ConversationSaved | AnswerEnd | AnswerFailure,
+    Field(discriminator="type"),
 ]

@@ -17,10 +17,12 @@ export interface Conversation {
   askAgain: () => void;
 }
 
-/** 家についての質問と答え。画面を開いている間だけ残る。 */
+/** 家についての質問と答え。画面を開いている間の質問を、1 つの会話として残す。 */
 export function useConversation(propertyId: number): Conversation {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const answeringRef = useRef<AbortController | null>(null);
+  // 答えが 1 つも残っていない間は無い
+  const conversationIdRef = useRef<number>(undefined);
 
   // 画面を離れたら、答えの残りを受け取らない
   useEffect(() => () => answeringRef.current?.abort(), []);
@@ -37,10 +39,14 @@ export function useConversation(propertyId: number): Conversation {
     for await (const event of streamAnswer(
       propertyId,
       body,
+      conversationIdRef.current,
       answering.signal,
     )) {
       // 止めたあとに届いたものは、書き足さない
       if (answering.signal.aborted) return;
+      if (event.type === "conversation_saved") {
+        conversationIdRef.current = event.conversation_id;
+      }
       exchange = receiveEvent(exchange, event);
       setExchanges([...earlier, exchange]);
     }

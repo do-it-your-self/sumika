@@ -42,6 +42,9 @@ function LoggedIn({ user }: { user: LoggedInUser }) {
           会社の管理画面
         </Link>
       )}
+      <Link to="/conversations" className="-my-2 leading-10 underline">
+        会話の履歴
+      </Link>
       <LogOutButton />
       {currentUser.isError && <LoginCheckFailure />}
     </div>

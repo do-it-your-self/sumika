@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AnswerEvent } from "../api";
 import { client } from "../api/client.gen";
@@ -27,7 +28,10 @@ beforeEach(() => {
     },
   });
   visited.length = 0;
-  render(<HouseChat propertyId={7} onVisitObject={(id) => visited.push(id)} />);
+  render(
+    <HouseChat propertyId={7} onVisitObject={(id) => visited.push(id)} />,
+    { wrapper: MemoryRouter },
+  );
 });
 
 afterEach(() => {
@@ -93,6 +97,23 @@ test("続けて質問すると、それまでのやり取りも送る", async ()
     question: "高さは？",
     history: [{ question: "窓の幅は？", answer: "約 2.00 m です。" }],
   });
+});
+
+test("最初の答えが残ったら、続きの質問を同じ会話として送る", async () => {
+  await ask("窓の幅は？");
+  receive(
+    { type: "conversation_saved", conversation_id: 3 },
+    { type: "answer_end", answer: "約 2.00 m です。" },
+  );
+  await user.type(screen.getByRole("textbox"), "高さは？");
+  await waitFor(() => expect(sendButton().disabled).toBe(false));
+  await user.click(sendButton());
+  await waitFor(() => expect(requests).toHaveLength(2));
+
+  expect(requests[0].url).toBe("http://localhost/api/properties/7/chat");
+  expect(requests[1].url).toBe(
+    "http://localhost/api/properties/7/chat?conversation_id=3",
+  );
 });
 
 test("答えている間は、次の質問を送らず、書いた文を残す", async () => {
