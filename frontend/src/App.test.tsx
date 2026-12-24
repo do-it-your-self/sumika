@@ -397,6 +397,28 @@ test("API がログインを確かめられなければ、知らせる", async (
   await screen.findByText(/^ログインを確かめられませんでした/);
 });
 
+test.each([
+  ["一般ユーザー", "person@example.com"],
+  ["会社", COMPANY],
+])(
+  "ログインした%sは、トップページから家の中を歩く画面を開ける",
+  async (_, email) => {
+    loggedInEmail = email;
+    open("/");
+
+    await user.click(await screen.findByRole("link", { name: "家の中を歩く" }));
+
+    expect(await screen.findByText("家の中")).toBeTruthy();
+  },
+);
+
+test("ログインしていない人には、トップページでログインだけを勧める", async () => {
+  open("/");
+
+  await screen.findByRole("link", { name: "ログイン" });
+  expect(screen.queryByRole("link", { name: "家の中を歩く" })).toBeNull();
+});
+
 test("ログイン済みなら、ログインの画面を飛ばす", async () => {
   loggedInEmail = "person@example.com";
   open("/login");
