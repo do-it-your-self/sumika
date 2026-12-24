@@ -136,6 +136,10 @@ def test_price_can_be_undecided(client: TestClient, splat: FileRef):
         {"price_yen": 10**20},
         {"floor_area_m2": 0},
         {"listed_at": "2027-01-10T10:00:00"},
+        # 世界標準時に直すと、Python で扱える年から出る
+        {"listed_at": "0001-01-01T00:00:00+09:00"},
+        {"listed_at": "9999-12-31T23:59:59-09:00"},
+        {"listed_at": "0202-01-10T10:00:00+09:00"},
         {"scans": []},
     ],
 )

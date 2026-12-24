@@ -26,7 +26,8 @@ export function CompanyLayout() {
       </header>
       <main className="px-4 py-8 sm:px-8">
         {company.isError && <LoginCheckFailure reason={company.error.detail} />}
-        {company.isSuccess && <Outlet />}
+        {/* 読み直しに失敗しても、入力の途中の画面を消さない */}
+        {company.data && <Outlet />}
       </main>
     </>
   );

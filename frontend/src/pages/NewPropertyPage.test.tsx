@@ -1,23 +1,35 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { NewProperty, PropertyDetail } from "../api";
 import { client } from "../api/client.gen";
 import { createQueryClient } from "../query-client";
+import { CompanyLayout } from "./CompanyLayout";
 import { CompanyPage } from "./CompanyPage";
 import { NewPropertyPage } from "./NewPropertyPage";
 
 const user = userEvent.setup();
 let saved: PropertyDetail[];
 let refusal: Response | undefined;
+/** 読み取りの API が、つながらなくなった */
+let disconnected: boolean;
 /** API が受け取った、登録する物件 */
 const received = vi.fn<(property: NewProperty) => void>();
 
-/** 登録と一覧の API の代わり。 */
+/** API に届いたリクエストの URL */
+let requests: string[];
+const reads = (path: string) =>
+  requests.filter((url) => url.endsWith(path)).length;
+
+/** 会社、登録、一覧の API の代わり。 */
 async function answer(request: Request) {
+  if (disconnected && request.method === "GET") throw new TypeError("切れた");
+  if (request.url.endsWith("/companies/me")) {
+    return Response.json({ id: 1, name: "見本不動産" });
+  }
   if (request.url.endsWith("/showable-scans")) {
     return Response.json([
       { splat_file_id: 9, splat_file_name: "b.sog", scan_name: "見本の家 2" },
@@ -35,17 +47,30 @@ async function answer(request: Request) {
 
 beforeEach(() => {
   saved = [];
+  requests = [];
   refusal = undefined;
+  disconnected = false;
   client.setConfig({
     baseUrl: "http://localhost",
-    fetch: (request) => answer(request as Request),
+    fetch: (request) => {
+      requests.push((request as Request).url);
+      return answer(request as Request);
+    },
+  });
+  const queryClient = createQueryClient();
+  // API が失敗したときに、間を空けずに試し直す
+  queryClient.setDefaultOptions({
+    ...queryClient.getDefaultOptions(),
+    queries: { retryDelay: 0 },
   });
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={["/company"]}>
         <Routes>
-          <Route path="/company" element={<CompanyPage />} />
-          <Route path="/company/properties/new" element={<NewPropertyPage />} />
+          <Route path="/company" element={<CompanyLayout />}>
+            <Route index element={<CompanyPage />} />
+            <Route path="properties/new" element={<NewPropertyPage />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -149,5 +174,24 @@ test("登録できなければ、理由を出して、入力を残す", async ()
   expect(screen.getByLabelText("物件名")).toHaveProperty(
     "value",
     "見本レジデンス 101",
+  );
+});
+
+test("入力の途中で、別のタブから戻ったときの読み直しに失敗しても、入力を残す", async () => {
+  await openForm();
+  await choose(/見本の家 1/, "家の中");
+
+  disconnected = true;
+  window.dispatchEvent(new Event("visibilitychange"));
+
+  await screen.findByText(/^ログインを確かめられませんでした/);
+  await waitFor(() => expect(reads("/showable-scans")).toBe(5));
+  expect(screen.getByLabelText("物件名")).toHaveProperty(
+    "value",
+    "見本レジデンス 101",
+  );
+  expect(screen.getByLabelText("内見の画面に出す名前")).toHaveProperty(
+    "value",
+    "家の中",
   );
 });
