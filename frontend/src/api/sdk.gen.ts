@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -377,6 +377,52 @@ export const attachPropertyDocumentFile = <ThrowOnError extends boolean = false>
 export const deletePropertyDocumentFile = <ThrowOnError extends boolean = false>(options: Options<DeletePropertyDocumentFileData, ThrowOnError>): RequestResult<DeletePropertyDocumentFileResponses, DeletePropertyDocumentFileErrors, ThrowOnError> => (options.client ?? client).delete<DeletePropertyDocumentFileResponses, DeletePropertyDocumentFileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/companies/me/property-document-files/{file_id}',
+    ...options
+});
+
+/**
+ * List Memos
+ *
+ * いま見せている家に、自分が書いたメモを、書いた順に返す。
+ */
+export const listMemos = <ThrowOnError extends boolean = false>(options: Options<ListMemosData, ThrowOnError>): RequestResult<ListMemosResponses, ListMemosErrors, ThrowOnError> => (options.client ?? client).get<ListMemosResponses, ListMemosErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/memos',
+    ...options
+});
+
+/**
+ * Create Memo
+ *
+ * 手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。
+ */
+export const createMemo = <ThrowOnError extends boolean = false>(options: Options<CreateMemoData, ThrowOnError>): RequestResult<CreateMemoResponses, CreateMemoErrors, ThrowOnError> => (options.client ?? client).post<CreateMemoResponses, CreateMemoErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/memos',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Memo Thumbnail
+ *
+ * メモを書いたときの画面。
+ */
+export const getMemoThumbnail = <ThrowOnError extends boolean = false>(options: Options<GetMemoThumbnailData, ThrowOnError>): RequestResult<GetMemoThumbnailResponses, GetMemoThumbnailErrors, ThrowOnError> => (options.client ?? client).get<GetMemoThumbnailResponses, GetMemoThumbnailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/memos/{memo_id}/thumbnail',
+    ...options
+});
+
+/**
+ * Remove Memo
+ */
+export const deleteMemo = <ThrowOnError extends boolean = false>(options: Options<DeleteMemoData, ThrowOnError>): RequestResult<DeleteMemoResponses, DeleteMemoErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMemoResponses, DeleteMemoErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/memos/{memo_id}',
     ...options
 });
 

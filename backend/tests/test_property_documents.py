@@ -1,6 +1,5 @@
 """会社が、自分の物件の資料を書き、PDF や画像を添える。"""
 
-from collections.abc import Iterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -27,15 +26,6 @@ ANOTHER_COMPANY = login_as("company-2", groups=["company"])
 TEXT = {"title": "設計の理由", "body_md": "# 梁\n\n構造の梁を見せている。"}
 PDF = b"%PDF-1.7\n..."
 PNG = b"\x89PNG\r\n\x1a\n..."
-
-
-@pytest.fixture
-def uploads() -> Iterator[Path]:
-    """リポジトリの uploads/ の代わりに、一時フォルダーへ置く。"""
-    with TemporaryDirectory() as directory:
-        folder = Path(directory)
-        app.dependency_overrides[get_upload_storage] = lambda: LocalFolder(folder)
-        yield folder
 
 
 @pytest.fixture

@@ -1,0 +1,28 @@
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import AutoId, Base
+from app.objects.models import SceneObject
+
+
+class Memo(Base):
+    """手書きのメモ：書いた人だけが見られる。サムネイルの中身は保存先にある。"""
+
+    __tablename__ = "memos"
+
+    id: Mapped[AutoId]
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
+    property_scan_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("property_scans.id"))
+    object_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("objects.id"))
+    strokes: Mapped[list[list[list[float]]]] = mapped_column(JSONB)
+    anchor: Mapped[list[float]] = mapped_column(JSONB)
+    viewpoint: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    thumbnail_path: Mapped[str] = mapped_column(Text)
+    root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    object: Mapped[SceneObject | None] = relationship()

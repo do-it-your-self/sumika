@@ -7,6 +7,7 @@ import app.companies.models
 import app.conversations.models
 import app.facts.models
 import app.kinds.models
+import app.memos.models
 import app.objects.models
 import app.photos.models
 import app.properties.models

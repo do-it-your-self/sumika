@@ -1,0 +1,64 @@
+"""メモを残す、消す。サムネイルは保存先に、ほかは DB に入れる。"""
+
+from datetime import UTC, datetime
+from io import BytesIO
+from uuid import uuid4
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.memos.models import Memo
+from app.memos.pointed_object import find_pointed_object
+from app.memos.schemas import NewMemo
+from app.properties.models import PropertyScan
+from app.uploads.content_types import detect_content_type
+from app.uploads.storage import LocalFolder, S3Bucket
+from app.uploads.storage_roots import ensure_storage_root
+from app.users.models import User
+
+THUMBNAIL_TYPE = "image/jpeg"
+
+
+def save_memo(
+    session: Session,
+    storage: LocalFolder | S3Bucket,
+    author: User,
+    seen: PropertyScan,
+    content: NewMemo,
+) -> Memo:
+    thumbnail = BytesIO(content.thumbnail)
+    if detect_content_type(thumbnail) != THUMBNAIL_TYPE:
+        raise HTTPException(415, "サムネイルは、JPEG の画像にしてください")
+
+    seen_from = (content.viewpoint.x, content.viewpoint.y, content.viewpoint.z)
+    scene_object, anchor = find_pointed_object(session, seen.scan_id, seen_from, content.anchor)
+    path = f"memos/{seen.property_id}/{uuid4().hex}"
+    memo = Memo(
+        user_id=author.id,
+        property_scan_id=seen.id,
+        object=scene_object,
+        anchor=anchor,
+        thumbnail_path=path,
+        root=storage.location,
+        created_at=datetime.now(UTC),
+        **content.model_dump(exclude={"thumbnail", "anchor"}),
+    )
+    # 送るのに時間がかかることがある。その間、DB の接続をほかのリクエストに返しておく
+    session.commit()
+    storage.save(path, thumbnail, THUMBNAIL_TYPE)
+    try:
+        ensure_storage_root(session, storage)
+        session.add(memo)
+        session.commit()
+    except Exception:
+        storage.delete(path)
+        raise
+    return memo
+
+
+def delete_memo(session: Session, storage: LocalFolder | S3Bucket, memo: Memo) -> None:
+    # ブランチの DB は main の DB のコピーなので、main の画像を指す行もある。それは消さない
+    if memo.root == storage.location:
+        storage.delete(memo.thumbnail_path)
+    session.delete(memo)
+    session.commit()

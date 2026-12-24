@@ -22,6 +22,7 @@ from app.errors import (
 from app.facts.router import router as facts_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
+from app.memos.router import router as memos_router
 from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.properties.router import router as properties_router
@@ -65,6 +66,7 @@ app.include_router(chat_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
+app.include_router(memos_router, prefix="/api")
 
 
 class Health(BaseModel):
