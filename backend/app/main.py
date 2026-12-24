@@ -29,6 +29,7 @@ from app.properties.router import router as properties_router
 from app.property_documents.router import router as property_documents_router
 from app.scans.router import router as scans_router
 from app.scene.router import router as scene_router
+from app.security_notes.router import router as security_notes_router
 from app.users.router import router as users_router
 from app.viewing.router import router as viewing_router
 from app.walk_area.router import router as walk_area_router
@@ -69,6 +70,7 @@ app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
 app.include_router(memos_router, prefix="/api")
 app.include_router(walk_area_router, prefix="/api")
+app.include_router(security_notes_router, prefix="/api")
 
 
 class Health(BaseModel):
