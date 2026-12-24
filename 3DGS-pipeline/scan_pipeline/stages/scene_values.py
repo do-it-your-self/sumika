@@ -112,7 +112,11 @@ def _measure_levels(work: StageWork[StageParams]) -> str:
     return f"床の段が {len(levels)} つ見つかりました（{found}）"
 
 
-KIND_NAMES = {"outdoor_ground": "外の地面", "indoor_floor": "家の中の床"}
+KIND_NAMES = {
+    "outdoor_ground": "外の地面",
+    "indoor_floor": "家の中の床",
+    None: "外か家の中か分からない段",
+}
 
 
 def _describe_coordinates() -> list[Fact]:
@@ -123,14 +127,16 @@ def _describe_coordinates() -> list[Fact]:
     ]
 
 
-def _tell_kind(around: Surroundings) -> str:
-    if around.outdoor_share() > 0.5:
+def _tell_kind(around: Surroundings) -> str | None:
+    share = around.outdoor_share()
+    if share is None:
+        return None
+    if share > 0.5:
         return "outdoor_ground"
     return "indoor_floor"
 
 
 def _describe_level(ref: str, level: Level, around: Surroundings) -> list[Fact]:
-    share = around.outdoor_share()
     count = len(around.outdoor) + len(around.indoor)
     facts = [
         describe_length(
@@ -139,18 +145,22 @@ def _describe_level(ref: str, level: Level, around: Surroundings) -> list[Fact]:
             level.height_m,
             _tell("levels", f"歩いた所の足元 {len(level.steps)} か所の高さの中央値"),
             plus_minus_m=max(level.spread_m, MIN_SPREAD_M),
-        ),
-        Fact(
-            subject=ref,
-            key="level.kind",
-            value=_tell_kind(around),
-            method=_tell(
-                "levels", f"まわりの床と地面の粒 {count} 個のうち、{share:.0%} が地面か芝生"
-            ),
-            uncertainty={"confidence": round(abs(share - 0.5) * 2, 2)},
-        ),
+        )
     ]
-    if _tell_kind(around) == "outdoor_ground" and len(around.outdoor) >= MIN_PLANE_SPLATS:
+    kind, share = _tell_kind(around), around.outdoor_share()
+    if share is not None:
+        facts.append(
+            Fact(
+                subject=ref,
+                key="level.kind",
+                value=kind,
+                method=_tell(
+                    "levels", f"まわりの床と地面の粒 {count} 個のうち、{share:.0%} が地面か芝生"
+                ),
+                uncertainty={"confidence": round(abs(share - 0.5) * 2, 2)},
+            )
+        )
+    if kind == "outdoor_ground" and len(around.outdoor) >= MIN_PLANE_SPLATS:
         plane = fit_plane(around.outdoor)
         facts.append(
             Fact(
