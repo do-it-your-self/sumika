@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.floor_outline import is_inside, middle_of
 from app.photos.models import Photo
 from app.photos.schemas import ViewerCamera
 from app.photos.viewer_camera import floor_direction_of, viewer_camera_of
-from app.rooms.floor_outline import is_inside, middle_of
 from app.rooms.models import Room
 from app.viewing.schemas import Viewpoint
 from app.viewing.start_viewpoint import EYE_HEIGHT

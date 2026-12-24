@@ -8,8 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
+from app.floor_outline import is_inside
 from app.properties.models import Property
-from app.rooms.floor_outline import is_inside
 from app.scene.models import Level
 from tests.cognito_tokens import login_as
 from tests.sample_property import LISTED, UNPUBLISHED, property_scan, save_property

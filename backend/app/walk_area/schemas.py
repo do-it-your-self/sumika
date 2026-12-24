@@ -3,7 +3,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
 from pydantic_core import PydanticCustomError
 
-from app.rooms.floor_outline import FloorOutline, FloorPoint, is_inside
+from app.floor_outline import FloorOutline, FloorPoint, is_inside
 
 FloorHeight = Annotated[
     FiniteFloat, Field(description="床の高さ（メートル）。視点の y と同じ向きに測る")
