@@ -1444,7 +1444,7 @@ export type GetCurrentUserErrors = {
      */
     401: ErrorMessage;
     /**
-     * ログイン中の人には使えない
+     * ログインしていても、この役では使えない
      */
     403: ErrorMessage;
 };
@@ -1473,7 +1473,7 @@ export type GetCurrentCompanyErrors = {
      */
     401: ErrorMessage;
     /**
-     * ログイン中の人には使えない
+     * ログインしていても、この役では使えない
      */
     403: ErrorMessage;
 };

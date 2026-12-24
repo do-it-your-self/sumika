@@ -20,7 +20,7 @@ public_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=5)
 
 class LoginRequired(HTTPException):
     def __init__(self) -> None:
-        super().__init__(401, "ログインが必要です", headers={"WWW-Authenticate": "Bearer"})
+        super().__init__(401, "ログインし直してください", headers={"WWW-Authenticate": "Bearer"})
 
 
 def verify_access_token(

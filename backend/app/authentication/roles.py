@@ -18,7 +18,9 @@ def require_general_user(claims: AccessTokenClaims) -> str:
 
 def require_company(claims: AccessTokenClaims) -> str:
     if not _is_company(claims):
-        raise HTTPException(403, "不動産会社だけが使えます")
+        raise HTTPException(
+            403, "不動産会社だけが使えます。会社のアカウントでログインし直してください"
+        )
     return claims["sub"]
 
 

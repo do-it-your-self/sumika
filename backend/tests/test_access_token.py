@@ -22,7 +22,7 @@ def call_with(client: TestClient, authorization: str) -> Response:
 
 def assert_login_is_required(response: Response) -> None:
     assert response.status_code == 401
-    assert response.json() == {"detail": "ログインが必要です"}
+    assert response.json() == {"detail": "ログインし直してください"}
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 

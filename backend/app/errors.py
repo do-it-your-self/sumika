@@ -24,7 +24,7 @@ UNAUTHORIZED: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorMessage, "description": "ログインしていない"}
 }
 FORBIDDEN: dict[int | str, dict[str, Any]] = {
-    403: {"model": ErrorMessage, "description": "ログイン中の人には使えない"}
+    403: {"model": ErrorMessage, "description": "ログインしていても、この役では使えない"}
 }
 
 

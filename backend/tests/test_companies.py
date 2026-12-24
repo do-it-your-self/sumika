@@ -36,7 +36,9 @@ def test_person_outside_the_company_group_is_refused(client: TestClient, groups:
     response = client.get("/api/companies/me", headers=login_as("company-1", groups=groups))
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "不動産会社だけが使えます"}
+    assert response.json() == {
+        "detail": "不動産会社だけが使えます。会社のアカウントでログインし直してください"
+    }
 
 
 @pytest.mark.usefixtures("cognito_keys", "company")
