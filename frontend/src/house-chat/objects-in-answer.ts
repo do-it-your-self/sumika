@@ -5,7 +5,7 @@ import type { Basis } from "./conversation";
 export function objectsOf(bases: Basis[]): HouseObject[] {
   const objects = new Map<number, HouseObject>();
   for (const basis of bases) {
-    if (basis.type !== "fact") continue;
+    if (basis.type !== "fact" && basis.type !== "room") continue;
     for (const object of basis.objects) objects.set(object.object_id, object);
   }
   return [...objects.values()];

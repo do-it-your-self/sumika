@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Ruler } from "lucide-react";
+import { BookOpen, FileText, Map as MapIcon, Ruler } from "lucide-react";
 import type { DocumentPage } from "../api";
 import { type BasisLabel, labelBases } from "./basis-label";
 import type { Exchange, FailureReason, Paragraph } from "./conversation";
@@ -97,6 +97,7 @@ export function AnswerParagraph({
 const BASIS_ICONS = {
   document: FileText,
   fact: Ruler,
+  room: MapIcon,
   general_knowledge: BookOpen,
 };
 

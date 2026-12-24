@@ -111,6 +111,18 @@ class FactBasis(BaseModel):
     ]
 
 
+class RoomBasis(BaseModel):
+    """会社が描いた部屋。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["room"] = "room"
+    objects: Annotated[
+        tuple[HouseObject, ...],
+        Field(description="どの部屋にあるかを示した物。部屋の名前だけなら空"),
+    ]
+
+
 class GeneralKnowledgeBasis(BaseModel):
     """この物件に限らない、一般の知識。"""
 
@@ -121,7 +133,7 @@ class GeneralKnowledgeBasis(BaseModel):
 
 # type 文で書くと、画面用の型にも、この名前で載る
 type Basis = Annotated[
-    DocumentBasis | FactBasis | GeneralKnowledgeBasis, Field(discriminator="type")
+    DocumentBasis | FactBasis | RoomBasis | GeneralKnowledgeBasis, Field(discriminator="type")
 ]
 
 

@@ -238,7 +238,7 @@ export const listShowableScans = <ThrowOnError extends boolean = false>(options?
 /**
  * Ask About House
  *
- * 家についての質問に、物件の資料と、スキャンで測った値を根拠にして答える。
+ * 家についての質問に、物件の資料、スキャンで測った値、会社が描いた部屋を根拠にして答える。
  *
  * 答えは、できた所から少しずつ返す。最後まで答えたら、質問と答えを会話に残す。
  */

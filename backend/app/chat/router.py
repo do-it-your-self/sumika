@@ -13,6 +13,7 @@ from app.chat.answering import answer_question
 from app.chat.documents import read_documents
 from app.chat.evidence import Evidence
 from app.chat.measurements import describe_measurements
+from app.chat.rooms_in_house import describe_rooms
 from app.chat.schemas import (
     AnswerBasis,
     AnswerEnd,
@@ -36,9 +37,11 @@ def collect_evidence(
     chosen: ViewableProperty, claims: AccessTokenClaims, session: DatabaseSession
 ) -> Evidence:
     """答えを返し始める前に、DB から要るものをすべて読む。返している間は、DB の接続を持たない。"""
-    scan = session.get_one(Scan, default_scan_of(chosen).scan_id)
+    shown = default_scan_of(chosen)
+    scan = session.get_one(Scan, shown.scan_id)
     documents = read_documents(session, chosen, can_open_files=is_owner(claims, chosen, session))
-    return Evidence(documents, describe_measurements(session, scan))
+    measurements = describe_measurements(session, scan) + describe_rooms(session, shown)
+    return Evidence(documents, measurements)
 
 
 @router.post(
@@ -59,7 +62,7 @@ async def ask_about_house(
     recorder: Recorder,
     client: Annotated[AsyncAnthropic, Depends(get_ai_client)],
 ) -> AsyncIterator[AnswerEvent]:
-    """家についての質問に、物件の資料と、スキャンで測った値を根拠にして答える。
+    """家についての質問に、物件の資料、スキャンで測った値、会社が描いた部屋を根拠にして答える。
 
     答えは、できた所から少しずつ返す。最後まで答えたら、質問と答えを会話に残す。
     """

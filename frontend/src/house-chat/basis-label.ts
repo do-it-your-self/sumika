@@ -60,6 +60,8 @@ function describe(basis: Basis): { title: string; name?: string } {
       return { title: "物件資料", name: basis.title };
     case "fact":
       return { title: FACT_SOURCES[basis.source], name: basis.name };
+    case "room":
+      return { title: "部屋の地図" };
     case "general_knowledge":
       return { title: "一般知識で補足" };
   }
