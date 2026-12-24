@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, createProperty, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getPropertySplat, getScan, getSceneFacts, getViewing, listCompanyProperties, listEntityFacts, listFactKeys, listListedProperties, listObjectPhotos, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, CreatePropertyData, CreatePropertyError, CreatePropertyResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse } from '../types.gen';
+import { addEntityFact, adoptFact, createProperty, createPropertyDocument, deletePropertyDocument, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getPropertySplat, getScan, getSceneFacts, getViewing, listCompanyProperties, listEntityFacts, listFactKeys, listListedProperties, listObjectPhotos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options, updatePropertyDocument } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -455,6 +455,77 @@ export const getPropertySplatOptions = (options: Options<GetPropertySplatData>) 
     },
     queryKey: getPropertySplatQueryKey(options)
 });
+
+export const listPropertyDocumentsQueryKey = (options: Options<ListPropertyDocumentsData>) => createQueryKey('listPropertyDocuments', options);
+
+/**
+ * List Property Documents
+ *
+ * 物件の資料を、書いた順に返す。
+ */
+export const listPropertyDocumentsOptions = (options: Options<ListPropertyDocumentsData>) => queryOptions<ListPropertyDocumentsResponse, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ReturnType<typeof listPropertyDocumentsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listPropertyDocuments({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listPropertyDocumentsQueryKey(options)
+});
+
+/**
+ * Create Property Document
+ */
+export const createPropertyDocumentMutation = (options?: Partial<Options<CreatePropertyDocumentData>>): UseMutationOptions<CreatePropertyDocumentResponse, CreatePropertyDocumentError, Options<CreatePropertyDocumentData>> => {
+    const mutationOptions: UseMutationOptions<CreatePropertyDocumentResponse, CreatePropertyDocumentError, Options<CreatePropertyDocumentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createPropertyDocument({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Property Document
+ */
+export const deletePropertyDocumentMutation = (options?: Partial<Options<DeletePropertyDocumentData>>): UseMutationOptions<DeletePropertyDocumentResponse, DeletePropertyDocumentError, Options<DeletePropertyDocumentData>> => {
+    const mutationOptions: UseMutationOptions<DeletePropertyDocumentResponse, DeletePropertyDocumentError, Options<DeletePropertyDocumentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deletePropertyDocument({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Update Property Document
+ */
+export const updatePropertyDocumentMutation = (options?: Partial<Options<UpdatePropertyDocumentData>>): UseMutationOptions<UpdatePropertyDocumentResponse, UpdatePropertyDocumentError, Options<UpdatePropertyDocumentData>> => {
+    const mutationOptions: UseMutationOptions<UpdatePropertyDocumentResponse, UpdatePropertyDocumentError, Options<UpdatePropertyDocumentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updatePropertyDocument({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 
