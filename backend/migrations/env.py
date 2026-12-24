@@ -8,6 +8,7 @@ import app.facts.models
 import app.kinds.models
 import app.objects.models
 import app.photos.models
+import app.properties.models
 import app.scans.models
 import app.scene.models
 import app.users.models  # noqa: F401

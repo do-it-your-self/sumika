@@ -1,0 +1,226 @@
+"""会社が、物件を登録して、自分の物件を見る。"""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.companies.models import Company
+from app.photos.models import Photo
+from app.properties.models import Property
+from app.scans.models import FileRef, Scan
+from tests.cognito_tokens import login_as
+from tests.sample_scan import SampleScan, save, save_sample_scan
+
+pytestmark = pytest.mark.usefixtures("cognito_keys", "companies")
+
+PROPERTIES = "/api/companies/me/properties"
+SHOWABLE_SCANS = "/api/companies/me/showable-scans"
+COMPANY = login_as("company-1", groups=["company"])
+ANOTHER_COMPANY = login_as("company-2", groups=["company"])
+
+
+@pytest.fixture
+def companies(session: Session) -> None:
+    for cognito_sub, name in (("company-1", "見本不動産"), ("company-2", "見本ホーム")):
+        save(session, Company(cognito_sub=cognito_sub, name=name))
+    session.commit()
+
+
+def splat_of(session: Session, scan: Scan) -> FileRef:
+    return session.scalars(
+        select(FileRef).where(FileRef.scan_id == scan.id, FileRef.role == "splat")
+    ).one()
+
+
+@pytest.fixture
+def splat(session: Session, sample: SampleScan) -> FileRef:
+    return splat_of(session, sample.scan)
+
+
+def new_property(splat: FileRef, **changes: Any) -> dict[str, Any]:
+    scan = {"splat_file_id": splat.id, "label": "1 階と 2 階", "is_default": True}
+    return {
+        "name": "見本レジデンス 101",
+        "address": "見本県見本市 1-2-3",
+        "deal_type": "rent",
+        "price_yen": 98000,
+        "layout": "2LDK",
+        "floor_area_m2": 64.8,
+        "published": False,
+        "listed_at": "2027-01-10T10:00:00+09:00",
+        "scans": [scan],
+    } | changes
+
+
+def test_registered_property_appears_in_the_list(
+    client: TestClient, sample: SampleScan, splat: FileRef
+):
+    response = client.post(PROPERTIES, json=new_property(splat), headers=COMPANY)
+
+    assert response.status_code == 201
+    registered = response.json()
+    [scan] = registered["scans"]
+    assert registered == {
+        "id": registered["id"],
+        "name": "見本レジデンス 101",
+        "address": "見本県見本市 1-2-3",
+        "deal_type": "rent",
+        "price_yen": 98000,
+        "layout": "2LDK",
+        "floor_area_m2": 64.8,
+        "published": False,
+        "listed_at": "2027-01-10T01:00:00Z",
+        "scans": [
+            {
+                "id": scan["id"],
+                "scan_id": sample.scan.id,
+                "splat_file_id": splat.id,
+                "label": "1 階と 2 階",
+                "is_default": True,
+            }
+        ],
+    }
+    assert client.get(PROPERTIES, headers=COMPANY).json() == [registered]
+
+
+def test_company_sees_only_its_own_properties_newest_first(client: TestClient, splat: FileRef):
+    for name, company in (
+        ("1 件目", COMPANY),
+        ("よその物件", ANOTHER_COMPANY),
+        ("2 件目", COMPANY),
+    ):
+        client.post(PROPERTIES, json=new_property(splat, name=name), headers=company)
+
+    names = [row["name"] for row in client.get(PROPERTIES, headers=COMPANY).json()]
+    assert names == ["2 件目", "1 件目"]
+
+
+def test_property_can_show_several_scans(
+    client: TestClient, session: Session, image_dir: Path, splat: FileRef
+):
+    another = save_sample_scan(session, "another-house", image_dir)
+    session.commit()
+    scans = [
+        {"splat_file_id": splat.id, "label": "家の中", "is_default": False},
+        {
+            "splat_file_id": splat_of(session, another.scan).id,
+            "label": "家の外",
+            "is_default": True,
+        },
+    ]
+
+    response = client.post(PROPERTIES, json=new_property(splat, scans=scans), headers=COMPANY)
+
+    saved = [(row["scan_id"], row["label"], row["is_default"]) for row in response.json()["scans"]]
+    assert saved == [(splat.scan_id, "家の中", False), (another.scan.id, "家の外", True)]
+
+
+def test_price_can_be_undecided(client: TestClient, splat: FileRef):
+    response = client.post(PROPERTIES, json=new_property(splat, price_yen=None), headers=COMPANY)
+
+    assert response.json()["price_yen"] is None
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"name": " "},
+        {"address": ""},
+        {"layout": "　"},
+        {"deal_type": "lease"},
+        {"price_yen": -1},
+        {"price_yen": 10**20},
+        {"floor_area_m2": 0},
+        {"listed_at": "2027-01-10T10:00:00"},
+        {"scans": []},
+    ],
+)
+def test_wrong_input_is_refused(
+    client: TestClient, session: Session, splat: FileRef, changes: dict[str, Any]
+):
+    response = client.post(PROPERTIES, json=new_property(splat, **changes), headers=COMPANY)
+
+    assert response.status_code == 422
+    assert session.scalar(select(func.count()).select_from(Property)) == 0
+
+
+@pytest.mark.parametrize("defaults", [(False, False), (True, True)])
+def test_exactly_one_scan_is_shown_first(
+    client: TestClient,
+    session: Session,
+    image_dir: Path,
+    splat: FileRef,
+    defaults: tuple[bool, bool],
+):
+    another = save_sample_scan(session, "another-house", image_dir)
+    session.commit()
+    splats = (splat, splat_of(session, another.scan))
+    scans = [
+        {"splat_file_id": file.id, "label": "家の中", "is_default": is_default}
+        for file, is_default in zip(splats, defaults, strict=True)
+    ]
+
+    response = client.post(PROPERTIES, json=new_property(splat, scans=scans), headers=COMPANY)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "最初に見せるスキャンを、1 つだけ選んでください"
+
+
+def test_same_scan_cannot_be_chosen_twice(client: TestClient, splat: FileRef):
+    scans = [
+        {"splat_file_id": splat.id, "label": label, "is_default": label == "家の中"}
+        for label in ("家の中", "家の外")
+    ]
+
+    response = client.post(PROPERTIES, json=new_property(splat, scans=scans), headers=COMPANY)
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == "同じスキャンを 2 回選べません"
+
+
+@pytest.mark.parametrize("role", ["photo", None])
+def test_only_an_existing_splat_can_be_shown(
+    client: TestClient, session: Session, sample: SampleScan, role: str | None
+):
+    """Splat でないファイルも、無いファイルも、見せるものには選べない。"""
+    file = FileRef(id=10**9)
+    if role:
+        file = session.scalars(select(FileRef).where(FileRef.role == role)).first()
+
+    response = client.post(PROPERTIES, json=new_property(file), headers=COMPANY)
+
+    assert response.status_code == 404
+    assert response.json() == {
+        "detail": "選んだスキャンが見つかりません。画面を読み込み直してください"
+    }
+
+
+def test_showable_scans_have_a_splat_and_the_first_photo(
+    client: TestClient, session: Session, sample: SampleScan, splat: FileRef
+):
+    # 直した画面は、撮った写真より番号が小さくても、代表の写真にしない
+    session.get(Photo, sample.front_photo.id).kind = "restored"
+    session.commit()
+
+    response = client.get(SHOWABLE_SCANS, headers=COMPANY)
+
+    assert response.json() == [
+        {
+            "splat_file_id": splat.id,
+            "splat_file_name": "splat",
+            "scan_name": "見本の家",
+            "photo_id": sample.side_photo.id,
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"), [("GET", PROPERTIES), ("POST", PROPERTIES), ("GET", SHOWABLE_SCANS)]
+)
+def test_only_companies_can_use_them(client: TestClient, method: str, path: str):
+    assert client.request(method, path).status_code == 401
+    assert client.request(method, path, headers=login_as("person-1")).status_code == 403
