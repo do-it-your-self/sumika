@@ -8,6 +8,7 @@ import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 
@@ -19,6 +20,7 @@ export function App() {
       <Route element={<SkipIfLoggedIn />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
       {/* ログインした人だけが使える画面は、この中に置く */}
       <Route element={<RequireLogin />}>

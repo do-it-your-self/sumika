@@ -40,9 +40,14 @@ export function LoginPage() {
       error={login.error}
       onSubmit={(form) => login.mutate(readCredentials(form))}
       footer={
-        <Link to="/signup" state={state} className="underline">
-          アカウントを作る
-        </Link>
+        <>
+          <Link to="/signup" state={state} className="underline">
+            アカウントを作る
+          </Link>
+          <Link to="/reset-password" state={state} className="underline">
+            パスワードを忘れた
+          </Link>
+        </>
       }
     >
       <TextField

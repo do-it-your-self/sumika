@@ -1,8 +1,10 @@
 import { Amplify } from "aws-amplify";
 import {
+  confirmResetPassword,
   confirmSignUp,
   fetchAuthSession,
   resendSignUpCode,
+  resetPassword,
   signIn,
   signOut,
   signUp,
@@ -50,6 +52,32 @@ export async function confirmAccount(email: string, code: string) {
 
 export async function resendCode(email: string) {
   await resendSignUpCode({ username: email });
+}
+
+/** パスワードを決め直すための確認コードを、メールで送る。登録の無いアドレスでも、失敗しない。 */
+export async function sendPasswordResetCode(email: string) {
+  try {
+    await resetPassword({ username: email });
+  } catch (error) {
+    // Cognito は、登録の無いアドレスに、成功とこのエラーを交互に返す。
+    // 登録の有無が分からないように、どちらも同じ扱いにする
+    if (error instanceof Error && error.name === "InvalidParameterException") {
+      return;
+    }
+    throw error;
+  }
+}
+
+/** 届いた確認コードを確かめて、パスワードを変える。コードは 1 回しか使えない。 */
+export async function changePassword(
+  { email, password }: Credentials,
+  code: string,
+) {
+  await confirmResetPassword({
+    username: email,
+    confirmationCode: code,
+    newPassword: password,
+  });
 }
 
 /** ログインする。アカウントの確認がまだなら、確認コードを送り直して "codeSent" を返す。 */

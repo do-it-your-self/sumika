@@ -4,9 +4,11 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   type AuthSession,
+  confirmResetPassword,
   confirmSignUp,
   fetchAuthSession,
   resendSignUpCode,
+  resetPassword,
   signIn,
   signOut,
   signUp,
@@ -216,6 +218,73 @@ test("確認の返事を待つ間は、コードを送り直しても、もう�
 
   const button = screen.getByRole("button", { name: "確認してログインする" });
   expect(button).toHaveProperty("disabled", true);
+});
+
+/** パスワードを忘れた人が、届いたコードと、新しいパスワードを入れるところまで。 */
+async function resetForgottenPassword(code: string) {
+  await user.click(
+    await screen.findByRole("link", { name: "パスワードを忘れた" }),
+  );
+  await fillIn(/メールアドレス/, "Person@Example.com");
+  await press("コードを送る");
+  await fillIn(/に届いたコード/, code);
+  await fillIn(/新しいパスワード/, "correct horse");
+  await press("変更してログインする");
+}
+
+test("パスワードを忘れた人は、届いたコードで決め直すと、そのままログインする", async () => {
+  open("/properties/1/viewing");
+  await resetForgottenPassword(" １２３456 ");
+
+  expect(await screen.findByText("家の中")).toBeTruthy();
+  expect(resetPassword).toHaveBeenCalledWith({
+    username: "person@example.com",
+  });
+  expect(confirmResetPassword).toHaveBeenCalledWith({
+    username: "person@example.com",
+    confirmationCode: "123456",
+    newPassword: "correct horse",
+  });
+  expect(signIn).toHaveBeenCalledWith(credentials);
+});
+
+test("パスワードを決め直したあとのログインに失敗したら、ログインだけをやり直す", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(cognitoError("NetworkError"));
+  open("/login");
+  await resetForgottenPassword("123456");
+  await screen.findByText("つながりませんでした。通信の状態を確かめてください");
+
+  await press("変更してログインする");
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+  expect(confirmResetPassword).toHaveBeenCalledTimes(1);
+});
+
+test("パスワードを決め直すコードを間違えたら、送り直せる", async () => {
+  vi.mocked(confirmResetPassword).mockRejectedValueOnce(
+    cognitoError("CodeMismatchException"),
+  );
+  open("/login");
+  await resetForgottenPassword("000000");
+  await screen.findByText("確認コードが違います");
+
+  await press("コードを送り直す");
+
+  await screen.findByText("コードを送り直しました");
+  expect(screen.queryByText("確認コードが違います")).toBeNull();
+  expect(resetPassword).toHaveBeenCalledTimes(2);
+  expect(signIn).not.toHaveBeenCalled();
+});
+
+test("登録の無いアドレスでも、登録の有無が分からないように、同じ画面に進む", async () => {
+  vi.mocked(resetPassword).mockRejectedValueOnce(
+    cognitoError("InvalidParameterException"),
+  );
+  open("/reset-password");
+  await fillIn(/メールアドレス/, "nobody@example.com");
+  await press("コードを送る");
+
+  await screen.findByText("登録のあるアドレスなら、コードが届きます");
 });
 
 test("通信が途切れて前のログインが残っていても、ログインし直せる", async () => {
