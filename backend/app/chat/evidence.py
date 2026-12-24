@@ -20,6 +20,10 @@ class HouseDocument:
     title: str
     body: str
 
+    @property
+    def basis(self) -> DocumentBasis:
+        return DocumentBasis(document_id=self.id, title=self.title)
+
 
 @dataclass(frozen=True)
 class Evidence:
@@ -32,6 +36,8 @@ class Evidence:
             {
                 "type": "document",
                 "title": document.title[:MAX_TITLE_LENGTH],
+                # 段落の先頭に付ける印に書く番号
+                "context": f"資料 {document.id}",
                 "source": {"type": "text", "media_type": "text/plain", "data": document.body},
                 "citations": {"enabled": True},
             }
@@ -60,7 +66,6 @@ class Evidence:
     def bases_of(self, citation: Citation) -> list[Basis]:
         """AI が示した場所を、どの資料か、どの値かに直す。場所は、as_blocks の並びの番号で届く。"""
         if citation.document_index < len(self.documents):
-            document = self.documents[citation.document_index]
-            return [DocumentBasis(document_id=document.id, title=document.title)]
+            return [self.documents[citation.document_index].basis]
         cited = self.measurements[citation.start_block_index : citation.end_block_index]
         return [measurement.basis for measurement in cited]
