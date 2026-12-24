@@ -15,6 +15,7 @@ import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 import { WalkAreaPage } from "./pages/WalkAreaPage";
@@ -48,6 +49,10 @@ export function App() {
             <Route
               path="properties/:propertyId/walk-area"
               element={<WalkAreaPage />}
+            />
+            <Route
+              path="properties/:propertyId/security"
+              element={<SecurityNotesPage />}
             />
             <Route path="properties/:propertyId/documents">
               <Route index element={<PropertyDocumentsPage />} />
