@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from app.chat.schemas import FactBasis, HouseObject
+from app.chat.schemas import FactBasis, HouseObject, RoomBasis
 from app.facts.schemas import AdoptedFacts, FactValue
 from app.scans.models import Scan
 from app.scene.opening_names import OPENING_KINDS, name_openings
@@ -43,7 +43,7 @@ SOURCE_CAUTIONS = {
 @dataclass(frozen=True)
 class Measurement:
     text: str
-    basis: FactBasis
+    basis: FactBasis | RoomBasis
 
 
 def describe_measurements(session: Session, scan: Scan) -> list[Measurement]:

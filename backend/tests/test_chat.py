@@ -25,6 +25,7 @@ from app.database import get_session
 from app.main import app
 from app.properties.models import Property
 from app.property_documents.models import PropertyDocument
+from app.rooms.models import Room
 from app.settings import settings
 from tests.cognito_tokens import login_as
 from tests.fake_ai import (
@@ -221,8 +222,26 @@ def test_answer_is_based_on_the_documents_of_the_property(
         "page": None,
     }
     given = [block for block in ai.requests[0]["messages"][0]["content"] if "title" in block]
-    assert [block["title"] for block in given] == ["設計の理由", "スキャンで測った値"]
+    assert [block["title"] for block in given] == [
+        "設計の理由",
+        "スキャンで測った値と、会社が描いた部屋",
+    ]
     assert given[0]["source"]["data"] == "# 梁\n見せる仕上げにした。"
+
+
+def test_answer_is_based_on_the_rooms_drawn_by_the_company(
+    client: TestClient, ai: FakeAi, session: Session, house: Property
+):
+    outline = [[0, 0], [2, 0], [2, 2]]
+    [shown] = house.scans
+    save(session, Room(property_scan_id=shown.id, name="台所", floor_height_m=0, outline=outline))
+    ai.will_answer(text_block("台所があります。", citations=[cite_measurements(0, 3, 4)]))
+
+    _, basis, *_ = ask(client)
+
+    given = ai.requests[0]["messages"][0]["content"][0]
+    assert given["source"]["content"][3]["text"] == "1 階の部屋は、台所"
+    assert basis["basis"] == {"type": "room", "objects": []}
 
 
 def test_long_documents_are_narrowed_down_to_the_question(
