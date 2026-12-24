@@ -227,6 +227,30 @@ test("通信が途切れて前のログインが残っていても、ログイ�
   expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
 });
 
+test("前の人のトークンの更新の途中でログインしても、前の人のログインに戻らない", async () => {
+  loggedInEmail = "previous@example.com";
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
+  open("/login");
+  await fillInCredentials();
+  let finishRefresh = () => {};
+  vi.mocked(fetchAuthSession).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRefresh = () => {
+        // Amplify は、更新したトークンの持ち主を、ログイン中の人として保存する
+        loggedInEmail = "previous@example.com";
+        resolve({});
+      };
+    }),
+  );
+
+  await press("ログイン");
+  finishRefresh();
+
+  expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
+});
+
 test.each([
   ["NotAuthorizedException", "メールアドレスかパスワードが違います"],
   ["NetworkError", "つながりませんでした。通信の状態を確かめてください"],
