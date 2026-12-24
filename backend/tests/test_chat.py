@@ -17,6 +17,7 @@ from app.chat.schemas import ChatQuestion
 from app.database import get_session
 from app.main import app
 from app.settings import settings
+from tests.cognito_tokens import login_as
 from tests.fake_ai import (
     FakeAi,
     cite_document,
@@ -31,6 +32,13 @@ from tests.fake_ai import (
 from tests.sample_scan import SampleScan
 
 CHAT = "/api/scans/sample-house/chat"
+
+
+@pytest.fixture
+def client(client: TestClient, cognito_keys: None) -> TestClient:
+    """チャットを使える、ログインした人。"""
+    client.headers.update(login_as("person-1"))
+    return client
 
 
 @pytest.fixture
@@ -272,7 +280,15 @@ def test_broken_text_from_the_ai_is_not_reported_as_an_invalid_question(
     """AI の答えにサロゲート文字が入っていたら、入力エラーにはせず、答えの終わりを送らずに切る。"""
     ai.will_answer(text_block("幅は", "\ud800"))
 
-    assert ask(TestClient(app, raise_server_exceptions=False)) == []
+    client = TestClient(app, headers=login_as("person-1"), raise_server_exceptions=False)
+    assert ask(client) == []
+
+
+def test_only_logged_in_people_can_ask(client: TestClient, ai: FakeAi, sample: SampleScan):
+    del client.headers["Authorization"]
+
+    assert client.post(CHAT, json={"question": "窓の幅は？"}).status_code == 401
+    assert ai.requests == []
 
 
 def test_unknown_scan_is_not_found(client: TestClient, ai: FakeAi):

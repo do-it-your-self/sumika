@@ -1,0 +1,112 @@
+import { BookOpen, FileText, Ruler } from "lucide-react";
+import { type BasisLabel, labelBases } from "./basis-label";
+import type { Exchange, FailureReason, Paragraph } from "./conversation";
+
+interface AnswerProps {
+  exchange: Exchange;
+  /** 渡さなければ、もう一度質問するボタンを出さない */
+  onAskAgain?: () => void;
+}
+
+/** 質問への答え。段落ごとに、何を根拠にしたかを札で示す。 */
+export function Answer({ exchange, onAskAgain }: AnswerProps) {
+  const { paragraphs, progress } = exchange;
+  const isAnswering = progress.type === "answering";
+
+  return (
+    <div className="grid gap-4">
+      {paragraphs.map((paragraph) => (
+        <AnswerParagraph
+          key={paragraph.number}
+          paragraph={paragraph}
+          isWriting={isAnswering && paragraph === paragraphs.at(-1)}
+        />
+      ))}
+      {isAnswering && paragraphs.length === 0 && <Waiting />}
+      {progress.type === "failed" && (
+        <Failure reason={progress.reason} onAskAgain={onAskAgain} />
+      )}
+    </div>
+  );
+}
+
+interface AnswerParagraphProps {
+  paragraph: Paragraph;
+  isWriting: boolean;
+}
+
+function AnswerParagraph({ paragraph, isWriting }: AnswerParagraphProps) {
+  const labels = labelBases(paragraph.bases);
+  return (
+    <div className="grid gap-2">
+      <p className="wrap-anywhere whitespace-pre-wrap">{paragraph.text}</p>
+      {/* 書いている途中で出すと、読んでいる文が動く */}
+      {!isWriting && labels.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {labels.map((label) => (
+            <Basis key={label.text} label={label} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const BASIS_ICONS = {
+  document: FileText,
+  fact: Ruler,
+  general_knowledge: BookOpen,
+};
+
+function Basis({ label }: { label: BasisLabel }) {
+  const Icon = BASIS_ICONS[label.type];
+  return (
+    <li className="flex gap-1.5 rounded-md bg-field px-2 py-1 text-white/80 text-xs">
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      {label.text}
+    </li>
+  );
+}
+
+/** 答えの最初の文が届くまでの表示。 */
+function Waiting() {
+  return (
+    <div className="grid w-fit gap-2">
+      <p>答えを考えています</p>
+      <div className="h-1 overflow-hidden rounded-full bg-field">
+        <div className="h-full w-1/3 animate-sweep rounded-full bg-accent" />
+      </div>
+    </div>
+  );
+}
+
+const FAILURES: Record<FailureReason, string> = {
+  busy: "答えを受け取れませんでした。",
+  unavailable: "いまは質問に答えられません。",
+  refused: "この質問には答えられません。",
+  too_long: "答えが長くなりすぎたので、途中で止まりました。",
+};
+
+interface FailureProps {
+  reason: FailureReason;
+  onAskAgain?: () => void;
+}
+
+function Failure({ reason, onAskAgain }: FailureProps) {
+  return (
+    <div className="grid justify-items-start gap-2">
+      <p role="alert" className="text-red-300">
+        {FAILURES[reason]}
+      </p>
+      {reason === "busy" && onAskAgain && (
+        <button
+          type="button"
+          onClick={onAskAgain}
+          className="rounded-lg bg-field px-3.5 py-2"
+        >
+          もう一度質問する
+        </button>
+      )}
+    </div>
+  );
+}

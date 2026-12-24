@@ -8,8 +8,8 @@ from sqlalchemy import text
 from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
-from app.companies.router import router as companies_router
 from app.chat.router import router as chat_router
+from app.companies.router import router as companies_router
 from app.database import DatabaseSession, engine
 from app.errors import report_invalid_input, report_unencodable_text, report_validation_error
 from app.facts.router import router as facts_router

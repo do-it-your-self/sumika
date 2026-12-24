@@ -6,12 +6,13 @@ from anthropic import AsyncAnthropic, Timeout
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.sse import EventSourceResponse
 
+from app.authentication.access_token import verify_access_token
 from app.chat.answering import answer_question
 from app.chat.evidence import Evidence
 from app.chat.measurements import describe_measurements
 from app.chat.schemas import AnswerEvent, ChatQuestion
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND, ErrorMessage
+from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.scans.lookup import RequestedScan
 from app.settings import settings
 
@@ -37,8 +38,11 @@ def collect_evidence(scan: RequestedScan, session: DatabaseSession) -> Evidence:
 @router.post(
     "/scans/{key}/chat",
     operation_id="askAboutHouse",
+    # AI の利用には費用がかかるので、ログインした人だけに答える
+    dependencies=[Depends(verify_access_token)],
     response_class=EventSourceResponse,
     responses={
+        **UNAUTHORIZED,
         **NOT_FOUND,
         503: {"model": ErrorMessage, "description": "チャットの API キーが設定されていない"},
     },

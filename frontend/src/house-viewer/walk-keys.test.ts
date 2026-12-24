@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test } from "vitest";
 import { STANDING_STILL, type WalkInput } from "./viewpoint";
 import { listenToWalkKeys } from "./walk-keys";
 
@@ -6,7 +7,6 @@ let input: WalkInput;
 let stop: () => void;
 
 beforeEach(() => {
-  vi.stubGlobal("window", new EventTarget());
   input = STANDING_STILL;
   stop = listenToWalkKeys((changed) => {
     input = changed;
@@ -15,11 +15,14 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
-  vi.unstubAllGlobals();
 });
 
-function send(type: string, key: Partial<KeyboardEvent> = {}) {
-  window.dispatchEvent(Object.assign(new Event(type), key));
+function send(
+  type: string,
+  key: Partial<KeyboardEvent> = {},
+  target: EventTarget = window,
+) {
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), key));
 }
 
 test("押している間だけ歩く", () => {
@@ -39,6 +42,17 @@ test("2 つのキーを合わせて斜めに歩く", () => {
 test("ブラウザーのショートカットでは歩かない", () => {
   send("keydown", { code: "KeyS", ctrlKey: true });
   expect(input).toEqual(STANDING_STILL);
+});
+
+test("文字を打つ所で押したキーでは歩かない", () => {
+  const question = document.createElement("textarea");
+  document.body.append(question);
+
+  send("keydown", { code: "KeyW" }, question);
+  expect(input).toEqual(STANDING_STILL);
+
+  send("keydown", { code: "KeyW" }, document.body);
+  expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
 });
 
 test("ほかのウィンドウへ移ったら止まる", () => {
