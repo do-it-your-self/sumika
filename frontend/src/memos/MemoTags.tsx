@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MemoDetail } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { Handwriting } from "./Handwriting";
+import { nameMemo } from "./memo-name";
 import { boundsOf, STROKE_WIDTH, type Stroke } from "./strokes";
 import type { useMemos } from "./use-memos";
 
@@ -48,7 +49,7 @@ interface MemoTagProps {
 
 function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
   const tagRef = useRef<HTMLDivElement>(null);
-  const name = describe(memo);
+  const name = nameMemo(memo.object);
 
   // 歩くたびに動くので、React を通さずに、描き直しと同時に動かす
   useEffect(() => {
@@ -105,11 +106,6 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
       </div>
     </div>
   );
-}
-
-function describe({ object }: MemoDetail): string {
-  if (!object) return "メモ";
-  return `${object.label.ja}のメモ`;
 }
 
 interface MemoPictureProps {

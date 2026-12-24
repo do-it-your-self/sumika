@@ -46,3 +46,25 @@ class MemoDetail(MemoContent):
     anchor: Annotated[Position, Field(description="札を立てる点")]
     object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
     created_at: datetime
+
+
+class MemoScene(BaseModel):
+    """メモを書いた場面。"""
+
+    object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
+    viewpoint: Annotated[
+        Viewpoint | None,
+        Field(description="書いたときの視点。書いた後に、内見で見せる家が替わっていれば null"),
+    ]
+
+
+class MemoSummary(BaseModel):
+    """一覧に出すメモ。"""
+
+    id: int
+    property_id: int
+    property_name: str
+    created_at: datetime
+    scene: Annotated[
+        MemoScene | None, Field(description="物件の掲載が終わっていて、見られないときは null")
+    ] = None
