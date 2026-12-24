@@ -37,7 +37,9 @@ PAIRS = 431
 DARK = "000150.jpg"
 """何も写っていない写真。位置は求まらない。"""
 LANDMARKS = 40
-CAMERA = pycolmap.Camera(model="PINHOLE", width=1280, height=960, params=[1000, 1000, 640, 480])
+CAMERA = pycolmap.Camera(
+    model="OPENCV", width=1280, height=960, params=[1000, 1000, 640, 480, 0.05, -0.02, 0, 0]
+)
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ def _write_photos(house: Path) -> dict[str, pycolmap.Rigid3d]:
     options.num_rigs, options.num_cameras_per_rig, options.num_frames_per_rig = 2, 1, LANDMARKS
     options.num_points3D, options.num_points2D_without_point3D = 300, 0
     options.camera_width, options.camera_height = CAMERA.width, CAMERA.height
-    options.camera_model_id = pycolmap.CameraModelId.PINHOLE
+    options.camera_model_id = pycolmap.CameraModelId.OPENCV
     options.camera_params = CAMERA.params
     world = pycolmap.synthesize_dataset(options)
     drawn = house / "drawn"
@@ -169,8 +171,9 @@ def test_the_photo_set_has_only_the_placed_photos_of_the_video(house: PlacedHous
 def test_photos_to_score_with_are_not_used_for_training(house: PlacedHouse) -> None:
     held_out = (house.cameras / "held_out.txt").read_text(encoding="utf-8").split()
     training = {path.name for path in (house.cameras / "training_photos" / "images").iterdir()}
-    # 前の写真ほどくっきりしているので、位置の求まった写真を順に数えて選んだ 1 枚になる
-    assert held_out == [sorted(house.placed)[8]]
+    # 前の写真ほどくっきりしているので、始めの 20 枚と、残りの 12 枚の、それぞれ最初の写真になる
+    later = {name for name in house.placed if name >= "000600.jpg"}
+    assert held_out == [min(house.placed), min(later)]
     assert training == house.placed - {*held_out}
 
 
@@ -183,12 +186,14 @@ def test_tells_the_result_of_every_stage(house: PlacedHouse) -> None:
     assert house.message("colmap_map") == f"32 枚のうち {placed} 枚の位置が求まりました"
     text = (house.cameras / "aligned" / "check.json").read_text(encoding="utf-8")
     check = AlignmentCheck.model_validate_json(text)
+    assert (check.photos, check.photos_placed) == (PHOTOS, placed)
+    assert check.landmarks_tried == LANDMARKS
     assert house.message("align_reference") == (
         f"目印 40 枚のうち {check.landmarks} 枚の位置が求まり、"
         f"{check.close} 枚が 0.05 m 以内に重なりました"
         f"（ずれの中央値 {check.position_m.median} m・{check.rotation_deg.median} 度）"
     )
-    assert house.message("prep_dataset") == f"{placed} 枚のゆがみを取り、1 枚を採点用に分けました"
+    assert house.message("prep_dataset") == f"{placed} 枚のゆがみを取り、2 枚を採点用に分けました"
 
 
 def test_leaves_only_what_the_stages_make(house: PlacedHouse) -> None:
@@ -216,6 +221,9 @@ def test_waits_for_a_person_when_the_photos_are_out_of_place(work_dir: Path) -> 
     [gate] = [stage for stage in STAGES if stage.name == "alignment_gate"]
     near = Spread(median=0.01, p90=0.02, max=0.03)
     check = AlignmentCheck(
+        photos=500,
+        photos_placed=490,
+        landmarks_tried=42,
         landmarks=40,
         close=36,
         close_m=0.1,
@@ -230,15 +238,26 @@ def test_waits_for_a_person_when_the_photos_are_out_of_place(work_dir: Path) -> 
     (cameras / "aligned" / "check.json").write_text(check.model_dump_json(), encoding="utf-8")
 
     settings = load_settings(write_settings(work_dir), work_dir, [gate])
-    with pytest.raises(NeedsPerson, match=r"3\.3 m"):
+    with pytest.raises(NeedsPerson, match=r"3\.3 m") as error:
         run_stages([gate], settings, None)
-    text = """
+    [mark] = re.findall(
+        r'\[answers\.alignment_acceptance\] に material = "(\w+)"', str(error.value)
+    )
+    text = f"""
 [judges]
 alignment_acceptance = "human"
 [answers.alignment_acceptance]
+material = "{mark}"
 accept = true
 reason = "ずれているのは庭だけ"
 """
-    run_stages([gate], load_settings(write_settings(work_dir, text), work_dir, [gate]), None)
+    settings = load_settings(write_settings(work_dir, text), work_dir, [gate])
+    run_stages([gate], settings, None)
     assert stage_runs(cameras).read()[-1].message.endswith("ずれているのは庭だけ")
     assert [decision.judge for decision in decisions(cameras).read()] == ["rule", "human"]
+
+    # 計算し直した別の結果には、前の答えを使わない
+    worse = check.model_copy(update={"close": 21})
+    (cameras / "aligned" / "check.json").write_text(worse.model_dump_json(), encoding="utf-8")
+    with pytest.raises(NeedsPerson, match="今の材料を見て決めたものではない"):
+        run_stages([gate], settings, None, rerun_from="alignment_gate")

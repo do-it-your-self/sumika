@@ -1,10 +1,13 @@
 """フェーズ 2: 写真を撮った位置と向きを求め、メートルの座標に合わせる。"""
 
+import math
 import shutil
 from itertools import product
 
 from pydantic import NonNegativeInt, PositiveFloat, PositiveInt
 
+from scan_pipeline.decision_points.alignment_acceptance import MIN_LANDMARKS
+from scan_pipeline.errors import PipelineError
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
 from scan_processing.cameras.alignment import (
@@ -20,7 +23,12 @@ from scan_processing.cameras.matching import (
     match_pairs,
 )
 from scan_processing.cameras.reconstruction import solve_positions
-from scan_processing.cameras.reference import choose_landmarks, load_reference
+from scan_processing.cameras.reference import (
+    ReferenceScan,
+    check_photos,
+    choose_landmarks,
+    load_reference,
+)
 from scan_processing.video.selection import read_frame_table
 
 MATCHES = "matches"
@@ -35,6 +43,14 @@ MODEL = "model"
 """撮影位置のモデル。目印にした基準の写真も入っている。"""
 CHECK = "check.json"
 """目印のずれ。"""
+CHECK_GPU = (
+    "写真の見比べには、NVIDIA の GPU を使います。nvidia-smi で GPU が見えることと、ほかのソフトが "
+    "GPU のメモリーを使い切っていないことを確かめてください"
+)
+CHECK_LENS = (
+    "写真どうしの対応が足りないと、位置を求められません。設定のファイルの [stages.colmap_match] の "
+    "focal_ratio が、撮ったレンズに合っているかを確かめてください（標準の値は、広角向けです）"
+)
 
 
 class MatchParams(StageParams):
@@ -42,6 +58,7 @@ class MatchParams(StageParams):
     """計算を始めるときの焦点距離。写真の長い辺を 1 とする。
 
     スマートフォンの広角（0.5 倍）のレンズは 0.4 くらい、標準（1 倍）は 0.7 くらい。
+    狭い部屋では広角で撮ることが多いので、標準の値は広角に合わせてある。
     """
     nearby: PositiveInt = 20
     """撮った順に、何枚先までの写真と見比べるか。"""
@@ -96,6 +113,8 @@ def _solve(work: StageWork[SolveParams]) -> str:
 def _align(work: StageWork[AlignParams]) -> str:
     cameras = work.folders.cameras
     reference = load_reference(work.inputs.reference)
+    check_photos(reference)
+    _require_landmarks(reference, work.params.landmark_every)
     landmarks = choose_landmarks(reference, work.params.landmark_every)
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames[:: work.params.photo_every]]
@@ -112,12 +131,37 @@ def _align(work: StageWork[AlignParams]) -> str:
     )
     model.transform(find_transform(model, reference, work.params.close_m))
     model.write(aligned / MODEL)
-    check = measure_alignment(model, reference, work.params.close_m)
+    check = measure_alignment(
+        model,
+        reference,
+        photos=len(frames),
+        landmarks_tried=len(landmarks),
+        close_m=work.params.close_m,
+    )
     (aligned / CHECK).write_text(check.model_dump_json(indent=2), encoding="utf-8")
     return (
         f"目印 {len(landmarks)} 枚のうち {check.landmarks} 枚の位置が求まり、"
         f"{check.close} 枚が {check.close_m} m 以内に重なりました"
         f"（ずれの中央値 {check.position_m.median} m・{check.rotation_deg.median} 度）"
+    )
+
+
+def _require_landmarks(reference: ReferenceScan, every: int) -> None:
+    """目印が、位置合わせを受け入れるのに足りる枚数になることを確かめる。"""
+    photos = len(reference.poses)
+    if math.ceil(photos / every) >= MIN_LANDMARKS:
+        return
+    if photos < MIN_LANDMARKS:
+        raise PipelineError(
+            f"基準のスキャンの写真が {photos} 枚しかありません。位置合わせを確かめるには、"
+            f"{MIN_LANDMARKS} 枚以上が要ります"
+        )
+    # 位置の求まらない目印があっても足りるように、倍の枚数になる値を勧める
+    enough = max(photos // (2 * MIN_LANDMARKS), 1)
+    raise PipelineError(
+        f"基準のスキャンの写真 {photos} 枚から、{every} 枚ごとに 1 枚を目印にすると、位置合わせを"
+        f"確かめるのに要る {MIN_LANDMARKS} 枚に足りません。設定のファイルの "
+        f"[stages.align_reference] に landmark_every = {enough} と書いてください"
     )
 
 
@@ -129,6 +173,7 @@ STAGES = (
         outputs=(MATCHES,),
         run=_match,
         params_type=MatchParams,
+        if_program_fails=CHECK_GPU,
     ),
     Stage(
         name="colmap_map",
@@ -137,6 +182,7 @@ STAGES = (
         outputs=(RELATIVE_MODEL,),
         run=_solve,
         params_type=SolveParams,
+        if_program_fails=CHECK_LENS,
     ),
     Stage(
         name="align_reference",
@@ -146,5 +192,6 @@ STAGES = (
         run=_align,
         params_type=AlignParams,
         inputs=("reference",),
+        if_program_fails=CHECK_GPU,
     ),
 )

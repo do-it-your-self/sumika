@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from scan_pipeline.records import RunStatus, StageRun, stage_runs
-from scan_pipeline.settings import INPUT_BYTES, ScanSettings
+from scan_pipeline.settings import INPUT_CONTENTS, ScanSettings
 from scan_pipeline.workflow.stage import Stage
 
 
@@ -64,7 +64,7 @@ def _find_changes(before: dict[str, Any], now: dict[str, Any]) -> tuple[str, ...
         name
         for name in before.keys() | now.keys()
         # 使い終わった入力は、片づけてあってもよい
-        if name in now or not name.startswith(f"{INPUT_BYTES}.")
+        if name in now or not name.startswith(f"{INPUT_CONTENTS}.")
     }
     return tuple(
         f"{name}: {before.get(name, 'なし')} → {now.get(name, 'なし')}"

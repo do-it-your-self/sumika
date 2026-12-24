@@ -35,7 +35,8 @@ def solve_positions(
     いない写真を 1 枚ずつ足し直す。始めから 1 枚ずつ足すと、長い道筋では、ずれがたまっていく。
     """
     source = {"database_path": database, "image_path": photos}
-    with tempfile.TemporaryDirectory(dir=output.parent) as directory:
+    output.mkdir()
+    with tempfile.TemporaryDirectory(dir=output) as directory:
         together = Path(directory) / "together"
         together.mkdir()
         run_colmap(colmap, "global_mapper", {**source, "output_path": together})
@@ -56,7 +57,6 @@ def solve_positions(
         trusted = Path(directory) / "trusted"
         trusted.mkdir()
         model.write(trusted)
-        output.mkdir()
         run_colmap(colmap, "mapper", {**source, "input_path": trusted, "output_path": output})
     return pycolmap.Reconstruction(output)
 

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from pipeline_setup.catalog import load_components
 from pipeline_setup.locations import get_install_dir
-from scan_pipeline.errors import PipelineError
 from scan_pipeline.installed_tools import InstalledTools
 from tests.numbered_video import write_video
 
@@ -20,11 +20,13 @@ def work_dir() -> Iterator[Path]:
 @pytest.fixture(scope="session")
 def tools() -> InstalledTools:
     """そろえたソフト。入っていない PC では、これを使うテストを飛ばす。"""
-    tools = InstalledTools(get_install_dir())
-    try:
-        _ = tools.ffmpeg, tools.colmap
-    except PipelineError as error:
-        pytest.skip(str(error))
+    install_dir = get_install_dir()
+    for component in load_components():
+        if component.name in ("ffmpeg", "colmap") and not component.is_installed(install_dir):
+            pytest.skip(f"{component.name} が {install_dir} に入っていません")
+    tools = InstalledTools(install_dir)
+    # 入っているのに見つからなければ、探す場所が間違っているので、飛ばさずに落とす
+    _ = tools.ffmpeg, tools.ffprobe, tools.colmap
     return tools
 
 

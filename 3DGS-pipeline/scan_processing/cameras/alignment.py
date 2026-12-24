@@ -38,8 +38,14 @@ class Misfit(BaseModel, frozen=True):
 class AlignmentCheck(BaseModel, frozen=True):
     """目印の写真の求めた位置と向きが、分かっている位置と向きから、どれだけずれているか。"""
 
+    photos: int
+    """動画から選んだ写真の枚数。"""
+    photos_placed: int
+    """そのうち、位置が求まった枚数。"""
+    landmarks_tried: int
+    """目印にした、基準のスキャンの写真の枚数。"""
     landmarks: int
-    """位置が求まった目印の枚数。"""
+    """そのうち、位置が求まった枚数。"""
     close: int
     """そのうち、位置のずれが close_m 以内の枚数。座標は、この写真に合わせてある。"""
     close_m: float
@@ -118,7 +124,12 @@ def find_transform(
 
 
 def measure_alignment(
-    model: pycolmap.Reconstruction, reference: ReferenceScan, close_m: float
+    model: pycolmap.Reconstruction,
+    reference: ReferenceScan,
+    *,
+    photos: int,
+    landmarks_tried: int,
+    close_m: float,
 ) -> AlignmentCheck:
     """model は、座標を合わせたあとのもの。"""
     misfits = [
@@ -128,6 +139,9 @@ def measure_alignment(
     close = [misfit for misfit in misfits if misfit.position_m <= close_m]
     misfits.sort(key=lambda misfit: misfit.position_m, reverse=True)
     return AlignmentCheck(
+        photos=photos,
+        photos_placed=model.num_reg_images() - len(misfits),
+        landmarks_tried=landmarks_tried,
         landmarks=len(misfits),
         close=len(close),
         close_m=close_m,

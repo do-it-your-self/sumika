@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from scan_processing import programs
-from scan_processing.errors import ProcessingError
+from scan_processing.errors import ProcessingError, ProgramFailed
 from scan_processing.programs import open_output, read_output, run_program
 
 
@@ -22,7 +22,7 @@ def test_returns_what_the_program_printed() -> None:
 
 def test_tells_the_last_lines_of_a_program_that_failed() -> None:
     code = "import sys; [print(f'行{n}', file=sys.stderr) for n in range(12)]; sys.exit(3)"
-    with pytest.raises(ProcessingError) as error:
+    with pytest.raises(ProgramFailed) as error:
         read_output(python(code))
     message = str(error.value)
     assert "終了コード 3" in message

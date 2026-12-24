@@ -91,6 +91,8 @@ def solve(
 
     def run_colmap(_colmap: str, command: str, options: dict[str, Any]) -> None:
         output = options["output_path"]
+        # 途中で切れたときに残るものが、流し直すときに消えるフォルダーの中だけになるようにする
+        assert [path.name for path in work_dir.iterdir()] == ["m"]
         if command == "mapper":
             before_adding.update(names_in(pycolmap.Reconstruction(options["input_path"])))
             make_model({name: look_from([0, 0, 0]) for name in walk()}).write(output)

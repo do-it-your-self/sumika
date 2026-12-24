@@ -7,6 +7,9 @@ from scan_processing.cameras.alignment import AlignmentCheck, Spread
 def make_check(**changes) -> AlignmentCheck:
     """どの値も、受け入れる基準ちょうどの確認の結果。"""
     values = {
+        "photos": 1234,
+        "photos_placed": 1201,
+        "landmarks_tried": 47,
         "landmarks": 40,
         "close": 34,
         "close_m": 0.1,
@@ -22,7 +25,7 @@ def make_check(**changes) -> AlignmentCheck:
 def test_accepts_when_most_of_the_landmarks_are_where_they_should_be() -> None:
     answer = ALIGNMENT_ACCEPTANCE.rule(make_check())
     assert answer.accept
-    assert "目印 40 枚のうち 85% が 0.1 m 以内" in answer.reason
+    assert "目印 47 枚のうち 40 枚の位置が求まり、その 85% が 0.1 m 以内" in answer.reason
     assert "90 % が 0.25 m・5.0 度以内" in answer.reason
 
 
@@ -45,5 +48,5 @@ def test_the_smallest_number_of_landmarks_is_accepted() -> None:
 
 def test_the_question_shows_the_misfit_of_all_the_landmarks() -> None:
     text = ALIGNMENT_ACCEPTANCE.question(make_check()).text
-    for value in ("40", "34", "0.022", "0.55", "0.25", "8.8", "101"):
+    for value in ("1234", "1201", "47", "40", "34", "0.022", "0.55", "0.25", "8.8", "101"):
         assert value in text

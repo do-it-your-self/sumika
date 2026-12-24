@@ -3,6 +3,7 @@
 from pydantic import Field
 
 from scan_pipeline.decision_points.alignment_acceptance import ALIGNMENT_ACCEPTANCE
+from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.errors import NeedsPerson
 from scan_pipeline.stages.camera_positions import ALIGNED, CHECK, MODEL
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
@@ -27,13 +28,15 @@ class PhotoSetParams(StageParams):
 
 def _accept(work: StageWork[StageParams]) -> str:
     text = (work.folders.cameras / ALIGNED / CHECK).read_text(encoding="utf-8")
-    answer = work.desk.decide(ALIGNMENT_ACCEPTANCE, AlignmentCheck.model_validate_json(text))
+    check = AlignmentCheck.model_validate_json(text)
+    answer = work.desk.decide(ALIGNMENT_ACCEPTANCE, check)
     if not answer.accept:
         name = ALIGNMENT_ACCEPTANCE.name
         raise NeedsPerson(
             f"撮影位置が基準のスキャンに合っていないので、先へ進めません。\n理由: {answer.reason}\n"
             f'このまま進めてよければ、設定のファイルの [judges] に {name} = "human" を、'
-            f"[answers.{name}] に accept = true と reason を書いて、もう一度流してください"
+            f'[answers.{name}] に material = "{mark_material(check)}" と accept = true と reason を'
+            "書いて、もう一度流してください"
         )
     return f"撮影位置を受け入れました: {answer.reason}"
 
@@ -49,9 +52,10 @@ def _make_photo_set(work: StageWork[PhotoSetParams]) -> str:
         cameras / PHOTO_SET,
         work.params.quality,
     )
-    frames = [frame for frame in frames if frame.photo_name in placed]
-    write_frame_table(cameras / PHOTO_SET / CHOSEN, frames)
-    held_out = {frame.photo_name for frame in choose_held_out(frames)}
+    write_frame_table(
+        cameras / PHOTO_SET / CHOSEN, [frame for frame in frames if frame.photo_name in placed]
+    )
+    held_out = {frame.photo_name for frame in choose_held_out(frames, placed)}
     write_list(cameras / HELD_OUT, sorted(held_out))
     pick_photos(cameras / PHOTO_SET, placed - held_out, cameras / TRAINING_SET)
     return f"{len(placed)} 枚のゆがみを取り、{len(held_out)} 枚を採点用に分けました"

@@ -17,6 +17,18 @@ from scan_pipeline.records import Decision, RecordFile
 
 logger = logging.getLogger(__name__)
 WHOLE_SCAN = "scan"
+MATERIAL = "material"
+MARK_LENGTH = 8
+
+
+def mark_material(material: BaseModel) -> str:
+    """材料を見分ける印。人の答えに添えてもらい、別の結果を見て決めた答えを使わないようにする。"""
+    return _digest(material)[:MARK_LENGTH]
+
+
+def _digest(material: BaseModel) -> str:
+    context = material.model_dump(mode="json")
+    return hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -71,14 +83,21 @@ class DecisionDesk:
         if subject != WHOLE_SCAN:
             table = f'{table}."{subject}"'
             given = (given or {}).get(subject)
-        if given is None:
+        mark = mark_material(material)
+        if not isinstance(given, dict) or given.get(MATERIAL) != mark:
+            unused = ""
+            if given is not None:
+                unused = "今ある答えは、今の材料を見て決めたものではないので、使いません。"
             items = "、".join(point.answer_type.model_fields)
             raise NeedsPerson(
-                f"「{point.title}」を、人が決めてください。設定のファイルの [{table}] に {items} を"
-                f"書いて、もう一度流すと進みます。\n材料: {material.model_dump_json()}"
+                f"「{point.title}」を、人が決めてください。{unused}設定のファイルの [{table}] に "
+                f'{MATERIAL} = "{mark}" と {items} を書いて、もう一度流すと進みます。\n'
+                f"材料: {material.model_dump_json()}"
             )
         try:
-            return point.answer_type.model_validate(given)
+            return point.answer_type.model_validate(
+                {name: value for name, value in given.items() if name != MATERIAL}
+            )
         except ValidationError as error:
             raise PipelineError(
                 f"設定のファイルの [{table}] が正しくありません\n{describe_invalid(error)}"
@@ -125,10 +144,9 @@ class DecisionDesk:
         logger.info(
             "「%s」（%s）を %s が決めました: %s", point.title, subject, decided.judge, answer
         )
-        context = material.model_dump(mode="json")
         digest = decided.digest
         if digest is None:
-            digest = hashlib.sha256(json.dumps(context, sort_keys=True).encode()).hexdigest()
+            digest = _digest(material)
         self._records.append(
             Decision(
                 stage_run_id=self._stage_run_id,
@@ -137,7 +155,7 @@ class DecisionDesk:
                 judge=decided.judge,
                 answer=answer.model_dump(mode="json", exclude={"reason"}),
                 reason=answer.reason,
-                context=context,
+                context=material.model_dump(mode="json"),
                 context_digest=digest,
                 fell_back=decided.fell_back,
                 api_call_id=decided.api_call_id,

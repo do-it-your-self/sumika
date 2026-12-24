@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import IO
 
-from scan_processing.errors import ProcessingError
+from scan_processing.errors import ProgramFailed
 
 logger = logging.getLogger(__name__)
 SHOWN_ERROR_LINES = 10
@@ -72,5 +72,5 @@ def _finish(command: Sequence[str | Path], returncode: int, messages: str) -> No
 def _check(command: Sequence[str | Path], returncode: int, last_lines: Collection[str]) -> None:
     if returncode != 0:
         name = Path(command[0]).stem
-        reason = "\n".join(last_lines)
-        raise ProcessingError(f"{name} が失敗しました（終了コード {returncode}）\n{reason}")
+        message = f"{name} が失敗しました（終了コード {returncode}）"
+        raise ProgramFailed("\n".join([message, *last_lines]))

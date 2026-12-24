@@ -5,10 +5,10 @@ images/ に写真を、sparse/0/ に COLMAP の形で撮影位置を置く。
 
 import os
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable
+from itertools import batched
 from pathlib import Path
 
-import numpy as np
 import pycolmap
 
 from scan_processing.cameras.colmap import leave_out, run_colmap
@@ -16,17 +16,15 @@ from scan_processing.video.selection import ScoredFrame
 
 IMAGES = "images"
 MODEL = "sparse/0"
-# 採点には、くっきりしたほうから SHARP_SHARE の写真だけを、間を空けて使う
-SHARP_SHARE = 0.75
-FIRST_HELD_OUT = 8
-HELD_OUT_EVERY = 16
+HELD_OUT_EVERY = 20
 
 
 def undistort_photos(
     colmap: str, model: Path, photos: Path, names: Collection[str], output: Path, quality: int
 ) -> set[str]:
     """names のうち位置の決まっている写真のゆがみを取り、output に一式を書く。写真の名前を返す。"""
-    with tempfile.TemporaryDirectory(dir=output.parent) as directory:
+    output.mkdir()
+    with tempfile.TemporaryDirectory(dir=output) as directory:
         chosen = Path(directory) / "chosen"
         chosen.mkdir()
         _write_only(model, names, chosen)
@@ -48,11 +46,19 @@ def undistort_photos(
     return {image.name for image in light.images.values()}
 
 
-def choose_held_out(frames: Sequence[ScoredFrame]) -> list[ScoredFrame]:
-    """学習に使わずに、学習の結果の採点に使う写真を選ぶ。"""
-    limit = np.quantile([frame.blur for frame in frames], SHARP_SHARE)
-    sharp = [frame for frame in frames if frame.blur <= limit]
-    return sharp[FIRST_HELD_OUT::HELD_OUT_EVERY]
+def choose_held_out(frames: Iterable[ScoredFrame], placed: Collection[str]) -> list[ScoredFrame]:
+    """学習に使わずに、学習の結果の採点に使う写真を選ぶ。
+
+    動画から選んだ全部の写真（frames）を、撮った順に HELD_OUT_EVERY 枚ずつ区切り、区切りごとに、
+    位置の求まった写真（placed）のうち一番くっきりした 1 枚にする。位置の求まる写真は、流し直すと
+    何枚か変わることがある。placed だけを数えて選ぶと、1 枚の違いで、その後ろが全部入れ替わり、
+    前の学習の結果と比べられなくなる。
+    """
+    groups = (
+        [frame for frame in group if frame.photo_name in placed]
+        for group in batched(frames, HELD_OUT_EVERY)
+    )
+    return [min(group, key=lambda frame: frame.blur) for group in groups if group]
 
 
 def pick_photos(source: Path, names: Collection[str], output: Path) -> None:

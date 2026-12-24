@@ -1,5 +1,4 @@
 import re
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -141,7 +140,7 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"choose": {"size": 1}},
         "judges": {},
         "answers": {},
-        "input_bytes": {"video": 5},
+        "input_contents": {"video": 5},
     }
     assert affecting["label"] == {
         "folders": {
@@ -153,17 +152,8 @@ def test_collects_the_settings_that_affect_each_stage(scan: SampleScan) -> None:
         "stages": {"label": {"size": 1}},
         "judges": {"keep_opening": "human", "land_range": "human"},
         "answers": {"keep_opening": {"keep": True}},
-        "input_bytes": {},
+        "input_contents": {},
     }
-
-
-def test_the_size_of_an_input_folder_is_that_of_everything_in_it(scan: SampleScan) -> None:
-    model = scan.work_dir / "house" / "reference" / "sparse" / "0"
-    model.mkdir(parents=True)
-    (model / "images.bin").write_bytes(b"123")
-    (model.parent.parent / "notes.txt").write_bytes(b"4567")
-    scan.stages[0] = replace(scan.stages[0], inputs=("video", "reference"))
-    assert scan.settings().affecting["choose"]["input_bytes"] == {"video": 5, "reference": 7}
 
 
 def test_the_written_example_can_be_read(work_dir: Path) -> None:

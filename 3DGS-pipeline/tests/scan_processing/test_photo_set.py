@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -6,6 +7,7 @@ import pytest
 from PIL import Image
 
 from scan_pipeline.installed_tools import InstalledTools
+from scan_processing.cameras import photo_set
 from scan_processing.cameras.photo_set import choose_held_out, pick_photos, undistort_photos
 from scan_processing.video.selection import ScoredFrame
 from tests.camera_models import look_from, make_model
@@ -27,11 +29,36 @@ def write_images(folder: Path, names: list[str]) -> Path:
     return folder
 
 
-def test_photos_to_score_with_are_sharp_and_spread_out() -> None:
-    # 4 枚に 1 枚がぼやけている。くっきりした 45 枚から、8 番目と、そのあと 16 枚おきに選ぶ
-    frames = [ScoredFrame(30 * n, 0, n, 0.2 + 0.3 * (n % 4 == 0) + n / 1000) for n in range(60)]
-    chosen = choose_held_out(frames)
-    assert [frame.frame // 30 for frame in chosen] == [11, 33, 54]
+def make_frames(blurs: Iterable[float]) -> list[ScoredFrame]:
+    return [ScoredFrame(30 * number, 0, number, blur) for number, blur in enumerate(blurs)]
+
+
+def names_of(frames: Iterable[ScoredFrame]) -> set[str]:
+    return {frame.photo_name for frame in frames}
+
+
+def test_the_sharpest_photo_of_every_twenty_is_used_to_score() -> None:
+    sharp = {12: 0.1, 19: 0.15, 25: 0.3, 40: 0.2}
+    frames = make_frames(sharp.get(number, 0.5) for number in range(45))
+    chosen = choose_held_out(frames, names_of(frames))
+    assert [frame.frame // 30 for frame in chosen] == [12, 25, 40]
+
+
+def test_a_photo_without_a_position_changes_only_the_choice_around_it() -> None:
+    frames = make_frames(np.random.default_rng(0).permutation(100) / 100)
+    chosen = choose_held_out(frames, names_of(frames))
+    not_chosen = [frame for frame in frames[20:40] if frame not in chosen]
+    placed = names_of(frames) - {not_chosen[0].photo_name, chosen[3].photo_name}
+    again = choose_held_out(frames, placed)
+    changed = [before != after for before, after in zip(chosen, again, strict=True)]
+    assert changed == [False, False, False, True, False]
+    assert names_of(again) <= placed
+
+
+def test_no_photo_is_used_to_score_where_no_position_was_found() -> None:
+    frames = make_frames([0.5] * 60)
+    chosen = choose_held_out(frames, names_of([*frames[:20], *frames[40:]]))
+    assert chosen == [frames[0], frames[40]]
 
 
 def test_picks_only_the_named_photos(work_dir: Path) -> None:
@@ -81,4 +108,20 @@ def test_makes_straight_photos_with_the_same_poses(tools: InstalledTools, work_d
     assert np.degrees(image.cam_from_world().rotation.angle()) == pytest.approx(20)
     assert len(image.points2D) == 0
     assert straight.num_points3D() == 2
-    assert not list(work_dir.glob("tmp*"))
+
+
+def test_what_is_left_after_a_cut_off_run_is_in_the_output(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (work_dir / "model").mkdir()
+    make_model(POSES).write(work_dir / "model")
+    made = set()
+
+    def run_colmap(*_: object) -> None:
+        made.update(path.name for path in work_dir.iterdir())
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(photo_set, "run_colmap", run_colmap)
+    with pytest.raises(KeyboardInterrupt):
+        undistort_photos("colmap", work_dir / "model", work_dir, POSES, work_dir / "set", 95)
+    assert made == {"model", "set"}

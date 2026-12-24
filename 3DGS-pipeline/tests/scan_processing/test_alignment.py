@@ -116,9 +116,13 @@ def test_measures_how_far_the_landmarks_are_from_where_they_should_be() -> None:
         "images/4.jpg": look_from([4, 0, 0.2], 14),
         "images/5.jpg": look_from([5, 0.05, 0], 16),
         "000030.jpg": look_from([50, 0, 0], 90),
+        "000060.jpg": look_from([60, 0, 0], 90),
     }
-    check = measure_alignment(make_model(found), reference, close_m=0.1)
-    assert (check.landmarks, check.close, check.close_m) == (6, 4, 0.1)
+    check = measure_alignment(
+        make_model(found), reference, photos=9, landmarks_tried=8, close_m=0.1
+    )
+    assert (check.photos, check.photos_placed) == (9, 2)
+    assert (check.landmarks_tried, check.landmarks, check.close, check.close_m) == (8, 6, 4, 0.1)
     assert check.position_m_of_close.model_dump() == {"median": 0.025, "p90": 0.044, "max": 0.05}
     assert check.rotation_deg_of_close.model_dump() == {"median": 2.5, "p90": 5.1, "max": 6}
     assert check.position_m.model_dump() == {"median": 0.04, "p90": 1.6, "max": 3}

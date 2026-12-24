@@ -9,7 +9,8 @@ training = "my-house/2026-12-01/v1/training"  # 省くと、version の下の tr
 
 [inputs]
 video = "my-house/2026-12-01/input/walk.mov"
-# 基準のスキャン。同じ家の写真を images/ に、メートルの撮影位置を COLMAP の形で sparse/0/ に置く
+# 基準のスキャン。同じ家の写真を images/ に、撮影位置を COLMAP の形で sparse/0/ に置く
+# 撮影位置は、1 が 1 m で、y 軸が下を向く座標にする
 reference = "my-house/reference"
 
 # 工程の設定値。標準から変えるものだけを書く
@@ -20,8 +21,9 @@ every = 30
 [judges]
 <判断の名前> = "human"
 
-# human に任せた判断の答え
+# human に任せた判断の答え。material は、見て決めた材料の印で、答えを待って止まったときに出る
 [answers.<判断の名前>]
+material = "0a1b2c3d"
 reason = "そう決めた理由"
 
 # claude に任せる判断があるときに要る。モデルの名前と、100 万トークンあたりの単価（ドル）
@@ -51,11 +53,12 @@ from pydantic import (
 from scan_pipeline.decisions.claude_judge import ClaudeSettings
 from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import PipelineError, describe_invalid
+from scan_pipeline.input_contents import describe_contents
 from scan_pipeline.locations import ScanFolders, ScanInputs, folders_before
 from scan_pipeline.workflow.stage import Stage, StageParams
 
 STRICT = ConfigDict(extra="forbid", frozen=True)
-INPUT_BYTES = "input_bytes"
+INPUT_CONTENTS = "input_contents"
 
 
 @dataclass(frozen=True)
@@ -86,6 +89,7 @@ def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSe
     except ValidationError as error:
         raise PipelineError(f"{path} が正しくありません\n{describe_invalid(error)}") from error
     inputs = ScanInputs(**_resolve(written.inputs, work_dir))
+    contents = describe_contents(inputs)
     return ScanSettings(
         folders=ScanFolders(**_resolve(written.folders, work_dir)),
         inputs=inputs,
@@ -93,7 +97,7 @@ def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSe
         judges={name: Judge(judge) for name, judge in written.judges},
         answers=written.answers.model_dump(exclude_none=True),
         claude=written.claude,
-        affecting={stage.name: _pick_affecting(written, stage, inputs) for stage in stages},
+        affecting={stage.name: _pick_affecting(written, stage, contents) for stage in stages},
     )
 
 
@@ -183,7 +187,9 @@ def _resolve(paths: BaseModel, work_dir: Path) -> dict[str, Path]:
     return {name: work_dir / path for name, path in paths}
 
 
-def _pick_affecting(written: BaseModel, stage: Stage, inputs: ScanInputs) -> dict[str, Any]:
+def _pick_affecting(
+    written: BaseModel, stage: Stage, contents: Mapping[str, Any]
+) -> dict[str, Any]:
     points = {point.name for point in stage.decisions}
     affecting = written.model_dump(
         mode="json",
@@ -196,14 +202,5 @@ def _pick_affecting(written: BaseModel, stage: Stage, inputs: ScanInputs) -> dic
         },
         exclude_none=True,
     )
-    paths = {name: getattr(inputs, name) for name in stage.inputs}
-    # 同じ名前のまま差し替えられた入力に、大きさの違いで気づく
-    affecting[INPUT_BYTES] = {
-        name: _count_bytes(path) for name, path in paths.items() if path.exists()
-    }
+    affecting[INPUT_CONTENTS] = {name: contents[name] for name in stage.inputs if name in contents}
     return affecting
-
-
-def _count_bytes(path: Path) -> int:
-    """フォルダーは、中のファイルを全部足す。"""
-    return sum(file.stat().st_size for file in (path, *path.rglob("*")) if file.is_file())
