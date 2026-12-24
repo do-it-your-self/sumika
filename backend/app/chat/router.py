@@ -21,6 +21,7 @@ from app.chat.schemas import (
     ChatQuestion,
     ConversationSaved,
 )
+from app.chat.section_search import narrow_down
 from app.conversations.recording import AnswerRecord, Recorder
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
@@ -73,7 +74,8 @@ async def ask_about_house(
     """
     asked_at = datetime.now(UTC)
     record = AnswerRecord()
-    async for event in answer_question(client, evidence, question):
+    relevant = await narrow_down(client, evidence, question)
+    async for event in answer_question(client, relevant, question):
         if isinstance(event, (AnswerText, AnswerBasis)):
             record.add(event)
         if isinstance(event, AnswerEnd):

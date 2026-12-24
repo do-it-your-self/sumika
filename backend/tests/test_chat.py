@@ -214,6 +214,21 @@ def test_answer_is_based_on_the_documents_of_the_property(
     assert given[0]["source"]["data"] == "# 梁\n見せる仕上げにした。"
 
 
+def test_long_documents_are_narrowed_down_to_the_question(
+    client: TestClient, ai: FakeAi, session: Session, house: Property
+):
+    body = "# 梁\n" + "見せる仕上げ。" * 3000 + "\n# 給湯器\n2020 年に交換。"
+    long = save_document(session, house, "設計の資料", body)
+    ai.will_suggest([], [])
+    ai.will_answer(text_block("2020 年です。", citations=[cite_document(0)]))
+
+    _, basis, *_ = ask(client, question="給湯器は？")
+
+    given = ai.requests[0]["messages"][0]["content"][0]
+    assert given["source"]["data"] == "# 給湯器\n2020 年に交換。"
+    assert basis["basis"]["document_id"] == long.id
+
+
 def test_document_is_told_even_when_the_ai_forgets_to_cite(
     client: TestClient, ai: FakeAi, evidence: Evidence
 ):

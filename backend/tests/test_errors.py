@@ -16,7 +16,7 @@ def facts_url(listed_sample: SampleScan) -> str:
     return f"/api/entities/{listed_sample.scan.entity_id}/facts"
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 @pytest.mark.parametrize(
     "value",
     [
@@ -42,7 +42,7 @@ def test_invalid_item_is_reported_even_if_json_cannot_hold_its_value(
     } in response.json()["detail"]
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_only_where_and_why_is_reported(client: TestClient, facts_url: str):
     """元の入力や、FastAPI が付ける補足（ctx）は返さない。"""
     response = client.post(facts_url, content="{", headers={"Content-Type": "application/json"})
@@ -52,7 +52,7 @@ def test_only_where_and_why_is_reported(client: TestClient, facts_url: str):
     }
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_body_that_is_not_utf_8_is_an_invalid_input(client: TestClient, facts_url: str):
     response = client.post(facts_url, content=b"\xff")
 
