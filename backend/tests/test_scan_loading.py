@@ -96,7 +96,7 @@ def test_value_is_served_with_how_it_was_measured(
     assert width["evidence"] == [{"type": "photo", "name": "000010.jpg"}]
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_objects_are_served_with_their_photos(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -138,7 +138,7 @@ def test_objects_are_served_with_their_photos(
     assert image.content == artifacts.photo("000020.jpg").read_bytes()
 
 
-@pytest.mark.usefixtures("logged_in")
+@pytest.mark.usefixtures("logged_in_as_company")
 def test_thumbnail_is_the_chosen_photo_or_the_one_showing_the_object_best(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):

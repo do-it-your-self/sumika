@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from tests.sample_scan import SampleScan
 
-pytestmark = pytest.mark.usefixtures("logged_in")
+pytestmark = pytest.mark.usefixtures("logged_in", "listed_sample")
 
 
 def test_photo_has_its_pose_and_cameras(client: TestClient, sample: SampleScan):
