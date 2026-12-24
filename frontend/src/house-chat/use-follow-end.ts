@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 
 /** 一番下から、これだけ離れるまでは、一番下にいるものとして扱う（px） */
 const NEAR_END = 40;
@@ -12,31 +12,19 @@ export function useFollowEnd(
   content: unknown,
   following: unknown,
 ) {
-  const isAtEndRef = useRef(true);
+  // 中身が前に変わったときの、一番下の位置。
+  // scroll イベントは、画面が重いと次の中身より遅れて届くので使わない
+  const endRef = useRef(0);
+  const followingRef = useRef(following);
 
-  useEffect(() => {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 中身は、変わったことだけを見る
+  useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    const listening = new AbortController();
-    list.addEventListener(
-      "scroll",
-      () => {
-        const rest = list.scrollHeight - list.scrollTop - list.clientHeight;
-        isAtEndRef.current = rest < NEAR_END;
-      },
-      { signal: listening.signal },
-    );
-    return () => listening.abort();
-  }, [listRef]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 変わったことだけを見る
-  useLayoutEffect(() => {
-    isAtEndRef.current = true;
-  }, [following]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 変わったことだけを見る
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
+    const end = list.scrollHeight - list.clientHeight;
+    const wasAtEnd = endRef.current - list.scrollTop < NEAR_END;
+    if (wasAtEnd || following !== followingRef.current) list.scrollTop = end;
+    endRef.current = end;
+    followingRef.current = following;
   }, [listRef, content, following]);
 }

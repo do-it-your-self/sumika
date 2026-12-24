@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.chat.answering import answer_question
 from app.chat.evidence import Evidence, HouseDocument
 from app.chat.measurements import describe_measurements
+from app.chat.prompt import CITATION_REMINDER
 from app.chat.router import collect_evidence, get_ai_client
 from app.chat.schemas import ChatQuestion
 from app.database import get_session
@@ -120,19 +121,19 @@ def test_ai_receives_the_evidence_and_the_conversation_so_far(
 
     [request] = ai.requests
     assert request["model"] == "another-model"
+    first, *later = request["messages"]
     assert [
-        (message["role"], message["content"][-1]["text"]) for message in request["messages"]
+        (message["role"], [block["text"] for block in message["content"]]) for message in later
     ] == [
-        ("user", "窓の幅は？"),
-        ("assistant", "約 2.00 m です。"),
-        ("user", "ドアは？"),
-        ("assistant", "分かりません。"),
-        ("user", "高さは？"),
+        ("assistant", ["約 2.00 m です。"]),
+        ("user", ["ドアは？"]),
+        ("assistant", ["分かりません。"]),
+        ("user", ["高さは？", CITATION_REMINDER]),
     ]
 
     # 根拠は、最初の質問の前に 1 度だけ置く
-    assert [len(message["content"]) for message in request["messages"]] == [4, 1, 1, 1, 1]
-    design, equipment, measured, _ = request["messages"][0]["content"]
+    design, equipment, measured, question = first["content"]
+    assert question["text"] == "窓の幅は？"
     assert (design["title"], design["source"]["data"]) == (
         "設計の資料",
         "サッシはアルミと樹脂の複合。",

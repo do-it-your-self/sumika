@@ -4,12 +4,13 @@ import type { Exchange, FailureReason, Paragraph } from "./conversation";
 
 interface AnswerProps {
   exchange: Exchange;
-  /** 渡さなければ、もう一度質問するボタンを出さない */
-  onAskAgain?: () => void;
+  /** 送り直せるのは、最後の質問だけ */
+  isLatest: boolean;
+  onAskAgain: () => void;
 }
 
 /** 質問への答え。段落ごとに、何を根拠にしたかを札で示す。 */
-export function Answer({ exchange, onAskAgain }: AnswerProps) {
+export function Answer({ exchange, isLatest, onAskAgain }: AnswerProps) {
   const { paragraphs, progress } = exchange;
   const isAnswering = progress.type === "answering";
 
@@ -24,7 +25,11 @@ export function Answer({ exchange, onAskAgain }: AnswerProps) {
       ))}
       {isAnswering && paragraphs.length === 0 && <Waiting />}
       {progress.type === "failed" && (
-        <Failure reason={progress.reason} onAskAgain={onAskAgain} />
+        <Failure
+          reason={progress.reason}
+          isLatest={isLatest}
+          onAskAgain={onAskAgain}
+        />
       )}
     </div>
   );
@@ -89,16 +94,17 @@ const FAILURES: Record<FailureReason, string> = {
 
 interface FailureProps {
   reason: FailureReason;
-  onAskAgain?: () => void;
+  isLatest: boolean;
+  onAskAgain: () => void;
 }
 
-function Failure({ reason, onAskAgain }: FailureProps) {
+function Failure({ reason, isLatest, onAskAgain }: FailureProps) {
   return (
     <div className="grid justify-items-start gap-2">
       <p role="alert" className="text-red-300">
         {FAILURES[reason]}
       </p>
-      {reason === "busy" && onAskAgain && (
+      {reason === "busy" && isLatest && (
         <button
           type="button"
           onClick={onAskAgain}

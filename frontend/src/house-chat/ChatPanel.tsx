@@ -25,7 +25,11 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             <p className="wrap-anywhere ml-10 justify-self-end whitespace-pre-wrap rounded-2xl bg-field px-3.5 py-2">
               {exchange.question}
             </p>
-            <Answer exchange={exchange} onAskAgain={askAgain} />
+            <Answer
+              exchange={exchange}
+              isLatest={exchange === exchanges.at(-1)}
+              onAskAgain={askAgain}
+            />
           </div>
         ))}
       </div>

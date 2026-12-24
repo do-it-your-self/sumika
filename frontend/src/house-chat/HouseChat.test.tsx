@@ -128,6 +128,16 @@ test("答えが途中で切れたら、同じ質問をもう一度送れる", as
   expect(screen.queryByText("約 2")).toBeNull();
 });
 
+test("次の質問をしたら、前の失敗を送り直すボタンは消える", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_failure", reason: "busy" });
+  await screen.findByRole("button", { name: "もう一度質問する" });
+
+  await ask("高さは？");
+
+  expect(screen.queryByRole("button", { name: "もう一度質問する" })).toBeNull();
+});
+
 test("チャットを閉じて開いても、会話が残る", async () => {
   await ask("窓の幅は？");
   await user.click(screen.getByRole("button", { name: "チャットを閉じる" }));
