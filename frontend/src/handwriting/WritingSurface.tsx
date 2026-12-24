@@ -4,12 +4,21 @@ import { Handwriting } from "./Handwriting";
 import type { Stroke } from "./strokes";
 
 interface WritingSurfaceProps {
+  /** 何を書く所か */
+  label: string;
   strokes: Stroke[];
   onChange: (strokes: Stroke[]) => void;
+  /** 線を 1 本書き終えたとき */
+  onStrokeEnd?: (stroke: Stroke) => void;
 }
 
 /** 家の表示いっぱいに重ね、ペン、指、マウスで線を書く所。 */
-export function WritingSurface({ strokes, onChange }: WritingSurfaceProps) {
+export function WritingSurface({
+  label,
+  strokes,
+  onChange,
+  onStrokeEnd,
+}: WritingSurfaceProps) {
   // 2 本目の指で線が飛ばないように、先に触れた 1 つだけを追う
   const heldPointerRef = useRef<number | null>(null);
   // 画面に出る前に次の点が届いても、つながるようにする
@@ -24,7 +33,7 @@ export function WritingSurface({ strokes, onChange }: WritingSurfaceProps) {
   return (
     <div
       role="img"
-      aria-label="メモを書く所"
+      aria-label={label}
       className="absolute inset-0 cursor-crosshair touch-none overflow-hidden"
       onPointerDown={(event) => {
         if (heldPointerRef.current !== null || event.button !== 0) return;
@@ -41,9 +50,10 @@ export function WritingSurface({ strokes, onChange }: WritingSurfaceProps) {
         ]);
       }}
       onLostPointerCapture={(event) => {
-        if (event.pointerId === heldPointerRef.current) {
-          heldPointerRef.current = null;
-        }
+        if (event.pointerId !== heldPointerRef.current) return;
+        heldPointerRef.current = null;
+        const written = strokesRef.current.at(-1);
+        if (written) onStrokeEnd?.(written);
       }}
     >
       <svg

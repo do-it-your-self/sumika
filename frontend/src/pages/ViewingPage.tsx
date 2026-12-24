@@ -5,6 +5,8 @@ import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { firstPageOf } from "../authentication/first-page";
 import { loggedInUserOptions } from "../authentication/logged-in-user";
+import { CirclingLayer } from "../circling/CirclingLayer";
+import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import { LoadFailure } from "../house-viewer/LoadFailure";
@@ -61,6 +63,15 @@ function House({ propertyId, viewing }: HouseProps) {
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
+  const circling = useCircling();
+  const isHeld = isWritingMemo || circling.isActive;
+
+  function visitObject(objectId: number) {
+    // 画面を止めたままだと、移れない
+    circling.finish();
+    visit(objectId);
+  }
+
   return (
     <div className="relative flex h-full flex-col landscape:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1">
@@ -72,17 +83,26 @@ function House({ propertyId, viewing }: HouseProps) {
               viewpointRef={viewpointRef}
               keepInside={keepInWalkArea}
               destination={destination}
-              isHeld={isWritingMemo}
+              isHeld={isHeld}
             >
               {(scene) => (
                 <>
-                  <MemoLayer
-                    propertyId={propertyId}
-                    scene={scene}
-                    isWriting={isWritingMemo}
-                    onWritingChange={setIsWritingMemo}
-                  />
-                  <div hidden={isWritingMemo}>
+                  {circling.isActive && (
+                    <CirclingLayer
+                      scanKey={viewing.scan_key}
+                      scene={scene}
+                      circling={circling}
+                    />
+                  )}
+                  {!circling.isActive && (
+                    <MemoLayer
+                      propertyId={propertyId}
+                      scene={scene}
+                      isWriting={isWritingMemo}
+                      onWritingChange={setIsWritingMemo}
+                    />
+                  )}
+                  <div hidden={isHeld}>
                     <RoomMap
                       propertyId={propertyId}
                       scene={scene}
@@ -107,7 +127,10 @@ function House({ propertyId, viewing }: HouseProps) {
       <HouseChat
         propertyId={propertyId}
         viewpointRef={viewpointRef}
-        onVisitObject={visit}
+        circling={circling}
+        // 書きかけのメモを消さない
+        canCircle={!isHeld}
+        onVisitObject={visitObject}
       />
     </div>
   );
