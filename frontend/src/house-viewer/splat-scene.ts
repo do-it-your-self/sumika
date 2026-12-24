@@ -15,6 +15,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
+import { OcclusionCulling } from "./occlusion-culling";
 import { SightWatch } from "./sight-watch";
 import { tintSplats } from "./tint-splats";
 import { ViewCulling } from "./view-culling";
@@ -66,7 +67,8 @@ export class SplatScene {
   private readonly sightWatch = new SightWatch((point) =>
     this.isVisible(point),
   );
-  private readonly culling: ViewCulling;
+  private readonly viewCulling: ViewCulling;
+  private readonly occlusionCulling: OcclusionCulling;
   private house?: SplatMesh;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
@@ -82,9 +84,9 @@ export class SplatScene {
     this.renderer = new WebGLRenderer({
       antialias: false,
       powerPreference: "high-performance",
+      // 粒は透明な所から重ね、背景は最後に足す。setClearAlpha で決めると、GPU のリセットで消える
+      alpha: true,
     });
-    // 背景は scene に持たせる。ほかの所へ描くときは、透明な所から重ねる
-    this.renderer.setClearAlpha(0);
     this.canvas = this.renderer.domElement;
     this.canvas.className = "size-full";
     container.append(this.canvas);
@@ -94,9 +96,13 @@ export class SplatScene {
       maxStdDev: MAX_STD_DEV,
     });
     this.scene.add(this.spark);
-    this.culling = new ViewCulling(this.spark, this.camera);
+    this.viewCulling = new ViewCulling(this.spark, this.camera);
     const { backgroundColor } = getComputedStyle(container);
-    this.scene.background = new Color(backgroundColor);
+    this.occlusionCulling = new OcclusionCulling(
+      this.renderer,
+      this.spark,
+      new Color(backgroundColor),
+    );
     // 左右の向きを決めてから、上下に傾ける
     this.camera.rotation.order = "YXZ";
     this.canvas.addEventListener("webglcontextrestored", this.restore);
@@ -118,9 +124,9 @@ export class SplatScene {
     // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
     this.placeCamera(start);
     await this.spark.update({ scene: this.scene, camera: this.camera });
-    this.culling.start(packedSplats);
+    this.viewCulling.start(packedSplats);
     this.fitToDisplay();
-    this.renderer.render(this.scene, this.camera);
+    this.occlusionCulling.draw(this.scene, this.camera);
     this.shown = start;
   }
 
@@ -161,7 +167,7 @@ export class SplatScene {
       if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
 
       this.shown = viewpoint;
-      this.renderer.render(this.scene, this.camera);
+      this.occlusionCulling.draw(this.scene, this.camera);
       for (const listener of this.drawListeners) listener();
     });
     return () => this.renderer.setAnimationLoop(null);
@@ -234,7 +240,7 @@ export class SplatScene {
     picture.height = height;
     picture.width = Math.round(height * this.camera.aspect);
     // WebGL の絵は、描いた直後にしか読めない
-    this.renderer.render(this.scene, this.camera);
+    this.occlusionCulling.draw(this.scene, this.camera);
     picture
       .getContext("2d")
       ?.drawImage(this.canvas, 0, 0, picture.width, picture.height);
@@ -244,7 +250,8 @@ export class SplatScene {
   dispose(): void {
     this.canvas.removeEventListener("webglcontextrestored", this.restore);
     this.sightTarget.dispose();
-    this.culling.dispose();
+    this.viewCulling.dispose();
+    this.occlusionCulling.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
