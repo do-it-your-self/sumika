@@ -8,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.sse import EventSourceResponse
 
 from app.ai_client import get_ai_client
-from app.authentication.access_token import verify_access_token
+from app.authentication.access_token import AccessTokenClaims, verify_access_token
 from app.chat.answering import answer_question
 from app.chat.documents import read_documents
 from app.chat.evidence import Evidence
@@ -27,15 +27,18 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.scans.models import Scan
 from app.viewing.default_scan import default_scan_of
-from app.viewing.viewable_properties import ViewableProperty
+from app.viewing.viewable_properties import ViewableProperty, is_owner
 
 router = APIRouter()
 
 
-def collect_evidence(chosen: ViewableProperty, session: DatabaseSession) -> Evidence:
+def collect_evidence(
+    chosen: ViewableProperty, claims: AccessTokenClaims, session: DatabaseSession
+) -> Evidence:
     """答えを返し始める前に、DB から要るものをすべて読む。返している間は、DB の接続を持たない。"""
     scan = session.get_one(Scan, default_scan_of(chosen).scan_id)
-    return Evidence(read_documents(session, chosen), describe_measurements(session, scan))
+    documents = read_documents(session, chosen, can_open_files=is_owner(claims, chosen, session))
+    return Evidence(documents, describe_measurements(session, scan))
 
 
 @router.post(
