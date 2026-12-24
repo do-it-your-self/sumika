@@ -140,6 +140,60 @@ def test_memo_is_hidden_while_the_property_is_not_listed(
     assert client.get(memos, headers=WRITER).json() == [memo]
 
 
+def test_own_memos_of_all_properties_are_listed_newest_first(
+    client: TestClient, session: Session, sample: SampleScan, owner: Company, shown: Property
+):
+    another = save_property(session, owner, [property_scan(session, sample.scan)], name="別の家")
+    first, second = (
+        write(client, f"/api/properties/{chosen.id}/memos", WRITER).json()
+        for chosen in (shown, another)
+    )
+    write(client, f"/api/properties/{shown.id}/memos", SOMEONE_ELSE)
+
+    assert client.get("/api/memos", headers=WRITER).json() == [
+        {
+            "id": memo["id"],
+            "property_id": chosen.id,
+            "property_name": chosen.name,
+            "created_at": memo["created_at"],
+            "scene": {"object": memo["object"], "viewpoint": MEMO["viewpoint"]},
+        }
+        for memo, chosen in ((second, another), (first, shown))
+    ]
+
+
+def test_only_the_name_and_date_are_listed_while_the_property_is_hidden(
+    client: TestClient, session: Session, shown: Property, memos: str
+):
+    memo = write(client, memos, WRITER).json()
+    shown.published = UNPUBLISHED["published"]
+    session.commit()
+
+    assert client.get("/api/memos", headers=WRITER).json() == [
+        {
+            "id": memo["id"],
+            "property_id": shown.id,
+            "property_name": shown.name,
+            "created_at": memo["created_at"],
+            "scene": None,
+        }
+    ]
+
+
+def test_viewpoint_is_not_listed_after_the_house_is_replaced(
+    client: TestClient, session: Session, sample: SampleScan, shown: Property, memos: str
+):
+    memo = write(client, memos, WRITER).json()
+    shown.scans[0].is_default = False
+    shown.scans.append(property_scan(session, sample.scan))
+    session.commit()
+
+    [listed] = client.get("/api/memos", headers=WRITER).json()
+    assert listed["scene"] == {"object": memo["object"], "viewpoint": None}
+    thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
+    assert thumbnail.content == JPEG
+
+
 def test_deleted_memo_leaves_nothing(client: TestClient, memos: str, uploads: Path):
     memo = write(client, memos, WRITER).json()
 

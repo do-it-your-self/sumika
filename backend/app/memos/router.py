@@ -5,8 +5,8 @@ from sqlalchemy.orm import joinedload
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.memos.models import Memo
-from app.memos.ownership import OwnMemo
-from app.memos.schemas import MemoDetail, NewMemo
+from app.memos.ownership import OwnMemo, OwnMemos
+from app.memos.schemas import MemoDetail, MemoScene, MemoSummary, NewMemo
 from app.memos.writing import THUMBNAIL_TYPE, delete_memo, save_memo
 from app.objects.models import SceneObject
 from app.uploads.storage import UploadStorage
@@ -55,6 +55,31 @@ def create_memo(
     """手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。"""
     memo = save_memo(session, storage, author, default_scan_of(chosen), content)
     return MemoDetail.model_validate(memo)
+
+
+@router.get("/memos", operation_id="listOwnMemos")
+def list_own_memos(own: OwnMemos, session: DatabaseSession) -> list[MemoSummary]:
+    """自分がすべての物件に書いたメモを、新しい順に返す。"""
+    rows = session.execute(
+        own.options(joinedload(Memo.object).joinedload(SceneObject.label)).order_by(
+            Memo.created_at.desc(), Memo.id.desc()
+        )
+    )
+    summaries = []
+    for memo, seen, chosen, is_viewable in rows:
+        summary = MemoSummary(
+            id=memo.id,
+            property_id=chosen.id,
+            property_name=chosen.name,
+            created_at=memo.created_at,
+        )
+        if is_viewable:
+            summary.scene = MemoScene.model_validate(memo, from_attributes=True)
+            # 別のスキャンの家では、同じ視点に立っても、書いた所は見えない
+            if not seen.is_default:
+                summary.scene.viewpoint = None
+        summaries.append(summary)
+    return summaries
 
 
 @router.get(

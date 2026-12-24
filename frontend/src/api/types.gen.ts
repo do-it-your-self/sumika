@@ -810,6 +810,50 @@ export type MemoObject = {
 };
 
 /**
+ * MemoScene
+ *
+ * メモを書いた場面。
+ */
+export type MemoScene = {
+    /**
+     * 壁や床など、物でない所なら null
+     */
+    object: MemoObject | null;
+    /**
+     * 書いたときの視点。書いた後に、内見で見せる家が替わっていれば null
+     */
+    viewpoint: Viewpoint | null;
+};
+
+/**
+ * MemoSummary
+ *
+ * 一覧に出すメモ。
+ */
+export type MemoSummary = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Property Id
+     */
+    property_id: number;
+    /**
+     * Property Name
+     */
+    property_name: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * 物件の掲載が終わっていて、見られないときは null
+     */
+    scene?: MemoScene | null;
+};
+
+/**
  * NewFact
  *
  * 足す値。3DGS から測った値は、スキャンの読み込みで入るので受け取らない。
@@ -3025,6 +3069,37 @@ export type CreateMemoResponses = {
 };
 
 export type CreateMemoResponse = CreateMemoResponses[keyof CreateMemoResponses];
+
+export type ListOwnMemosData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/memos';
+};
+
+export type ListOwnMemosErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+};
+
+export type ListOwnMemosError = ListOwnMemosErrors[keyof ListOwnMemosErrors];
+
+export type ListOwnMemosResponses = {
+    /**
+     * Response Listownmemos
+     *
+     * Successful Response
+     */
+    200: Array<MemoSummary>;
+};
+
+export type ListOwnMemosResponse = ListOwnMemosResponses[keyof ListOwnMemosResponses];
 
 export type GetMemoThumbnailData = {
     body?: never;
