@@ -64,7 +64,6 @@ def test_the_same_folder_written_in_another_way_is_the_same_scan(scan: SampleSca
         ('[judges]\nland_range = "claude"', "judges.land_range: Input should be 'human'"),
         ("[answers.keep]\nkeep = true", "answers.keep: "),
         ("[answers.keep_opening]\nkeep = true", "judges.keep_opening が human のときだけ"),
-        ('[judges]\nkeep_opening = "claude"', "keep_opening を claude に任せるので、[claude]"),
         ("[claude]\noutput_usd_per_million = 20", "claude.model: "),
         ('[claude]\nmodel = "some-model"', "claude.input_usd_per_million: "),
         ("[stage.locate]\nsize = 1", "stage: "),

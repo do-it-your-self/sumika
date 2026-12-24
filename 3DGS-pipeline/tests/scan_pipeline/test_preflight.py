@@ -116,6 +116,12 @@ def test_finds_missing_software_of_a_later_stage(scan: SampleScan) -> None:
     assert scan.ran == []
 
 
+def test_finds_that_a_later_stage_has_no_model_to_ask(scan: SampleScan) -> None:
+    with pytest.raises(PipelineError, match="keep_opening を claude に任せるので"):
+        scan.run('[judges]\nkeep_opening = "claude"')
+    assert scan.ran == []
+
+
 def test_an_empty_folder_that_was_there_before_the_first_run_is_used(scan: SampleScan) -> None:
     photos = scan.work_dir / "house" / "cameras-1" / "photos"
     photos.mkdir(parents=True)

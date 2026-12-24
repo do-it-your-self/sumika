@@ -75,6 +75,7 @@ class ScanSettings:
     """判断の名前ごとの、任せる役。"""
     answers: Mapping[str, dict[str, Any]]
     claude: ClaudeSettings | None
+    """書いていなくても、済んだ結果は見られるので、読むときには断らない。流す前に確かめる。"""
     affecting: Mapping[str, dict[str, Any]]
     """工程の名前ごとの、結果を左右する設定。流したときに記録し、次に流すときに見比べる。"""
 
@@ -180,15 +181,6 @@ def _file_type(stages: Sequence[Stage]) -> type[BaseModel]:
                     raise ValueError(
                         f"answers.{name} は、judges.{name} が human のときだけ使います"
                     )
-            return self
-
-        @model_validator(mode="after")
-        def _require_model_for_claude(self) -> Self:
-            names = [name for name, judge in self.judges if judge == Judge.CLAUDE]
-            if names and self.claude is None:
-                raise ValueError(
-                    f"{'、'.join(names)} を claude に任せるので、[claude] に使うモデルが要ります"
-                )
             return self
 
     return SettingsFile
