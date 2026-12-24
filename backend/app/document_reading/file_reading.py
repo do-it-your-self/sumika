@@ -56,9 +56,12 @@ class FileReader:
                 return
             content, content_type, unread = opened
             turn = asyncio.Semaphore(PAGES_AT_ONCE)
-            await asyncio.gather(
-                *(self._read_page(turn, file_id, content, content_type, n) for n in unread)
-            )
+            readings = [self._read_page(turn, content, content_type, n) for n in unread]
+            # 読めたものから、1 ページずつ残す
+            for reading in asyncio.as_completed(readings):
+                page_number, text = await reading
+                if text is not None:
+                    await asyncio.to_thread(self._save, file_id, page_number, text)
         except UnreadableFileError:
             logger.exception("ファイル %s は、開けないので文章にできません", file_id)
 
@@ -77,16 +80,17 @@ class FileReader:
     async def _read_page(
         self,
         turn: asyncio.Semaphore,
-        file_id: int,
         content: bytes,
         content_type: str,
         page_number: int,
-    ) -> None:
+    ) -> tuple[int, str | None]:
         async with turn:
-            image = await asyncio.to_thread(render_page, content, content_type, page_number)
-            text = await read_page(self._client, image)
-        if text is not None:
-            await asyncio.to_thread(self._save, file_id, page_number, text)
+            try:
+                image = await asyncio.to_thread(render_page, content, content_type, page_number)
+            except UnreadableFileError:
+                logger.exception("%s ページ目は、開けないので文章にできません", page_number)
+                return page_number, None
+            return page_number, await read_page(self._client, image)
 
     def _save(self, file_id: int, page_number: int, text: str) -> None:
         with self._open_session() as session:
