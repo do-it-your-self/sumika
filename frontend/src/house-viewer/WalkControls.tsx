@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import type { KeepInside } from "../walk-area/keep-inside";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import type { SplatScene } from "./splat-scene";
@@ -19,6 +20,8 @@ interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
   viewpointRef: RefObject<Viewpoint>;
+  /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
+  keepInside?: KeepInside;
   destination?: Destination;
   /** 今の視点で止める。止めている間に destination が替わったら、動けるようになってから移る */
   isHeld: boolean;
@@ -32,6 +35,7 @@ export function WalkControls({
   scene,
   start,
   viewpointRef,
+  keepInside,
   destination,
   isHeld,
 }: WalkControlsProps) {
@@ -65,7 +69,8 @@ export function WalkControls({
         if (isHeldRef.current) return scene.viewpoint;
         const input = combineInputs([keys, stickRef.current]);
         const from = viewpointRef.current;
-        const walked = walk(from, input, seconds);
+        let walked = walk(from, input, seconds);
+        if (keepInside) walked = keepInside(from, walked);
         if (walked.x !== from.x || walked.z !== from.z) setHasWalked(true);
         viewpointRef.current = walked;
         return walked;
@@ -74,7 +79,7 @@ export function WalkControls({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [scene, viewpointRef]);
+  }, [scene, viewpointRef, keepInside]);
 
   useEffect(() => {
     if (!destination) return;
