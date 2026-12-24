@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Query
 
-from app.chat.schemas import AnswerBasis, AnswerText, ChatQuestion
+from app.chat.schemas import AnswerBasis, AnswerText, ChatQuestion, CircledPlace
 from app.conversations.models import Conversation, Message
 from app.conversations.own_conversations import OwnConversations
 from app.conversations.schemas import AnswerParagraph
@@ -45,7 +45,12 @@ class ConversationRecorder:
     conversation_id: int | None
 
     def record(
-        self, question: ChatQuestion, asked_at: datetime, answer: str, record: AnswerRecord
+        self,
+        question: ChatQuestion,
+        circled: list[CircledPlace],
+        asked_at: datetime,
+        answer: str,
+        record: AnswerRecord,
     ) -> int:
         """質問と答えを残し、会話の ID を返す。最初の質問なら、会話を新しく作る。"""
         with self.open_session() as session:
@@ -66,6 +71,8 @@ class ConversationRecorder:
             )
             if question.viewpoint is not None:
                 asked.viewpoint = question.viewpoint.model_dump()
+            if circled:
+                asked.circled = [place.model_dump() for place in circled]
             session.add(asked)
             # 質問と答えは、ID の順に並べる
             session.flush()

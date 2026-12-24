@@ -1,13 +1,19 @@
 """AI に渡す、答え方の決まりと、これまでのやり取り。"""
 
-from anthropic.types import MessageParam
+from base64 import b64encode
+
+from anthropic.types import ImageBlockParam, MessageParam, TextBlockParam
 
 from app.chat.evidence import Evidence
-from app.chat.schemas import ChatQuestion
+from app.chat.schemas import ChatQuestion, CircledPlace
 from app.settings import settings
 
 # 一般の知識で書いた段落の先頭に、AI が付ける印。画面には出さず、根拠の種類に変える
 GENERAL_KNOWLEDGE_MARK = "【一般知識】"
+# 画面の絵を見て書いた段落の先頭に、AI が付ける印。同じく、根拠の種類に変える
+SCREEN_MARK = "【画面】"
+
+PICTURE_TYPE = "image/jpeg"
 
 SYSTEM_PROMPT = f"""\
 あなたは、内見の案内役です。
@@ -16,6 +22,7 @@ SYSTEM_PROMPT = f"""\
 # 物件のことを答えるとき
 - 物件について言い切ってよいのは、渡した文書にあることだけです。
   文書は、物件の資料と、3D から測った値や会社が描いた部屋の一覧です。
+  画面の絵が付いた質問では、絵を見てはっきり分かることも言い切れます。
 - 文書をもとにした文には、必ず文書を引用します。
   最初の文も、自分の言葉でまとめた文も、測った値から計算した文も同じです。
   画面は、引用をもとに、その文の根拠を利用者に示します。引用が無いと、根拠の無い答えに見えます。
@@ -41,6 +48,20 @@ SYSTEM_PROMPT = f"""\
   画面は、この印を、一般の知識だと分かる表示に変えます。
 - その段落には、この物件がどうなっているかを書きません。
 
+# 利用者が画面を囲んで質問したとき
+- 質問に、利用者が見ている画面の絵が付きます。
+  黄色い線で囲んだ所が、聞かれているものです。「これ」「ここ」は、囲んだ所を指します。
+- 囲んだ所に何があり、どんな色や形、素材に見えるかを、絵を見て答えます。
+  その段落は、先頭に {SCREEN_MARK} と書きます。
+  画面は、この印を、絵を見て答えたと分かる表示に変えます。
+- 絵は 3D から作ったもので、ぼやけたり、欠けたりしています。
+  はっきり見えないものは、見分けられないと答えます。素材は「〜に見えます」と書きます。
+- 囲んだ物に付いている名前を、質問に添えることがあります。
+  その物の大きさなどは、測った値の一覧から、同じ名前のものを探して答えます。
+  名前は自動で付けたもので、間違うことがあります。絵と合わなければ、絵に見えるもので答えます。
+- 大きさは、絵からは見積もりません。測った値に無ければ、分からないと答えます。
+- 囲んだ線そのもののことは書きません。
+
 # 書き方
 - 最初の文で、聞かれたことに答えます。
   ふつうは 3 文までにし、聞かれていないことは書きません。
@@ -63,7 +84,9 @@ CITATION_REMINDER = (
 )
 
 
-def build_messages(evidence: Evidence, question: ChatQuestion) -> list[MessageParam]:
+def build_messages(
+    evidence: Evidence, question: ChatQuestion, circled: list[CircledPlace]
+) -> list[MessageParam]:
     """直近のやり取りと、今の質問を並べる。根拠の文書は、最初のメッセージに 1 度だけ置く。"""
     texts = []
     older = max(0, len(question.history) - settings.chat_history_turns)
@@ -75,8 +98,33 @@ def build_messages(evidence: Evidence, question: ChatQuestion) -> list[MessagePa
         {"role": role, "content": [{"type": "text", "text": text}]} for role, text in texts
     ]
     messages[0]["content"] = [*evidence.as_blocks(), *messages[0]["content"]]
+    # 絵は、質問より前に置くほうが、よく見て答える
     messages[-1]["content"] = [
-        *messages[-1]["content"],
+        *messages[-1]["content"][:-1],
+        *_describe_screen(question, circled),
+        messages[-1]["content"][-1],
         {"type": "text", "text": CITATION_REMINDER},
     ]
     return messages
+
+
+def _describe_screen(
+    question: ChatQuestion, circled: list[CircledPlace]
+) -> list[TextBlockParam | ImageBlockParam]:
+    if question.screen is None:
+        return []
+    blocks: list[TextBlockParam | ImageBlockParam] = [
+        {"type": "text", "text": "囲みを描いた、画面の絵："},
+        {
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": PICTURE_TYPE,
+                "data": b64encode(question.screen.picture).decode(),
+            },
+        },
+    ]
+    names = [place.object.name for place in circled if place.object is not None]
+    if names:
+        blocks.append({"type": "text", "text": f"囲んだ物に付いている名前：{'、'.join(names)}"})
+    return blocks

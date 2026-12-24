@@ -9,7 +9,13 @@ from anthropic.types import Message
 from app.chat.answer_writer import AnswerWriter
 from app.chat.evidence import Evidence
 from app.chat.prompt import SYSTEM_PROMPT, build_messages
-from app.chat.schemas import AnswerEnd, AnswerEvent, AnswerFailure, ChatQuestion
+from app.chat.schemas import (
+    AnswerEnd,
+    AnswerEvent,
+    AnswerFailure,
+    ChatQuestion,
+    CircledPlace,
+)
 from app.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -22,7 +28,10 @@ TEMPORARY_CLIENT_ERRORS = (408, 429)
 
 
 async def answer_question(
-    client: AsyncAnthropic, evidence: Evidence, question: ChatQuestion
+    client: AsyncAnthropic,
+    evidence: Evidence,
+    question: ChatQuestion,
+    circled: list[CircledPlace],
 ) -> AsyncIterator[AnswerEvent]:
     writer = AnswerWriter({document.number: document.basis for document in evidence.documents})
     try:
@@ -31,7 +40,7 @@ async def answer_question(
             max_tokens=MAX_TOKENS,
             output_config={"effort": "low"},
             system=SYSTEM_PROMPT,
-            messages=build_messages(evidence, question),
+            messages=build_messages(evidence, question, circled),
         ) as stream:
             async for event in stream:
                 if event.type == "content_block_start":

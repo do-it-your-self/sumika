@@ -1,6 +1,7 @@
 """チャットの質問と答えが残り、本人だけが読み返せること。"""
 
 import json
+from base64 import b64encode
 from datetime import datetime
 from typing import Any
 
@@ -44,11 +45,12 @@ def ask(
     person: dict[str, str] = PERSON,
     question: str = "窓の幅は？",
     viewpoint: dict[str, float] | None = None,
+    screen: dict[str, Any] | None = None,
     **params: int,
 ) -> list[dict[str, Any]]:
     response = client.post(
         f"/api/properties/{house.id}/chat",
-        json={"question": question, "viewpoint": viewpoint},
+        json={"question": question, "viewpoint": viewpoint, "screen": screen},
         params=params,
         headers=person,
     )
@@ -141,6 +143,34 @@ def test_each_question_keeps_the_viewpoint_until_another_scan_is_shown(
     session.commit()
 
     assert read_viewpoints(client, conversation) == [None, None, None]
+
+
+def test_circled_places_are_kept_without_the_picture(
+    client: TestClient, ai: FakeAi, house: Property, session: Session, sample: SampleScan
+):
+    line = [[-0.1, 0.2], [0.1, 0.2]]
+    screen = {
+        "circles": [
+            {"line": line, "object_id": sample.window.id},
+            {"line": line, "object_id": None},
+        ],
+        "picture": b64encode(b"\xff\xd8\xff\xe0").decode(),
+    }
+    conversation = start_conversation(client, house, screen=screen)
+    start_conversation(client, house, conversation_id=conversation)
+
+    messages = client.get(f"/api/conversations/{conversation}", headers=PERSON).json()["messages"]
+
+    assert [message["circled"] for message in messages if message["role"] == "user"] == [
+        [
+            {"line": line, "object": {"object_id": sample.window.id, "name": "窓 1"}},
+            {"line": line, "object": None},
+        ],
+        None,
+    ]
+    assert all(
+        screen["picture"] not in message.body for message in session.scalars(select(Message))
+    )
 
 
 def test_viewpoint_that_is_not_a_place_is_refused(client: TestClient, ai: FakeAi, house: Property):

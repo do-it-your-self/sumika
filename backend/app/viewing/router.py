@@ -8,7 +8,7 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.properties.models import Property
 from app.properties.schemas import PropertyDetail
-from app.scans.models import FileRef
+from app.scans.models import FileRef, Scan
 from app.scans.stored_files import find_local_file
 from app.viewing.default_scan import default_scan_of
 from app.viewing.schemas import ViewingDetail
@@ -39,6 +39,7 @@ def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDe
     shown = default_scan_of(chosen)
     return ViewingDetail(
         property_name=chosen.name,
+        scan_key=session.get_one(Scan, shown.scan_id).key,
         start=find_start_viewpoint(session, shown),
         walk_area=shown.walk_area,
     )

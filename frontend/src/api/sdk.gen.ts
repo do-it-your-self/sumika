@@ -240,6 +240,8 @@ export const listShowableScans = <ThrowOnError extends boolean = false>(options?
  *
  * 家についての質問に、物件の資料、スキャンで測った値、会社が描いた部屋を根拠にして答える。
  *
+ * 画面を囲んだ質問には、囲んだ画面の絵も見て答える。
+ *
  * 答えは、できた所から少しずつ返す。最後まで答えたら、質問と答えを会話に残す。
  */
 export const askAboutHouse = <ThrowOnError extends boolean = false>(options: Options<AskAboutHouseData, ThrowOnError, unknown>): Promise<ServerSentEventsResult<AskAboutHouseResponses>> => (options.client ?? client).sse.post<AskAboutHouseResponses, AskAboutHouseErrors, ThrowOnError>({

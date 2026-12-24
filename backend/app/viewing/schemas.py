@@ -21,6 +21,7 @@ class ViewingDetail(BaseModel):
     """内見を始めるために要るもの。"""
 
     property_name: str
+    scan_key: Annotated[str, Field(description="見せる家のスキャン。物の一覧を読むときに使う")]
     start: Annotated[Viewpoint, Field(description="最初に立つ位置と向き")]
     walk_area: Annotated[
         WalkArea | None,

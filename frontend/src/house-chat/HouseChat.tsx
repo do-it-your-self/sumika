@@ -1,5 +1,6 @@
 import { type RefObject, useState } from "react";
 import type { DocumentPage } from "../api";
+import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
@@ -9,6 +10,9 @@ interface HouseChatProps {
   propertyId: number;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
+  circling: Circling;
+  /** 今の画面を囲み始められるか */
+  canCircle: boolean;
   /** 答えに出てきた物を選んだとき */
   onVisitObject: (objectId: number) => void;
 }
@@ -20,9 +24,11 @@ interface HouseChatProps {
 export function HouseChat({
   propertyId,
   viewpointRef,
+  circling,
+  canCircle,
   onVisitObject,
 }: HouseChatProps) {
-  const conversation = useConversation(propertyId, viewpointRef);
+  const conversation = useConversation(propertyId, viewpointRef, circling.view);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
   const [openPage, setOpenPage] = useState<DocumentPage>();
 
@@ -44,6 +50,8 @@ export function HouseChat({
       >
         <ChatPanel
           conversation={conversation}
+          circling={circling}
+          canCircle={canCircle}
           onVisitObject={onVisitObject}
           onOpenPage={setOpenPage}
         />
