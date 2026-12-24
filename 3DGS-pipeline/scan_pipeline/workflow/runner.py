@@ -5,6 +5,7 @@ import shutil
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import anthropic
@@ -13,16 +14,24 @@ from scan_pipeline.decisions.claude_judge import ClaudeJudge
 from scan_pipeline.decisions.desk import DecisionDesk
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
-from scan_pipeline.locations import ScanInputs
-from scan_pipeline.records import RunStatus, StageRun, api_calls, decisions, stage_runs
+from scan_pipeline.records import (
+    RunStatus,
+    StageRun,
+    api_calls,
+    decisions,
+    read_runs,
+    stage_runs,
+)
 from scan_pipeline.settings import ScanSettings
-from scan_pipeline.workflow.progress import State, check_stage
+from scan_pipeline.workflow.gpu_lock import hold_gpu
+from scan_pipeline.workflow.preflight import find_finished, require_ready
 from scan_pipeline.workflow.run_lock import hold_folders
 from scan_pipeline.workflow.stage import Stage, StageWork
 from scan_pipeline.workflow.stage_log import write_to
 from scan_processing.errors import ProcessingError, ProgramFailed
 
 logger = logging.getLogger(__name__)
+WAITING_FOR_GPU = "ほかのスキャンが GPU を使い終わるのを待っています"
 
 
 def run_stages(
@@ -32,39 +41,39 @@ def run_stages(
     rerun_from: str | None = None,
 ) -> None:
     """rerun_from を指定すると、その工程と後ろの工程は、済んでいても流し直す。"""
-    rerun = False
-    previous_id = None
     with hold_folders(settings.folders.all()):
-        for number, stage in enumerate(stages, start=1):
-            rerun = rerun or stage.name == rerun_from
-            if not rerun:
-                progress = check_stage(stage, settings, previous_id)
-                if progress.state is State.CHANGED:
-                    changes = "\n".join(progress.changes)
-                    raise NeedsPerson(
-                        f"{stage.name}（{stage.title}）が済んだあとで、設定か入力が変わっています。"
-                        f"もとに戻すか、--rerun-from {stage.name} を付けて流し直してください\n"
-                        f"{changes}"
-                    )
-                if progress.state is State.DONE:
-                    previous_id = progress.last_run.id
-                    continue
+        finished = find_finished(stages, settings, rerun_from)
+        remaining = stages[len(finished) :]
+        require_ready(remaining, settings)
+        previous_id = None
+        if finished:
+            previous_id = finished[-1].id
+        for number, stage in enumerate(remaining, start=len(finished) + 1):
             logger.info("[%d/%d] %s %s", number, len(stages), stage.name, stage.title)
-            previous_id = _run_stage(stage, settings, tools, previous_id)
+            afresh = stage.name == rerun_from
+            previous_id = _run_stage(stage, settings, tools, previous_id, afresh)
 
 
 def _run_stage(
-    stage: Stage, settings: ScanSettings, tools: InstalledTools, previous_id: str | None
+    stage: Stage,
+    settings: ScanSettings,
+    tools: InstalledTools,
+    previous_id: str | None,
+    afresh: bool,
 ) -> str:
-    """流して記録し、その記録の id を返す。"""
+    """流して記録し、その記録の id を返す。
+
+    afresh なら、途中まで流した結果が残っていても、初めから流す。
+    """
+    # 前の工程を流している間に変わったかもしれないので、前の結果を消す前に、もう一度確かめる
+    require_ready([stage], settings)
     folder = settings.folders.get(stage.folder)
     records = stage_runs(folder)
-    _require_inputs(stage, settings.inputs)
-    if not any(run.stage == stage.name for run in records.read()):
-        _refuse_placed_files(stage, folder)
-    started = StageRun(
+    earlier = read_runs(folder, stage.name)
+    run = StageRun(
         id=uuid4().hex,
         stage=stage.name,
+        scan=settings.name,
         status=RunStatus.RUNNING,
         params=settings.affecting[stage.name],
         based_on=previous_id,
@@ -75,18 +84,43 @@ def _run_stage(
         folders=settings.folders,
         inputs=settings.inputs,
         tools=tools,
-        desk=_open_desk(stage, settings, started.id),
+        desk=_open_desk(stage, settings, run.id),
     )
 
-    def finish(status: RunStatus, message: str) -> None:
-        finished = {"status": status, "message": message, "finished_at": datetime.now(UTC)}
-        records.append(started.model_copy(update=finished))
+    def record(**changes: Any) -> None:
+        nonlocal run
+        run = run.model_copy(update=changes)
+        records.append(run)
 
-    records.append(started)
+    def finish(status: RunStatus, message: str) -> None:
+        record(status=status, message=message, finished_at=datetime.now(UTC))
+
+    def clear_and_compute() -> str:
+        if continues:
+            logger.info(
+                "途中まで流した結果があるので、続きから流します。"
+                "初めから流すには、--rerun-from %s を付けてください",
+                stage.name,
+            )
+        else:
+            _clear_outputs(stage, folder)
+            record(cleared=True)
+        return _compute(stage, work)
+
+    continues = not afresh and _can_continue(stage, earlier, run)
+    # 流し直すと決めたことは、GPU の順番を待つ間に止められても残す
+    record(cleared=continues)
     with write_to(settings.folders.version / "logs" / f"{stage.name}.log"):
         try:
-            _clear_outputs(stage, folder)
-            summary = _compute(stage, work)
+            if stage.uses_gpu is not None and stage.uses_gpu(work):
+                record(message=WAITING_FOR_GPU)
+                with hold_gpu():
+                    # 待っている間に、入力が変わったかもしれない
+                    require_ready([stage], settings)
+                    record(message=None)
+                    summary = clear_and_compute()
+            else:
+                summary = clear_and_compute()
         except NeedsPerson as error:
             finish(RunStatus.STOPPED, str(error))
             raise
@@ -99,26 +133,16 @@ def _run_stage(
             raise
         finish(RunStatus.DONE, summary)
         logger.info("%s", summary)
-    return started.id
+    return run.id
 
 
-def _require_inputs(stage: Stage, inputs: ScanInputs) -> None:
-    """前の結果を消してから、作り直せないと分かることが無いようにする。"""
-    for path in (getattr(inputs, name) for name in stage.inputs):
-        if not path.exists():
-            raise PipelineError(
-                f"{path} がありません。設定のファイルの [inputs] を確かめてください"
-            )
-
-
-def _refuse_placed_files(stage: Stage, folder: Path) -> None:
-    """一度も流していないのに出力があれば、使う人が置いたものなので、消さずに断る。"""
-    for path in (folder / output for output in stage.outputs):
-        if path.exists():
-            raise PipelineError(
-                f"{path} が、{stage.name}（{stage.title}）を流す前からあります。消さずに"
-                "止まったので、移すか、設定のファイルの [folders] に別のフォルダーを書いてください"
-            )
+def _can_continue(stage: Stage, earlier: Sequence[StageRun], now: StageRun) -> bool:
+    """今の設定で途中まで流した結果だけが、残っているか。"""
+    if not stage.resumable or not earlier:
+        return False
+    last = earlier[-1]
+    same = (last.params, last.based_on) == (now.params, now.based_on)
+    return same and last.cleared and last.status is not RunStatus.DONE
 
 
 def _clear_outputs(stage: Stage, folder: Path) -> None:

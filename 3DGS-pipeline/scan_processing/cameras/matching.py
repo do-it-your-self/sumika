@@ -41,6 +41,29 @@ def choose_pairs(names: Sequence[str], nearby: int, revisit_every: int) -> list[
     return [(names[first], names[second]) for first, second in sorted(pairs)]
 
 
+def match_photos(
+    colmap: str,
+    database: Path,
+    folder: Path,
+    names: Iterable[str],
+    camera: pycolmap.Camera,
+    pairs: Iterable[tuple[str, str]],
+    device: Device,
+) -> None:
+    """写真の特徴点を探してから、組ごとに、2 枚に写っている同じ点を探す。
+
+    途中で止まった database があれば、続きから探す。
+    """
+    features_found = database.with_name("features_found")
+    if not features_found.exists():
+        # 特徴点を続きから探すと、残りの写真は、別のカメラで撮ったものとして入ってしまう
+        for path in database.parent.glob(f"{database.name}*"):
+            path.unlink()
+        find_features(colmap, database, folder, names, camera, device)
+        features_found.touch()
+    match_pairs(colmap, database, pairs, device)
+
+
 def find_features(
     colmap: str,
     database: Path,

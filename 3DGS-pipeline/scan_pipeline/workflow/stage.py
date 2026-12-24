@@ -41,6 +41,15 @@ class Stage[P: StageParams]:
     params_type: type[P]
     inputs: tuple[str, ...] = ()
     """設定の [inputs] のうち、使うもの。"""
+    check_inputs: Callable[[ScanInputs, P], None] | None = None
+    """使えない入力か設定値を、直し方を書いて断る。何かを流し始める前にも呼ぶ。"""
     decisions: tuple[DecisionPoint, ...] = ()
     if_program_fails: str = ""
     """外部のソフトが失敗したときに、使う人に確かめてもらうこと。"""
+    uses_gpu: Callable[[StageWork[P]], bool] | None = None
+    """GPU を使う工程に付ける。True を返したときは、この PC で同時に 1 つだけ流す。
+
+    設定や前の工程の結果しだいで、GPU を使わずに済むことがある。
+    """
+    resumable: bool = False
+    """途中で止まったあと、設定が同じなら、結果を消さずに流す。run は、できている分を飛ばす。"""

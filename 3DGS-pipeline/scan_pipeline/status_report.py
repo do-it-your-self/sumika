@@ -5,24 +5,18 @@ from pathlib import Path
 
 from scan_pipeline.records import StageRun, decisions
 from scan_pipeline.settings import ScanSettings
-from scan_pipeline.workflow.progress import StageProgress, State, check_stage
+from scan_pipeline.workflow.progress import StageProgress, State, check_stages
 from scan_pipeline.workflow.run_lock import is_held
 from scan_pipeline.workflow.stage import Stage
 
 
 def print_status(stages: Sequence[Stage], settings: ScanSettings) -> None:
     print("状態  工程")
-    previous_id = None
-    for stage in stages:
-        folder = settings.folders.get(stage.folder)
-        progress = check_stage(stage, settings, previous_id)
+    for progress in check_stages(stages, settings):
+        stage = progress.stage
         print(f"{progress.state}  {stage.name:<18}{stage.title}")
-        for line in _details(progress, folder):
+        for line in _details(progress, settings.folders.get(stage.folder)):
             print(f"      {line}")
-        # 前の工程を流し直すときは、その後ろも古くなる
-        previous_id = None
-        if progress.state in (State.DONE, State.CHANGED):
-            previous_id = progress.last_run.id
 
 
 def _details(progress: StageProgress, folder: Path) -> Sequence[str]:
@@ -31,12 +25,15 @@ def _details(progress: StageProgress, folder: Path) -> Sequence[str]:
     if progress.state is State.OUTDATED:
         return ["前の工程が新しくなったので、次に流すときにやり直します"]
     if progress.state is State.RUNNING and is_held(folder):
-        return [f"{progress.last_run.started_at.astimezone():%m/%d %H:%M} から流しています"]
+        started = f"{progress.last_run.started_at.astimezone():%m/%d %H:%M}"
+        return [f"{started} から流しています", *(progress.last_run.message or "").splitlines()]
     if progress.state is State.RUNNING:
-        return ["途中で切れました。次に流すときに、この工程をやり直します"]
+        return ["途中で切れました。次に流すと、この工程から進みます"]
     if progress.last_run is None:
         return []
     lines = progress.last_run.message.splitlines()
+    if progress.changes:
+        lines += ["次の違いを認めて、作り直さずに使っています", *progress.changes]
     fallbacks = _count_fallbacks(progress.last_run, folder)
     if fallbacks > 0:
         lines.append(

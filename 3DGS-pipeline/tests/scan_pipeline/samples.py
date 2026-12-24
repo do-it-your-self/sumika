@@ -1,6 +1,7 @@
 """テストで使う、小さな工程と判断と、設定のファイル。"""
 
 import logging
+import sys
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -62,6 +63,16 @@ def write_settings(work_dir: Path, text: str = "", **folders: str) -> Path:
     path = work_dir / "scan.toml"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
+
+
+def link_folder(link: Path, target: Path) -> None:
+    if sys.platform == "win32":
+        # シンボリックリンクと違って、管理者でなくても作れる
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 class SampleParams(StageParams):

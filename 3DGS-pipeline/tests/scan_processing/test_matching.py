@@ -10,6 +10,7 @@ from scan_processing.cameras.matching import (
     find_features,
     guess_camera,
     match_pairs,
+    match_photos,
 )
 from tests.camera_models import PINHOLE
 
@@ -66,3 +67,49 @@ def test_the_same_device_finds_the_features_and_compares_them(
     match_pairs("colmap", database, [("1.jpg", "2.jpg")], device)
     assert given["FeatureExtraction.use_gpu"] == use_gpu
     assert given["FeatureMatching.use_gpu"] == use_gpu
+
+
+@pytest.fixture
+def steps(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, bytes | None]]:
+    """COLMAP を動かす代わりに、何をしたかと、そのときの database の中身を覚える。"""
+    steps = []
+
+    def look(database: Path) -> bytes | None:
+        if database.exists():
+            return database.read_bytes()
+        return None
+
+    def find_features(_colmap: str, database: Path, *_: object) -> None:
+        steps.append(("特徴点", look(database)))
+        database.write_bytes(b"features")
+
+    def match_pairs(_colmap: str, database: Path, *_: object) -> None:
+        steps.append(("対応", look(database)))
+
+    monkeypatch.setattr(matching, "find_features", find_features)
+    monkeypatch.setattr(matching, "match_pairs", match_pairs)
+    return steps
+
+
+def match(work_dir: Path) -> None:
+    match_photos("colmap", work_dir / "matches.db", Path("photos"), NAMES, None, [], Device.CPU)
+
+
+def test_features_that_were_cut_off_are_found_from_the_beginning(
+    work_dir: Path, steps: list[tuple[str, bytes | None]]
+) -> None:
+    for name in ("matches.db", "matches.db-wal"):
+        (work_dir / name).write_bytes(b"half")
+    match(work_dir)
+    assert steps == [("特徴点", None), ("対応", b"features")]
+    assert not (work_dir / "matches.db-wal").exists()
+
+
+def test_pairs_are_matched_from_where_it_stopped(
+    work_dir: Path, steps: list[tuple[str, bytes | None]]
+) -> None:
+    match(work_dir)
+    (work_dir / "matches.db").write_bytes(b"features and some pairs")
+    steps.clear()
+    match(work_dir)
+    assert steps == [("対応", b"features and some pairs")]

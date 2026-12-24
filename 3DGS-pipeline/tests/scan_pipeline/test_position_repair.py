@@ -28,6 +28,7 @@ REPAIR = position_repair.STAGES
 REGISTER, MOVE, TRIM = REPAIR
 [GATE] = [stage for stage in photo_set.STAGES if stage.name == "alignment_gate"]
 FAKE_TOOLS = SimpleNamespace(colmap="colmap")
+pytestmark = pytest.mark.usefixtures("own_gpu_lock")
 
 
 @pytest.fixture
@@ -295,6 +296,21 @@ max_pairs = 400
         f"確かめられていない 2 か所を、基準の写真と {len(expected)} 組見比べ、"
         "位置の求まった目印が 14 枚から 17 枚になりました"
     )
+
+
+@pytest.mark.parametrize(
+    ("device", "lost", "expected"),
+    [(Device.GPU, 2, True), (Device.CPU, 2, False), (Device.GPU, 1, False)],
+    ids=["見比べる", "CPU で見比べる", "直す所が無い"],
+)
+def test_waits_for_the_gpu_only_to_compare_photos(
+    cameras: Path, device: Device, lost: int, expected: bool
+) -> None:
+    write_check(cameras, lost=lost)
+    (cameras / "matches").mkdir()
+    (cameras / "matches" / "device.txt").write_text(device, encoding="utf-8")
+    work = SimpleNamespace(folders=SimpleNamespace(cameras=cameras))
+    assert REGISTER.uses_gpu(work) == expected
 
 
 def test_tells_to_check_the_gpu_when_the_reference_photos_cannot_be_compared(

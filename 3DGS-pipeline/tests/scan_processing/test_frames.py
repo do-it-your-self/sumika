@@ -1,4 +1,6 @@
-from collections.abc import Callable
+import re
+import struct
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -7,6 +9,7 @@ import pytest
 from scan_pipeline.installed_tools import InstalledTools
 from scan_processing.errors import ProcessingError
 from scan_processing.programs import read_output
+from scan_processing.video import frames
 from scan_processing.video.decoding import decode_all_gray
 from scan_processing.video.frames import Packet, find_filled_ranges, find_usable, list_frames
 from tests.numbered_video import RATE, read_number
@@ -139,6 +142,64 @@ def test_a_video_marked_as_not_hdr_is_accepted(
 ) -> None:
     video = make_video("walk.mov", 3, options=("-vf", "setparams=color_trc=bt709"))
     assert len(list_frames(tools.ffprobe, video)) == 3
+
+
+def test_a_video_that_was_cut_off_is_refused(
+    tools: InstalledTools, make_video: Callable[..., Path], work_dir: Path
+) -> None:
+    video = make_video("walk.mp4", 120, options=("-movflags", "+faststart"))
+    data = video.read_bytes()
+    cut = work_dir / "cut.mp4"
+    cut.write_bytes(data[: len(data) // 2])
+    with pytest.raises(ProcessingError, match="cut.mp4 は 4 秒の動画ですが、[12] 秒分しか"):
+        list_frames(tools.ffprobe, cut)
+
+
+def test_a_video_that_does_not_start_at_zero_is_measured_from_its_start(
+    tools: InstalledTools, make_video: Callable[..., Path], work_dir: Path
+) -> None:
+    options = ("-movflags", "+faststart", "-output_ts_offset", "7")
+    video = make_video("late.mp4", 120, options=options)
+    assert list_frames(tools.ffprobe, video)[0].time_s >= 7
+    data = video.read_bytes()
+    cut = work_dir / "cut.mp4"
+    cut.write_bytes(data[: len(data) // 2])
+    with pytest.raises(ProcessingError, match="cut.mp4 は [0-9]+ 秒の動画ですが、[12] 秒分しか"):
+        list_frames(tools.ffprobe, cut)
+
+
+def test_a_video_whose_frames_are_shown_for_seconds_is_accepted(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    video = make_video("slow.mp4", 10, options=("-vf", "setpts=60*PTS", "-r", "0.5"))
+    assert [round(frame.time_s) for frame in list_frames(tools.ffprobe, video)] == [
+        *range(0, 20, 2)
+    ]
+
+
+def test_a_video_that_does_not_say_how_long_a_frame_is_shown_is_accepted(
+    tools: InstalledTools, make_video: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ffprobe は、分からない値を書かない。"""
+
+    def leave_out_durations(command: Sequence[str | Path]) -> str:
+        return re.sub('"duration_time": "[0-9.]+", ', "", read_output(command))
+
+    monkeypatch.setattr(frames, "read_output", leave_out_durations)
+    assert len(list_frames(tools.ffprobe, make_video("walk.mov", 3))) == 3
+
+
+def test_a_video_whose_end_was_hidden_by_an_editor_is_accepted(
+    tools: InstalledTools, make_video: Callable[..., Path]
+) -> None:
+    video = make_video("walk.mp4", 120)
+    data = bytearray(video.read_bytes())
+    # 見せる長さだけを縮め、映像のデータは残す
+    length_at = data.index(b"elst") + 12
+    [length] = struct.unpack_from(">I", data, length_at)
+    struct.pack_into(">I", data, length_at, length // 2)
+    video.write_bytes(data)
+    assert len(list_frames(tools.ffprobe, video)) == 60
 
 
 def test_a_video_without_the_times_of_its_frames_is_refused(

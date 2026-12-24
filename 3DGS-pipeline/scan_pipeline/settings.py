@@ -37,7 +37,7 @@ max_usd = 20  # このスキャンに使ってよい費用の上限
 import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -63,6 +63,8 @@ INPUT_CONTENTS = "input_contents"
 
 @dataclass(frozen=True)
 class ScanSettings:
+    name: str
+    """ほかのスキャンと見分ける名前。version のフォルダーを、設定に書いたとおりに使う。"""
     folders: ScanFolders
     inputs: ScanInputs
     params: Mapping[str, StageParams]
@@ -91,6 +93,8 @@ def load_settings(path: Path, work_dir: Path, stages: Sequence[Stage]) -> ScanSe
     inputs = ScanInputs(**_resolve(written.inputs, work_dir))
     contents = describe_contents(inputs)
     return ScanSettings(
+        # 末尾に / を足しただけで、別のスキャンと見なさないようにする
+        name=PurePosixPath(written.folders.version).as_posix(),
         folders=ScanFolders(**_resolve(written.folders, work_dir)),
         inputs=inputs,
         params=dict(written.stages),

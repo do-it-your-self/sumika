@@ -11,6 +11,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pycolmap>=4.2.1",
     "pydantic>=2.14.4",
+    "pywin32>=312 ; sys_platform == 'win32'",
     "scipy>=1.18.1",
 ]
 

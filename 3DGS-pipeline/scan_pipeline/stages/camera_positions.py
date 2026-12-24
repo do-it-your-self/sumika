@@ -9,6 +9,7 @@ from pydantic import NonNegativeInt, PositiveFloat, PositiveInt
 
 from scan_pipeline.decision_points.alignment_acceptance import MIN_LANDMARKS
 from scan_pipeline.errors import PipelineError
+from scan_pipeline.locations import ScanInputs
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
 from scan_processing.cameras.alignment import (
@@ -20,13 +21,11 @@ from scan_processing.cameras.matching import (
     Device,
     choose_pairs,
     count_matched_pairs,
-    find_features,
     guess_camera,
-    match_pairs,
+    match_photos,
 )
 from scan_processing.cameras.reconstruction import solve_positions
 from scan_processing.cameras.reference import (
-    ReferenceScan,
     check_photos,
     choose_landmarks,
     load_reference,
@@ -97,19 +96,23 @@ def read_device(cameras: Path) -> Device:
     return Device((cameras / MATCHES / DEVICE).read_text(encoding="utf-8"))
 
 
+def compares_on_gpu(work: StageWork) -> bool:
+    """基準の写真と見比べる計算で、GPU を使うか。"""
+    return read_device(work.folders.cameras) is Device.GPU
+
+
 def _match(work: StageWork[MatchParams]) -> str:
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames]
     photos = work.folders.frames / PHOTOS
     matches = work.folders.cameras / MATCHES
-    matches.mkdir()
+    matches.mkdir(exist_ok=True)
     device = work.params.device
     (matches / DEVICE).write_text(device, encoding="utf-8")
-    database = matches / DATABASE
     camera = guess_camera(photos / names[0], work.params.focal_ratio)
-    find_features(work.tools.colmap, database, photos, names, camera, device)
     pairs = choose_pairs(names, work.params.nearby, work.params.revisit_every)
-    match_pairs(work.tools.colmap, database, pairs, device)
+    database = matches / DATABASE
+    match_photos(work.tools.colmap, database, photos, names, camera, pairs, device)
     found = count_matched_pairs(database)
     return f"{len(names)} 枚の写真の {len(pairs)} 組を見比べ、{found} 組で同じ点が見つかりました"
 
@@ -131,8 +134,6 @@ def _solve(work: StageWork[SolveParams]) -> str:
 def _align(work: StageWork[AlignParams]) -> str:
     cameras = work.folders.cameras
     reference = load_reference(work.inputs.reference)
-    check_photos(reference)
-    _require_landmarks(reference, work.params.landmark_every)
     landmarks = choose_landmarks(reference, list(reference.poses), work.params.landmark_every)
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames[:: work.params.photo_every]]
@@ -165,9 +166,11 @@ def _align(work: StageWork[AlignParams]) -> str:
     )
 
 
-def _require_landmarks(reference: ReferenceScan, every: int) -> None:
-    """目印が、位置合わせを受け入れるのに足りる枚数になることを確かめる。"""
-    photos = len(reference.poses)
+def _check_reference(inputs: ScanInputs, params: AlignParams) -> None:
+    """基準のスキャンの写真がそろっていて、目印が足りる枚数になることを確かめる。"""
+    reference = load_reference(inputs.reference)
+    check_photos(reference)
+    photos, every = len(reference.poses), params.landmark_every
     if math.ceil(photos / every) >= MIN_LANDMARKS:
         return
     if photos < MIN_LANDMARKS:
@@ -193,6 +196,8 @@ STAGES = (
         run=_match,
         params_type=MatchParams,
         if_program_fails=CHECK_GPU,
+        uses_gpu=lambda work: work.params.device is Device.GPU,
+        resumable=True,
     ),
     Stage(
         name="colmap_map",
@@ -202,6 +207,7 @@ STAGES = (
         run=_solve,
         params_type=SolveParams,
         if_program_fails=CHECK_LENS,
+        resumable=True,
     ),
     Stage(
         name="align_reference",
@@ -211,6 +217,8 @@ STAGES = (
         run=_align,
         params_type=AlignParams,
         inputs=("reference",),
+        check_inputs=_check_reference,
         if_program_fails=CHECK_GPU,
+        uses_gpu=compares_on_gpu,
     ),
 )

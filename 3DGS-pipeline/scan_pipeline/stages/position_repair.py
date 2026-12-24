@@ -33,6 +33,7 @@ from scan_pipeline.stages.camera_positions import (
     DATABASE,
     MODEL,
     SolveParams,
+    compares_on_gpu,
     read_device,
 )
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
@@ -101,6 +102,12 @@ def read_check(positions: Path) -> AlignmentCheck:
 def _read_times(work: StageWork) -> dict[str, float]:
     frames = read_frame_table(work.folders.frames / CHOSEN)
     return {frame.photo_name: frame.time_s for frame in frames}
+
+
+def _registers_on_gpu(work: StageWork) -> bool:
+    if is_walk_in_place(read_check(work.folders.cameras / ALIGNED)):
+        return False
+    return compares_on_gpu(work)
 
 
 def _add_landmarks(work: StageWork[RegisterParams]) -> str:
@@ -348,6 +355,7 @@ STAGES = (
         inputs=("reference",),
         decisions=(REPAIR_REFERENCE_PHOTOS,),
         if_program_fails=CHECK_GPU,
+        uses_gpu=_registers_on_gpu,
     ),
     Stage(
         name="repair_move",

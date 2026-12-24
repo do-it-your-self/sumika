@@ -11,6 +11,7 @@ def make_run(name: str) -> StageRun:
     return StageRun(
         id=f"id-{name}",
         stage=name,
+        scan="house/v1",
         status=RunStatus.DONE,
         params={"stages": {name: {"size": 1}}},
         based_on=None,

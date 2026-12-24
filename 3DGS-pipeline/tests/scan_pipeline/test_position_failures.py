@@ -1,5 +1,6 @@
 """撮影位置を求められないときに、何を直せばよいかを伝えることのテスト。"""
 
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +15,7 @@ from scan_pipeline.settings import load_settings
 from scan_pipeline.stages import camera_positions
 from scan_pipeline.stages.camera_positions import STAGES
 from scan_pipeline.workflow.runner import run_stages
+from scan_pipeline.workflow.stage import Stage
 from scan_processing.cameras.matching import Device
 from scan_processing.errors import ProcessingError, ProgramFailed
 from scan_processing.video.selection import ScoredFrame, write_frame_table
@@ -84,11 +86,31 @@ def test_photos_that_have_nothing_in_common(tools: InstalledTools, work_dir: Pat
         run_stages(stages, load_settings(write_settings(work_dir), work_dir, stages), tools)
 
 
-def align(work_dir: Path, landmark_every: int) -> None:
+def test_matching_goes_on_with_what_is_left_of_the_last_run(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_unrelated_photos(work_dir)
+    settings = load_settings(write_settings(work_dir), work_dir, [MATCH])
+    left = []
+
+    def match_photos(_colmap: str, database: Path, *_: object) -> None:
+        left.append(database.exists())
+        database.touch()
+        if len(left) == 1:
+            raise ProgramFailed("途中で止まりました")
+
+    monkeypatch.setattr(camera_positions, "match_photos", match_photos)
+    monkeypatch.setattr(camera_positions, "count_matched_pairs", lambda _: 3)
+    with pytest.raises(ProgramFailed):
+        run_stages([MATCH], settings, FAKE_TOOLS)
+    run_stages([MATCH], settings, FAKE_TOOLS)
+    assert left == [False, True]
+
+
+def run(work_dir: Path, stages: Sequence[Stage], landmark_every: int) -> None:
     text = f"[stages.align_reference]\nlandmark_every = {landmark_every}"
-    run_stages(
-        [ALIGN], load_settings(write_settings(work_dir, text), work_dir, [ALIGN]), FAKE_TOOLS
-    )
+    settings = load_settings(write_settings(work_dir, text), work_dir, stages)
+    run_stages(stages, settings, FAKE_TOOLS)
 
 
 @pytest.mark.parametrize(
@@ -100,16 +122,17 @@ def align(work_dir: Path, landmark_every: int) -> None:
     ],
 )
 def test_too_few_landmarks(work_dir: Path, photos: int, landmark_every: int, message: str) -> None:
+    """動画の写真を見比べるより前に、気づく。"""
     write_reference(work_dir, photos)
     with pytest.raises(PipelineError, match=message):
-        align(work_dir, landmark_every)
+        run(work_dir, STAGES, landmark_every)
 
 
 def test_as_many_landmarks_as_needed(work_dir: Path) -> None:
     write_reference(work_dir, 59)
     # 目印の枚数は足りているので、次に使う、動画から選んだ写真の一覧が無いことで止まる
     with pytest.raises(FileNotFoundError, match="frames.csv"):
-        align(work_dir, 2)
+        run(work_dir, STAGES, 2)
 
 
 def test_the_landmarks_are_compared_on_the_device_used_for_the_video(
@@ -127,11 +150,11 @@ def test_the_landmarks_are_compared_on_the_device_used_for_the_video(
 
     monkeypatch.setattr(camera_positions, "register_landmarks", register_landmarks)
     with pytest.raises(ProcessingError, match="cpu で見比べる"):
-        align(work_dir, 1)
+        run(work_dir, [ALIGN], 1)
 
 
 def test_a_missing_photo_of_the_reference(work_dir: Path) -> None:
     reference = write_reference(work_dir, 40)
     (reference / "images" / "007.png").unlink()
     with pytest.raises(ProcessingError, match="007.png がありません"):
-        align(work_dir, 1)
+        run(work_dir, STAGES, 1)

@@ -1,4 +1,6 @@
+import shutil
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pycolmap
@@ -139,3 +141,67 @@ def test_tells_when_no_photo_could_be_placed(
 ) -> None:
     with pytest.raises(ProcessingError, match="写真どうしの対応が足りず"):
         solve(work_dir, monkeypatch, [])
+
+
+def test_continues_from_the_positions_that_were_solved_together(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model = make_model(
+        {name: look_from(center) for name, center in walk().items()},
+        points_seen=dict.fromkeys(walk(), 5),
+    )
+    commands = []
+
+    def run_colmap(_colmap: str, command: str, options: dict[str, Any]) -> None:
+        commands.append(command)
+        output = options["output_path"]
+        if command == "global_mapper":
+            output = output / "0"
+            output.mkdir()
+        elif commands.count("mapper") == 1:
+            raise ProcessingError("途中で止まりました")
+        else:
+            assert names_in(pycolmap.Reconstruction(options["input_path"])) == set(walk())
+        model.write(output)
+
+    def run() -> None:
+        times = {name: STEP_S * step for step, name in enumerate(walk())}
+        folders = (Path("matches"), Path("photos"), times, work_dir / "m")
+        solve_positions("colmap", *folders, min_points=5, max_jump=10)
+
+    monkeypatch.setattr(reconstruction, "run_colmap", run_colmap)
+    with pytest.raises(ProcessingError):
+        run()
+    run()
+    assert commands == ["global_mapper", "mapper", "mapper"]
+    assert not (work_dir / "m" / "unfinished").exists()
+
+
+def test_goes_on_when_it_was_stopped_while_cleaning_up(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    centers = {name: look_from(center) for name, center in walk().items()}
+    models = [make_model(centers, points_seen=dict.fromkeys(centers, 5))]
+
+    def stop(folder: Path) -> None:
+        shutil.rmtree(folder / "trusted")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(reconstruction, "shutil", SimpleNamespace(rmtree=stop))
+        solve(work_dir, monkeypatch, models)
+    monkeypatch.setattr(reconstruction, "run_colmap", None)
+    model = solve_positions(
+        "colmap", Path("matches"), Path("photos"), {}, work_dir / "m", min_points=5, max_jump=10
+    )
+    assert names_in(model) == set(walk())
+    assert all(path.is_file() for path in (work_dir / "m").iterdir())
+
+
+def test_positions_that_were_not_written_completely_are_solved_again(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (work_dir / "m" / "unfinished" / "trusted").mkdir(parents=True)
+    centers = {name: look_from(center) for name, center in walk().items()}
+    models = [make_model(centers, points_seen=dict.fromkeys(centers, 5))]
+    assert solve(work_dir, monkeypatch, models) == set(centers)
