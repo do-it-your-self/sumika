@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from tests.sample_scan import SampleScan, save_sample_scan
 
+pytestmark = pytest.mark.usefixtures("logged_in")
+
 
 def test_objects_of_the_scan_are_listed(
     client: TestClient, session: Session, sample: SampleScan, image_dir: Path

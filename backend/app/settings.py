@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     )
 
     database_url: str
-    # 無くても、ログインの要る API のほかは動く
+    # 無いと、/api/health のほかは使えない
     cognito_user_pool_id: str = ""
     cognito_web_client_id: str = ""
     # 無くても、チャットのほかの API は動く。ログに出ても中身が見えないように SecretStr で持つ

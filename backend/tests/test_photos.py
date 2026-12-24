@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from tests.sample_scan import SampleScan
 
+pytestmark = pytest.mark.usefixtures("logged_in")
+
 
 def test_photo_has_its_pose_and_cameras(client: TestClient, sample: SampleScan):
     photo = client.get(f"/api/photos/{sample.side_photo.id}").json()
@@ -44,6 +46,13 @@ def test_photo_image_is_served(client: TestClient, sample: SampleScan):
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content == b"front.jpg"
+
+
+def test_photo_image_is_not_kept_by_the_browser(client: TestClient, sample: SampleScan):
+    """残すと、ログアウトしたあとや、次に使う人にも見える。"""
+    response = client.get(f"/api/photos/{sample.front_photo.id}/image")
+
+    assert response.headers["cache-control"] == "no-store"
 
 
 def test_missing_image_file_is_not_found(client: TestClient, sample: SampleScan, image_dir: Path):

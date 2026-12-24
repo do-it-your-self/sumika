@@ -44,4 +44,5 @@ def get_photo(photo_id: int, session: DatabaseSession) -> PhotoDetail:
 def get_photo_image(photo_id: int, session: DatabaseSession) -> FileResponse:
     """写真の画像。"""
     photo = get_or_404(session, Photo, photo_id)
-    return FileResponse(find_local_file(photo.image_file))
+    # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
+    return FileResponse(find_local_file(photo.image_file), headers={"Cache-Control": "no-store"})

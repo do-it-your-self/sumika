@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { ShowableScan } from "../api";
 import { listShowableScansOptions } from "../api/@tanstack/react-query.gen";
 import { TextField } from "../form-fields/TextField";
+import { PhotoImage } from "../photos/PhotoImage";
 
 /** 物件に付けるスキャンを選ぶ欄。選んだものは、フォームの splat、label-番号、default に入る。 */
 export function ScanPicker() {
@@ -87,9 +88,8 @@ function ScanChoice({ scan, checked, onToggle }: ScanChoiceProps) {
         className="size-5 shrink-0 accent-accent"
       />
       {scan.photo_id && (
-        <img
-          src={`/api/photos/${scan.photo_id}/image`}
-          alt=""
+        <PhotoImage
+          photoId={scan.photo_id}
           className="aspect-video w-1/3 max-w-32 rounded-md bg-field object-cover"
         />
       )}

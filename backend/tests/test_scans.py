@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.sample_scan import SampleScan, save_sample_scan
+
+pytestmark = pytest.mark.usefixtures("logged_in")
 
 
 def test_scans_are_listed(
