@@ -93,6 +93,27 @@ test("画面と API につながるまでは、開くリンクを出さない", 
   expect(screen.queryByRole("link")).toBeNull();
 });
 
+test("起動が終わるまでは、もう一度押せない", async () => {
+  vi.mocked(startOnFreePort).mockReturnValue(new Promise(() => {}));
+  open();
+
+  await user.click(button("空いているポートで起動"));
+
+  expect(button("空いているポートで起動").disabled).toBe(true);
+});
+
+test("起動できなければ、理由を出す", async () => {
+  running = [server("feature/b", 5173)];
+  vi.mocked(startOnMainPort).mockRejectedValue("起動のスクリプトがありません");
+  open();
+  await screen.findByText("feature/b");
+
+  await user.click(button("main のポートを閉じて起動"));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("起動のスクリプトがありません");
+});
+
 test("同じポートのブランチが並んでいても、止まったものは一覧から消える", async () => {
   const last = server("feature/c", 5174, 2);
   running = [server("feature/a", 5173), server("feature/b", 5174, 1), last];
