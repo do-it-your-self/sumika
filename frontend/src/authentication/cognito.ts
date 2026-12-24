@@ -72,6 +72,9 @@ export async function logIn({
 
 /** ログアウトする。Cognito でも、このログインのトークンを更新できなくする。 */
 export async function logOut() {
+  // トークンを更新している途中なら、終わるのを待つ。
+  // 待たないと、ログアウトしたあとに届いた新しいトークンが、ブラウザーに残る
+  await fetchAuthSession().catch(() => {});
   await signOut();
 }
 

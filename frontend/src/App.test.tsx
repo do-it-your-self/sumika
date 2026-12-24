@@ -309,11 +309,34 @@ test("ログアウトすると、ログインしていない表示に戻り、�
   expect(reload).toHaveBeenCalled();
 });
 
+test("トークンの更新の途中でログアウトすると、更新が済んでから消す", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await screen.findByRole("button", { name: "ログアウト" });
+  let finishRefresh = () => {};
+  vi.mocked(fetchAuthSession).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishRefresh = () => resolve({});
+    }),
+  );
+
+  await press("ログアウト");
+  expect(signOut).not.toHaveBeenCalled();
+  finishRefresh();
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(signOut).toHaveBeenCalled();
+});
+
 test("通信が切れていても、ログアウトできる", async () => {
   loggedInEmail = "person@example.com";
   open("/");
   await screen.findByRole("button", { name: "ログアウト" });
   window.dispatchEvent(new Event("offline"));
+  // 期限の切れたトークンは、更新できない
+  vi.mocked(fetchAuthSession).mockRejectedValueOnce(
+    cognitoError("NetworkError"),
+  );
 
   await press("ログアウト");
 
