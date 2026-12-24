@@ -21,6 +21,9 @@ vi.mock("aws-amplify/auth");
 vi.mock("./pages/ViewingPage", () => ({
   ViewingPage: () => <p>家の中</p>,
 }));
+vi.mock("./pages/CompanyPage", () => ({
+  CompanyPage: () => <p>会社の物件</p>,
+}));
 
 const reload = vi.fn();
 vi.stubGlobal("location", { ...window.location, reload });

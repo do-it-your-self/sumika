@@ -1,34 +1,29 @@
 import { useQuery } from "@tanstack/react-query";
-import { getCurrentCompanyOptions } from "../api/@tanstack/react-query.gen";
-import { LoginCheckFailure } from "../authentication/LoginCheckFailure";
-import { LogOutButton } from "../authentication/LogOutButton";
+import { Link } from "react-router";
+import { listCompanyPropertiesOptions } from "../api/@tanstack/react-query.gen";
+import { PropertyList } from "../properties/PropertyList";
 
-/** 不動産会社が、物件を登録して内見に出すための画面。 */
+/** 不動産会社が、自分の物件を見て、新しく登録するための画面。 */
 export function CompanyPage() {
-  const company = useQuery({
-    ...getCurrentCompanyOptions(),
-    // API が理由を返したとき（会社の登録が済んでいないなど）は、試し直さずに、すぐに知らせる
-    retry: (failureCount, { detail }) => !detail && failureCount < 3,
-  });
+  const properties = useQuery(listCompanyPropertiesOptions());
 
   return (
-    <>
-      <header className="flex items-center justify-between gap-6 border-white/10 border-b px-8 py-4">
-        <div className="sm:flex sm:items-center sm:gap-4">
-          <h1 className="break-keep font-bold text-lg sm:shrink-0">
-            sumika 会社の管理画面
-          </h1>
-          {/* 会社名が出たときに下の画面が動かないように、場所を空けておく */}
-          <p className="wrap-anywhere min-h-6 text-white/70">
-            {company.data?.name}
-          </p>
-        </div>
-        <LogOutButton />
-      </header>
-      <main className="p-8">
-        {company.isError && <LoginCheckFailure reason={company.error.detail} />}
-        {company.isSuccess && <p>物件の登録は準備中です</p>}
-      </main>
-    </>
+    <div className="mx-auto grid max-w-5xl gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-bold text-2xl">物件</h1>
+        <Link
+          to="/company/properties/new"
+          className="rounded-lg bg-accent px-5 py-3 font-bold text-background"
+        >
+          物件を登録する
+        </Link>
+      </div>
+      {properties.isError && (
+        <p role="alert" className="text-red-300">
+          物件を読み込めませんでした。時間をおいて、画面を読み込み直してください
+        </p>
+      )}
+      {properties.isSuccess && <PropertyList properties={properties.data} />}
+    </div>
   );
 }

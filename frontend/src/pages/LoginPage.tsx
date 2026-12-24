@@ -9,7 +9,7 @@ import {
 } from "../authentication/credentials";
 import { FormPanel } from "../authentication/FormPanel";
 import { updateLoggedInUser } from "../authentication/logged-in-user";
-import { TextField } from "../authentication/TextField";
+import { TextField } from "../form-fields/TextField";
 
 export function LoginPage() {
   const queryClient = useQueryClient();

@@ -8,7 +8,7 @@ import {
   readCredentials,
 } from "../authentication/credentials";
 import { FormPanel } from "../authentication/FormPanel";
-import { TextField } from "../authentication/TextField";
+import { TextField } from "../form-fields/TextField";
 
 export function SignUpPage() {
   const { state } = useLocation();

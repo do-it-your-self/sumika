@@ -2,9 +2,11 @@ import { Route, Routes } from "react-router";
 import { RequireCompany } from "./authentication/RequireCompany";
 import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
+import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
+import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 
@@ -22,7 +24,10 @@ export function App() {
         <Route path="/viewing" element={<ViewingPage />} />
         {/* 不動産会社だけが使える画面は、この中に置く */}
         <Route element={<RequireCompany />}>
-          <Route path="/company" element={<CompanyPage />} />
+          <Route path="/company" element={<CompanyLayout />}>
+            <Route index element={<CompanyPage />} />
+            <Route path="properties/new" element={<NewPropertyPage />} />
+          </Route>
         </Route>
       </Route>
     </Routes>

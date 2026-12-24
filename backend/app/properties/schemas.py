@@ -1,0 +1,90 @@
+from datetime import datetime
+from typing import Annotated, Literal, Self
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    StringConstraints,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
+
+DealType = Annotated[Literal["rent", "sale"], Field(description="rent：賃貸。sale：売却")]
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class NewPropertyScan(BaseModel):
+    """物件に付けるスキャン。"""
+
+    splat_file_id: Annotated[int, Field(description="見せる Splat のファイル")]
+    label: Annotated[RequiredText, Field(description="内見の画面に出す名前")]
+    is_default: Annotated[bool, Field(description="内見で最初に見せるか")]
+
+
+class NewProperty(BaseModel):
+    """登録する物件。"""
+
+    name: RequiredText
+    address: RequiredText
+    deal_type: DealType
+    price_yen: Annotated[
+        int | None, Field(ge=0, description="価格（円）。賃貸なら 1 か月分。未定なら null")
+    ]
+    layout: Annotated[RequiredText, Field(description="間取り。2LDK など")]
+    floor_area_m2: Annotated[FiniteFloat, Field(gt=0, description="広さ（㎡）")]
+    published: bool
+    listed_at: Annotated[AwareDatetime, Field(description="掲載を始める日時")]
+    scans: Annotated[list[NewPropertyScan], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def check_scans(self) -> Self:
+        if len({scan.splat_file_id for scan in self.scans}) < len(self.scans):
+            raise PydanticCustomError("repeated_scan", "同じスキャンを 2 回選べません")
+        if sum(scan.is_default for scan in self.scans) != 1:
+            raise PydanticCustomError(
+                "default_scan", "最初に見せるスキャンを、1 つだけ選んでください"
+            )
+        return self
+
+
+class PropertyScanDetail(BaseModel):
+    """物件に付いているスキャン。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    scan_id: int
+    splat_file_id: int
+    label: str
+    is_default: bool
+
+
+class PropertyDetail(BaseModel):
+    """登録した物件。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    address: str
+    deal_type: DealType
+    price_yen: int | None
+    layout: str
+    floor_area_m2: float
+    published: bool
+    listed_at: datetime
+    scans: list[PropertyScanDetail]
+
+
+class ShowableScan(BaseModel):
+    """内見で見せられるスキャン。同じスキャンに Splat が 2 つあれば、2 つに分かれる。"""
+
+    splat_file_id: int
+    splat_file_name: Annotated[
+        str, Field(description="Splat のファイル名。バージョンの見分けに使う")
+    ]
+    scan_name: str
+    photo_id: Annotated[int | None, Field(description="最初に撮った写真")]
