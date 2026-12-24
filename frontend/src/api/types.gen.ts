@@ -1385,6 +1385,56 @@ export type ViewerCamera = {
     aspect: number;
 };
 
+/**
+ * ViewingDetail
+ *
+ * 内見を始めるために要るもの。
+ */
+export type ViewingDetail = {
+    /**
+     * Property Name
+     */
+    property_name: string;
+    /**
+     * 最初に立つ位置と向き
+     */
+    start: Viewpoint;
+};
+
+/**
+ * Viewpoint
+ *
+ * 家の中での視点。長さはメートル、角度はラジアン。
+ */
+export type Viewpoint = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     *
+     * 目の高さ。上へ行くほど大きい
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+    /**
+     * Yaw
+     *
+     * 左右の向き。0 で -z を向き、左へ回ると増える
+     */
+    yaw: number;
+    /**
+     * Pitch
+     *
+     * 上下の向き。0 で水平、見上げると増える
+     */
+    pitch: number;
+};
+
 export type ListScansData = {
     body?: never;
     path?: never;
@@ -2001,6 +2051,113 @@ export type AskAboutHouseResponses = {
      */
     200: unknown;
 };
+
+export type ListListedPropertiesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/properties';
+};
+
+export type ListListedPropertiesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+};
+
+export type ListListedPropertiesError = ListListedPropertiesErrors[keyof ListListedPropertiesErrors];
+
+export type ListListedPropertiesResponses = {
+    /**
+     * Response Listlistedproperties
+     *
+     * Successful Response
+     */
+    200: Array<PropertyDetail>;
+};
+
+export type ListListedPropertiesResponse = ListListedPropertiesResponses[keyof ListListedPropertiesResponses];
+
+export type GetViewingData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/viewing';
+};
+
+export type GetViewingErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetViewingError = GetViewingErrors[keyof GetViewingErrors];
+
+export type GetViewingResponses = {
+    /**
+     * Successful Response
+     */
+    200: ViewingDetail;
+};
+
+export type GetViewingResponse = GetViewingResponses[keyof GetViewingResponses];
+
+export type GetPropertySplatData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/splat';
+};
+
+export type GetPropertySplatErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * 保存先がこのパソコンの外にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPropertySplatError = GetPropertySplatErrors[keyof GetPropertySplatErrors];
+
+export type GetPropertySplatResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertySplatResponse = GetPropertySplatResponses[keyof GetPropertySplatResponses];
 
 export type GetHealthData = {
     body?: never;
