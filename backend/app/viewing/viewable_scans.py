@@ -1,14 +1,14 @@
 """だれが、どの家のスキャンと、その写真や物、事実を見てよいか。
 
-見てよい物件に付いているものを見られる。まだどの物件にも付いていないものは、会社だけが見られる。
-会社は、写真を見て、物件に付けるスキャンを選ぶため。
+見てよい物件に付いているものを見られる。会社は、写真を見て、物件に付けるスキャンを選ぶので、
+自分の会社のものと、まだどの会社のものでもないものも見られる。
 """
 
 from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import ColumnElement, Select, exists, or_, select
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 
 from app.authentication.access_token import AccessTokenClaims
 from app.authentication.roles import is_company
@@ -33,7 +33,13 @@ def is_scan_viewable_by(
         is_viewable_by(claims),
     )
     if is_company(claims):
-        return or_(is_on_viewable_property, ~exists().where(PropertyScan.scan_id == scan_id))
+        # 外側の問い合わせも scans を読むことがあるので、別の名前で引く
+        scan = aliased(Scan)
+        own_company = select(Company.id).where(Company.cognito_sub == claims["sub"])
+        is_available = exists().where(
+            scan.id == scan_id, or_(scan.company_id.is_(None), scan.company_id.in_(own_company))
+        )
+        return or_(is_on_viewable_property, is_available)
     return is_on_viewable_property
 
 

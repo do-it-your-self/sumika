@@ -8,16 +8,19 @@ from app.companies.models import Company
 from app.properties.models import Property, PropertyScan
 from app.properties.schemas import NewProperty
 from app.properties.showable_scans import IS_SHOWABLE
-from app.scans.models import FileRef
+from app.scans.models import FileRef, Scan
+from app.scans.ownership import is_available_to
 
 
 def register_property(session: Session, company: Company, new: NewProperty) -> Property:
-    scan_ids = _find_scans_of_splats(session, [scan.splat_file_id for scan in new.scans])
+    scans = _lock_scans_of_splats(session, company, [scan.splat_file_id for scan in new.scans])
+    for scan in scans.values():
+        scan.company_id = company.id
     registered = Property(
         company_id=company.id,
         **new.model_dump(exclude={"scans"}),
         scans=[
-            PropertyScan(scan_id=scan_ids[scan.splat_file_id], **scan.model_dump())
+            PropertyScan(scan_id=scans[scan.splat_file_id].id, **scan.model_dump())
             for scan in new.scans
         ],
     )
@@ -26,15 +29,22 @@ def register_property(session: Session, company: Company, new: NewProperty) -> P
     return registered
 
 
-def _find_scans_of_splats(session: Session, splat_file_ids: list[int]) -> dict[int, int]:
+def _lock_scans_of_splats(
+    session: Session, company: Company, splat_file_ids: list[int]
+) -> dict[int, Scan]:
     """Splat のファイルが、それぞれどのスキャンのものか。
 
     スキャンの番号は受け取らずに、ここで引く。別のスキャンのファイルと組み合わさらないようにする。
+    2 つの会社が同時に同じスキャンを選んでも、先の会社だけのものになるように、行に鍵をかける。
     """
     rows = session.execute(
-        select(FileRef.id, FileRef.scan_id).where(FileRef.id.in_(splat_file_ids), IS_SHOWABLE)
+        select(FileRef.id, Scan)
+        .join(Scan, FileRef.scan_id == Scan.id)
+        .where(FileRef.id.in_(splat_file_ids), IS_SHOWABLE, is_available_to(company))
+        .order_by(Scan.id)
+        .with_for_update(of=Scan)
     )
-    scan_ids = {file_id: scan_id for file_id, scan_id in rows}
-    if len(scan_ids) < len(splat_file_ids):
+    scans = {file_id: scan for file_id, scan in rows}
+    if len(scans) < len(splat_file_ids):
         raise HTTPException(404, "選んだスキャンが見つかりません。画面を読み込み直してください")
-    return scan_ids
+    return scans

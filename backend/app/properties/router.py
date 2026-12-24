@@ -37,6 +37,6 @@ def create_property(
 
 
 @router.get("/showable-scans", operation_id="listShowableScans")
-def list_showable_scans(_: CurrentCompany, session: DatabaseSession) -> list[ShowableScan]:
+def list_showable_scans(company: CurrentCompany, session: DatabaseSession) -> list[ShowableScan]:
     """物件に付けられるスキャン。"""
-    return find_showable_scans(session)
+    return find_showable_scans(session, company)

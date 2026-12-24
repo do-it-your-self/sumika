@@ -92,10 +92,27 @@ def test_house_is_seen_when_any_of_its_properties_is_listed(
 
 
 @pytest.mark.parametrize(("viewer", "status"), [(PERSON, 404), (OWNER, 200)])
-def test_only_companies_can_see_a_house_without_a_property(
+def test_only_companies_can_see_a_house_without_an_owner(
     client: TestClient, sample: SampleScan, viewer: dict[str, str], status: int
 ):
     """会社は、写真を見て、物件に付けるスキャンを選ぶ。"""
+    assert statuses(client, sample, viewer) == {status}
+
+
+@pytest.mark.parametrize(
+    ("viewer", "status"), [(PERSON, 404), (ANOTHER_COMPANY, 404), (OWNER, 200)]
+)
+def test_only_the_owner_can_see_its_house_without_a_property(
+    client: TestClient,
+    session: Session,
+    sample: SampleScan,
+    owner: Company,
+    viewer: dict[str, str],
+    status: int,
+):
+    sample.scan.company_id = owner.id
+    session.commit()
+
     assert statuses(client, sample, viewer) == {status}
 
 
