@@ -1,10 +1,12 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import DatabaseSession
+from app.document_reading.file_reading import FileReader
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.property_documents.attachments import MAX_FILE_BYTES, attach_file, delete_content
 from app.property_documents.models import PropertyDocument
@@ -84,10 +86,20 @@ def delete_property_document(
     },
 )
 def attach_property_document_file(
-    file: UploadFile, document: OwnDocument, session: DatabaseSession, storage: UploadStorage
+    file: UploadFile,
+    document: OwnDocument,
+    session: DatabaseSession,
+    storage: UploadStorage,
+    reader: Annotated[FileReader, Depends()],
+    after_response: BackgroundTasks,
 ) -> DocumentFileDetail:
-    """資料に、PDF か画像を 1 つ添える。"""
-    return DocumentFileDetail.model_validate(attach_file(session, storage, document, file))
+    """資料に、PDF か画像を 1 つ添える。
+
+    中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
+    """
+    attached = attach_file(session, storage, document, file)
+    after_response.add_task(reader.read, attached.id)
+    return DocumentFileDetail.model_validate(attached)
 
 
 @router.delete(

@@ -359,6 +359,8 @@ export const updatePropertyDocument = <ThrowOnError extends boolean = false>(opt
  * Attach Property Document File
  *
  * 資料に、PDF か画像を 1 つ添える。
+ *
+ * 中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
  */
 export const attachPropertyDocumentFile = <ThrowOnError extends boolean = false>(options: Options<AttachPropertyDocumentFileData, ThrowOnError>): RequestResult<AttachPropertyDocumentFileResponses, AttachPropertyDocumentFileErrors, ThrowOnError> => (options.client ?? client).post<AttachPropertyDocumentFileResponses, AttachPropertyDocumentFileErrors, ThrowOnError>({
     ...formDataBodySerializer,

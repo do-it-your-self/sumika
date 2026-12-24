@@ -19,7 +19,7 @@ Block = tuple[str | list[Basis], ...]
 
 def write(*blocks: Block) -> list[tuple[str, list[Basis]]]:
     """ブロックを順に渡し、段落ごとの文と根拠にまとめる。"""
-    writer = AnswerWriter([DOCUMENT, EQUIPMENT])
+    writer = AnswerWriter({"1": DOCUMENT, "20": EQUIPMENT, "20-5": EQUIPMENT})
     pieces = []
     for block in blocks:
         writer.start_block()
@@ -79,7 +79,7 @@ def test_document_is_told_by_the_mark_without_a_citation():
         ("【資料 1】梁は杉です。\n\n【資料 1】【資料 20】\n\n塗装と",),
         ("給湯器のことです。", [EQUIPMENT]),
         ("\n\n幅は約 2.00 m です。", [WIDTH]),
-        ("\n\n【一般知識】杉は軽い木です。【資料20】\n\n以上です。",),
+        ("\n\n【一般知識】杉は軽い木です。【資料20】\n\n以上です。【資料 20-5】",),
     )
 
     assert answer == [
@@ -87,7 +87,7 @@ def test_document_is_told_by_the_mark_without_a_citation():
         ("塗装と給湯器のことです。", [DOCUMENT, EQUIPMENT]),
         ("幅は約 2.00 m です。", [WIDTH]),
         ("杉は軽い木です。", [GENERAL, EQUIPMENT]),
-        ("以上です。", []),
+        ("以上です。", [EQUIPMENT]),
     ]
 
 
@@ -98,7 +98,7 @@ def test_mark_of_an_unknown_document_is_only_removed():
 def test_answer_is_the_same_wherever_the_text_is_cut():
     text = (
         "幅は\n約 2.00 m です。\n\n【一般知識】広い窓は、\n明るいです。\n \n【一般】ではない段落。"
-        "\n\n【資料 1】【資料 20】【資料】の段落。"
+        "\n\n【資料 1】【資料 20-5】【資料】の段落。"
     )
     expected = [
         ("幅は\n約 2.00 m です。", []),

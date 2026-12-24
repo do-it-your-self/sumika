@@ -16,16 +16,17 @@ from app.chat.schemas import (
 # 資料の印は、切れ目ではなく、今の段落の根拠になる
 BREAK_OR_MARK = re.compile(
     rf"\s*\n\s*\n\s*|\s*(?P<general>{re.escape(GENERAL_KNOWLEDGE_MARK)})\s*"
-    r"|【資料 ?(?P<document>\d+)】"
+    r"|【資料 ?(?P<document>\d+(?:-\d+)?)】"
 )
-UNFINISHED_DOCUMENT_MARK = re.compile(r"(?:【(?:資(?:料 ?\d*)?)?)?\Z")
+UNFINISHED_DOCUMENT_MARK = re.compile(r"(?:【(?:資(?:料 ?(?:\d+-?\d*)?)?)?)?\Z")
 
 
 class AnswerWriter:
     """答えは、根拠の違う文ごとのブロックに分かれて届く。ブロックと段落の切れ目は、そろっていない。"""
 
-    def __init__(self, documents: list[DocumentBasis]) -> None:
-        self._documents = {document.document_id: document for document in documents}
+    def __init__(self, documents: dict[str, DocumentBasis]) -> None:
+        # 資料の印に書かれる番号ごとの、資料
+        self._documents = documents
         self._paragraph = 0
         self._paragraph_is_empty = True
         # 切れ目や印の途中かもしれないので、まだ出していない文
@@ -45,7 +46,7 @@ class AnswerWriter:
             yield from self._write(self._pending[: found.start()])
             self._pending = self._pending[found.end() :]
             if found["document"]:
-                yield from self._attach_document(int(found["document"]))
+                yield from self._attach_document(found["document"])
                 continue
             self._start_paragraph()
             if found["general"]:
@@ -81,10 +82,10 @@ class AnswerWriter:
             for basis in self._block_bases:
                 yield from self._attach(self._paragraph, basis)
 
-    def _attach_document(self, document_id: int) -> Iterator[AnswerBasis]:
+    def _attach_document(self, number: str) -> Iterator[AnswerBasis]:
         # 渡していない番号が書かれることもある。印だけを消す
-        if document_id in self._documents:
-            yield from self._attach(self._paragraph, self._documents[document_id])
+        if number in self._documents:
+            yield from self._attach(self._paragraph, self._documents[number])
 
     def _attach(self, paragraph: int, basis: Basis) -> Iterator[AnswerBasis]:
         if (paragraph, basis) not in self._sent_bases:

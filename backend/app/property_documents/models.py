@@ -41,3 +41,19 @@ class PropertyDocumentFile(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     storage_root: Mapped[StorageRoot] = relationship()
+    pages: Mapped[list["PropertyDocumentPage"]] = relationship(
+        order_by="PropertyDocumentPage.page_number", cascade="all, delete-orphan"
+    )
+
+
+class PropertyDocumentPage(Base):
+    """物件の資料のファイルの、1 ページの中身を、AI が文章にしたもの。画像のファイルは 1 ページ。"""
+
+    __tablename__ = "property_document_pages"
+
+    id: Mapped[AutoId]
+    file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("property_document_files.id"))
+    # 1 から始まる
+    page_number: Mapped[int]
+    # Markdown
+    text: Mapped[str] = mapped_column(Text)
