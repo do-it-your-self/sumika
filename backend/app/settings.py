@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     chat_model: str = "claude-sonnet-5-6"
     # 質問と一緒に AI に送る、それまでのやり取り（質問とその答え）の数。多いほど、費用が増える
     chat_history_turns: NonNegativeInt = 10
+    # 物件の資料の本文が、合わせてこの文字数までなら、すべて AI に送る。
+    # 超えると、質問に関係する所だけを探して送る
+    chat_whole_documents_length: NonNegativeInt = 20_000
+    # 長い資料から探すときに、手がかりを聞くモデル。答える前に考えるのを、止められるものに限る
+    chat_search_model: str = "claude-haiku-5-5"
     # 資料のファイルを置く S3 のバケット。空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
     # S3 を使うときの、AWS CLI のプロファイル。空なら、サーバーに割り当てたロールなどを使う
