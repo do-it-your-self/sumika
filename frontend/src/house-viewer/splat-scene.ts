@@ -11,6 +11,7 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
+import { tintSplats } from "./tint-splats";
 import type { Viewpoint } from "./viewpoint";
 
 /** 縦の画角（度） */
@@ -23,6 +24,8 @@ const MAX_PIXELS = 1920 * 1080;
 const MAX_FRAME_SECONDS = 0.1;
 /** 粒を並べた位置からこれより離れたら、並べ直すまで描かない（メートル）。歩く間は届かない長さ */
 const MAX_SORT_LAG = 1;
+/** 光らせる色。木や壁に多い暖かい色に紛れない水色 */
+const HIGHLIGHT_COLOR = new Color(0.1, 0.85, 1);
 
 /** 家の Splat を、渡された視点から描く。 */
 export class SplatScene {
@@ -32,6 +35,7 @@ export class SplatScene {
   private readonly scene = new Scene();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
+  private house?: SplatMesh;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
   // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
@@ -72,6 +76,7 @@ export class SplatScene {
     });
     // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
     const house = new SplatMesh({ packedSplats });
+    this.house = house;
     this.scene.add(house);
     await house.initialized;
 
@@ -80,6 +85,26 @@ export class SplatScene {
     await this.spark.update({ scene: this.scene, camera: this.camera });
     this.fitToDisplay();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** 番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
+  highlight(splats: number[]): () => void {
+    const { house } = this;
+    if (!house?.packedSplats) return () => {};
+    const restoreColors = tintSplats(
+      house.packedSplats,
+      splats,
+      HIGHLIGHT_COLOR,
+    );
+    const redraw = () => {
+      house.updateVersion();
+      this.spark.setDirty();
+    };
+    redraw();
+    return () => {
+      restoreColors();
+      redraw();
+    };
   }
 
   /**

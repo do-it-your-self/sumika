@@ -3,10 +3,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND
+from app.errors import NOT_FOUND, ErrorMessage
 from app.objects.details import describe_object
 from app.objects.models import Label, ObjectPhoto, SceneObject
 from app.objects.schemas import ObjectDetail, ObjectPhotoDetail, ObjectSummary
+from app.objects.splats import find_splats_of
 from app.photos.models import Photo
 from app.photos.viewer_camera import viewer_camera_of
 from app.viewing.viewable_scans import ViewableObject, ViewableScan
@@ -35,6 +36,19 @@ def list_scan_objects(
 def get_object(chosen: ViewableObject, session: DatabaseSession) -> ObjectDetail:
     """物 1 つと、採用中の値、一番よく写っている写真とそのカメラ。"""
     return describe_object(session, chosen)
+
+
+@router.get(
+    "/objects/{object_id}/splats",
+    operation_id="listObjectSplats",
+    responses={
+        **NOT_FOUND,
+        501: {"model": ErrorMessage, "description": "保存先がこのパソコンの外にある"},
+    },
+)
+def list_object_splats(chosen: ViewableObject, session: DatabaseSession) -> list[int]:
+    """物を作っている粒の番号。家の Splat の中での並び順で、0 から数える。"""
+    return find_splats_of(session, chosen)
 
 
 @router.get("/objects/{object_id}/photos", operation_id="listObjectPhotos", responses=NOT_FOUND)
