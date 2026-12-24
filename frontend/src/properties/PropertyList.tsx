@@ -1,0 +1,43 @@
+import type { PropertyDetail } from "../api";
+import { describeHidden, describePrice } from "./describe-property";
+
+interface PropertyListProps {
+  properties: PropertyDetail[];
+}
+
+/** 会社の物件の一覧。 */
+export function PropertyList({ properties }: PropertyListProps) {
+  if (properties.length === 0) return <p>登録した物件はまだありません</p>;
+  return (
+    <ul className="grid gap-3">
+      {properties.map((property) => (
+        <PropertyRow key={property.id} property={property} />
+      ))}
+    </ul>
+  );
+}
+
+function PropertyRow({ property }: { property: PropertyDetail }) {
+  const hidden = describeHidden(property);
+
+  return (
+    <li className="wrap-anywhere grid gap-x-6 gap-y-2 rounded-lg bg-field px-5 py-4 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-1">
+        <h2 className="font-bold">{property.name}</h2>
+        <p className="text-sm text-white/70">{property.address}</p>
+      </div>
+      <div className="grid gap-1 sm:justify-items-end">
+        <p>{describePrice(property)}</p>
+        <p className="flex flex-wrap gap-x-4 text-sm text-white/70">
+          <span>{property.layout}</span>
+          <span>{property.floor_area_m2} ㎡</span>
+        </p>
+      </div>
+      {hidden && (
+        <p className="justify-self-start rounded-full bg-white/10 px-3 py-1 text-sm">
+          {hidden}
+        </p>
+      )}
+    </li>
+  );
+}

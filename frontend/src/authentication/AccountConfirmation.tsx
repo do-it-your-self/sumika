@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { TextField } from "../form-fields/TextField";
 import { confirmAccount, logIn, resendCode } from "./cognito";
 import type { Credentials } from "./credentials";
 import { FormPanel } from "./FormPanel";
 import { loggedInUserOptions } from "./logged-in-user";
-import { TextField } from "./TextField";
 
 interface AccountConfirmationProps {
   /** 確認が済んだら、このままログインする */

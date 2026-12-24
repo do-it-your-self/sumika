@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getScan, getSceneFacts, listEntityFacts, listFactKeys, listObjectPhotos, listRelationKinds, listScanObjects, listScans, type Options } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansResponse } from '../types.gen';
+import { addEntityFact, adoptFact, createProperty, getCurrentCompany, getCurrentUser, getHealth, getObject, getPhoto, getPhotoImage, getScan, getSceneFacts, listCompanyProperties, listEntityFacts, listFactKeys, listObjectPhotos, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, CreatePropertyData, CreatePropertyError, CreatePropertyResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListRelationKindsData, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -335,6 +335,65 @@ export const getCurrentCompanyOptions = (options?: Options<GetCurrentCompanyData
         return data;
     },
     queryKey: getCurrentCompanyQueryKey(options)
+});
+
+export const listCompanyPropertiesQueryKey = (options?: Options<ListCompanyPropertiesData>) => createQueryKey('listCompanyProperties', options);
+
+/**
+ * List Company Properties
+ *
+ * ログイン中の会社の物件を、新しく登録した順に返す。公開していないものも入る。
+ */
+export const listCompanyPropertiesOptions = (options?: Options<ListCompanyPropertiesData>) => queryOptions<ListCompanyPropertiesResponse, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ReturnType<typeof listCompanyPropertiesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listCompanyProperties({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listCompanyPropertiesQueryKey(options)
+});
+
+/**
+ * Create Property
+ *
+ * ログイン中の会社の物件を登録する。
+ */
+export const createPropertyMutation = (options?: Partial<Options<CreatePropertyData>>): UseMutationOptions<CreatePropertyResponse, CreatePropertyError, Options<CreatePropertyData>> => {
+    const mutationOptions: UseMutationOptions<CreatePropertyResponse, CreatePropertyError, Options<CreatePropertyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createProperty({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listShowableScansQueryKey = (options?: Options<ListShowableScansData>) => createQueryKey('listShowableScans', options);
+
+/**
+ * List Showable Scans
+ *
+ * 物件に付けられるスキャン。
+ */
+export const listShowableScansOptions = (options?: Options<ListShowableScansData>) => queryOptions<ListShowableScansResponse, ListShowableScansError, ListShowableScansResponse, ReturnType<typeof listShowableScansQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listShowableScans({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listShowableScansQueryKey(options)
 });
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
