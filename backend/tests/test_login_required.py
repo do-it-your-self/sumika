@@ -25,12 +25,12 @@ def test_only_the_health_check_works_without_login(client: TestClient):
 @pytest.mark.usefixtures("cognito_keys")
 @pytest.mark.parametrize("groups", [None, ["company"]])
 def test_both_general_users_and_companies_can_see_the_house(
-    client: TestClient, sample: SampleScan, groups: list[str] | None
+    client: TestClient, listed_sample: SampleScan, groups: list[str] | None
 ):
     login = login_as("person-1", groups=groups)
 
     [scan] = client.get("/api/scans", headers=login).json()
-    image = client.get(f"/api/photos/{sample.front_photo.id}/image", headers=login)
+    image = client.get(f"/api/photos/{listed_sample.front_photo.id}/image", headers=login)
 
-    assert scan["id"] == sample.scan.id
+    assert scan["id"] == listed_sample.scan.id
     assert image.content == b"front.jpg"

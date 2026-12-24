@@ -1,20 +1,26 @@
 """ログインした人が、物件を選んで、内見を始める。"""
 
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
-from app.properties.models import Property, PropertyScan
-from app.scans.models import FileRef, Scan
+from app.scans.models import FileRef
 from app.scene.models import Level
 from tests.cognito_tokens import login_as
+from tests.sample_property import (
+    LISTED,
+    NOT_LISTED_YET,
+    NOW,
+    UNPUBLISHED,
+    property_scan,
+    save_property,
+)
 from tests.sample_scan import SampleScan, save, save_entity, save_fact, save_sample_scan
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
@@ -24,44 +30,6 @@ OWNER = login_as("company-1", groups=["company"])
 ANOTHER_COMPANY = login_as("company-2", groups=["company"])
 # 会社のグループから外された人
 FORMER_COMPANY = login_as("company-1")
-
-NOW = datetime.now(UTC)
-LISTED = {"published": True, "listed_at": NOW - timedelta(days=1)}
-NOT_LISTED_YET = {"published": True, "listed_at": NOW + timedelta(days=1)}
-UNPUBLISHED = {"published": False, "listed_at": NOW - timedelta(days=1)}
-
-
-@pytest.fixture
-def owner(session: Session) -> Company:
-    save(session, Company(cognito_sub="company-2", name="見本ホーム"))
-    return save(session, Company(cognito_sub="company-1", name="見本不動産"))
-
-
-def property_scan(session: Session, scan: Scan, is_default: bool = True) -> PropertyScan:
-    splat = session.scalars(
-        select(FileRef).where(FileRef.scan_id == scan.id, FileRef.role == "splat")
-    ).one()
-    return PropertyScan(
-        scan_id=scan.id, splat_file_id=splat.id, label=scan.name, is_default=is_default
-    )
-
-
-def save_property(
-    session: Session, owner: Company, scans: list[PropertyScan], **changes: Any
-) -> Property:
-    columns = {
-        "name": "見本レジデンス 101",
-        "address": "見本県見本市 1-2-3",
-        "deal_type": "rent",
-        "price_yen": 98000,
-        "layout": "2LDK",
-        "floor_area_m2": 64.8,
-    }
-    saved = save(
-        session, Property(company_id=owner.id, scans=scans, **(columns | LISTED | changes))
-    )
-    session.commit()
-    return saved
 
 
 @pytest.mark.parametrize("viewer", [PERSON, OWNER, ANOTHER_COMPANY])

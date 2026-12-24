@@ -1,20 +1,18 @@
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
-from app.database import DatabaseSession
-from app.errors import NOT_FOUND, ErrorMessage, get_or_404
-from app.photos.models import Photo
+from app.errors import NOT_FOUND, ErrorMessage
 from app.photos.schemas import CameraDetail, ColmapPose, PhotoDetail
 from app.photos.viewer_camera import viewer_camera_of
 from app.scans.stored_files import find_local_file
+from app.viewing.viewable_scans import ViewablePhoto
 
 router = APIRouter()
 
 
 @router.get("/photos/{photo_id}", operation_id="getPhoto", responses=NOT_FOUND)
-def get_photo(photo_id: int, session: DatabaseSession) -> PhotoDetail:
+def get_photo(photo: ViewablePhoto) -> PhotoDetail:
     """写真 1 枚の、撮った姿勢とカメラ。"""
-    photo = get_or_404(session, Photo, photo_id)
     return PhotoDetail(
         id=photo.id,
         scan_id=photo.scan_id,
@@ -41,8 +39,7 @@ def get_photo(photo_id: int, session: DatabaseSession) -> PhotoDetail:
         501: {"model": ErrorMessage, "description": "保存先がこのパソコンの外にある"},
     },
 )
-def get_photo_image(photo_id: int, session: DatabaseSession) -> FileResponse:
+def get_photo_image(photo: ViewablePhoto) -> FileResponse:
     """写真の画像。"""
-    photo = get_or_404(session, Photo, photo_id)
     # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
     return FileResponse(find_local_file(photo.image_file), headers={"Cache-Control": "no-store"})

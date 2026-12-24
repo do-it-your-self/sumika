@@ -13,8 +13,8 @@ from app.chat.measurements import describe_measurements
 from app.chat.schemas import AnswerEvent, ChatQuestion
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
-from app.scans.lookup import RequestedScan
 from app.settings import settings
+from app.viewing.viewable_scans import ViewableScan
 
 router = APIRouter()
 
@@ -30,7 +30,7 @@ def get_ai_client() -> AsyncAnthropic:
     return AsyncAnthropic(api_key=api_key, timeout=AI_TIMEOUT)
 
 
-def collect_evidence(scan: RequestedScan, session: DatabaseSession) -> Evidence:
+def collect_evidence(scan: ViewableScan, session: DatabaseSession) -> Evidence:
     """答えを返し始める前に、DB から要るものをすべて読む。返している間は、DB の接続を持たない。"""
     return Evidence(documents=[], measurements=describe_measurements(session, scan))
 

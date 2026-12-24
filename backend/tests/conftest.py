@@ -25,11 +25,13 @@ settings.cognito_user_pool_id = "ap-northeast-1_TestPool"
 settings.cognito_web_client_id = "test-web-client"
 
 from app.authentication import access_token  # noqa: E402
+from app.companies.models import Company  # noqa: E402
 from app.database import engine, get_session  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
 from tests.cognito_tokens import PUBLIC_KEYS, login_as  # noqa: E402
-from tests.sample_scan import SampleScan, save_sample_scan  # noqa: E402
+from tests.sample_property import property_scan, save_property  # noqa: E402
+from tests.sample_scan import SampleScan, save, save_sample_scan  # noqa: E402
 
 BACKEND_DIR = Path(__file__).parent.parent
 
@@ -103,6 +105,11 @@ def logged_in(client: TestClient, cognito_keys: None) -> None:
 
 
 @pytest.fixture
+def logged_in_as_company(client: TestClient, cognito_keys: None) -> None:
+    client.headers.update(login_as("company-1", groups=["company"]))
+
+
+@pytest.fixture
 def image_dir() -> Iterator[Path]:
     with TemporaryDirectory() as directory:
         yield Path(directory)
@@ -111,3 +118,16 @@ def image_dir() -> Iterator[Path]:
 @pytest.fixture
 def sample(session: Session, image_dir: Path) -> SampleScan:
     return save_sample_scan(session, "sample-house", image_dir)
+
+
+@pytest.fixture
+def owner(session: Session) -> Company:
+    save(session, Company(cognito_sub="company-2", name="見本ホーム"))
+    return save(session, Company(cognito_sub="company-1", name="見本不動産"))
+
+
+@pytest.fixture
+def listed_sample(session: Session, sample: SampleScan, owner: Company) -> SampleScan:
+    """掲載中の物件に付いている、見本の家。"""
+    save_property(session, owner, [property_scan(session, sample.scan)])
+    return sample

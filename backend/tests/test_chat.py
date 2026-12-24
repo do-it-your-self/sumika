@@ -32,6 +32,8 @@ from tests.fake_ai import (
 )
 from tests.sample_scan import SampleScan
 
+pytestmark = pytest.mark.usefixtures("listed_sample")
+
 CHAT = "/api/scans/sample-house/chat"
 
 
@@ -293,7 +295,7 @@ def test_only_logged_in_people_can_ask(client: TestClient, ai: FakeAi, sample: S
 
 
 def test_unknown_scan_is_not_found(client: TestClient, ai: FakeAi):
-    response = client.post(CHAT, json={"question": "窓の幅は？"})
+    response = client.post("/api/scans/no-such-house/chat", json={"question": "窓の幅は？"})
 
     assert response.status_code == 404
     assert ai.requests == []
