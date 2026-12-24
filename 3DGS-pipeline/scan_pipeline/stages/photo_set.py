@@ -32,10 +32,14 @@ def _accept(work: StageWork[StageParams]) -> str:
     if not answer.accept:
         name = ALIGNMENT_ACCEPTANCE.name
         raise NeedsPerson(
-            f"撮影位置が基準のスキャンに合っていないので、先へ進めません。\n理由: {answer.reason}\n"
+            "撮影位置が基準のスキャンに合っていると確かめられないので、先へ進めません。\n"
+            f"理由: {answer.reason}\n"
             f'このまま進めてよければ、設定のファイルの [judges] に {name} = "human" を、'
             f'[answers.{name}] に material = "{mark_material(check)}" と accept = true と reason を'
-            "書いて、もう一度流してください"
+            "書いて、もう一度流してください。やり直すときは、[stages.align_reference] の "
+            "landmark_every を小さくして目印を増やすか、[stages.repair_register] や "
+            "[stages.repair_move] の設定を変え、変えた工程の名前を --rerun-from に付けて流して"
+            "ください"
         )
     return f"撮影位置を受け入れました: {answer.reason}"
 

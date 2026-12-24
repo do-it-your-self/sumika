@@ -1,10 +1,10 @@
 """フェーズ 2: 間違った場所に置かれた区間を直す。
 
-最初の位置合わせを受け入れられるときは、どの工程も何もしない。そのときも、流し終えたことが
-分かるように、空のフォルダーかファイルを置く。
+歩いた道筋が正しい場所にあると分かっているときは、どの工程も何もしない。そのときも、流し終えた
+ことが分かるように、空のフォルダーかファイルを置く。
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from itertools import product
 from pathlib import Path
 from shutil import copyfile
@@ -13,7 +13,7 @@ import numpy as np
 import pycolmap
 from pydantic import NonNegativeInt, PositiveFloat, PositiveInt
 
-from scan_pipeline.decision_points.alignment_acceptance import ALIGNMENT_ACCEPTANCE
+from scan_pipeline.decision_points.alignment_acceptance import is_walk_in_place, list_places
 from scan_pipeline.decision_points.repair_reference_photos import (
     REPAIR_REFERENCE_PHOTOS,
     UncheckedStretch,
@@ -39,6 +39,7 @@ from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
 from scan_processing.cameras.alignment import (
     AlignmentCheck,
+    Stretch,
     count_landmarks,
     find_transform,
     measure_alignment,
@@ -74,13 +75,14 @@ class RegisterParams(StageParams):
 class MoveParams(SolveParams):
     drop_below: NonNegativeInt = 100
     """動かし方の決まらない区間は、写真がこれより少なければ捨ててよい。"""
-    close_m: PositiveFloat = 0.1
-    """目印の位置のずれがこの距離（m）以内なら、重なったと見なす。"""
 
 
 class TrimParams(StageParams):
-    isolated_s: PositiveFloat = 2.0
-    """前後の写真との間がこれより空いていれば、道筋から切り離されていると見なす。"""
+    isolated_times: PositiveFloat = 3
+    """前後の写真との間が、ふだんの間隔の何倍より空いていれば、道筋から切り離されていると見なすか。
+
+    決まった数のフレームの中から 1 枚ずつ選ぶので、間の写真が外れていなくても、2 倍までは空く。
+    """
     max_photos: PositiveInt = 10
     """外れた写真がこれより長く続くときは、道筋の一部と見なす。"""
 
@@ -105,16 +107,15 @@ def _add_landmarks(work: StageWork[RegisterParams]) -> str:
     aligned = work.folders.cameras / ALIGNED
     more = work.folders.cameras / MORE_LANDMARKS
     more.mkdir()
-    if work.desk.decide(ALIGNMENT_ACCEPTANCE, read_check(aligned)).accept:
+    check = read_check(aligned)
+    if is_walk_in_place(check):
         return NOTHING_TO_REPAIR
     reference = load_reference(work.inputs.reference)
     times = _read_times(work)
     walk = find_walk(pycolmap.Reconstruction(aligned / MODEL), times, reference)
-    stretches = [_photos_around(sections, times) for sections in walk.unchecked()]
-    if not stretches:
-        return "目印は重なっていませんが、間違った場所に置かれた区間は見つかりません"
-
-    unchecked = UncheckedWalk(
+    unchecked = walk.unchecked(check.close_m)
+    stretches = [_photos_around(sections, times) for sections in unchecked]
+    material = UncheckedWalk(
         stretches=[
             UncheckedStretch(
                 start_s=sections[0].start_s,
@@ -122,7 +123,7 @@ def _add_landmarks(work: StageWork[RegisterParams]) -> str:
                 photos=len(photos),
                 seen_in=_find_seen_in(walk, sections, reference),
             )
-            for sections, photos in zip(walk.unchecked(), stretches, strict=True)
+            for sections, photos in zip(unchecked, stretches, strict=True)
         ],
         reference_photos=len(reference.poses),
         reference_every=work.params.reference_every,
@@ -131,7 +132,7 @@ def _add_landmarks(work: StageWork[RegisterParams]) -> str:
     )
     names = list(reference.poses)
     pairs = set()
-    for search in work.desk.decide(REPAIR_REFERENCE_PHOTOS, unchecked).searches:
+    for search in work.desk.decide(REPAIR_REFERENCE_PHOTOS, material).searches:
         inside = names[search.first : search.last + 1]
         landmarks = choose_landmarks(reference, inside, search.reference_every)
         pairs.update(product(landmarks, stretches[search.stretch][:: search.photo_every]))
@@ -170,11 +171,12 @@ def _move_sections(work: StageWork[MoveParams]) -> str:
     repaired.mkdir()
     if not (more / MODEL).exists():
         return NOTHING_TO_REPAIR
+    close_m = read_check(work.folders.cameras / ALIGNED).close_m
     reference = load_reference(work.inputs.reference)
     times = _read_times(work)
     model = pycolmap.Reconstruction(more / MODEL)
     walk = find_walk(model, times, reference)
-    fits, dropped = _decide_moves(work, walk)
+    fits, dropped = _decide_moves(work, walk, close_m)
     moves = {
         name: fit.transform for number, fit in fits.items() for name in walk.sections[number].photos
     }
@@ -182,6 +184,7 @@ def _move_sections(work: StageWork[MoveParams]) -> str:
     kept = times.keys() - {name for number in dropped for name in walk.sections[number].photos}
     # 目印も外す。動画の写真の位置を合わせ直したあとで、足し直す
     leave_out(model, [i for i in model.reg_image_ids() if model.image(i).name not in kept])
+    to_solve = model.num_reg_images()
     placed = solve_again(
         work.tools.colmap,
         more / DATABASE,
@@ -192,25 +195,44 @@ def _move_sections(work: StageWork[MoveParams]) -> str:
         min_points=work.params.min_points,
         max_jump=work.params.max_jump,
     )
-    placed.transform(find_transform(placed, reference, work.params.close_m))
+    placed.transform(find_transform(placed, reference, close_m))
     placed.write(repaired / MODEL)
     check = measure_alignment(
         placed,
         reference,
-        photos=len(times),
+        times,
         landmarks_tried=count_landmarks(more / DATABASE, reference),
-        close_m=work.params.close_m,
+        close_m=close_m,
     )
     (repaired / CHECK).write_text(check.model_dump_json(indent=2), encoding="utf-8")
     return (
-        f"{len(walk.sections)} 個の区間のうち {len(fits)} 個を目印に合わせて動かし、"
-        f"{len(dropped)} 個を捨て、"
-        f"動画の写真 {check.photos_placed} 枚の位置を計算し直しました。"
-        f"目印 {check.landmarks} 枚のうち {check.close} 枚が {check.close_m} m 以内に重なりました"
+        f"{_describe_moves(walk, fits, dropped)}計算し直しても当てにならない "
+        f"{to_solve - check.photos_placed} 枚を外し、動画の写真 {check.photos_placed} 枚の位置が"
+        f"求まりました。目印 {check.landmarks} 枚のうち {check.close} 枚が {close_m} m 以内に"
+        "重なりました"
     )
 
 
-def _decide_moves(work: StageWork[MoveParams], walk: Walk) -> tuple[dict[int, Fit], list[int]]:
+def _describe_moves(walk: Walk, fits: Collection[int], dropped: Collection[int]) -> str:
+    unsure = [s.number for s in walk.sections if s.number not in {*fits, *dropped}]
+    text = f"{len(walk.sections)} 個の区間のうち {len(fits)} 個を目印に合わせて動かしました。"
+    if dropped:
+        text += f"捨てたのは、{_list_sections(walk, dropped)}です。"
+    if unsure:
+        text += f"確かめられないまま残したのは、{_list_sections(walk, unsure)}です。"
+    return text
+
+
+def _list_sections(walk: Walk, numbers: Collection[int]) -> str:
+    sections = [walk.sections[number] for number in numbers]
+    return list_places(
+        [Stretch(start_s=s.start_s, end_s=s.end_s, photos=len(s.photos)) for s in sections]
+    )
+
+
+def _decide_moves(
+    work: StageWork[MoveParams], walk: Walk, close_m: float
+) -> tuple[dict[int, Fit], list[int]]:
     """区間の番号ごとの動かし方と、捨てる区間の番号を返す。"""
     fits = {section.number: section.fit for section in walk.sections if section.fit is not None}
     candidates = {
@@ -223,7 +245,7 @@ def _decide_moves(work: StageWork[MoveParams], walk: Walk) -> tuple[dict[int, Fi
             _describe_section(walk, walk.sections[number], choices)
             for number, choices in candidates.items()
         ],
-        close_m=work.params.close_m,
+        close_m=close_m,
         drop_below=work.params.drop_below,
     )
     dropped = []
@@ -272,7 +294,9 @@ def _leave_out_strays(work: StageWork[TrimParams]) -> str:
         for image in model.images.values()
         if image.name in times
     }
-    strays = find_strays(centers, times)
+    usual_s = np.median(np.diff(sorted(times.values())))
+    isolated_s = round(work.params.isolated_times * float(usual_s), 2)
+    strays = find_strays(centers, times, isolated_s)
     if not strays:
         write_list(cameras / LEFT_OUT, [])
         return "道筋から外れた写真はありません"
@@ -280,7 +304,7 @@ def _leave_out_strays(work: StageWork[TrimParams]) -> str:
     known = np.array([pose.tgt_origin_in_src() for pose in poses])
     runs = StrayRuns(
         runs=[_describe_stray(stray, centers, times, known) for stray in strays],
-        isolated_s=work.params.isolated_s,
+        isolated_s=isolated_s,
         max_photos=work.params.max_photos,
     )
     chosen = sorted(set(work.desk.decide(STRAY_PHOTOS, runs).leave_out))
@@ -314,8 +338,6 @@ def _describe_stray(
 
 
 STAGES = (
-    # 位置合わせを受け入れるかも聞くが、decisions には入れない。直したあとの位置を人が受け入れると、
-    # その答えが「前に流したときからの変更」に見えて、直す前からのやり直しになるため
     Stage(
         name="repair_register",
         title="直す：写真を足す",

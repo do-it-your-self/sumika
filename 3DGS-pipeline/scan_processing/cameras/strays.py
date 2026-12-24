@@ -9,8 +9,6 @@ import numpy as np
 SPAN_S = 20.0
 AWAY_M = 2.0
 MIN_NEIGHBORS = 5
-# 外れた写真どうしの間がこれより空いたら、別のひと続きとする
-RUN_GAP_S = 2.0
 
 
 @dataclass(frozen=True)
@@ -26,8 +24,13 @@ class Stray:
     after: str
 
 
-def find_strays(centers: Mapping[str, np.ndarray], times: Mapping[str, float]) -> list[Stray]:
-    """centers は、写真の名前ごとの撮影位置（m）。times は、撮った時刻（秒）。"""
+def find_strays(
+    centers: Mapping[str, np.ndarray], times: Mapping[str, float], gap_s: float
+) -> list[Stray]:
+    """centers は、写真の名前ごとの撮影位置（m）。times は、撮った時刻（秒）。
+
+    外れた写真どうしの間が gap_s より空いたら、別のひと続きとする。
+    """
     names = sorted(centers, key=times.get)
     taken = np.array([times[name] for name in names])
     places = np.array([centers[name] for name in names])
@@ -41,7 +44,7 @@ def find_strays(centers: Mapping[str, np.ndarray], times: Mapping[str, float]) -
             away[index] = np.linalg.norm(places[index] - np.median(places[near], axis=0))
     runs = []
     for index in np.flatnonzero(away > AWAY_M).tolist():
-        if runs and index == runs[-1].stop and taken[index] - taken[index - 1] <= RUN_GAP_S:
+        if runs and index == runs[-1].stop and taken[index] - taken[index - 1] <= gap_s:
             runs[-1] = range(runs[-1].start, index + 1)
         else:
             runs.append(range(index, index + 1))

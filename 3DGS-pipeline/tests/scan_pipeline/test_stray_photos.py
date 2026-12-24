@@ -58,5 +58,18 @@ def test_finds_an_answer_about_photos_that_are_not_there() -> None:
 
 def test_the_question_shows_the_material() -> None:
     text = STRAY_PHOTOS.question(make_runs(make_run(photos=8, gap_before_s=3.3))).text
-    for value in ("61.5", "93.25", "8", "3.3", "2.1", "4.4", "5.5", "6.6", "7.7"):
+    values = (
+        "61.5",
+        "93.25",
+        "8",
+        "3.3",
+        "2.1",
+        "4.4",
+        "5.5",
+        "6.6",
+        "7.7",
+        "前後 20 秒",
+        "2 m より",
+    )
+    for value in values:
         assert value in text

@@ -25,7 +25,7 @@ SETTINGS = """
 [stages.colmap_match]
 focal_ratio = 0.75
 [stages.align_reference]
-landmark_every = 3
+landmark_every = 2
 [stages.repair_register]
 reference_every = 1
 """
@@ -66,9 +66,9 @@ class RepairedWalk:
 
 
 def _walk(count: int, sway: float) -> list[pycolmap.Rigid3d]:
-    """20 cm ずつ進みながら、上下左右を見回す。sway を変えると、少し違う道筋になる。"""
+    """8 m 進みながら、上下左右を見回す。sway を変えると、少し違う道筋になる。"""
     poses = []
-    for step in range(count):
+    for step in np.linspace(0, 41, count):
         center = np.array([0.2 * step, 0.1 * np.sin(step + sway), 0.3 * np.sin(step / 5 + sway)])
         turn = [
             0.2 * np.sin(step / 3 + sway),
@@ -138,7 +138,7 @@ def walk(tools: InstalledTools) -> Iterator[RepairedWalk]:
         truth = dict(zip(names, _walk(PHOTOS, sway=0), strict=True))
         _take_photos(house / "frames" / "photos", VIDEO_CAMERA, truth, points)
         write_frame_table(house / "frames" / "frames.csv", frames)
-        known = {f"{index:02}.png": pose for index, pose in enumerate(_walk(PHOTOS, sway=1))}
+        known = {f"{index:02}.png": pose for index, pose in enumerate(_walk(64, sway=1))}
         _take_photos(house / "reference" / "images", REFERENCE_CAMERA, known, points)
         (house / "reference" / "sparse" / "0").mkdir(parents=True)
         make_model(known, REFERENCE_CAMERA).write(house / "reference" / "sparse" / "0")
@@ -160,7 +160,7 @@ def test_a_section_in_the_wrong_place_is_put_back(walk: RepairedWalk) -> None:
 
 def test_tells_how_the_walk_was_repaired(walk: RepairedWalk) -> None:
     assert "確かめられていない 1 か所を、" in walk.message("repair_register")
-    moved = "3 個の区間のうち 3 個を目印に合わせて動かし、0 個を捨て、"
+    moved = "3 個の区間のうち 3 個を目印に合わせて動かしました。計算し直しても"
     assert walk.message("repair_move").startswith(moved)
     assert walk.message("repair_trim") == "道筋から外れた写真はありません"
     assert walk.message("alignment_gate").startswith("撮影位置を受け入れました")

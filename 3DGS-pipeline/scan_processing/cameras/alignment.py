@@ -4,21 +4,27 @@
 大きさ・向き・位置を変える。
 """
 
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Mapping, Sequence
+from itertools import groupby
 from pathlib import Path
+from typing import Annotated
 
 import numpy as np
 import pycolmap
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel
 
 from scan_processing.cameras.colmap import register_photos
 from scan_processing.cameras.matching import Device, find_features, match_pairs
 from scan_processing.cameras.reference import ReferenceScan
+from scan_processing.cameras.sections import Landmark, Section, find_walk
 from scan_processing.errors import ProcessingError
 
 MIN_LANDMARKS = 10
 MAX_FITS = 10
 SHOWN_WORST = 5
+
+Seconds = Annotated[float, AfterValidator(lambda seconds: round(seconds, 2))]
 
 
 class Spread(BaseModel, frozen=True):
@@ -35,13 +41,39 @@ class Misfit(BaseModel, frozen=True):
     rotation_deg: float
 
 
+class Stretch(BaseModel, frozen=True):
+    """動画のひと続き。"""
+
+    start_s: Seconds
+    end_s: Seconds
+    photos: int
+
+
+class SectionCheck(Stretch, frozen=True):
+    """途切れずに続く道筋の 1 つが、丸ごと、正しい場所からどれだけずれているか。"""
+
+    in_place: bool
+    """正しい場所から close_m 以内にあると、分かったか。"""
+    off_m: float | None
+    """この区間を写した目印が足りず、分からなければ None。"""
+    turn_deg: float | None
+
+
 class AlignmentCheck(BaseModel, frozen=True):
-    """目印の写真の求めた位置と向きが、分かっている位置と向きから、どれだけずれているか。"""
+    """撮影位置が、位置と向きの分かっている目印の写真に、どれだけ合っているか。"""
 
     photos: int
     """動画から選んだ写真の枚数。"""
     photos_placed: int
     """そのうち、位置が求まった枚数。"""
+    unplaced: list[Stretch]
+    """位置の求まらない写真が続く所。撮った順に並ぶ。"""
+    sections: list[SectionCheck]
+    """歩いた道筋の区間。撮った順に並ぶ。"""
+    photos_checked: int
+    """目印と同じ点を写した、動画の写真の枚数。"""
+    photos_doubtful: int
+    """そのうち、同じ点を写した目印に、close_m より外れたもののほうが多い枚数。"""
     landmarks_tried: int
     """目印にした、基準のスキャンの写真の枚数。"""
     landmarks: int
@@ -122,21 +154,28 @@ def find_transform(
 def measure_alignment(
     model: pycolmap.Reconstruction,
     reference: ReferenceScan,
+    times: Mapping[str, float],
     *,
-    photos: int,
     landmarks_tried: int,
     close_m: float,
 ) -> AlignmentCheck:
-    """model は、座標を合わせたあとのもの。"""
+    """model は、座標を合わせたあとのもの。times は、動画の写真の名前ごとの撮った時刻（秒）。"""
     misfits = [
         _measure_misfit(image, reference.poses[image.name])
         for image in _find_landmarks(model, reference)
     ]
     close = [misfit for misfit in misfits if misfit.position_m <= close_m]
     misfits.sort(key=lambda misfit: misfit.position_m, reverse=True)
+    walk = find_walk(model, times, reference)
+    placed = {name for section in walk.sections for name in section.photos}
+    votes = _count_votes(walk.landmarks, {misfit.photo for misfit in close})
     return AlignmentCheck(
-        photos=photos,
-        photos_placed=model.num_reg_images() - len(misfits),
+        photos=len(times),
+        photos_placed=len(placed),
+        unplaced=_find_unplaced(times, placed),
+        sections=[_check_section(section, close_m) for section in walk.sections],
+        photos_checked=len(votes),
+        photos_doubtful=sum(vote < 0 for vote in votes.values()),
         landmarks_tried=landmarks_tried,
         landmarks=len(misfits),
         close=len(close),
@@ -161,6 +200,46 @@ def _measure_misfit(image: pycolmap.Image, known: pycolmap.Rigid3d) -> Misfit:
     angle = np.degrees(image.cam_from_world().rotation.angle_to(known.rotation))
     return Misfit(
         photo=image.name, position_m=round(float(distance), 4), rotation_deg=round(float(angle), 3)
+    )
+
+
+def _count_votes(landmarks: Sequence[Landmark], close: Collection[str]) -> Counter[str]:
+    """動画の写真ごとに、同じ点を写した目印のうち、重なったものから、外れたものを引いた数。
+
+    目印のほうが間違った場所に置かれることもあるので、1 枚の目印だけでは決めない。
+    """
+    votes = Counter()
+    for landmark in landmarks:
+        if landmark.name in close:
+            votes.update(landmark.photos)
+        else:
+            votes.subtract(landmark.photos)
+    return votes
+
+
+def _find_unplaced(times: Mapping[str, float], placed: Collection[str]) -> list[Stretch]:
+    in_order = sorted(times, key=times.get)
+    stretches = []
+    for is_placed, group in groupby(in_order, key=lambda name: name in placed):
+        if not is_placed:
+            names = list(group)
+            stretches.append(
+                Stretch(start_s=times[names[0]], end_s=times[names[-1]], photos=len(names))
+            )
+    return stretches
+
+
+def _check_section(section: Section, close_m: float) -> SectionCheck:
+    off_m, turn_deg = None, None
+    if section.fit is not None:
+        off_m, turn_deg = round(section.moves_m, 4), round(section.fit.turn_deg, 3)
+    return SectionCheck(
+        start_s=section.start_s,
+        end_s=section.end_s,
+        photos=len(section.photos),
+        in_place=section.is_in_place(close_m),
+        off_m=off_m,
+        turn_deg=turn_deg,
     )
 
 

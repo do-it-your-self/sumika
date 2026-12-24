@@ -2,6 +2,7 @@ import re
 from collections.abc import Iterable
 from itertools import product
 from pathlib import Path
+from shutil import rmtree
 from types import SimpleNamespace
 from typing import Any
 
@@ -10,14 +11,15 @@ import pycolmap
 import pytest
 from PIL import Image, ImageFilter
 
-from scan_pipeline.decisions.desk import mark_material
 from scan_pipeline.errors import NeedsPerson
 from scan_pipeline.records import decisions, stage_runs
 from scan_pipeline.settings import ScanSettings, load_settings
 from scan_pipeline.stages import photo_set, position_repair
 from scan_pipeline.workflow.runner import run_stages
-from scan_processing.cameras.alignment import AlignmentCheck, Spread
+from scan_processing.cameras.alignment import AlignmentCheck, SectionCheck, Spread
+from scan_processing.cameras.matching import Device
 from scan_processing.cameras.reference import ReferenceScan
+from scan_processing.errors import ProgramFailed
 from scan_processing.video.selection import ScoredFrame, write_frame_table
 from tests.camera_models import PINHOLE, look_from, make_model
 from tests.scan_pipeline.samples import write_settings
@@ -25,13 +27,6 @@ from tests.scan_pipeline.samples import write_settings
 REPAIR = position_repair.STAGES
 REGISTER, MOVE, TRIM = REPAIR
 [GATE] = [stage for stage in photo_set.STAGES if stage.name == "alignment_gate"]
-ACCEPT = """
-[judges]
-alignment_acceptance = "human"
-[answers.alignment_acceptance]
-accept = true
-reason = "ずれているのは庭だけ"
-"""
 FAKE_TOOLS = SimpleNamespace(colmap="colmap")
 
 
@@ -44,32 +39,40 @@ def cameras(work_dir: Path) -> Path:
     return cameras
 
 
-def write_check(cameras: Path, p90_m: float) -> None:
-    spread = Spread(median=0.01, p90=0.02, max=0.03)
+def write_check(cameras: Path, *, lost: int) -> None:
+    """目印はどれも重なったのに、最後の lost 枚の区間だけは、正しい場所にあるか分からない。"""
+    near = Spread(median=0.01, p90=0.02, max=0.03)
+    known = {"in_place": True, "off_m": 0.01, "turn_deg": 0.1}
+    unknown = {"in_place": False, "off_m": None, "turn_deg": None}
     check = AlignmentCheck(
         photos=50,
         photos_placed=50,
-        landmarks_tried=42,
+        unplaced=[],
+        sections=[
+            SectionCheck(start_s=0, end_s=5, photos=50 - lost, **known),
+            SectionCheck(start_s=6, end_s=9, photos=lost, **unknown),
+        ],
+        photos_checked=50 - lost,
+        photos_doubtful=0,
+        landmarks_tried=40,
         landmarks=40,
-        close=36,
-        close_m=0.1,
-        position_m_of_close=spread,
-        rotation_deg_of_close=spread,
-        position_m=Spread(median=0.02, p90=p90_m, max=9),
-        rotation_deg=spread,
+        close=40,
+        close_m=0.2,
+        position_m_of_close=near,
+        rotation_deg_of_close=near,
+        position_m=near,
+        rotation_deg=near,
         worst=[],
     )
     (cameras / "aligned" / "check.json").write_text(check.model_dump_json(), encoding="utf-8")
 
 
-def write_walk(work_dir: Path, centers: dict[int, list[float]]) -> dict[str, list[float]]:
-    """centers は、フレームの番号ごとの撮影位置。1 秒に 2 フレーム撮ったことにする。"""
-    frames = [ScoredFrame(number, 0, number / 2, 0.1) for number in centers]
+def write_walk(work_dir: Path, times: dict[int, float]) -> list[str]:
+    """times は、フレームの番号ごとの撮った時刻。返すのは、写真の名前。"""
+    frames = [ScoredFrame(number, 0, time_s, 0.1) for number, time_s in times.items()]
     (work_dir / "house" / "frames").mkdir(parents=True)
     write_frame_table(work_dir / "house" / "frames" / "frames.csv", frames)
-    return {
-        frame.photo_name: center for frame, center in zip(frames, centers.values(), strict=True)
-    }
+    return [frame.photo_name for frame in frames]
 
 
 def write_reference(work_dir: Path, centers: dict[str, list[float]]) -> None:
@@ -89,7 +92,7 @@ def last_message(cameras: Path) -> str:
 def test_nothing_is_done_when_the_photos_are_where_they_should_be(
     work_dir: Path, cameras: Path
 ) -> None:
-    write_check(cameras, p90_m=0.2)
+    write_check(cameras, lost=1)
     run_stages(REPAIR, read_settings(work_dir), None)
     assert last_message(cameras) == "直すところはありません"
     assert list((cameras / "more_landmarks").iterdir()) == []
@@ -98,40 +101,21 @@ def test_nothing_is_done_when_the_photos_are_where_they_should_be(
     assert position_repair.find_positions(cameras) == cameras / "aligned"
 
 
-def test_tells_when_no_section_is_found_to_be_out_of_place(work_dir: Path, cameras: Path) -> None:
-    """目印の 90 % 点は大きいのに、区間は正しい場所にある。目印のほうが間違っている。"""
-    write_check(cameras, p90_m=3.3)
-    video = write_walk(work_dir, {number: [0.1 * number, 0, 0] for number in range(20)})
-    known = {f"{number}.png": [0.5 * number, 1, 0] for number in range(4)}
-    write_reference(work_dir, known)
-    landmarks = {f"images/{name}": center for name, center in known.items()}
-    together = [{name, photo} for name, photo in zip(landmarks, video, strict=False)]
-    poses = {name: look_from(center) for name, center in {**video, **landmarks}.items()}
-    make_model(poses, seen_together=together).write(cameras / "aligned" / "model")
-
-    with pytest.raises(NeedsPerson, match=r"3\.3 m"):
-        run_stages([*REPAIR, GATE], read_settings(work_dir), None)
-    messages = {run.stage: run.message for run in stage_runs(cameras).read()}
-    assert "区間は見つかりません" in messages["repair_register"]
-    assert messages["repair_move"] == "直すところはありません"
-
-    # 人が受け入れても、直す工程は流し直しにならない
-    mark = mark_material(position_repair.read_check(cameras / "aligned"))
-    text = f'{ACCEPT}material = "{mark}"'
-    run_stages([*REPAIR, GATE], read_settings(work_dir, text), None)
-    assert last_message(cameras).endswith("ずれているのは庭だけ")
-    assert [run.stage for run in stage_runs(cameras).read()].count("repair_register") == 2
-
-
-def test_photos_away_from_the_walk_are_left_out(work_dir: Path, cameras: Path) -> None:
+@pytest.mark.parametrize("step_s", [0.5, 1.25])
+def test_photos_away_from_the_walk_are_left_out(
+    work_dir: Path, cameras: Path, step_s: float
+) -> None:
     (cameras / "repaired" / "model").mkdir(parents=True)
     numbers = [*range(60), *range(66, 69), *range(75, 140)]
     centers = {number: [0, 0, 0] for number in numbers}
     # 前後の写真が外されて残った 3 枚と、歩いて行って戻った 4 枚
     centers |= {number: [0, 0, 5 + number - 66] for number in range(66, 69)}
     centers |= {number: [3, 0, 0] for number in range(100, 104)}
-    video = write_walk(work_dir, centers)
+    # くっきりした写真を選ぶので、間の写真が外れていなくても、間隔の 2 倍近くまで空く
+    late = {number: 0.9 * sum(number >= start for start in (67, 100, 104)) for number in numbers}
+    names = write_walk(work_dir, {n: step_s * (n + late[n]) for n in numbers})
     write_reference(work_dir, {"0.png": [0, 0, 0], "1.png": [0, 0, 4]})
+    video = dict(zip(names, centers.values(), strict=True))
     poses = {
         name: look_from(center) for name, center in {**video, "images/0.png": [0, 9, 0]}.items()
     }
@@ -142,39 +126,36 @@ def test_photos_away_from_the_walk_are_left_out(work_dir: Path, cameras: Path) -
     assert left_out == "000066.jpg\n000067.jpg\n000068.jpg\n"
     assert "2 か所のうち 1 か所、3 枚" in last_message(cameras)
     [decision] = decisions(cameras).read()
-    assert (decision.point, decision.context["isolated_s"]) == ("stray_photos", 2)
-    assert decision.context["runs"] == [
-        {
-            "photos": 3,
-            "start_s": 33,
-            "end_s": 34,
-            "away_m": 6,
-            "gap_before_s": 3.5,
-            "step_before_m": 5,
-            "gap_after_s": 3.5,
-            "step_after_m": 7,
-            "from_reference_m": 2,
-        },
-        {
-            "photos": 4,
-            "start_s": 50,
-            "end_s": 51.5,
-            "away_m": 3,
-            "gap_before_s": 0.5,
-            "step_before_m": 3,
-            "gap_after_s": 0.5,
-            "step_after_m": 3,
-            "from_reference_m": 3,
-        },
-    ]
+    assert (decision.point, decision.context["isolated_s"]) == ("stray_photos", 3 * step_s)
+    [lost, walked] = decision.context["runs"]
+    assert lost == {
+        "photos": 3,
+        "start_s": 66 * step_s,
+        "end_s": pytest.approx(68.9 * step_s),
+        "away_m": 6,
+        "gap_before_s": 7 * step_s,
+        "step_before_m": 5,
+        "gap_after_s": 7 * step_s,
+        "step_after_m": 7,
+        "from_reference_m": 2,
+    }
+    assert walked == {
+        "photos": 4,
+        "start_s": pytest.approx(101.8 * step_s),
+        "end_s": pytest.approx(104.8 * step_s),
+        "away_m": 3,
+        "gap_before_s": pytest.approx(1.9 * step_s, abs=0.01),
+        "step_before_m": 3,
+        "gap_after_s": pytest.approx(1.9 * step_s, abs=0.01),
+        "step_after_m": 3,
+        "from_reference_m": 3,
+    }
 
 
 def test_every_photo_is_kept_when_none_is_away(work_dir: Path, cameras: Path) -> None:
     (cameras / "repaired" / "model").mkdir(parents=True)
-    video = write_walk(work_dir, {number: [0, 0, 0] for number in range(20)})
-    make_model({name: look_from(center) for name, center in video.items()}).write(
-        cameras / "repaired" / "model"
-    )
+    names = write_walk(work_dir, {number: number / 2 for number in range(20)})
+    make_model({name: look_from([0, 0, 0]) for name in names}).write(cameras / "repaired" / "model")
     run_stages([TRIM], read_settings(work_dir), None)
     assert (cameras / "left_out.txt").read_text(encoding="utf-8") == ""
     assert decisions(cameras).read() == []
@@ -230,11 +211,13 @@ def walk(work_dir: Path) -> dict[str, pycolmap.Rigid3d]:
         (cameras / folder / "model").mkdir(parents=True)
         make_model(placed, seen_together=together).write(cameras / folder / "model")
     (cameras / "aligned" / "database.db").write_text("aligned")
+    (cameras / "matches").mkdir()
+    (cameras / "matches" / "device.txt").write_text("cpu")
     with pycolmap.Database.open(cameras / "more_landmarks" / "database.db") as database:
         camera = database.write_camera(PINHOLE)
         for name in [*video, *(f"images/{name}" for name in known)]:
             database.write_image(pycolmap.Image(name=name, camera_id=camera))
-    write_check(cameras, p90_m=3.3)
+    write_check(cameras, lost=30)
     return video
 
 
@@ -258,7 +241,9 @@ def test_compares_the_unchecked_stretches_with_more_of_the_reference(
         reference: ReferenceScan,
         pairs: list[tuple[str, str]],
         output: Path,
+        device: Device,
     ) -> pycolmap.Reconstruction:
+        assert device == Device.CPU
         assert (database, model) == (
             cameras / "more_landmarks" / "database.db",
             cameras / "aligned" / "model",
@@ -273,11 +258,21 @@ def test_compares_the_unchecked_stretches_with_more_of_the_reference(
         return make_model({name: look_from([0, 0, 0]) for name in found})
 
     monkeypatch.setattr(position_repair, "register_landmarks", register_landmarks)
-    text = "[stages.repair_register]\nreference_every = 2\nmargin = 3\nmax_pairs = 400"
+    # 位置合わせを受け入れるという人の答えがあっても、間違った場所の区間は直す
+    text = """
+[judges]
+alignment_acceptance = "human"
+[answers.alignment_acceptance]
+accept = true
+reason = "ずれているのは庭だけ"
+[stages.repair_register]
+reference_every = 2
+margin = 3
+max_pairs = 400
+"""
     run_stages([REGISTER], read_settings(work_dir, text), FAKE_TOOLS)
 
-    [accepted, searched] = decisions(cameras).read()
-    assert (accepted.point, accepted.answer) == ("alignment_acceptance", {"accept": False})
+    [searched] = decisions(cameras).read()
     assert searched.point == "repair_reference_photos"
     assert searched.context == {
         # 3 秒前から 3 秒後までの写真を数える
@@ -302,27 +297,46 @@ def test_compares_the_unchecked_stretches_with_more_of_the_reference(
     )
 
 
+def test_tells_to_check_the_gpu_when_the_reference_photos_cannot_be_compared(
+    work_dir: Path, walk: dict[str, pycolmap.Rigid3d], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_: Any) -> None:
+        raise ProgramFailed("COLMAP が失敗しました")
+
+    rmtree(work_dir / "house" / "cameras-1" / "more_landmarks")
+    monkeypatch.setattr(position_repair, "register_landmarks", fail)
+    with pytest.raises(ProgramFailed, match="COLMAP が失敗しました\n.*GPU"):
+        run_stages([REGISTER], read_settings(work_dir), FAKE_TOOLS)
+
+
 KEEP = """
 [judges]
 repair_sections = "human"
 [answers.repair_sections]
 placements = [
-    { section = 2, action = "drop", fit_of = [] },
+    { section = 2, action = "move", fit_of = [1] },
     { section = 4, action = "keep", fit_of = [] },
 ]
-reason = "3 番目は使わない"
+reason = "3 番目は 2 番目と同じだけずれていて、5 番目は残しておきたい"
 """
 
 
 @pytest.mark.parametrize(
     ("text", "kept", "in_place", "message"),
     [
-        ("", range(40), range(40), "5 個の区間のうち 4 個を目印に合わせて動かし、1 個を捨て、"),
+        (
+            "",
+            range(40),
+            range(40),
+            "5 個の区間のうち 4 個を目印に合わせて動かしました。"
+            "捨てたのは、動画の 40.0〜44.5 秒の 10 枚です。",
+        ),
         (
             KEEP,
-            [*range(20), *range(30, 50)],
-            [*range(20), *range(30, 40)],
-            "5 個の区間のうち 3 個を目印に合わせて動かし、1 個を捨て、",
+            range(50),
+            range(40),
+            "5 個の区間のうち 4 個を目印に合わせて動かしました。"
+            "確かめられないまま残したのは、動画の 40.0〜44.5 秒の 10 枚です。",
         ),
     ],
     ids=["rule", "human"],
@@ -362,17 +376,17 @@ def test_puts_the_sections_back_where_they_should_be(
             assert moved[names[index]] == pytest.approx(truth[names[index]], abs=1e-6)
         for index in {*kept} - {*in_place}:
             assert moved[names[index]] == pytest.approx(AWAY * np.array(truth[names[index]]))
-        # 合わせ直すと、全体がまとめて動く。目印が 1 枚、間違った場所に足される
+        # 合わせ直すと、全体がまとめて動き、最初の写真が外れる。目印が 1 枚、間違った場所に足される
         output.mkdir()
         known = pycolmap.Reconstruction(work_dir / "house" / "reference" / "sparse" / "0")
         poses = {f"images/{i.name}": i.cam_from_world() for i in known.images.values()}
-        poses |= {names[index]: walk[names[index]] for index in kept}
+        poses |= {names[index]: walk[names[index]] for index in kept if index > 0}
         poses = {name: MOVED.transform_camera_world(pose) for name, pose in poses.items()}
         poses["images/07.png"] = look_from([50, 0, 0])
         return make_model(poses)
 
     monkeypatch.setattr(position_repair, "solve_again", solve_again)
-    text = f"[stages.repair_move]\nmin_points = 40\nmax_jump = 9\nclose_m = 0.2\n{text}"
+    text = f"[stages.repair_move]\nmin_points = 40\nmax_jump = 9\n{text}"
     if "human" in text:
         with pytest.raises(NeedsPerson) as error:
             run_stages([MOVE], read_settings(work_dir, text), FAKE_TOOLS)
@@ -381,16 +395,17 @@ def test_puts_the_sections_back_where_they_should_be(
     run_stages([MOVE], read_settings(work_dir, text), FAKE_TOOLS)
 
     assert last_message(cameras) == (
-        f"{message}動画の写真 {len(kept)} 枚の位置を計算し直しました。"
+        f"{message}計算し直しても当てにならない 1 枚を外し、"
+        f"動画の写真 {len(kept) - 1} 枚の位置が求まりました。"
         "目印 40 枚のうち 39 枚が 0.2 m 以内に重なりました"
     )
     assert position_repair.find_positions(cameras) == cameras / "repaired"
     check = position_repair.read_check(cameras / "repaired")
-    assert (check.photos, check.photos_placed) == (50, len(kept))
+    assert (check.photos, check.photos_placed) == (50, len(kept) - 1)
     assert (check.landmarks_tried, check.landmarks) == (40, 40)
     assert (check.close, check.close_m) == (39, 0.2)
     repaired = centers_of(pycolmap.Reconstruction(cameras / "repaired" / "model").images.values())
-    for index in kept:
+    for index in kept[1:]:
         assert repaired[names[index]] == pytest.approx(truth[names[index]], abs=1e-5)
     [decision] = decisions(cameras).read()
     [short, lonely] = decision.context["sections"]
@@ -400,8 +415,8 @@ def test_puts_the_sections_back_where_they_should_be(
         34.5,
         10,
     )
-    assert [choice["fit_of"] for choice in short["choices"]] == [[1], [3]]
-    assert short["choices"][0] == {
+    assert [choice["fit_of"] for choice in short["choices"]] == [[], [0], [1], [3]]
+    assert short["choices"][2] == {
         "fit_of": [1],
         "landmarks": 4,
         "close": 4,
@@ -409,6 +424,8 @@ def test_puts_the_sections_back_where_they_should_be(
         "scale": 0.667,
         "misses_m": [0, 0],
     }
-    assert min(short["choices"][1]["misses_m"]) > 5
+    assert (short["choices"][0]["landmarks"], short["choices"][0]["close"]) == (14, 8)
+    for wrong in (0, 1, 3):
+        assert min(short["choices"][wrong]["misses_m"]) > 4
     assert (lonely["section"], lonely["choices"][0]["misses_m"]) == (4, [])
     assert (decision.context["close_m"], decision.context["drop_below"]) == (0.2, 100)

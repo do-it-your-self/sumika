@@ -19,7 +19,7 @@ def find(
             centers[name] = np.array([speed * STEP_S * index, 0, away.get(index, 0)])
             times[name] = STEP_S * index
     # 撮った順とは違う順で渡す
-    return find_strays(dict(reversed(centers.items())), times)
+    return find_strays(dict(reversed(centers.items())), times, gap_s=2)
 
 
 def photos(*numbers: int) -> tuple[str, ...]:

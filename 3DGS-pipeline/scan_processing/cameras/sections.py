@@ -6,7 +6,7 @@
 
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations, groupby, pairwise
 
 import numpy as np
@@ -15,9 +15,12 @@ from scipy.spatial.transform import Rotation
 
 from scan_processing.cameras.reference import ReferenceScan
 
-# 前の写真からこれより離れ、人が歩くより速く動いていたら、道筋はそこで切れている
-JUMP_M = 3.0
-JUMP_M_PER_S = 3.0
+# 前後 AROUND 枚ずつの写真に比べて、急に速く動いていたら、道筋はそこで切れている。写真の間隔や歩く
+# 速さは動画ごとに違い、間違った場所に置かれた区間は大きさも変わるので、決まった速さとは比べない。
+# JUMP_M より近い写真どうしは、位置の少しの揺れでも速く見えるので、切れているとは見なさない
+JUMP_M = 1.5
+JUMP_TIMES = 5
+AROUND = 10
 GAP_S = 10.0
 # 目印と同じ点を写した写真のうち、この割合より多くが区間の中にあれば、その区間のずれを測るのに使う
 MIN_SHARE = 0.6
@@ -25,12 +28,11 @@ MIN_SHARE = 0.6
 CLOSE_DEG = 3.0
 CLOSE_M = 0.25
 MIN_CLOSE = 3
-# 目印どうしがこれより近いと、大きさは決まらない
+# 目印がこれより狭い所に集まっていると、大きさが決まらず、離れた写真がずれる
 MIN_SPAN_M = 0.5
 MAX_FITS = 10
-# 動かす量がこれより小さい区間は、正しい場所にある
-IN_PLACE_M = 0.05
-IN_PLACE_DEG = 1.0
+# 3 m 先で 0.1 m になる角度
+IN_PLACE_DEG = 2.0
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,8 @@ class Landmark:
     """分かっている位置と向き。"""
     seen_with: Mapping[int, int]
     """区間の番号ごとの、目印に写っている点を写した写真の延べ枚数。"""
+    photos: frozenset[str]
+    """目印に写っている点を 1 つでも写した、動画の写真の名前。"""
 
     @property
     def section(self) -> int:
@@ -59,7 +63,7 @@ class Fit:
     """区間を正しい場所に戻す動かし方。"""
 
     sections: tuple[int, ...]
-    """どの区間に写っている目印から求めたか。"""
+    """どの区間に写っている目印から求めたか。動かさないときは空。"""
     transform: pycolmap.Sim3d
     landmarks: int
     close: int
@@ -93,11 +97,10 @@ class Section:
     moves_m: float | None
     """fit で動く距離の中央値。"""
 
-    @property
-    def in_place(self) -> bool:
-        """正しい場所にあることが、確かめられているか。"""
+    def is_in_place(self, close_m: float) -> bool:
+        """正しい場所から close_m 以内にあると、分かっているか。"""
         return (
-            self.fit is not None and self.moves_m < IN_PLACE_M and self.fit.turn_deg < IN_PLACE_DEG
+            self.fit is not None and self.moves_m <= close_m and self.fit.turn_deg <= IN_PLACE_DEG
         )
 
 
@@ -109,12 +112,12 @@ class Walk:
     def fits_for(self, section: Section) -> list[Fit]:
         """自分の目印だけでは動かし方が決まらない区間に、当てはめてみる動かし方。
 
-        前後で一番近い、動かし方の決まった区間のものと、決まらない区間が続く所を 1 つの区間と
-        見なして求めたもの。
+        動かさないことと、動かし方の決まったほかの区間のものと、決まらない区間が続く所を 1 つの
+        区間と見なして求めたもの。
         """
-        before = [other.fit for other in self.sections[: section.number] if other.fit]
-        after = [other.fit for other in self.sections[section.number + 1 :] if other.fit]
-        fits = [*before[-1:], *after[:1]]
+        stay = Fit((), pycolmap.Sim3d(), len(self.landmarks), 0)
+        close = sum(stay.miss(landmark) <= CLOSE_M for landmark in self.landmarks)
+        fits = [replace(stay, close=close), *(other.fit for other in self.sections if other.fit)]
         for run in self._runs_without_fit():
             for first, last in combinations(run, 2):
                 if first <= section.number <= last:
@@ -123,9 +126,9 @@ class Walk:
                         fits.append(fit)
         return fits
 
-    def unchecked(self) -> list[tuple[Section, ...]]:
+    def unchecked(self, close_m: float) -> list[tuple[Section, ...]]:
         """正しい場所にあると確かめられていない区間を、続いたものごとにまとめる。"""
-        groups = groupby(self.sections, key=lambda section: section.in_place)
+        groups = groupby(self.sections, key=lambda section: section.is_in_place(close_m))
         return [tuple(group) for in_place, group in groups if not in_place]
 
     def _runs_without_fit(self) -> list[list[int]]:
@@ -145,12 +148,25 @@ def find_walk(
     section_of = {}
     for number, part in enumerate(parts):
         section_of |= {photos[index].image_id: number for index in part}
-    landmarks = tuple(
-        Landmark(image.name, image.cam_from_world(), reference.poses[image.name], seen_with)
-        for image in images
-        if image.name in reference.poses
-        and (seen_with := _count_seen_with(model, image, section_of))
-    )
+    landmarks = []
+    for image in images:
+        if image.name not in reference.poses:
+            continue
+        shared = _count_shared(model, image)
+        seen_in = [image_id for image_id in shared if image_id in section_of]
+        if seen_in:
+            seen_with = Counter()
+            for image_id in seen_in:
+                seen_with[section_of[image_id]] += shared[image_id]
+            landmarks.append(
+                Landmark(
+                    name=image.name,
+                    found=image.cam_from_world(),
+                    known=reference.poses[image.name],
+                    seen_with=seen_with,
+                    photos=frozenset(model.image(image_id).name for image_id in seen_in),
+                )
+            )
     sections = []
     for number, part in enumerate(parts):
         fit = find_fit(landmarks, (number,))
@@ -165,31 +181,31 @@ def find_walk(
                 moves_m=_measure_move(fit, np.array([centers[name] for name in inside])),
             )
         )
-    return Walk(tuple(sections), landmarks)
+    return Walk(tuple(sections), tuple(landmarks))
 
 
 def split_walk(steps: Sequence[tuple[float, np.ndarray]]) -> list[range]:
     """steps は、撮った順に並んだ、時刻（秒）と位置（m）。途切れずに続く範囲ごとに分ける。"""
+    elapsed = np.diff([time_s for time_s, _ in steps])
+    distances = np.linalg.norm(np.diff([center for _, center in steps], axis=0), axis=1)
+    speeds = distances / elapsed
     starts = [0]
-    for index, ((before_s, before), (after_s, after)) in enumerate(pairwise(steps), start=1):
-        elapsed = after_s - before_s
-        distance = np.linalg.norm(after - before)
-        jumped = distance > JUMP_M and distance > JUMP_M_PER_S * elapsed
-        if jumped or elapsed > GAP_S:
-            starts.append(index)
+    for index, speed in enumerate(speeds):
+        usual = np.median(speeds[max(index - AROUND, 0) : index + AROUND + 1])
+        jumped = distances[index] > JUMP_M and speed > JUMP_TIMES * usual
+        if jumped or elapsed[index] > GAP_S:
+            starts.append(index + 1)
     return [range(start, stop) for start, stop in pairwise([*starts, len(steps)])]
 
 
-def _count_seen_with(
-    model: pycolmap.Reconstruction, landmark: pycolmap.Image, section_of: Mapping[int, int]
-) -> Counter[int]:
-    seen_with = Counter()
-    for point in landmark.points2D:
+def _count_shared(model: pycolmap.Reconstruction, image: pycolmap.Image) -> Counter[int]:
+    """写真の番号ごとの、image に写っている点のうち、その写真にも写っているものの数。"""
+    shared = Counter()
+    for point in image.points2D:
         if point.has_point3D():
             track = model.point3D(point.point3D_id).track
-            seen = (section_of.get(element.image_id) for element in track.elements)
-            seen_with.update(number for number in seen if number is not None)
-    return seen_with
+            shared.update(element.image_id for element in track.elements)
+    return shared
 
 
 def _measure_move(fit: Fit | None, centers: np.ndarray) -> float | None:
@@ -217,6 +233,8 @@ def find_fit(landmarks: Sequence[Landmark], sections: tuple[int, ...]) -> Fit | 
     turn = turns[agree].mean()
     found = turn.apply([mark.found.tgt_origin_in_src() for mark in mine])[agree]
     known = np.array([mark.known.tgt_origin_in_src() for mark in mine])[agree]
+    if not _is_spread(known):
+        return None
 
     scale, shift = _guess_scale_and_shift(found, known)
     close = np.zeros(len(found), bool)
@@ -224,13 +242,17 @@ def find_fit(landmarks: Sequence[Landmark], sections: tuple[int, ...]) -> Fit | 
         previous = close
         misses = np.linalg.norm(scale * found + shift - known, axis=1)
         close = misses <= CLOSE_M
-        if np.count_nonzero(close) < MIN_CLOSE:
+        if np.count_nonzero(close) < MIN_CLOSE or not _is_spread(known[close]):
             return None
         if (close == previous).all():
             break
-        scale, shift = _fit_scale_and_shift(found[close], known[close], scale)
+        scale, shift = _fit_scale_and_shift(found[close], known[close])
     transform = pycolmap.Sim3d(scale, pycolmap.Rotation3d(turn.as_quat()), shift)
     return Fit(sections, transform, len(mine), int(np.count_nonzero(close)))
+
+
+def _is_spread(known: np.ndarray) -> bool:
+    return np.ptp(known, axis=0).max() >= MIN_SPAN_M
 
 
 def _guess_scale_and_shift(found: np.ndarray, known: np.ndarray) -> tuple[float, np.ndarray]:
@@ -239,17 +261,12 @@ def _guess_scale_and_shift(found: np.ndarray, known: np.ndarray) -> tuple[float,
     spans = np.linalg.norm(known[first] - known[second], axis=1)
     found_spans = np.linalg.norm(found[first] - found[second], axis=1)
     far = spans >= MIN_SPAN_M
-    scale = 1.0
-    if far.any():
-        scale = np.median(spans[far] / found_spans[far])
+    scale = np.median(spans[far] / found_spans[far])
     return scale, np.median(known - scale * found, axis=0)
 
 
-def _fit_scale_and_shift(
-    found: np.ndarray, known: np.ndarray, scale: float
-) -> tuple[float, np.ndarray]:
-    """ずれの合計が一番小さくなる値。大きさが決まらないときは、scale のままにする。"""
-    if np.ptp(known, axis=0).max() >= MIN_SPAN_M:
-        spread = found - found.mean(axis=0)
-        scale = (spread * known).sum() / (spread**2).sum()
+def _fit_scale_and_shift(found: np.ndarray, known: np.ndarray) -> tuple[float, np.ndarray]:
+    """ずれの合計が一番小さくなる値。"""
+    spread = found - found.mean(axis=0)
+    scale = (spread * known).sum() / (spread**2).sum()
     return scale, known.mean(axis=0) - scale * found.mean(axis=0)

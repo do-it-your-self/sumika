@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +36,7 @@ def make_landmark(
         found=moved.transform_camera_world(known),
         known=known,
         seen_with=seen_with or {0: 10},
+        photos=frozenset(),
     )
 
 
@@ -44,31 +45,45 @@ def same(transform: pycolmap.Sim3d, other: pycolmap.Sim3d) -> bool:
     return np.abs(transform * corners - other * corners).max() < 1e-6
 
 
-def test_a_walk_is_cut_where_the_place_jumps() -> None:
-    steps = [(0, 0), (1, 1), (2, 5), (3, 6), (4, 6), (5, 2)]
-    assert split_walk([(t, np.array([x, 0, 0])) for t, x in steps]) == [
-        range(0, 2),
-        range(2, 5),
-        range(5, 6),
-    ]
+def cut(steps: Iterable[tuple[float, float]]) -> list[int]:
+    """steps は、1 つ前の写真からの時間（秒）と距離（m）。返すのは、道筋を切った所の番号。"""
+    walked = [(0, 0), *steps]
+    times = np.cumsum([elapsed_s for elapsed_s, _ in walked])
+    places = np.cumsum([distance_m for _, distance_m in walked])
+    parts = split_walk([(t, np.array([x, 0, 0])) for t, x in zip(times, places, strict=True)])
+    assert [index for part in parts for index in part] == list(range(len(walked)))
+    return [part.start for part in parts[1:]]
 
 
 @pytest.mark.parametrize(
-    ("elapsed_s", "distance_m", "cut"),
+    ("usual", "step", "is_cut"),
     [
-        (0.5, 2.9, False),  # 位置の揺れ
-        (0.5, 3.1, True),
-        (2, 5.9, False),  # 歩いて行ける
-        (2, 6.1, True),
-        (9.9, 3.1, False),
-        (10.1, 0, True),  # 長く空いたので、つながっているか分からない
+        ((0.5, 0.1), (0.5, 1.4), False),  # 位置の揺れ
+        ((0.5, 0.1), (0.5, 1.6), True),
+        ((0.5, 0.4), (0.5, 1.9), False),  # 急いで歩く人の、ふだんの 5 倍まで
+        ((0.5, 0.4), (0.5, 2.1), True),
+        ((1.5, 0.6), (1.5, 2.9), False),  # 写真の間隔が長くても、比べるのは速さ
+        ((1.5, 0.6), (1.5, 3.1), True),
+        ((0.5, 0.2), (3, 5.9), False),
+        ((0.5, 0.2), (3, 6.1), True),
+        ((0.5, 0.1), (9.9, 0), False),
+        ((0.5, 0.1), (10.1, 0), True),  # 長く空いたので、つながっているか分からない
     ],
 )
-def test_a_walk_is_cut_only_where_nobody_could_walk(
-    elapsed_s: float, distance_m: float, cut: bool
+def test_a_walk_is_cut_where_it_suddenly_gets_much_faster(
+    usual: tuple[float, float], step: tuple[float, float], is_cut: bool
 ) -> None:
-    steps = [(0, np.zeros(3)), (elapsed_s, np.array([0, 0, distance_m]))]
-    assert len(split_walk(steps)) == 1 + cut
+    assert cut([usual] * 20 + [step] + [usual] * 20) == [21] * is_cut
+
+
+@pytest.mark.parametrize(("fast_steps", "is_cut"), [(9, True), (10, False)])
+def test_a_walk_is_not_cut_where_someone_starts_to_walk_fast(fast_steps: int, is_cut: bool) -> None:
+    slow, fast = (1.5, 0.1), (1.5, 1.6)
+    assert (21 in cut([slow] * 20 + [fast] * (1 + fast_steps) + [slow] * 20)) == is_cut
+
+
+def test_a_short_walk_is_cut_too() -> None:
+    assert cut([(1, 1), (1, 6), (1, 1), (1, 0), (1, 6)]) == [2, 5]
 
 
 def test_finds_how_to_move_a_section_back() -> None:
@@ -141,18 +156,31 @@ def test_a_landmark_belongs_to_the_sections_that_see_most_of_its_points() -> Non
     assert make_landmark((0, 0, 0), seen_with={0: 3, 4: 7}).section == 4
 
 
-def test_landmarks_in_one_place_do_not_tell_the_size() -> None:
-    close_together = [(0, 0, 0), (0.3, 0, 0), (0, 0, 0.3)]
-    fit = find_fit([make_landmark(center) for center in close_together], (0,))
-    assert fit.scale == 1
-    # 大きさは変えずに、真ん中が重なるように動かす
-    found = [make_landmark(center).found.tgt_origin_in_src() for center in close_together]
-    middle = np.mean(close_together, axis=0)
-    assert fit.transform * np.mean(found, axis=0) == pytest.approx(middle)
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize(("width_m", "decided"), [(0.1, False), (0.49, False), (0.51, True)])
+def test_landmarks_in_one_place_do_not_tell_the_size(width_m: float, decided: bool) -> None:
+    corners = [(0, 0, 0), (width_m, 0, 0), (0, 0, 0.3)]
+    landmarks = [make_landmark(center) for center in corners]
+    assert (find_fit(landmarks, (0,)) is not None) == decided
+    # 離れた所にもう 1 枚あっても、重ならなければ、大きさは決まらない
+    away = pycolmap.Sim3d(1.5, MOVED.rotation, MOVED.translation + np.array([3, 0, 0]))
+    assert (find_fit([*landmarks, make_landmark((2, 0, 2), away)], (0,)) is not None) == decided
 
 
 def make_reference(poses: dict[str, pycolmap.Rigid3d]) -> ReferenceScan:
     return ReferenceScan(Path("reference"), PINHOLE, poses)
+
+
+def test_a_landmark_belongs_to_the_section_with_most_of_its_points_not_of_its_photos() -> None:
+    poses = {name: look_from([0, 0, 0]) for name in ("1.jpg", "2.jpg", "3.jpg", "images/1.png")}
+    together = [{"images/1.png", photo} for photo in ("1.jpg", "1.jpg", "1.jpg", "2.jpg", "3.jpg")]
+    model = make_model(poses, seen_together=together)
+    times = {"1.jpg": 0, "2.jpg": 20, "3.jpg": 20.5}
+    [landmark] = find_walk(
+        model, times, make_reference({"images/1.png": look_from([0, 0, 0])})
+    ).landmarks
+    assert landmark.seen_with == {0: 3, 1: 2}
+    assert landmark.photos == {"1.jpg", "2.jpg", "3.jpg"}
 
 
 def test_measures_every_section_with_the_landmarks_it_sees() -> None:
@@ -190,15 +218,15 @@ def test_measures_every_section_with_the_landmarks_it_sees() -> None:
         (1, 5, 9.5),
         (2, 10, 14.5),
     ]
-    assert [section.in_place for section in walk.sections] == [True, False, False]
+    assert [section.is_in_place(0.1) for section in walk.sections] == [True, False, False]
     assert same(walk.sections[1].fit.transform, MOVED.inverse())
     centers = 0.2 * np.arange(10, 20)[:, None] * [1, 0, 0]
     moved_by = np.linalg.norm(MOVED * centers - centers, axis=1)
     assert walk.sections[1].moves_m == pytest.approx(np.median(moved_by))
     assert walk.sections[2].fit is None
     # 動画の写真と同じ点を写していない目印は、どの区間のずれも教えない
-    assert len(walk.landmarks) == 20
-    assert walk.unchecked() == [walk.sections[1:]]
+    assert [landmark.photos for landmark in walk.landmarks] == [{name} for name in names[:20]]
+    assert walk.unchecked(0.1) == [walk.sections[1:]]
 
 
 def make_section(number: int, transform: pycolmap.Sim3d | None, moves_m: float = 9) -> Section:
@@ -210,14 +238,14 @@ def make_section(number: int, transform: pycolmap.Sim3d | None, moves_m: float =
 
 @pytest.mark.parametrize(
     ("moves_m", "turn_deg", "in_place"),
-    [(0.04, 0.9, True), (0.06, 0.9, False), (0.04, 1.1, False)],
+    [(0.2, 1.9, True), (0.21, 1.9, False), (0.2, 2.1, False)],
 )
 def test_a_section_that_hardly_moves_is_in_place(
     moves_m: float, turn_deg: float, in_place: bool
 ) -> None:
     turn = pycolmap.Rotation3d(np.array([0, np.radians(turn_deg), 0]))
     section = make_section(0, pycolmap.Sim3d(1, turn, np.zeros(3)), moves_m)
-    assert section.in_place == in_place
+    assert section.is_in_place(0.2) == in_place
 
 
 def test_groups_the_sections_that_are_not_known_to_be_in_place() -> None:
@@ -228,23 +256,26 @@ def test_groups_the_sections_that_are_not_known_to_be_in_place() -> None:
         make_section(3, None),
         make_section(4, STILL, moves_m=0),
     ]
-    assert Walk(tuple(sections), ()).unchecked() == [(sections[0],), tuple(sections[2:4])]
+    assert Walk(tuple(sections), ()).unchecked(0.1) == [(sections[0],), tuple(sections[2:4])]
 
 
-def test_tries_the_moves_of_the_nearest_sections() -> None:
+def test_tries_to_stay_and_the_moves_of_every_other_section() -> None:
+    """となりの区間が間違った場所にあっても、離れた区間と同じ動かし方や、動かさないことを試せる。"""
     sections = [
         make_section(0, MOVED),
         make_section(1, STILL),
         make_section(2, None),
-        make_section(3, None),
-        make_section(4, MOVED),
-        make_section(5, STILL),
-        make_section(6, None),
+        make_section(3, MOVED),
     ]
-    walk = Walk(tuple(sections), ())
-    assert [fit.sections for fit in walk.fits_for(sections[2])] == [(1,), (4,)]
-    assert [fit.sections for fit in walk.fits_for(sections[3])] == [(1,), (4,)]
-    assert [fit.sections for fit in walk.fits_for(sections[6])] == [(5,)]
+    landmarks = [
+        make_landmark((1, 0, 0), STILL),
+        make_landmark((2, 0, 1), pycolmap.Sim3d(1, STILL.rotation, np.array([0.24, 0, 0]))),
+        make_landmark((3, 0, 0), pycolmap.Sim3d(1, STILL.rotation, np.array([0.26, 0, 0]))),
+    ]
+    [stay, *others] = Walk(tuple(sections), tuple(landmarks)).fits_for(sections[2])
+    assert (stay.sections, stay.landmarks, stay.close) == ((), 3, 2)
+    assert same(stay.transform, STILL)
+    assert others == [sections[number].fit for number in (0, 1, 3)]
 
 
 def test_tries_the_undecided_sections_next_to_each_other_as_one() -> None:
@@ -259,7 +290,10 @@ def test_tries_the_undecided_sections_next_to_each_other_as_one() -> None:
     decided = {0: STILL, 4: STILL}
     sections = [make_section(number, decided.get(number)) for number in range(6)]
     walk = Walk(tuple(sections), tuple(landmarks))
-    assert [fit.sections for fit in walk.fits_for(sections[1])] == [(0,), (4,), (1, 2), (1, 2, 3)]
-    assert [fit.sections for fit in walk.fits_for(sections[3])] == [(0,), (4,), (1, 2, 3), (2, 3)]
-    assert [fit.sections for fit in walk.fits_for(sections[5])] == [(4,)]
+    tried = {n: [fit.sections for fit in walk.fits_for(sections[n])] for n in (1, 3, 5)}
+    assert tried == {
+        1: [(), (0,), (4,), (1, 2), (1, 2, 3)],
+        3: [(), (0,), (4,), (1, 2, 3), (2, 3)],
+        5: [(), (0,), (4,)],
+    }
     assert same(walk.fits_for(sections[3])[-1].transform, MOVED.inverse())

@@ -153,7 +153,7 @@ def _align(work: StageWork[AlignParams]) -> str:
     check = measure_alignment(
         model,
         reference,
-        photos=len(frames),
+        {frame.photo_name: frame.time_s for frame in frames},
         landmarks_tried=len(landmarks),
         close_m=work.params.close_m,
     )

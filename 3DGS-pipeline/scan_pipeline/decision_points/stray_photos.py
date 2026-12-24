@@ -3,10 +3,11 @@
 from pydantic import BaseModel, NonNegativeInt
 
 from scan_pipeline.decisions.point import Answer, DecisionPoint, Judge, Question
+from scan_processing.cameras.strays import AWAY_M, SPAN_S
 
 
 class StrayRun(BaseModel, frozen=True):
-    """前後 20 秒の写真の真ん中の位置から離れている、ひと続きの写真。"""
+    """前後の写真の真ん中の位置から離れている、ひと続きの写真。"""
 
     photos: int
     start_s: float
@@ -60,10 +61,10 @@ def _find_fault(strays: StrayRuns, answer: StraysToLeaveOut) -> str | None:
 
 def _ask(strays: StrayRuns) -> Question:
     return Question(
-        "家の中を歩いて撮った動画の写真の撮影位置を、直して計算し直しました。runs は、前後 20 秒の"
-        "写真の真ん中の位置から 2 m より離れている、ひと続きの写真です。away_m はその距離（m）、"
-        "gap は前後の写真との間の時間（秒）、step は前後の写真との間の距離（m）、from_reference_m "
-        "は、同じ家を別に撮ったときに歩いた道筋からの距離（m）です。\n\n"
+        "家の中を歩いて撮った動画の写真の撮影位置を、直して計算し直しました。runs は、前後 "
+        f"{SPAN_S:g} 秒の写真の真ん中の位置から {AWAY_M:g} m より離れている、ひと続きの写真です。"
+        "away_m はその距離（m）、gap は前後の写真との間の時間（秒）、step は前後の写真との間の距離"
+        "（m）、from_reference_m は、同じ家を別に撮ったときに歩いた道筋からの距離（m）です。\n\n"
         f"{strays.model_dump_json(indent=1)}\n\n"
         "間違った場所に置かれた写真は、まわりの写真がもう外されているので前後の時間が空き、前後の"
         "写真から何 m も飛びます。歩いて行って戻っただけなら、前後の時間も距離も小さく、つながって"

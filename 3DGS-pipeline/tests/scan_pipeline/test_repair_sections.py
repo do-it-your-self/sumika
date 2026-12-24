@@ -45,8 +45,12 @@ def test_moves_a_section_like_the_one_next_to_it_when_its_landmarks_fit() -> Non
     assert judge(make_choice([3], [0.4, 0.5]), make_choice([5], [0.1, 0.02])) == ("move", [5])
 
 
+def test_leaves_a_section_where_it_is_when_its_landmarks_fit_there() -> None:
+    assert judge(make_choice([], [0.04, 0.05]), make_choice([3], [2.6, 2.7])) == ("move", [])
+
+
 def test_one_landmark_is_not_enough_to_follow_the_section_next_to_it() -> None:
-    assert judge(make_choice([3], [0.01])) == ("drop", [])
+    assert judge(make_choice([], [0.01]), make_choice([3], [0.01])) == ("drop", [])
 
 
 def test_every_landmark_has_to_fit_the_move_of_the_section_next_to_it() -> None:
@@ -105,7 +109,8 @@ def test_other_answers_than_the_one_of_the_rule_may_fit(placement: Placement) ->
 @pytest.mark.parametrize("fit_of", [[5], [6], []])
 def test_finds_a_move_that_the_landmarks_do_not_support(fit_of: list[int]) -> None:
     placement = Placement(section=4, action="move", fit_of=fit_of)
-    assert f"区間 4 の目印は、区間 {fit_of} の" in find_fault(placement, KEEP_THE_OTHER)
+    fault = f"区間 4 の目印は、fit_of が {fit_of} の動かし方では重なりません"
+    assert find_fault(placement, KEEP_THE_OTHER) == fault
 
 
 @pytest.mark.parametrize("numbers", [[4], [4, 7, 7], [4, 7, 8]])

@@ -16,7 +16,7 @@ from scan_pipeline.records import decisions, stage_runs
 from scan_pipeline.settings import load_settings
 from scan_pipeline.stages import camera_positions, photo_set, position_repair
 from scan_pipeline.workflow.runner import run_stages
-from scan_processing.cameras.alignment import AlignmentCheck, Spread
+from scan_processing.cameras.alignment import AlignmentCheck, SectionCheck, Spread
 from scan_processing.video.selection import ScoredFrame, write_frame_table
 from tests.camera_models import make_model
 from tests.scan_pipeline.samples import write_settings
@@ -223,13 +223,19 @@ def test_waits_for_a_person_when_the_photos_are_out_of_place(work_dir: Path) -> 
     check = AlignmentCheck(
         photos=500,
         photos_placed=490,
+        unplaced=[],
+        sections=[
+            SectionCheck(start_s=12, end_s=70, photos=490, in_place=False, off_m=2.7, turn_deg=25)
+        ],
+        photos_checked=400,
+        photos_doubtful=0,
         landmarks_tried=42,
         landmarks=40,
         close=36,
         close_m=0.1,
         position_m_of_close=near,
         rotation_deg_of_close=near,
-        position_m=Spread(median=0.02, p90=3.3, max=9),
+        position_m=near,
         rotation_deg=near,
         worst=[],
     )
@@ -238,8 +244,11 @@ def test_waits_for_a_person_when_the_photos_are_out_of_place(work_dir: Path) -> 
     (cameras / "aligned" / "check.json").write_text(check.model_dump_json(), encoding="utf-8")
 
     settings = load_settings(write_settings(work_dir), work_dir, [gate])
-    with pytest.raises(NeedsPerson, match=r"3\.3 m") as error:
+    with pytest.raises(NeedsPerson, match=r"70\.0 秒の 490 枚（2\.7 m") as error:
         run_stages([gate], settings, None)
+    more_landmarks = "[stages.align_reference] の landmark_every"
+    for how_to_redo in (more_landmarks, "[stages.repair_register]", "--rerun-from"):
+        assert how_to_redo in str(error.value)
     [mark] = re.findall(
         r'\[answers\.alignment_acceptance\] に material = "(\w+)"', str(error.value)
     )
