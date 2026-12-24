@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 
 /** 起動のスクリプトで動いている、1 つのブランチの画面と API */
 export interface Server {
+  /** 動いているプログラムの番号。同じポートのものが並ぶこともあるので、行はこれで見分ける */
+  process: number;
   branch: string;
   /** 画面と API の両方につながるようになったか */
   isReady: boolean;

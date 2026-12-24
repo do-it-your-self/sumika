@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -38,8 +38,9 @@ function open() {
   );
 }
 
-function server(branch: string, port: number): Server {
+function server(branch: string, port: number, process = port): Server {
   return {
+    process,
     branch,
     isReady: true,
     isOnMainPort: port === 5173,
@@ -90,6 +91,18 @@ test("画面と API につながるまでは、開くリンクを出さない", 
 
   await screen.findByText("起動しています");
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("同じポートのブランチが並んでいても、止まったものは一覧から消える", async () => {
+  const last = server("feature/c", 5174, 2);
+  running = [server("feature/a", 5173), server("feature/b", 5174, 1), last];
+  open();
+  await screen.findByText("feature/c");
+
+  running = [last];
+  await user.click(screen.getAllByText("停止")[0]);
+
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
 });
 
 test("ブランチを取り込めなければ、理由を出す", async () => {

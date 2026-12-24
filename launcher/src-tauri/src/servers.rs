@@ -24,7 +24,7 @@ pub struct Server {
     lan_url: Option<String>,
     #[serde(skip)]
     pub ports: Ports,
-    #[serde(skip)]
+    /// 止めるプログラムの番号。画面では、一覧の行を見分けるのに使う
     process: u32,
 }
 

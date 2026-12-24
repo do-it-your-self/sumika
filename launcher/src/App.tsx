@@ -64,7 +64,7 @@ export function App() {
       <ul className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto">
         {servers.map((server) => (
           <ServerItem
-            key={server.url}
+            key={server.process}
             server={server}
             isOperating={isOperating}
             onStop={() => operate(() => stop(server.branch))}
