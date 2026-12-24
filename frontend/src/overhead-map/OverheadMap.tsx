@@ -8,6 +8,9 @@ import {
 import type { FloorPicture } from "./draw-floors";
 import type { FloorPoint } from "./floor-outline";
 
+/** 角を押したとみなす広さ（画面の px）。指でも押せる大きさにする */
+const CORNER_REACH = 16;
+
 interface OverheadMapProps extends SVGProps<SVGSVGElement> {
   picture: FloorPicture;
   /** 図に重ねるもの。SVG の要素を、家の座標の x と z で置く */
@@ -58,4 +61,12 @@ export function locateOnMap({
   const toMap = currentTarget.getScreenCTM()?.inverse();
   const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(toMap);
   return [x, y];
+}
+
+/** 押した所からこれより近い角を、押したとみなす（メートル）。 */
+export function cornerReach({
+  currentTarget,
+}: PointerEvent<SVGSVGElement>): number {
+  const pixelsPerMeter = currentTarget.getScreenCTM()?.a ?? 1;
+  return CORNER_REACH / pixelsPerMeter;
 }

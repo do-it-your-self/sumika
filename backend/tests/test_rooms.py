@@ -40,6 +40,10 @@ def drawn_rooms(house: Property) -> str:
     return f"/api/companies/me/properties/{house.id}/rooms"
 
 
+def rooms_drawn(client: TestClient, drawn_rooms: str) -> Any:
+    return client.get(drawn_rooms, headers=OWNER).json()["rooms"]
+
+
 def map_of(client: TestClient, house: Property) -> Any:
     return client.get(f"/api/properties/{house.id}/map", headers=PERSON).json()
 
@@ -55,11 +59,8 @@ def test_saved_rooms_replace_the_ones_drawn_before(client: TestClient, drawn_roo
     saved = client.put(drawn_rooms, json=[HALLWAY, LIVING], headers=OWNER)
 
     assert saved.status_code == 200
-    assert [{**room, "id": None} for room in saved.json()] == [
-        {**HALLWAY, "id": None},
-        {**LIVING, "id": None},
-    ]
-    assert client.get(drawn_rooms, headers=OWNER).json() == saved.json()
+    assert saved.json() == [HALLWAY, LIVING]
+    assert rooms_drawn(client, drawn_rooms) == [HALLWAY, LIVING]
 
 
 def test_saving_no_rooms_erases_them(client: TestClient, drawn_rooms: str):
@@ -67,7 +68,7 @@ def test_saving_no_rooms_erases_them(client: TestClient, drawn_rooms: str):
 
     client.put(drawn_rooms, json=[], headers=OWNER)
 
-    assert client.get(drawn_rooms, headers=OWNER).json() == []
+    assert rooms_drawn(client, drawn_rooms) == []
 
 
 @pytest.mark.parametrize("method", ["GET", "PUT"])
@@ -103,8 +104,7 @@ def test_a_room_without_a_name_or_a_shape_is_refused(
     response = client.put(drawn_rooms, json=[LIVING | mistake], headers=OWNER)
 
     assert response.status_code == 422
-    [kept] = client.get(drawn_rooms, headers=OWNER).json()
-    assert kept["name"] == "廊下"
+    assert rooms_drawn(client, drawn_rooms) == [HALLWAY]
 
 
 @pytest.mark.parametrize(
@@ -133,8 +133,8 @@ def test_the_map_is_shown_to_those_who_can_view_the_house(
     assert response.status_code == status
 
 
-def test_the_map_has_the_floors_inside_the_house_even_without_rooms(
-    client: TestClient, session: Session, sample: SampleScan, house: Property
+def test_the_floors_inside_the_house_are_known_before_rooms_are_drawn(
+    client: TestClient, session: Session, sample: SampleScan, house: Property, drawn_rooms: str
 ):
     for number, (kind, height) in enumerate(
         [("indoor_floor", 1.5), ("outdoor_ground", -2), ("indoor_floor", -1.5)]
@@ -144,7 +144,9 @@ def test_the_map_has_the_floors_inside_the_house_even_without_rooms(
         save_fact(session, entity.id, "level.kind", kind)
         save_fact(session, entity.id, "level.height_m", height, unit="m")
 
-    assert map_of(client, house) == {"floor_heights_m": [-1.5, 1.5], "rooms": []}
+    empty = {"floor_heights_m": [-1.5, 1.5], "rooms": []}
+    assert client.get(drawn_rooms, headers=OWNER).json() == empty
+    assert map_of(client, house) == empty
 
 
 def test_viewers_enter_a_room_where_a_photo_was_taken_toward_its_middle(
