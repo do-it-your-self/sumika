@@ -222,6 +222,21 @@ def test_showable_scans_have_a_splat_and_the_first_photo(
     ]
 
 
+def test_scan_without_a_photo_cannot_be_shown(
+    client: TestClient, session: Session, sample: SampleScan, splat: FileRef
+):
+    """撮った写真が無いと、内見で最初に立つ位置を決められない。"""
+    for photo in session.scalars(select(Photo).where(Photo.scan_id == sample.scan.id)):
+        photo.kind = "restored"
+    session.commit()
+
+    scans = client.get(SHOWABLE_SCANS, headers=COMPANY)
+    registration = client.post(PROPERTIES, json=new_property(splat), headers=COMPANY)
+
+    assert scans.json() == []
+    assert registration.status_code == 404
+
+
 @pytest.mark.parametrize(
     ("method", "path"), [("GET", PROPERTIES), ("POST", PROPERTIES), ("GET", SHOWABLE_SCANS)]
 )
