@@ -6,11 +6,17 @@ interface AnswerProps {
   exchange: Exchange;
   /** 送り直せるのは、最後の質問だけ */
   isLatest: boolean;
+  onStop: () => void;
   onAskAgain: () => void;
 }
 
 /** 質問への答え。段落ごとに、何を根拠にしたかを札で示す。 */
-export function Answer({ exchange, isLatest, onAskAgain }: AnswerProps) {
+export function Answer({
+  exchange,
+  isLatest,
+  onStop,
+  onAskAgain,
+}: AnswerProps) {
   const { paragraphs, progress } = exchange;
   const isAnswering = progress.type === "answering";
 
@@ -24,12 +30,19 @@ export function Answer({ exchange, isLatest, onAskAgain }: AnswerProps) {
         />
       ))}
       {isAnswering && paragraphs.length === 0 && <Waiting />}
+      {isAnswering && <AnswerButton onClick={onStop}>止める</AnswerButton>}
       {progress.type === "failed" && (
         <Failure
           reason={progress.reason}
           isLatest={isLatest}
           onAskAgain={onAskAgain}
         />
+      )}
+      {progress.type === "stopped" && (
+        <div className="grid gap-2">
+          <p>答えを止めました。</p>
+          {isLatest && <AskAgainButton onAskAgain={onAskAgain} />}
+        </div>
       )}
     </div>
   );
@@ -100,19 +113,34 @@ interface FailureProps {
 
 function Failure({ reason, isLatest, onAskAgain }: FailureProps) {
   return (
-    <div className="grid justify-items-start gap-2">
+    <div className="grid gap-2">
       <p role="alert" className="text-red-300">
         {FAILURES[reason]}
       </p>
       {reason === "busy" && isLatest && (
-        <button
-          type="button"
-          onClick={onAskAgain}
-          className="rounded-lg bg-field px-3.5 py-2"
-        >
-          もう一度質問する
-        </button>
+        <AskAgainButton onAskAgain={onAskAgain} />
       )}
     </div>
+  );
+}
+
+function AskAgainButton({ onAskAgain }: { onAskAgain: () => void }) {
+  return <AnswerButton onClick={onAskAgain}>もう一度質問する</AnswerButton>;
+}
+
+interface AnswerButtonProps {
+  onClick: () => void;
+  children: string;
+}
+
+function AnswerButton({ onClick, children }: AnswerButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="justify-self-start rounded-lg bg-field px-3.5 py-2"
+    >
+      {children}
+    </button>
   );
 }

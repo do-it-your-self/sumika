@@ -30,6 +30,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  client.setConfig({ auth: undefined });
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -126,6 +128,53 @@ test("答えが途中で切れたら、同じ質問をもう一度送れる", as
   });
   expect(screen.getAllByText("窓の幅は？")).toHaveLength(1);
   expect(screen.queryByText("約 2")).toBeNull();
+});
+
+test("ログインの期限を延ばせず、質問を送れなかったときも、もう一度質問できる", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  client.setConfig({
+    auth: () => Promise.reject(new TypeError("Failed to fetch")),
+  });
+  await user.type(screen.getByRole("textbox"), "窓の幅は？{Enter}");
+  const askAgain = await screen.findByRole("button", {
+    name: "もう一度質問する",
+  });
+  expect(requests).toHaveLength(0);
+
+  client.setConfig({ auth: undefined });
+  await user.click(askAgain);
+
+  await waitFor(() => expect(requests).toHaveLength(1));
+});
+
+test("答えを止めると、届いた所まで残し、すぐに次の質問を送れる", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_text", paragraph: 0, text: "約 2" });
+  await screen.findByText("約 2");
+
+  await user.click(screen.getByRole("button", { name: "止める" }));
+
+  expect(requests[0].signal.aborted).toBe(true);
+  expect(screen.getByText("約 2")).toBeTruthy();
+  expect(screen.getByText("答えを止めました。")).toBeTruthy();
+
+  await ask("高さは？");
+  expect(await requests[1].json()).toEqual({
+    question: "高さは？",
+    history: [],
+  });
+  expect(screen.getByText("答えを考えています")).toBeTruthy();
+});
+
+test("質問を送る準備が終わらないときも、止めて、次の質問を送れる", async () => {
+  client.setConfig({ auth: () => new Promise(() => {}) });
+  await user.type(screen.getByRole("textbox"), "窓の幅は？{Enter}");
+  await user.click(await screen.findByRole("button", { name: "止める" }));
+
+  client.setConfig({ auth: undefined });
+  await ask("高さは？");
+
+  expect(screen.getByText("答えを考えています")).toBeTruthy();
 });
 
 test("次の質問をしたら、前の失敗を送り直すボタンは消える", async () => {
