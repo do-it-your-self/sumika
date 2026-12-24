@@ -111,7 +111,7 @@ const credentials = {
 };
 
 test("ログインしていなければログインの画面を出し、ログインしたら、開こうとした画面に戻す", async () => {
-  open("/viewing");
+  open("/properties/1/viewing");
   await fillInCredentials();
   expect(screen.queryByText("家の中")).toBeNull();
 
@@ -122,7 +122,7 @@ test("ログインしていなければログインの画面を出し、ログ�
 });
 
 test("アカウントを作って、届いたコードを入れると、そのままログインする", async () => {
-  open("/viewing");
+  open("/properties/1/viewing");
   await user.click(
     await screen.findByRole("link", { name: "アカウントを作る" }),
   );
@@ -400,26 +400,12 @@ test("API がログインを確かめられなければ、知らせる", async (
   await screen.findByText(/^ログインを確かめられませんでした/);
 });
 
-test.each([
-  ["一般ユーザー", "person@example.com"],
-  ["会社", COMPANY],
-])(
-  "ログインした%sは、トップページから家の中を歩く画面を開ける",
-  async (_, email) => {
-    loggedInEmail = email;
-    open("/");
-
-    await user.click(await screen.findByRole("link", { name: "家の中を歩く" }));
-
-    expect(await screen.findByText("家の中")).toBeTruthy();
-  },
-);
-
-test("ログインしていない人には、トップページでログインだけを勧める", async () => {
+test("ログインしていない人には、物件の一覧を読みに行かない", async () => {
   open("/");
 
   await screen.findByRole("link", { name: "ログイン" });
-  expect(screen.queryByRole("link", { name: "家の中を歩く" })).toBeNull();
+  const paths = api.mock.calls.map(([{ url }]) => new URL(url).pathname);
+  expect(paths).not.toContain("/api/properties");
 });
 
 test("ログイン済みなら、ログインの画面を飛ばす", async () => {
@@ -542,9 +528,10 @@ test("前の人のログインが残っていても、確認コードを間違�
 });
 
 test("会社がトップページを開いても、一般ユーザーとしては扱わない", async () => {
-  api.mockImplementation(async () =>
-    Response.json({ id: 1, name: "見本不動産" }),
-  );
+  api.mockImplementation(async ({ url }) => {
+    if (url.endsWith("/api/properties")) return Response.json([]);
+    return Response.json({ id: 1, name: "見本不動産" });
+  });
   loggedInEmail = COMPANY;
   open("/");
 

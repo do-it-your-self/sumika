@@ -52,7 +52,7 @@ def test_missing_image_file_is_not_found(client: TestClient, sample: SampleScan,
     response = client.get(f"/api/photos/{sample.front_photo.id}/image")
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "front.jpg の画像が保存先にありません"}
+    assert response.json() == {"detail": "front.jpg が保存先にありません"}
 
 
 def test_image_outside_local_storage_is_not_served_yet(
@@ -64,7 +64,7 @@ def test_image_outside_local_storage_is_not_served_yet(
     response = client.get(f"/api/photos/{sample.front_photo.id}/image")
 
     assert response.status_code == 501
-    assert response.json() == {"detail": "保存先が s3 の画像は、まだ返せません"}
+    assert response.json() == {"detail": "保存先が s3 のファイルは、まだ返せません"}
 
 
 @pytest.mark.parametrize("path", ["/api/photos/0", "/api/photos/0/image"])

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import type { FetchFile } from "./download";
 import { LoadFailure } from "./LoadFailure";
 import { LoadProgress } from "./LoadProgress";
 import { type SplatSceneState, useSplatScene } from "./use-splat-scene";
@@ -6,15 +7,16 @@ import type { Viewpoint } from "./viewpoint";
 import { WalkControls } from "./WalkControls";
 
 interface HouseViewerProps {
-  splatUrl: string;
+  /** 家の Splat を受け取り始める。別の関数に替わると、家を読み直す */
+  fetchSplat: FetchFile;
   /** 最初に立つ位置と向き */
   start: Viewpoint;
 }
 
 /** 家の Splat を枠いっぱいに表示し、その中を歩いて見回せるようにする。 */
-export default function HouseViewer({ splatUrl, start }: HouseViewerProps) {
+export default function HouseViewer({ fetchSplat, start }: HouseViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const house = useSplatScene(containerRef, splatUrl, start);
+  const house = useSplatScene(containerRef, fetchSplat, start);
 
   return (
     <div className="relative size-full select-none">

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, CreatePropertyData, CreatePropertyErrors, CreatePropertyResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, CreatePropertyData, CreatePropertyErrors, CreatePropertyResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -190,6 +190,39 @@ export const askAboutHouse = <ThrowOnError extends boolean = false>(options: Opt
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List Listed Properties
+ *
+ * 掲載中の物件を、新しく掲載した順に返す。
+ */
+export const listListedProperties = <ThrowOnError extends boolean = false>(options?: Options<ListListedPropertiesData, ThrowOnError>): RequestResult<ListListedPropertiesResponses, ListListedPropertiesErrors, ThrowOnError> => (options?.client ?? client).get<ListListedPropertiesResponses, ListListedPropertiesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties',
+    ...options
+});
+
+/**
+ * Get Viewing
+ *
+ * 選んだ物件の内見を始めるために要るもの。
+ */
+export const getViewing = <ThrowOnError extends boolean = false>(options: Options<GetViewingData, ThrowOnError>): RequestResult<GetViewingResponses, GetViewingErrors, ThrowOnError> => (options.client ?? client).get<GetViewingResponses, GetViewingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/viewing',
+    ...options
+});
+
+/**
+ * Get Property Splat
+ *
+ * 選んだ物件で、最初に見せる家の Splat。
+ */
+export const getPropertySplat = <ThrowOnError extends boolean = false>(options: Options<GetPropertySplatData, ThrowOnError>): RequestResult<GetPropertySplatResponses, GetPropertySplatErrors, ThrowOnError> => (options.client ?? client).get<GetPropertySplatResponses, GetPropertySplatErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/splat',
+    ...options
 });
 
 /**

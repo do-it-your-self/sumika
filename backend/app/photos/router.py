@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from app.database import DatabaseSession
@@ -8,6 +6,7 @@ from app.errors import NOT_FOUND, ErrorMessage, get_or_404
 from app.photos.models import Photo
 from app.photos.schemas import CameraDetail, ColmapPose, PhotoDetail
 from app.photos.viewer_camera import viewer_camera_of
+from app.scans.stored_files import find_local_file
 
 router = APIRouter()
 
@@ -45,10 +44,4 @@ def get_photo(photo_id: int, session: DatabaseSession) -> PhotoDetail:
 def get_photo_image(photo_id: int, session: DatabaseSession) -> FileResponse:
     """写真の画像。"""
     photo = get_or_404(session, Photo, photo_id)
-    root = photo.image_file.storage_root
-    if root.storage != "local":
-        raise HTTPException(501, f"保存先が {root.storage} の画像は、まだ返せません")
-    path = Path(root.location) / photo.image_file.path
-    if not path.is_file():
-        raise HTTPException(404, f"{photo.name} の画像が保存先にありません")
-    return FileResponse(path)
+    return FileResponse(find_local_file(photo.image_file))
