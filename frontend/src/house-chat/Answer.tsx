@@ -1,6 +1,8 @@
 import { BookOpen, FileText, Ruler } from "lucide-react";
 import { type BasisLabel, labelBases } from "./basis-label";
 import type { Exchange, FailureReason, Paragraph } from "./conversation";
+import { ObjectButtons } from "./ObjectButtons";
+import { objectsOf } from "./objects-in-answer";
 
 interface AnswerProps {
   exchange: Exchange;
@@ -8,6 +10,7 @@ interface AnswerProps {
   isLatest: boolean;
   onStop: () => void;
   onAskAgain: () => void;
+  onVisitObject: (objectId: number) => void;
 }
 
 /** 質問への答え。段落ごとに、何を根拠にしたかを札で示す。 */
@@ -16,6 +19,7 @@ export function Answer({
   isLatest,
   onStop,
   onAskAgain,
+  onVisitObject,
 }: AnswerProps) {
   const { paragraphs, progress } = exchange;
   const isAnswering = progress.type === "answering";
@@ -27,6 +31,7 @@ export function Answer({
           key={paragraph.number}
           paragraph={paragraph}
           isWriting={isAnswering && paragraph === paragraphs.at(-1)}
+          onVisitObject={onVisitObject}
         />
       ))}
       {isAnswering && paragraphs.length === 0 && <Waiting />}
@@ -51,14 +56,25 @@ export function Answer({
 interface AnswerParagraphProps {
   paragraph: Paragraph;
   isWriting: boolean;
+  onVisitObject: (objectId: number) => void;
 }
 
-function AnswerParagraph({ paragraph, isWriting }: AnswerParagraphProps) {
+function AnswerParagraph({
+  paragraph,
+  isWriting,
+  onVisitObject,
+}: AnswerParagraphProps) {
   const labels = labelBases(paragraph.bases);
   return (
     <div className="grid gap-2">
       <p className="wrap-anywhere whitespace-pre-wrap">{paragraph.text}</p>
       {/* 書いている途中で出すと、読んでいる文が動く */}
+      {!isWriting && (
+        <ObjectButtons
+          objects={objectsOf(paragraph.bases)}
+          onVisit={onVisitObject}
+        />
+      )}
       {!isWriting && labels.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {labels.map((label) => (

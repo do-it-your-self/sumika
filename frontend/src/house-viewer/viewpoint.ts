@@ -57,6 +57,21 @@ export function walk(
   };
 }
 
+interface Position {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** from に立って、target を真ん中に見る視点。 */
+export function lookAt({ x, y, z }: Position, target: Position): Viewpoint {
+  const right = target.x - x;
+  const up = target.y - y;
+  const back = target.z - z;
+  const level = { x, y, z, yaw: Math.atan2(-right, -back), pitch: 0 };
+  return look(level, 0, Math.atan2(up, Math.hypot(right, back)));
+}
+
 /** 左へ yaw、上へ pitch だけ向きを変えた視点。真上と真下の手前で止める。 */
 export function look(from: Viewpoint, yaw: number, pitch: number): Viewpoint {
   const tilted = Math.min(MAX_PITCH, Math.max(-MAX_PITCH, from.pitch + pitch));

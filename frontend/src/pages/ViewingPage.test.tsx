@@ -22,7 +22,11 @@ vi.mock("../authentication/cognito", () => ({
 vi.mock("../house-viewer/HouseViewer", async () => {
   const { useEffect, useState } = await import("react");
   return {
-    default: (props: { fetchSplat: FetchFile; start: Viewpoint }) => {
+    default: (props: {
+      fetchSplat: FetchFile;
+      start: Viewpoint;
+      destination?: Viewpoint;
+    }) => {
       const [splat, setSplat] = useState("");
       useEffect(() => {
         void props
@@ -30,14 +34,20 @@ vi.mock("../house-viewer/HouseViewer", async () => {
           .then((response) => response.text())
           .then(setSplat);
       }, [props.fetchSplat]);
-      return <p>{`${splat} x=${props.start.x}`}</p>;
+      const { x } = props.destination ?? props.start;
+      return <p>{`${splat} x=${x}`}</p>;
     },
   };
 });
 
 vi.mock("../house-chat/HouseChat", () => ({
-  HouseChat: ({ propertyId }: { propertyId: number }) => (
-    <p>チャット {propertyId}</p>
+  HouseChat: (props: {
+    propertyId: number;
+    onVisitObject: (objectId: number) => void;
+  }) => (
+    <button type="button" onClick={() => props.onVisitObject(12)}>
+      チャット {props.propertyId}
+    </button>
   ),
 }));
 
@@ -149,4 +159,22 @@ test("掲載中の物件が無ければ、そう知らせる", async () => {
   open("/");
 
   await screen.findByText("掲載中の物件はまだありません");
+});
+
+test("チャットで選んだ物が見える所へ移り、移れなければ知らせる", async () => {
+  open("/properties/7/viewing");
+  await screen.findByText("選んだ物件の家 x=1");
+
+  await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
+  await screen.findByRole("alert");
+
+  answers["/api/objects/12"] = () =>
+    Response.json({
+      box_min: [0, 0, 0],
+      box_max: [1, 1, 1],
+      thumbnail: { viewer_camera: { position: [5, 1, 0] } },
+    });
+  await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
+  await screen.findByText("選んだ物件の家 x=5");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

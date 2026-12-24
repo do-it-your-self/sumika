@@ -10,7 +10,7 @@ from app.chat.schemas import (
 
 DOCUMENT = DocumentBasis(document_id=1, title="設計の資料")
 EQUIPMENT = DocumentBasis(document_id=20, title="設備の一覧")
-WIDTH = FactBasis(fact_id=2, name="窓の幅", source="measured_3dgs")
+WIDTH = FactBasis(fact_id=2, name="窓の幅", source="measured_3dgs", objects=())
 GENERAL = GeneralKnowledgeBasis()
 
 # 文の並びが str、根拠の並びが list。AI の答えの、1 つのブロックに届いたもの

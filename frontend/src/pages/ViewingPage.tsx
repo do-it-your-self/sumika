@@ -9,6 +9,7 @@ import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
 import { fetchSplat } from "../viewing/fetch-splat";
 
@@ -46,17 +47,30 @@ function House({ propertyId, viewing }: HouseProps) {
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
     [propertyId],
   );
+  const { destination, isFailed, visit } = useObjectVisit();
   return (
     <div className="relative flex h-full flex-col landscape:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
-            <HouseViewer fetchSplat={fetchHouse} start={viewing.start} />
+            <HouseViewer
+              fetchSplat={fetchHouse}
+              start={viewing.start}
+              destination={destination}
+            />
           </Suspense>
         </ErrorBoundary>
         <PropertyBar name={viewing.property_name} />
+        {isFailed && (
+          <p
+            role="alert"
+            className="absolute inset-x-4 top-28 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+          >
+            この物の場所へ移れませんでした。もう一度押してください。
+          </p>
+        )}
       </div>
-      <HouseChat propertyId={propertyId} />
+      <HouseChat propertyId={propertyId} onVisitObject={visit} />
     </div>
   );
 }

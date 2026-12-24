@@ -8,6 +8,7 @@ import { HouseChat } from "./HouseChat";
 
 const user = userEvent.setup();
 const requests: Request[] = [];
+const visited: number[] = [];
 let answer: ReadableStreamDefaultController<Uint8Array>;
 
 beforeEach(() => {
@@ -25,7 +26,8 @@ beforeEach(() => {
       return new Response(body);
     },
   });
-  render(<HouseChat propertyId={7} />);
+  visited.length = 0;
+  render(<HouseChat propertyId={7} onVisitObject={(id) => visited.push(id)} />);
 });
 
 afterEach(() => {
@@ -64,6 +66,7 @@ test("答えを届いた所から出し、段落を書き終えたら根拠の�
         fact_id: 1,
         name: "窓の幅",
         source: "measured_3dgs",
+        objects: [{ object_id: 12, name: "窓 3" }],
       },
     },
   );
@@ -73,6 +76,8 @@ test("答えを届いた所から出し、段落を書き終えたら根拠の�
 
   receive({ type: "answer_text", paragraph: 1, text: "高さは分かりません。" });
   await screen.findByText("測った値：窓の幅");
+  await user.click(screen.getByRole("button", { name: "窓 3 の場所へ移る" }));
+  expect(visited).toEqual([12]);
 });
 
 test("続けて質問すると、それまでのやり取りも送る", async () => {
