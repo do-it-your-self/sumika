@@ -29,7 +29,10 @@ def accept_result(stages: Sequence[Stage], settings: ScanSettings, name: str) ->
         if before:
             previous_id = before[-1].last_run.id
         accepted = Accepted(
-            params=settings.affecting[name], based_on=previous_id, accepted_at=datetime.now(UTC)
+            scan=settings.name,
+            params=settings.affecting[name],
+            based_on=previous_id,
+            accepted_at=datetime.now(UTC),
         )
         stage_runs(settings.folders.get(stages[number].folder)).append(
             progress.last_run.model_copy(

@@ -3,7 +3,6 @@
 import logging
 import shutil
 from collections.abc import Sequence
-from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -32,6 +31,7 @@ from scan_pipeline.workflow.stage_log import write_to
 from scan_processing.errors import ProcessingError, ProgramFailed
 
 logger = logging.getLogger(__name__)
+WAITING_FOR_GPU = "ほかのスキャンが GPU を使い終わるのを待っています"
 
 
 def run_stages(
@@ -51,14 +51,7 @@ def run_stages(
         for number, stage in enumerate(remaining, start=len(finished) + 1):
             logger.info("[%d/%d] %s %s", number, len(stages), stage.name, stage.title)
             afresh = stage.name == rerun_from
-            with _reserve_gpu(stage):
-                previous_id = _run_stage(stage, settings, tools, previous_id, afresh)
-
-
-def _reserve_gpu(stage: Stage) -> AbstractContextManager[None]:
-    if stage.uses_gpu:
-        return hold_gpu()
-    return nullcontext()
+            previous_id = _run_stage(stage, settings, tools, previous_id, afresh)
 
 
 def _run_stage(
@@ -102,20 +95,32 @@ def _run_stage(
     def finish(status: RunStatus, message: str) -> None:
         record(status=status, message=message, finished_at=datetime.now(UTC))
 
+    def clear_and_compute() -> str:
+        if continues:
+            logger.info(
+                "途中まで流した結果があるので、続きから流します。"
+                "初めから流すには、--rerun-from %s を付けてください",
+                stage.name,
+            )
+        else:
+            _clear_outputs(stage, folder)
+            record(cleared=True)
+        return _compute(stage, work)
+
     continues = not afresh and _can_continue(stage, earlier, run)
+    # 流し直すと決めたことは、GPU の順番を待つ間に止められても残す
     record(cleared=continues)
     with write_to(settings.folders.version / "logs" / f"{stage.name}.log"):
         try:
-            if continues:
-                logger.info(
-                    "途中まで流した結果があるので、続きから流します。"
-                    "初めから流すには、--rerun-from %s を付けてください",
-                    stage.name,
-                )
+            if stage.uses_gpu is not None and stage.uses_gpu(work):
+                record(message=WAITING_FOR_GPU)
+                with hold_gpu():
+                    # 待っている間に、入力が変わったかもしれない
+                    require_ready([stage], settings)
+                    record(message=None)
+                    summary = clear_and_compute()
             else:
-                _clear_outputs(stage, folder)
-                record(cleared=True)
-            summary = _compute(stage, work)
+                summary = clear_and_compute()
         except NeedsPerson as error:
             finish(RunStatus.STOPPED, str(error))
             raise
@@ -143,11 +148,6 @@ def _can_continue(stage: Stage, earlier: Sequence[StageRun], now: StageRun) -> b
 def _clear_outputs(stage: Stage, folder: Path) -> None:
     """前に流したときの結果を消す。"""
     for path in (folder / output for output in stage.outputs):
-        if path.is_symlink() or path.is_junction():
-            raise PipelineError(
-                f"前の結果の {path} は、別の場所へのリンクなので消せません。"
-                "リンクを取り除いてから、もう一度流してください"
-            )
         try:
             if path.is_dir():
                 shutil.rmtree(path)

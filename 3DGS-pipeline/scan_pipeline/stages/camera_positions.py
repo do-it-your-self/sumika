@@ -96,6 +96,11 @@ def read_device(cameras: Path) -> Device:
     return Device((cameras / MATCHES / DEVICE).read_text(encoding="utf-8"))
 
 
+def compares_on_gpu(work: StageWork) -> bool:
+    """基準の写真と見比べる計算で、GPU を使うか。"""
+    return read_device(work.folders.cameras) is Device.GPU
+
+
 def _match(work: StageWork[MatchParams]) -> str:
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames]
@@ -191,7 +196,7 @@ STAGES = (
         run=_match,
         params_type=MatchParams,
         if_program_fails=CHECK_GPU,
-        uses_gpu=True,
+        uses_gpu=lambda work: work.params.device is Device.GPU,
         resumable=True,
     ),
     Stage(
@@ -214,6 +219,6 @@ STAGES = (
         inputs=("reference",),
         check_inputs=_check_reference,
         if_program_fails=CHECK_GPU,
-        uses_gpu=True,
+        uses_gpu=compares_on_gpu,
     ),
 )

@@ -1,4 +1,6 @@
+import shutil
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pycolmap
@@ -173,6 +175,27 @@ def test_continues_from_the_positions_that_were_solved_together(
     run()
     assert commands == ["global_mapper", "mapper", "mapper"]
     assert not (work_dir / "m" / "unfinished").exists()
+
+
+def test_goes_on_when_it_was_stopped_while_cleaning_up(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    centers = {name: look_from(center) for name, center in walk().items()}
+    models = [make_model(centers, points_seen=dict.fromkeys(centers, 5))]
+
+    def stop(folder: Path) -> None:
+        shutil.rmtree(folder / "trusted")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(reconstruction, "shutil", SimpleNamespace(rmtree=stop))
+        solve(work_dir, monkeypatch, models)
+    monkeypatch.setattr(reconstruction, "run_colmap", None)
+    model = solve_positions(
+        "colmap", Path("matches"), Path("photos"), {}, work_dir / "m", min_points=5, max_jump=10
+    )
+    assert names_in(model) == set(walk())
+    assert all(path.is_file() for path in (work_dir / "m").iterdir())
 
 
 def test_positions_that_were_not_written_completely_are_solved_again(

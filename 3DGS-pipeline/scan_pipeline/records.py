@@ -30,6 +30,8 @@ class RunStatus(StrEnum):
 class Accepted(Record):
     """済んだあとで変わったものがあっても、結果を作り直さずに使うと、人が認めた記録。"""
 
+    scan: str
+    """どのスキャンのために認めたか。フォルダーを共有する、ほかのスキャンでは使わない。"""
     params: dict[str, Any]
     """認めたときの設定値。"""
     based_on: str | None

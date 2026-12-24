@@ -1,9 +1,16 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+
 import anthropic
 import pytest
 
 from scan_pipeline.errors import NeedsPerson
 from scan_pipeline.status_report import print_status
+from scan_pipeline.workflow import runner
+from scan_pipeline.workflow.acceptance import accept_result
 from scan_pipeline.workflow.run_lock import hold_folders
+from scan_pipeline.workflow.stage import StageWork
 from scan_processing.errors import ProcessingError
 from tests.scan_pipeline.fake_claude import FakeClaude
 from tests.scan_pipeline.samples import KEEP_OPENING, MODEL, Opening, SampleScan
@@ -77,6 +84,45 @@ def test_tells_a_running_stage_from_one_that_was_cut_off(
     assert status.read()[2:4] == [
         "途中 locate locate の工程",
         "途中で切れました。次に流すと、この工程から進みます",
+    ]
+
+
+def test_shows_that_a_stage_waits_for_the_gpu(
+    status: StatusReader, scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown = []
+
+    @contextmanager
+    def hold_gpu() -> Iterator[None]:
+        shown.extend(status.read()[2:6])
+        yield
+
+    def show_and_run(work: StageWork) -> str:
+        shown.extend(status.read()[2:5])
+        return locate.run(work)
+
+    monkeypatch.setattr(runner, "hold_gpu", hold_gpu)
+    locate = scan.stages[1]
+    scan.stages[1] = replace(locate, uses_gpu=lambda _: True, run=show_and_run)
+    scan.run()
+    [state, started, waiting, following, *while_running] = shown
+    assert state == "途中 locate locate の工程"
+    assert started.endswith("から流しています")
+    assert waiting == "ほかのスキャンが GPU を使い終わるのを待っています"
+    assert following == "まだ train train の工程"
+    assert while_running == [state, started, following]
+
+
+def test_shows_the_differences_that_were_accepted(status: StatusReader, scan: SampleScan) -> None:
+    text = "[stages.locate]\nsize = 2"
+    scan.run()
+    accept_result(scan.stages, scan.settings(text), "locate")
+    assert status.read(text)[2:7] == [
+        "済み locate locate の工程",
+        "locate の結果",
+        "次の違いを認めて、作り直さずに使っています",
+        "stages.locate.size: 1 → 2",
+        "済み train train の工程",
     ]
 
 

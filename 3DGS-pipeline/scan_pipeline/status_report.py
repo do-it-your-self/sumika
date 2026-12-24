@@ -25,12 +25,15 @@ def _details(progress: StageProgress, folder: Path) -> Sequence[str]:
     if progress.state is State.OUTDATED:
         return ["前の工程が新しくなったので、次に流すときにやり直します"]
     if progress.state is State.RUNNING and is_held(folder):
-        return [f"{progress.last_run.started_at.astimezone():%m/%d %H:%M} から流しています"]
+        started = f"{progress.last_run.started_at.astimezone():%m/%d %H:%M}"
+        return [f"{started} から流しています", *(progress.last_run.message or "").splitlines()]
     if progress.state is State.RUNNING:
         return ["途中で切れました。次に流すと、この工程から進みます"]
     if progress.last_run is None:
         return []
     lines = progress.last_run.message.splitlines()
+    if progress.changes:
+        lines += ["次の違いを認めて、作り直さずに使っています", *progress.changes]
     fallbacks = _count_fallbacks(progress.last_run, folder)
     if fallbacks > 0:
         lines.append(

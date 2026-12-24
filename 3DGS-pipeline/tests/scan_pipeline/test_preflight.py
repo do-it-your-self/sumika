@@ -6,9 +6,11 @@ import pytest
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.locations import ScanInputs
+from scan_pipeline.workflow.acceptance import accept_result
+from scan_pipeline.workflow.runner import run_stages
 from scan_pipeline.workflow.stage import StageWork
 from scan_processing.errors import ProcessingError
-from tests.scan_pipeline.samples import SampleParams, SampleScan
+from tests.scan_pipeline.samples import SampleParams, SampleScan, link_folder
 
 SHARED = {"version": "house/v2", "training": "house/v1/training"}
 
@@ -44,6 +46,37 @@ def test_a_stage_of_this_scan_that_ran_again_does_not_need_a_person(scan: Sample
     with pytest.raises(ProcessingError):
         scan.run(rerun_from="locate")
     assert scan.run() == ["label"]
+
+
+@pytest.mark.parametrize("name", ["locate", "label"])
+def test_the_rest_of_a_rerun_uses_the_new_settings_without_asking(
+    scan: SampleScan, name: str
+) -> None:
+    """choose だけを流し直した所で止まった。どのみち作り直す結果なので、設定の違いは聞かない。"""
+    text = f"[stages.{name}]\nsize = 2"
+    scan.run()
+    run_stages(scan.stages[:1], scan.settings(text), None, "choose")
+    assert scan.run(text) == ["locate", "train", "label"]
+
+
+def test_shows_what_another_scan_changed_when_it_ran_a_shared_stage_again(
+    scan: SampleScan,
+) -> None:
+    scan.run()
+    scan.run("[stages.train]\nsize = 2", **SHARED, rerun_from="train")
+    accept_result(scan.stages, scan.settings(), "train")
+    with pytest.raises(NeedsPerson, match=r"を流し直した（stages.train.size: 1 → 2）"):
+        scan.run()
+
+
+def test_finds_a_link_in_the_place_of_the_result_of_a_later_stage(scan: SampleScan) -> None:
+    scan.run()
+    result = scan.work_dir / "house" / "v1" / "label.txt"
+    result.unlink()
+    link_folder(result, scan.video.parent)
+    with pytest.raises(PipelineError, match="label.txt は、別の場所へのリンクなので"):
+        scan.run(rerun_from="choose")
+    assert scan.ran == []
 
 
 @pytest.mark.parametrize(

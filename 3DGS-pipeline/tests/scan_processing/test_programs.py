@@ -1,4 +1,5 @@
 import logging
+import signal
 import subprocess
 import sys
 import tempfile
@@ -112,20 +113,37 @@ def test_tells_the_last_lines_of_a_long_program_that_failed() -> None:
 def test_a_long_program_does_not_go_on_after_an_interruption(
     work_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def interrupt(_message: str, line: str) -> None:
-        if line == "始め":
-            raise KeyboardInterrupt
+    """次の行をなかなか書かないソフトでも、Ctrl+C を 1 回押せば止まる。"""
 
-    monkeypatch.setattr(programs.logger, "debug", interrupt)
-    signal, later = work_dir / "signal", work_dir / "later"
+    def press_ctrl_c(_message: str, line: str) -> None:
+        if line == "始め":
+            signal.raise_signal(signal.SIGINT)
+
+    monkeypatch.setattr(programs.logger, "debug", press_ctrl_c)
+    signal_file, later = work_dir / "signal", work_dir / "later"
     code = (
         "import pathlib, sys, time\n"
         "print('始め', flush=True)\n"
-        "while not pathlib.Path(sys.argv[1]).exists(): time.sleep(0.01)\n"
+        "end = time.time() + 20\n"
+        "while not pathlib.Path(sys.argv[1]).exists() and time.time() < end: time.sleep(0.01)\n"
         "pathlib.Path(sys.argv[2]).touch()"
     )
     with pytest.raises(KeyboardInterrupt):
-        run_program([*python(code), signal, later])
-    signal.touch()
+        run_program([*python(code), signal_file, later])
+    signal_file.touch()
     time.sleep(0.5)
     assert not later.exists()
+
+
+def test_a_long_program_does_not_go_on_when_its_output_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(_message: str, line: str) -> None:
+        if line == "始め":
+            raise KeyError
+
+    monkeypatch.setattr(programs.logger, "debug", fail)
+    started = time.perf_counter()
+    with pytest.raises(KeyError):
+        run_program(python("import time; print('始め', flush=True); time.sleep(30)"))
+    assert time.perf_counter() - started < 10

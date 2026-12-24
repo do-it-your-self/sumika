@@ -96,6 +96,7 @@ def test_starts_over_when_the_earlier_result_was_not_removed_completely(scan: Sa
     assert found == [False, False]
 
 
+@pytest.mark.usefixtures("own_gpu_lock")
 def test_photos_that_were_compared_and_placed_are_not_done_again(
     work_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

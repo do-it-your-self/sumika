@@ -49,7 +49,10 @@ def main() -> int:
         print(f"止まりました: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("中断しました。もう一度流すと、続きから進みます", file=sys.stderr)
+        again = "もう一度流すと"
+        if arguments.command == "run" and arguments.rerun_from is not None:
+            again = "--rerun-from を付けずに、もう一度流すと"
+        print(f"中断しました。{again}、続きから進みます", file=sys.stderr)
         return 130
     return 0
 

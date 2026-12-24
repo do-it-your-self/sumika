@@ -54,7 +54,7 @@ def list_frames(ffprobe: str, video: Path) -> list[Frame]:
 
 def _read_packets(ffprobe: str, video: Path) -> list[Packet]:
     """復号の順に返す。正しい写真を取り出せない動画は、理由を付けて断る。"""
-    entries = "stream=color_transfer,duration:packet=pts,pts_time,pos,size,flags"
+    entries = "stream=color_transfer,duration:packet=pts,pts_time,duration_time,pos,size,flags"
     output = read_output(
         [ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", entries]
         + ["-of", "json=compact=1", video]
@@ -93,10 +93,15 @@ def _require_whole_video(video: Path, length_s: float, packets: Sequence[dict[st
 
     フレームの数では見分けられない。編集で終わりを隠した動画も、読める数が書いてある数より少ない。
     """
-    end_s = max(float(packet["pts_time"]) for packet in packets)
-    if end_s < length_s - LENGTH_TOLERANCE_S:
+    # 始まりが 0 秒でない動画も、最後のフレームが何秒も続く動画もある
+    start_s = min(float(packet["pts_time"]) for packet in packets)
+    end_s = max(
+        float(packet["pts_time"]) + float(packet.get("duration_time", 0)) for packet in packets
+    )
+    if end_s - start_s < length_s - LENGTH_TOLERANCE_S:
         raise ProcessingError(
-            f"{video.name} は {length_s:.0f} 秒の動画ですが、{end_s:.0f} 秒までしか入っていません。"
+            f"{video.name} は {length_s:.0f} 秒の動画ですが、"
+            f"{end_s - start_s:.0f} 秒分しか入っていません。"
             "コピーや変換が途中で止まっていないかを確かめてください"
         )
 

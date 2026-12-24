@@ -37,9 +37,9 @@ def solve_positions(
     まとめて求めた結果は、済むまで output に残しておく。足し直す途中で止まっても、そこから続く。
     """
     source = {"database_path": database, "image_path": photos}
-    unfinished = output / "unfinished"
+    unfinished, finished = output / "unfinished", output / "finished"
     trusted, solved = unfinished / "trusted", unfinished / "solved"
-    if not solved.exists():
+    if not solved.exists() and not finished.exists():
         if unfinished.exists():
             shutil.rmtree(unfinished)
         trusted.mkdir(parents=True)
@@ -51,8 +51,11 @@ def solve_positions(
         leave_out(model, misplaced)
         model.write(trusted)
         solved.touch()
-    run_colmap(colmap, "mapper", {**source, "input_path": trusted, "output_path": output})
-    shutil.rmtree(unfinished)
+    if not finished.exists():
+        run_colmap(colmap, "mapper", {**source, "input_path": trusted, "output_path": output})
+        # 消している途中で止まっても、足し直しまで済んだことが分かるようにする
+        unfinished.rename(finished)
+    shutil.rmtree(finished)
     return pycolmap.Reconstruction(output)
 
 

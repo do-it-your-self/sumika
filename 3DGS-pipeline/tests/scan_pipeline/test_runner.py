@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -17,7 +16,14 @@ from scan_pipeline.workflow.run_lock import hold_folders, is_held
 from scan_pipeline.workflow.stage import StageWork
 from scan_processing.errors import ProcessingError, ProgramFailed
 from tests.scan_pipeline.fake_claude import FakeClaude
-from tests.scan_pipeline.samples import KEEP_OPENING, LAND_RANGE, MODEL, Opening, SampleScan
+from tests.scan_pipeline.samples import (
+    KEEP_OPENING,
+    LAND_RANGE,
+    MODEL,
+    Opening,
+    SampleScan,
+    link_folder,
+)
 
 ALL = ["choose", "locate", "train", "label"]
 ANSWER = '[judges]\nkeep_opening = "human"\n[answers.keep_opening]\nkeep = true'
@@ -292,16 +298,6 @@ def test_a_rerun_does_not_remove_files_through_a_link(scan: SampleScan) -> None:
     assert kept.exists()
 
 
-def link_folder(link: Path, target: Path) -> None:
-    if sys.platform == "win32":
-        # シンボリックリンクと違って、管理者でなくても作れる
-        import _winapi
-
-        _winapi.CreateJunction(str(target), str(link))
-    else:
-        link.symlink_to(target, target_is_directory=True)
-
-
 def test_rerun_from_does_not_skip_an_unfinished_stage_before_it(scan: SampleScan) -> None:
     assert scan.run(rerun_from="train") == ALL
 
@@ -330,8 +326,40 @@ def test_only_a_stage_that_uses_the_gpu_reserves_it(
         scan.ran.append("GPU を離す")
 
     monkeypatch.setattr(runner, "hold_gpu", hold_gpu)
-    scan.stages[1] = replace(scan.stages[1], uses_gpu=True)
+    scan.stages[1] = replace(scan.stages[1], uses_gpu=lambda work: work.params.size == 1)
     assert scan.run() == ["choose", "GPU を取る", "locate", "GPU を離す", "train", "label"]
+    assert scan.run("[stages.locate]\nsize = 2", "locate") == ["locate", "train", "label"]
+
+
+def test_a_rerun_that_was_stopped_while_waiting_for_the_gpu_is_not_forgotten(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    scan.stages[1] = replace(scan.stages[1], uses_gpu=lambda _: True)
+    scan.run()
+    with monkeypatch.context() as patch, pytest.raises(KeyboardInterrupt):
+        patch.setattr(runner, "hold_gpu", interrupt)
+        scan.run(rerun_from="locate")
+    assert (scan.work_dir / "house" / "cameras-1" / "locate.txt").exists()
+    assert scan.run() == ["locate", "train", "label"]
+
+
+def test_an_input_that_was_lost_while_waiting_does_not_remove_the_earlier_result(
+    scan: SampleScan, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @contextmanager
+    def lose_the_video() -> Iterator[None]:
+        scan.video.unlink()
+        yield
+
+    scan.stages[0] = replace(scan.stages[0], uses_gpu=lambda _: True)
+    scan.run()
+    monkeypatch.setattr(runner, "hold_gpu", lose_the_video)
+    with pytest.raises(PipelineError, match="walk.mov がありません"):
+        scan.run(rerun_from="choose")
+    assert (scan.work_dir / "house" / "frames" / "choose.txt").exists()
 
 
 def test_pointing_to_another_folder_counts_as_a_changed_setting(scan: SampleScan) -> None:

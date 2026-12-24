@@ -2,23 +2,35 @@ import logging
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from scan_pipeline.stages import STAGES
-from scan_pipeline.workflow import gpu_lock
+from scan_pipeline.stages.camera_positions import MatchParams
 from scan_pipeline.workflow.gpu_lock import hold_gpu
+from scan_processing.cameras.matching import Device
 
 
 def test_the_stages_that_compare_photos_take_turns() -> None:
-    names = [stage.name for stage in STAGES if stage.uses_gpu]
+    names = [stage.name for stage in STAGES if stage.uses_gpu is not None]
     assert names == ["colmap_match", "align_reference", "repair_register"]
 
 
-def test_waits_for_another_scan_that_uses_the_gpu(
-    work_dir: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("device", Device)
+def test_a_scan_that_compares_photos_on_the_cpu_does_not_wait(
+    work_dir: Path, device: Device
 ) -> None:
-    monkeypatch.setattr(gpu_lock, "LOCK_FILE", work_dir / "gpu.lock")
+    (work_dir / "matches").mkdir()
+    (work_dir / "matches" / "device.txt").write_text(device, encoding="utf-8")
+    folders = SimpleNamespace(cameras=work_dir)
+    work = SimpleNamespace(params=MatchParams(device=device), folders=folders)
+    stages = [stage for stage in STAGES if stage.name in ("colmap_match", "align_reference")]
+    assert {stage.uses_gpu(work) for stage in stages} == {device is Device.GPU}
+
+
+@pytest.mark.usefixtures("own_gpu_lock")
+def test_waits_for_another_scan_that_uses_the_gpu(caplog: pytest.LogCaptureFixture) -> None:
     order = []
     held = threading.Event()
 

@@ -21,7 +21,7 @@ class State(StrEnum):
     CHANGED = "変更"
     """済んだあとで、結果を左右するものが変わった。流し直すかは、人が決める。"""
     OUTDATED = "古い"
-    """済んだあとで、前の工程が流し直された。"""
+    """済んだあとで、このスキャンが前の工程を流し直した。設定が変わっていても、作り直す。"""
 
 
 STATE_OF_UNFINISHED = {
@@ -37,7 +37,7 @@ class StageProgress:
     state: State
     last_run: StageRun | None = None
     changes: tuple[str, ...] = ()
-    """今の結果を作ったときと違うもの。"""
+    """今の結果を作ったときと違うもの。済みなら、人が認めたもの。"""
 
     @property
     def usable(self) -> bool:
@@ -51,15 +51,21 @@ def check_stages(stages: Sequence[Stage], settings: ScanSettings) -> list[StageP
     previous = None
     for stage in stages:
         progress = _check_stage(stage, settings, previous)
+        states = {earlier.state for earlier in progresses}
+        # 別のスキャンの流し直しが途中のときは、変更のままにして、人に決めてもらう
+        if State.OUTDATED in states and progress.usable:
+            progress = replace(progress, state=State.OUTDATED)
         if progress.state is State.DONE and not all(earlier.usable for earlier in progresses):
             progress = replace(progress, state=State.OUTDATED)
         progresses.append(progress)
-        previous = progress.last_run
+        previous = progress
     return progresses
 
 
-def _check_stage(stage: Stage, settings: ScanSettings, previous: StageRun | None) -> StageProgress:
-    """previous は、1 つ前の工程を最後に流した記録。"""
+def _check_stage(
+    stage: Stage, settings: ScanSettings, previous: StageProgress | None
+) -> StageProgress:
+    """previous は、1 つ前の工程。"""
     folder = settings.folders.get(stage.folder)
     runs = read_runs(folder, stage.name)
     if not runs:
@@ -69,23 +75,45 @@ def _check_stage(stage: Stage, settings: ScanSettings, previous: StageRun | None
         return StageProgress(stage, STATE_OF_UNFINISHED[last_run.status], last_run)
     if not all((folder / output).exists() for output in stage.outputs):
         return StageProgress(stage, State.NOT_YET, last_run)
-    usable_with = [last_run, *last_run.accepted]
+    accepted = [each for each in last_run.accepted if each.scan == settings.name]
+    usable_with = [last_run, *accepted]
     now = settings.affecting[stage.name]
-    changes = ()
-    if all(_find_changes(each.params, now) for each in usable_with):
-        # 認めたものとではなく、結果を作ったときの設定と比べて見せる
-        changes = _find_changes(last_run.params, now)
-    previous_id = None
+    # 認めたものとではなく、結果を作ったときの設定と比べて見せる
+    changes = _find_changes(last_run.params, now)
+    is_changed = all(_find_changes(each.params, now) for each in usable_with)
+    previous_run = None
     if previous is not None:
-        previous_id = previous.id
-    outdated = all(each.based_on != previous_id for each in usable_with)
-    if outdated and previous is not None and previous.scan != settings.name:
-        changes += (f"別のスキャン（{previous.scan}）が、前の工程の {previous.stage} を流し直した",)
-    if changes:
+        previous_run = previous.last_run
+    if previous_run is not None and last_run.based_on != previous_run.id:
+        if previous_run.scan == settings.name:
+            # 前の工程が新しくなったので、設定をもとに戻しても、今の結果は使えない
+            return StageProgress(stage, State.OUTDATED, last_run)
+        is_accepted = any(each.based_on == previous_run.id for each in accepted)
+        is_changed = is_changed or not is_accepted
+        changes += (_describe_rerun(previous, last_run.based_on, settings),)
+    if is_changed:
         return StageProgress(stage, State.CHANGED, last_run, changes)
-    if outdated:
-        return StageProgress(stage, State.OUTDATED, last_run)
-    return StageProgress(stage, State.DONE, last_run)
+    return StageProgress(stage, State.DONE, last_run, changes)
+
+
+def _describe_rerun(rerun: StageProgress, based_on: str | None, settings: ScanSettings) -> str:
+    """別のスキャンが rerun の工程を流し直したことと、変わった設定を書く。
+
+    based_on は、流し直す前の記録の id。
+    """
+    run = rerun.last_run
+    text = f"別のスキャン（{run.scan}）が、前の工程の {run.stage} を流し直した"
+    before = [
+        each
+        for each in read_runs(settings.folders.get(rerun.stage.folder), run.stage)
+        if each.id == based_on
+    ]
+    changes = ()
+    if before:
+        changes = _find_changes(before[-1].params, run.params)
+    if not changes:
+        return text
+    return f"{text}（{'、'.join(changes)}）"
 
 
 def _find_changes(before: dict[str, Any], now: dict[str, Any]) -> tuple[str, ...]:

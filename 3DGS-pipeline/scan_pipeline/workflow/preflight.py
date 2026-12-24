@@ -48,6 +48,7 @@ def require_ready(stages: Sequence[Stage], settings: ScanSettings) -> None:
     for stage in stages:
         _require_inputs(stage, settings)
         folder = settings.folders.get(stage.folder)
+        _refuse_links(stage, folder)
         if not read_runs(folder, stage.name):
             _refuse_placed_files(stage, folder)
 
@@ -60,6 +61,16 @@ def _require_inputs(stage: Stage, settings: ScanSettings) -> None:
             )
     if stage.check_inputs is not None:
         stage.check_inputs(settings.inputs, settings.params[stage.name])
+
+
+def _refuse_links(stage: Stage, folder: Path) -> None:
+    """リンクの先は、このスキャンの外にあるので、前の結果として消してはいけない。"""
+    for path in (folder / output for output in stage.outputs):
+        if path.is_symlink() or path.is_junction():
+            raise PipelineError(
+                f"{stage.name}（{stage.title}）の前の結果の {path} は、別の場所へのリンクなので"
+                "消せません。リンクを取り除いてから、もう一度流してください"
+            )
 
 
 def _refuse_placed_files(stage: Stage, folder: Path) -> None:

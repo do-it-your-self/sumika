@@ -48,6 +48,11 @@ reason = "図面にある"
     assert settings.claude.max_usd == 1
 
 
+def test_the_same_folder_written_in_another_way_is_the_same_scan(scan: SampleScan) -> None:
+    names = {scan.settings(version=path).name for path in ("house/v1", "house/v1/", "house//v1")}
+    assert names == {"house/v1"}
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [

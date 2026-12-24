@@ -48,7 +48,17 @@ def test_run_can_be_interrupted(
 ) -> None:
     scan.failures["locate"] = KeyboardInterrupt()
     assert execute("run") == 130
-    assert "続きから進みます" in capsys.readouterr().err
+    assert capsys.readouterr().err == "中断しました。もう一度流すと、続きから進みます\n"
+
+
+def test_an_interrupted_rerun_tells_to_leave_out_the_option(
+    execute: Callable[..., int], scan: SampleScan, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """付けたままでは、途中まで流した結果を消して、また初めから流してしまう。"""
+    scan.failures["locate"] = KeyboardInterrupt()
+    assert execute("run", "--rerun-from", "choose") == 130
+    message = "中断しました。--rerun-from を付けずに、もう一度流すと、続きから進みます\n"
+    assert capsys.readouterr().err == message
 
 
 def test_run_can_go_back_to_a_stage(
