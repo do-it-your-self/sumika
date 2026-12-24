@@ -422,11 +422,6 @@ def test_answer_without_an_end_is_told(
             id="lone-surrogate-in-history",
         ),
         pytest.param(
-            {"question": "幅は？", "history": [LONGEST_TURN] * 11},
-            ["body", "history"],
-            id="too-many-turns",
-        ),
-        pytest.param(
             {"question": "幅は？", "history": [{"question": "高さは？", "answer": "あ" * 16001}]},
             ["body", "history", 0, "answer"],
             id="too-long-answer-in-history",
@@ -442,6 +437,42 @@ def test_invalid_question_is_refused_before_asking_the_ai(
     assert response.status_code == 422
     assert [error["loc"] for error in response.json()["detail"]] == [loc]
     assert ai.requests == []
+
+
+@pytest.mark.parametrize(
+    ("limit", "sent"),
+    [
+        pytest.param(None, range(2, 12), id="default"),
+        pytest.param(3, range(9, 12), id="fewer"),
+        pytest.param(0, range(0), id="none"),
+        pytest.param(20, range(12), id="more-than-the-conversation"),
+    ],
+)
+def test_only_the_latest_turns_are_sent_to_the_ai(
+    client: TestClient,
+    ai: FakeAi,
+    evidence: Evidence,
+    monkeypatch: pytest.MonkeyPatch,
+    limit: int | None,
+    sent: range,
+):
+    if limit is not None:
+        monkeypatch.setattr(settings, "chat_history_turns", limit)
+    ai.will_answer(text_block("はい。"))
+
+    ask(client, history=[{"question": f"質問 {n}", "answer": f"答え {n}"} for n in range(12)])
+
+    [request] = ai.requests
+    texts = [
+        block["text"]
+        for message in request["messages"]
+        for block in message["content"]
+        if block["type"] == "text"
+    ]
+    earlier = [text for n in sent for text in (f"質問 {n}", f"答え {n}")]
+    assert texts == [*earlier, "窓の幅は？", CITATION_REMINDER]
+    # 送る会話を減らしても、根拠の文書は最初に置く
+    assert request["messages"][0]["content"][0]["type"] == "document"
 
 
 def test_longest_conversation_is_accepted(client: TestClient, ai: FakeAi, sample: SampleScan):

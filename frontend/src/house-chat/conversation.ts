@@ -23,9 +23,6 @@ export interface Exchange {
     | { type: "stopped" };
 }
 
-/** API が受け取る、前のやり取りの数 */
-const HISTORY_LIMIT = 10;
-
 export function startExchange(id: number, question: string): Exchange {
   return { id, question, paragraphs: [], progress: { type: "answering" } };
 }
@@ -57,12 +54,10 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
 
 /** 続けて質問するときに送る、それまでのやり取り。最後まで答えが届いたものだけを送る。 */
 export function historyOf(exchanges: Exchange[]): ChatTurn[] {
-  return exchanges
-    .flatMap(({ question, progress }) => {
-      if (progress.type !== "answered") return [];
-      return [{ question, answer: progress.answer }];
-    })
-    .slice(-HISTORY_LIMIT);
+  return exchanges.flatMap(({ question, progress }) => {
+    if (progress.type !== "answered") return [];
+    return [{ question, answer: progress.answer }];
+  });
 }
 
 function changeParagraph(

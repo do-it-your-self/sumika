@@ -52,18 +52,11 @@ test("答えるのを断られたら、それまでに届いた文を消す", ()
   expect(exchange.paragraphs).toEqual([]);
 });
 
-test("続けて質問するときは、答えが最後まで届いたものを、新しい 10 件だけ送る", () => {
-  const answered = Array.from({ length: 11 }, (_, id) =>
-    receiveEvent(startExchange(id, `質問 ${id}`), {
-      type: "answer_end",
-      answer: `答え ${id}`,
-    }),
-  );
+test("続けて質問するときは、答えが最後まで届いたものだけを送る", () => {
+  const answered = receive({ type: "answer_end", answer: "約 2.00 m です。" });
   const failed = receive({ type: "answer_failure", reason: "busy" });
 
-  const history = historyOf([...answered, failed]);
-
-  expect(history).toHaveLength(10);
-  expect(history[0]).toEqual({ question: "質問 1", answer: "答え 1" });
-  expect(history[9]).toEqual({ question: "質問 10", answer: "答え 10" });
+  expect(historyOf([answered, failed])).toEqual([
+    { question: "窓の幅は？", answer: "約 2.00 m です。" },
+  ]);
 });

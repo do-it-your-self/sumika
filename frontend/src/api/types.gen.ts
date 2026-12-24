@@ -202,7 +202,7 @@ export type ChatQuestion = {
     /**
      * History
      *
-     * 古い順
+     * 古い順。AI には、新しいものから決まった数だけを送る
      */
     history?: Array<ChatTurn>;
     /**

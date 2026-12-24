@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import NonNegativeInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # 無くても、チャットのほかの API は動く。ログに出ても中身が見えないように SecretStr で持つ
     anthropic_api_key: SecretStr = SecretStr("")
     chat_model: str = "claude-sonnet-5-6"
+    # 質問と一緒に AI に送る、それまでのやり取り（質問とその答え）の数。多いほど、費用が増える
+    chat_history_turns: NonNegativeInt = 10
     # 資料のファイルを置く S3 のバケット。空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
     # S3 を使うときの、AWS CLI のプロファイル。空なら、サーバーに割り当てたロールなどを使う

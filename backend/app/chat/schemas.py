@@ -52,7 +52,9 @@ class ChatQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question: QuestionText
-    history: Annotated[list[ChatTurn], Field(max_length=10, description="古い順")] = []
+    history: Annotated[
+        list[ChatTurn], Field(description="古い順。AI には、新しいものから決まった数だけを送る")
+    ] = []
     viewpoint: Annotated[
         Viewpoint | None, Field(description="質問したときの視点。会話に残し、答えには使わない")
     ] = None

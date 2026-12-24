@@ -4,6 +4,7 @@ from anthropic.types import MessageParam
 
 from app.chat.evidence import Evidence
 from app.chat.schemas import ChatQuestion
+from app.settings import settings
 
 # 一般の知識で書いた段落の先頭に、AI が付ける印。画面には出さず、根拠の種類に変える
 GENERAL_KNOWLEDGE_MARK = "【一般知識】"
@@ -59,9 +60,10 @@ CITATION_REMINDER = (
 
 
 def build_messages(evidence: Evidence, question: ChatQuestion) -> list[MessageParam]:
-    """これまでのやり取りと、今の質問を並べる。根拠の文書は、最初のメッセージに 1 度だけ置く。"""
+    """直近のやり取りと、今の質問を並べる。根拠の文書は、最初のメッセージに 1 度だけ置く。"""
     texts = []
-    for turn in question.history:
+    older = max(0, len(question.history) - settings.chat_history_turns)
+    for turn in question.history[older:]:
         texts += [("user", turn.question), ("assistant", turn.answer)]
     texts.append(("user", question.question))
 
