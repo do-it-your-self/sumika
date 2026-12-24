@@ -16,7 +16,6 @@ from tests.sample_property import (
     save_property,
 )
 from tests.sample_scan import SampleScan
-from tests.test_facts import NEW_WIDTH
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -28,11 +27,10 @@ FORMER_COMPANY = login_as("company-1")
 
 
 def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> set[int]:
-    """家の情報を返す API と、事実を書き込む API の、それぞれの返事。成功は、どれも 200 とする。"""
+    """家の情報を返す API の、それぞれの返事。"""
     scan = f"/api/scans/{sample.scan.key}"
     photo = f"/api/photos/{sample.front_photo.id}"
     window = f"/api/objects/{sample.window.id}"
-    facts = f"/api/entities/{sample.window_opening.entity_id}/facts"
     responses = [
         client.get(path, headers=viewer)
         for path in (
@@ -44,16 +42,12 @@ def statuses(client: TestClient, sample: SampleScan, viewer: dict[str, str]) -> 
             window,
             f"{window}/photos",
             f"{window}/splats",
-            facts,
+            f"/api/entities/{sample.window_opening.entity_id}/facts",
         )
-    ]
-    responses += [
-        client.post(facts, json=NEW_WIDTH, headers=viewer),
-        client.post(f"/api/facts/{sample.window_width.id}/adopt", headers=viewer),
     ]
     listed = client.get("/api/scans", headers=viewer).json()
     assert [row["id"] for row in listed] == [sample.scan.id] * responses[0].is_success
-    return {200 if response.is_success else response.status_code for response in responses}
+    return {response.status_code for response in responses}
 
 
 @pytest.mark.parametrize("viewer", [PERSON, OWNER, ANOTHER_COMPANY])

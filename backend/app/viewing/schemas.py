@@ -2,6 +2,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.walk_area.schemas import WalkArea
+
 
 class Viewpoint(BaseModel):
     """家の中での視点。長さはメートル、角度はラジアン。"""
@@ -20,3 +22,7 @@ class ViewingDetail(BaseModel):
 
     property_name: str
     start: Annotated[Viewpoint, Field(description="最初に立つ位置と向き")]
+    walk_area: Annotated[
+        WalkArea | None,
+        Field(description="歩ける範囲。会社がまだ描いていなければ null で、どこでも歩ける"),
+    ]

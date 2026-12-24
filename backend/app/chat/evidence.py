@@ -19,6 +19,15 @@ class HouseDocument:
     id: int
     title: str
     body: str
+    # 長い資料から、質問に関係する所だけを抜き出したもの
+    is_excerpt: bool = False
+
+    @property
+    def context(self) -> str:
+        """AI に、題名と一緒に伝えること。番号は、段落の先頭に付ける印に書く。"""
+        if self.is_excerpt:
+            return f"資料 {self.id}。長い資料から、質問に関係しそうな所だけを抜き出したもの"
+        return f"資料 {self.id}"
 
     @property
     def basis(self) -> DocumentBasis:
@@ -36,8 +45,7 @@ class Evidence:
             {
                 "type": "document",
                 "title": document.title[:MAX_TITLE_LENGTH],
-                # 段落の先頭に付ける印に書く番号
-                "context": f"資料 {document.id}",
+                "context": document.context,
                 "source": {"type": "text", "media_type": "text/plain", "data": document.body},
                 "citations": {"enabled": True},
             }
@@ -58,7 +66,8 @@ class Evidence:
                     "citations": {"enabled": True},
                 }
             )
-        if blocks:
+        # 抜き出した資料は、質問ごとに変わるので、残しておいても使われない
+        if blocks and not any(document.is_excerpt for document in self.documents):
             # 同じ家について続けて聞かれたときに、ここまでを読み直す時間と費用を減らす
             blocks[-1]["cache_control"] = {"type": "ephemeral"}
         return blocks
