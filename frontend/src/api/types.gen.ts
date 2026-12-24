@@ -397,6 +397,86 @@ export type NewFact = {
 };
 
 /**
+ * NewProperty
+ *
+ * 登録する物件。
+ */
+export type NewProperty = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Deal Type
+     *
+     * rent：賃貸。sale：売却
+     */
+    deal_type: 'rent' | 'sale';
+    /**
+     * Price Yen
+     *
+     * 価格（円）。賃貸なら 1 か月分。未定なら null
+     */
+    price_yen: number | null;
+    /**
+     * Layout
+     *
+     * 間取り。2LDK など
+     */
+    layout: string;
+    /**
+     * Floor Area M2
+     *
+     * 広さ（㎡）
+     */
+    floor_area_m2: number;
+    /**
+     * Published
+     */
+    published: boolean;
+    /**
+     * Listed At
+     *
+     * 掲載を始める日時
+     */
+    listed_at: string;
+    /**
+     * Scans
+     */
+    scans: Array<NewPropertyScan>;
+};
+
+/**
+ * NewPropertyScan
+ *
+ * 物件に付けるスキャン。
+ */
+export type NewPropertyScan = {
+    /**
+     * Splat File Id
+     *
+     * 見せる Splat のファイル
+     */
+    splat_file_id: number;
+    /**
+     * Label
+     *
+     * 内見の画面に出す名前
+     */
+    label: string;
+    /**
+     * Is Default
+     *
+     * 内見で最初に見せるか
+     */
+    is_default: boolean;
+};
+
+/**
  * ObjectDetail
  *
  * 物と、採用中の値、一番よく写っている写真。
@@ -736,6 +816,84 @@ export type PhotoDetail = {
 };
 
 /**
+ * PropertyDetail
+ *
+ * 登録した物件。
+ */
+export type PropertyDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Deal Type
+     *
+     * rent：賃貸。sale：売却
+     */
+    deal_type: 'rent' | 'sale';
+    /**
+     * Price Yen
+     */
+    price_yen: number | null;
+    /**
+     * Layout
+     */
+    layout: string;
+    /**
+     * Floor Area M2
+     */
+    floor_area_m2: number;
+    /**
+     * Published
+     */
+    published: boolean;
+    /**
+     * Listed At
+     */
+    listed_at: string;
+    /**
+     * Scans
+     */
+    scans: Array<PropertyScanDetail>;
+};
+
+/**
+ * PropertyScanDetail
+ *
+ * 物件に付いているスキャン。
+ */
+export type PropertyScanDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Scan Id
+     */
+    scan_id: number;
+    /**
+     * Splat File Id
+     */
+    splat_file_id: number;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Is Default
+     */
+    is_default: boolean;
+};
+
+/**
  * RelationInScene
  *
  * 窓やドアから見た、ほかのものとの関係。
@@ -928,6 +1086,34 @@ export type SceneFacts = {
      * Openings
      */
     openings: Array<OpeningInScene>;
+};
+
+/**
+ * ShowableScan
+ *
+ * 内見で見せられるスキャン。同じスキャンに Splat が 2 つあれば、2 つに分かれる。
+ */
+export type ShowableScan = {
+    /**
+     * Splat File Id
+     */
+    splat_file_id: number;
+    /**
+     * Splat File Name
+     *
+     * Splat のファイル名。バージョンの見分けに使う
+     */
+    splat_file_name: string;
+    /**
+     * Scan Name
+     */
+    scan_name: string;
+    /**
+     * Photo Id
+     *
+     * 最初に撮った写真
+     */
+    photo_id: number | null;
 };
 
 /**
@@ -1555,6 +1741,105 @@ export type GetCurrentCompanyResponses = {
 };
 
 export type GetCurrentCompanyResponse = GetCurrentCompanyResponses[keyof GetCurrentCompanyResponses];
+
+export type ListCompanyPropertiesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me/properties';
+};
+
+export type ListCompanyPropertiesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+};
+
+export type ListCompanyPropertiesError = ListCompanyPropertiesErrors[keyof ListCompanyPropertiesErrors];
+
+export type ListCompanyPropertiesResponses = {
+    /**
+     * Response Listcompanyproperties
+     *
+     * Successful Response
+     */
+    200: Array<PropertyDetail>;
+};
+
+export type ListCompanyPropertiesResponse = ListCompanyPropertiesResponses[keyof ListCompanyPropertiesResponses];
+
+export type CreatePropertyData = {
+    body: NewProperty;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me/properties';
+};
+
+export type CreatePropertyErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreatePropertyError = CreatePropertyErrors[keyof CreatePropertyErrors];
+
+export type CreatePropertyResponses = {
+    /**
+     * Successful Response
+     */
+    201: PropertyDetail;
+};
+
+export type CreatePropertyResponse = CreatePropertyResponses[keyof CreatePropertyResponses];
+
+export type ListShowableScansData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me/showable-scans';
+};
+
+export type ListShowableScansErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+};
+
+export type ListShowableScansError = ListShowableScansErrors[keyof ListShowableScansErrors];
+
+export type ListShowableScansResponses = {
+    /**
+     * Response Listshowablescans
+     *
+     * Successful Response
+     */
+    200: Array<ShowableScan>;
+};
+
+export type ListShowableScansResponse = ListShowableScansResponses[keyof ListShowableScansResponses];
 
 export type GetHealthData = {
     body?: never;

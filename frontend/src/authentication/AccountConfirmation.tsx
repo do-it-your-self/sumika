@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { TextField } from "../form-fields/TextField";
 import { confirmAccount, logIn, resendCode } from "./cognito";
 import type { Credentials } from "./credentials";
 import { FormPanel } from "./FormPanel";
 import { updateLoggedInUser } from "./logged-in-user";
-import { TextField } from "./TextField";
 
 interface AccountConfirmationProps {
   /** 確認が済んだら、このままログインする */
@@ -22,9 +22,9 @@ export function AccountConfirmation({
   const confirmation = useMutation({
     mutationFn: async (code: string) => {
       await confirmAccount(credentials.email, code);
-      await logIn(credentials);
+      // ログインできなくても、前の人はログアウトしている
+      await logIn(credentials).finally(() => updateLoggedInUser(queryClient));
     },
-    onSuccess: () => updateLoggedInUser(queryClient),
   });
   const resending = useMutation({
     mutationFn: () => resendCode(credentials.email),

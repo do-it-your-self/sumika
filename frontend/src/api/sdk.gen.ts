@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, CreatePropertyData, CreatePropertyErrors, CreatePropertyResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -184,6 +184,43 @@ export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: O
 export const getCurrentCompany = <ThrowOnError extends boolean = false>(options?: Options<GetCurrentCompanyData, ThrowOnError>): RequestResult<GetCurrentCompanyResponses, GetCurrentCompanyErrors, ThrowOnError> => (options?.client ?? client).get<GetCurrentCompanyResponses, GetCurrentCompanyErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/companies/me',
+    ...options
+});
+
+/**
+ * List Company Properties
+ *
+ * ログイン中の会社の物件を、新しく登録した順に返す。公開していないものも入る。
+ */
+export const listCompanyProperties = <ThrowOnError extends boolean = false>(options?: Options<ListCompanyPropertiesData, ThrowOnError>): RequestResult<ListCompanyPropertiesResponses, ListCompanyPropertiesErrors, ThrowOnError> => (options?.client ?? client).get<ListCompanyPropertiesResponses, ListCompanyPropertiesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties',
+    ...options
+});
+
+/**
+ * Create Property
+ *
+ * ログイン中の会社の物件を登録する。
+ */
+export const createProperty = <ThrowOnError extends boolean = false>(options: Options<CreatePropertyData, ThrowOnError>): RequestResult<CreatePropertyResponses, CreatePropertyErrors, ThrowOnError> => (options.client ?? client).post<CreatePropertyResponses, CreatePropertyErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Showable Scans
+ *
+ * 物件に付けられるスキャン。
+ */
+export const listShowableScans = <ThrowOnError extends boolean = false>(options?: Options<ListShowableScansData, ThrowOnError>): RequestResult<ListShowableScansResponses, ListShowableScansErrors, ThrowOnError> => (options?.client ?? client).get<ListShowableScansResponses, ListShowableScansErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/showable-scans',
     ...options
 });
 

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
 import type { LoggedInUser } from "./cognito";
 import { loggedInUserOptions } from "./logged-in-user";
@@ -7,7 +7,11 @@ import { loggedInUserOptions } from "./logged-in-user";
 export function SkipIfLoggedIn() {
   const { data: user, isPending } = useQuery(loggedInUserOptions);
   const { state } = useLocation();
+  const isSending = useIsMutating() > 0;
 
+  // 送信の結果が出るまで、画面を替えない。
+  // 待つ間に、残っていた前の人のログインを読み直すと、その人の画面が開き、失敗の理由も出せなくなる
+  if (isSending) return <Outlet />;
   if (isPending) return null;
   if (user) return <Navigate to={state?.from ?? firstPageOf(user)} replace />;
   return <Outlet />;
