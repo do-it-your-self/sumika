@@ -45,6 +45,20 @@ class _Handler(SimpleHTTPRequestHandler):
     def log_message(self, *_args: Any) -> None:
         """1 件ごとの記録は出さない。"""
 
+    def parse_request(self) -> bool:
+        """自分のアドレスに宛てた要求だけを受け付ける。
+
+        ほかのサイトが、自分の名前の指す先を 127.0.0.1 に書き換えると、ブラウザーはページの中身を
+        そのサイトに渡してしまう。そのときも、宛先にはサイトの名前が付いてくる。
+        """
+        if not super().parse_request():
+            return False
+        port = self.server.server_port
+        if self.headers.get("Host") not in (f"{HOST}:{port}", f"localhost:{port}"):
+            self.send_error(HTTPStatus.MISDIRECTED_REQUEST)
+            return False
+        return True
+
     def end_headers(self) -> None:
         # ページは毎回作り直すので、ブラウザーに前のものを使わせない
         self.send_header("Cache-Control", "no-store")
