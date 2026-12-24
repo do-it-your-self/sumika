@@ -9,16 +9,22 @@ export async function* streamAnswer(
   question: ChatQuestion,
   signal: AbortSignal,
 ): AsyncGenerator<AnswerEvent> {
-  const { stream } = await askAboutHouse({
-    path: { key: scanKey },
-    body: question,
-    signal,
-    // 標準では、失敗すると何度でも送り直す
-    sseMaxRetryAttempts: 1,
-  });
-  for await (const event of stream as AsyncIterable<AnswerEvent>) {
-    yield event;
-    if (event.type === "answer_end" || event.type === "answer_failure") return;
+  try {
+    const { stream } = await askAboutHouse({
+      path: { key: scanKey },
+      body: question,
+      signal,
+      // 標準では、失敗すると何度でも送り直す
+      sseMaxRetryAttempts: 1,
+    });
+    for await (const event of stream as AsyncIterable<AnswerEvent>) {
+      yield event;
+      if (event.type === "answer_end" || event.type === "answer_failure")
+        return;
+    }
+  } catch (error) {
+    // ログインの期限を延ばせなかったときなど、質問を送る前の失敗も、ここに来る
+    console.error(error);
   }
   yield { type: "answer_failure", reason: "busy" };
 }

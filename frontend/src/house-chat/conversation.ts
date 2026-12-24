@@ -18,7 +18,9 @@ export interface Exchange {
     | { type: "answering" }
     /** answer は、続けて質問するときに送る、答えの全文 */
     | { type: "answered"; answer: string }
-    | { type: "failed"; reason: FailureReason };
+    | { type: "failed"; reason: FailureReason }
+    /** 利用者が、答えを待つのをやめた */
+    | { type: "stopped" };
 }
 
 /** API が受け取る、前のやり取りの数 */

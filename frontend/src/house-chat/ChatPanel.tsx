@@ -8,7 +8,7 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 
 /** 質問と答えの一覧と、質問の入力欄。 */
 export function ChatPanel({ conversation }: { conversation: Conversation }) {
-  const { exchanges, isAnswering, ask, askAgain } = conversation;
+  const { exchanges, isAnswering, ask, stop, askAgain } = conversation;
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, exchanges, exchanges.length);
 
@@ -28,6 +28,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
             <Answer
               exchange={exchange}
               isLatest={exchange === exchanges.at(-1)}
+              onStop={stop}
               onAskAgain={askAgain}
             />
           </div>

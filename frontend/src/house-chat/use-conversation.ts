@@ -11,7 +11,9 @@ export interface Conversation {
   exchanges: Exchange[];
   isAnswering: boolean;
   ask: (question: string) => void;
-  /** 最後の質問に答えられなかったときに、同じ質問をもう一度送る */
+  /** 答えを待つのをやめ、次の質問を送れるようにする */
+  stop: () => void;
+  /** 最後の質問の答えが最後まで届かなかったときに、同じ質問をもう一度送る */
   askAgain: () => void;
 }
 
@@ -33,6 +35,8 @@ export function useConversation(scanKey: string): Conversation {
     setExchanges([...earlier, exchange]);
     const body = { question, history: historyOf(earlier) };
     for await (const event of streamAnswer(scanKey, body, answering.signal)) {
+      // 止めたあとに届いたものは、書き足さない
+      if (answering.signal.aborted) return;
       exchange = receiveEvent(exchange, event);
       setExchanges([...earlier, exchange]);
     }
@@ -40,10 +44,22 @@ export function useConversation(scanKey: string): Conversation {
   }
 
   const last = exchanges.at(-1);
+
+  function stop() {
+    if (!answeringRef.current || !last) return;
+    answeringRef.current.abort();
+    answeringRef.current = null;
+    setExchanges([
+      ...exchanges.slice(0, -1),
+      { ...last, progress: { type: "stopped" } },
+    ]);
+  }
+
   return {
     exchanges,
     isAnswering: last?.progress.type === "answering",
     ask: (question) => send(exchanges, question),
+    stop,
     askAgain: () => {
       if (last) send(exchanges.slice(0, -1), last.question);
     },
