@@ -17,7 +17,7 @@ from app.scene.models import Relation
 from app.security_notes.severity import Foothold, height_to_climb, severity_of
 from app.settings import settings
 from tests.cognito_tokens import login_as
-from tests.fake_ai import FakeAi
+from tests.fake_ai import FakeAi, error_event
 from tests.sample_property import UNPUBLISHED, property_scan, save_property
 from tests.sample_scan import SampleScan, save, save_entity, save_fact
 
@@ -66,7 +66,7 @@ def will_write(ai: FakeAi, *notes: dict[str, Any]) -> None:
         "stop_sequence": None,
         "usage": {"input_tokens": 1, "output_tokens": 1},
     }
-    ai.respond = lambda: httpx2.Response(200, json=message)
+    ai.respond_to_search = lambda _: httpx2.Response(200, json=message)
 
 
 def notes_of(client: TestClient, path: str) -> dict[str, Any]:
@@ -163,7 +163,7 @@ def test_only_the_company_of_the_property_can_see(client: TestClient, notes_path
     for headers, status in ((None, 401), (GUEST, 403), (ANOTHER_COMPANY, 404)):
         assert client.get(notes_path, headers=headers).status_code == status
         assert client.post(f"{notes_path}/texts", headers=headers).status_code == status
-    assert ai.requests == []
+    assert ai.searches == []
 
 
 def test_text_is_written_once(client: TestClient, notes_path: str, ai: FakeAi, sample: SampleScan):
@@ -178,7 +178,17 @@ def test_text_is_written_once(client: TestClient, notes_path: str, ai: FakeAi, s
     assert written["notes"][0]["text"] == "地面から高い所にあります。"
     assert notes_of(client, notes_path) == written
     assert client.post(f"{notes_path}/texts", headers=COMPANY).json() == written
-    assert len(ai.requests) == 1
+    assert len(ai.searches) == 1
+
+
+def test_text_with_a_number_is_not_used(
+    client: TestClient, notes_path: str, ai: FakeAi, sample: SampleScan
+):
+    will_write(ai, {"id": sample.window_opening.id, "text": "地面から約 0.80 m です。"})
+
+    [note] = client.post(f"{notes_path}/texts", headers=COMPANY).json()["notes"]
+
+    assert note["text"] is None
 
 
 def test_text_is_rewritten_when_the_values_change(
@@ -200,7 +210,7 @@ def test_text_is_rewritten_when_the_values_change(
 
 
 def test_severity_is_shown_even_if_the_ai_fails(client: TestClient, notes_path: str, ai: FakeAi):
-    ai.will_fail(500, "api_error")
+    ai.respond_to_search = lambda _: httpx2.Response(500, json=error_event("api_error"))
 
     assert client.post(f"{notes_path}/texts", headers=COMPANY).status_code == 502
     assert notes_of(client, notes_path)["notes"][0]["severity"] == "low"

@@ -1,6 +1,7 @@
 """根拠の値を、AI に指摘の文にしてもらう。"""
 
 import logging
+import re
 
 from anthropic import APIError, AsyncAnthropic
 from fastapi import HTTPException
@@ -22,15 +23,15 @@ SYSTEM_PROMPT = """\
 - 1 つにつき、1 文か 2 文で、窓やドアがどんな状態にあるかを書きます。
   例：「外の地面に立ったまま届く高さにあります。」
   「物置に上がると、そのまま手が届く高さです。」
-- 根拠の値は、画面で文の下に並べて出します。数字は、効いているものを 1 つまで使います。
-  幅や高さは、重さに関係しないので書きません。「〜ため」「重さ」のような、理由の形にもしません。
+- 数字は、1 つも書きません。根拠の値は、画面が文の下に並べて出します。
+  窓やドアの幅や高さは、重さに関係しないので書きません。「〜ため」「重さ」のような、理由の形にもしません。
 - 重さは、規則で決めてあります。変えたり、疑ったりしません。
 - 根拠に無いことは書きません。
-  鍵、雨戸、面格子、2 階の足場、人通りは測っていないので、あるとも無いとも書きません。
+  鍵、雨戸、面格子、上の階の足場、人通りは測っていないので、あるとも無いとも書きません。
 - 「安全」「危険」と言い切りません。low は、地面と見つかった足場からは高い、という意味だけです。
 - 入る方法や手順は書きません。
 - 一部だけを測った値かもしれないものは、現地で確かめるように書きます。
-- 値には「約」を付けます。です・ます調の、ふつうの文だけで書きます。
+- です・ます調の、ふつうの文だけで書きます。
 - 窓やドアの番号と、重さの言葉は、画面に出ているので書きません。
 
 id は、渡した番号をそのまま返します。
@@ -68,5 +69,10 @@ async def write_texts(client: AsyncAnthropic, openings: list[AssessedOpening]) -
     return {
         note.id: note.text.strip()
         for note in message.parsed_output.notes
-        if note.id in asked and note.text.strip()
+        if note.id in asked and _is_usable(note.text)
     }
+
+
+def _is_usable(text: str) -> bool:
+    """AI が書いた数字は、測った値と違うことがあるので、数字の入った文は使わない。"""
+    return bool(text.strip()) and not re.search(r"\d", text)
