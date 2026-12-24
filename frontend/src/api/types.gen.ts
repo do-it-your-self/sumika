@@ -2081,6 +2081,12 @@ export type ViewingDetail = {
      */
     property_name: string;
     /**
+     * Scan Key
+     *
+     * 見せる家のスキャン。物の一覧を読むときに使う
+     */
+    scan_key: string;
+    /**
      * 最初に立つ位置と向き
      */
     start: Viewpoint;

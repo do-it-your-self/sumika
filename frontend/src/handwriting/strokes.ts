@@ -8,8 +8,16 @@ export const STROKE_WIDTH = 0.006;
 /** 線の色。家の中の、明るい所でも暗い所でも見える */
 export const INK = "#ffd400";
 
+/** 画面の上の四角。単位は、ScreenPoint と同じ */
+export interface Bounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /** 線を囲む四角。 */
-export function boundsOf(strokes: Stroke[]) {
+export function boundsOf(strokes: Stroke[]): Bounds {
   const xs = strokes.flat().map(([x]) => x);
   const ys = strokes.flat().map(([, y]) => y);
   const left = Math.min(...xs);

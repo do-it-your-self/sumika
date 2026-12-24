@@ -14,6 +14,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AnswerEvent, DocumentPage } from "../api";
 import { client } from "../api/client.gen";
+import type { Circling } from "../circling/use-circling";
 import { createQueryClient } from "../query-client";
 import { HouseChat } from "./HouseChat";
 
@@ -22,6 +23,14 @@ const requests: Request[] = [];
 const visited: number[] = [];
 const START = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const viewpointRef = { current: START };
+const NOT_CIRCLING: Circling = {
+  isActive: false,
+  view: null,
+  start: () => {},
+  finish: () => {},
+  add: () => {},
+  remove: () => {},
+};
 let answer: ReadableStreamDefaultController<Uint8Array>;
 
 beforeEach(() => {
@@ -46,6 +55,8 @@ beforeEach(() => {
       <HouseChat
         propertyId={7}
         viewpointRef={viewpointRef}
+        circling={NOT_CIRCLING}
+        canCircle={true}
         onVisitObject={(id) => visited.push(id)}
       />
     </QueryClientProvider>,

@@ -8,7 +8,7 @@ import {
 } from "./conversation";
 
 function receive(...events: AnswerEvent[]): Exchange {
-  return events.reduce(receiveEvent, startExchange(0, "窓の幅は？"));
+  return events.reduce(receiveEvent, startExchange(0, "窓の幅は？", null));
 }
 
 test("届いた文と根拠を、段落ごとに書き足す", () => {
