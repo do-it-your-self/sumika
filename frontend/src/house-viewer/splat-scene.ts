@@ -22,6 +22,10 @@ import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
 import { findVisibleSurface } from "./visible-surface";
 
+/** false にすると、視界の外の粒も GPU に渡す。描き方に問題が出たときに切る */
+const USES_VIEW_CULLING = true;
+/** false にすると、隠れた粒も塗る、ライブラリのもとの描き方になる。問題が出たときに切る */
+const USES_OCCLUSION_CULLING = true;
 /** 縦の画角（度） */
 const FIELD_OF_VIEW = 60;
 /** 1 粒を塗る広さ。既定の √8 から狭めても見た目はほぼ同じで、塗る量が減る */
@@ -98,10 +102,11 @@ export class SplatScene {
     this.scene.add(this.spark);
     this.viewCulling = new ViewCulling(this.spark, this.camera);
     const { backgroundColor } = getComputedStyle(container);
+    this.scene.background = new Color(backgroundColor);
     this.occlusionCulling = new OcclusionCulling(
       this.renderer,
       this.spark,
-      new Color(backgroundColor),
+      this.scene.background,
     );
     // 左右の向きを決めてから、上下に傾ける
     this.camera.rotation.order = "YXZ";
@@ -124,9 +129,9 @@ export class SplatScene {
     // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
     this.placeCamera(start);
     await this.spark.update({ scene: this.scene, camera: this.camera });
-    this.viewCulling.start(packedSplats);
+    if (USES_VIEW_CULLING) this.viewCulling.start(packedSplats);
     this.fitToDisplay();
-    this.occlusionCulling.draw(this.scene, this.camera);
+    this.draw();
     this.shown = start;
   }
 
@@ -167,7 +172,7 @@ export class SplatScene {
       if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
 
       this.shown = viewpoint;
-      this.occlusionCulling.draw(this.scene, this.camera);
+      this.draw();
       for (const listener of this.drawListeners) listener();
     });
     return () => this.renderer.setAnimationLoop(null);
@@ -240,7 +245,7 @@ export class SplatScene {
     picture.height = height;
     picture.width = Math.round(height * this.camera.aspect);
     // WebGL の絵は、描いた直後にしか読めない
-    this.occlusionCulling.draw(this.scene, this.camera);
+    this.draw();
     picture
       .getContext("2d")
       ?.drawImage(this.canvas, 0, 0, picture.width, picture.height);
@@ -257,6 +262,12 @@ export class SplatScene {
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
     this.renderer.forceContextLoss();
     this.canvas.remove();
+  }
+
+  private draw(): void {
+    const { scene, camera } = this;
+    if (USES_OCCLUSION_CULLING) this.occlusionCulling.draw(scene, camera);
+    else this.renderer.render(scene, camera);
   }
 
   private isNearScreen(point: HousePoint, maxDistance: number): boolean {
