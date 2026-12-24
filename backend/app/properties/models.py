@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import BigInteger, DateTime, Double, ForeignKey, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import AutoId, Base
@@ -36,3 +38,5 @@ class PropertyScan(Base):
     splat_file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("file_refs.id"))
     label: Mapped[str] = mapped_column(Text)
     is_default: Mapped[bool]
+    # 形は walk_area/schemas.py の WalkArea。まだ描いていなければ、空
+    walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

@@ -1784,6 +1784,34 @@ export type ShowableScan = {
 };
 
 /**
+ * StandingPlace
+ *
+ * 立つ位置と向き。
+ */
+export type StandingPlace = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Z
+     */
+    z: number;
+    /**
+     * Yaw
+     *
+     * 左右の向き。0 で -z を向き、左へ回ると増える
+     */
+    yaw: number;
+};
+
+/**
  * UserDetail
  *
  * 一般ユーザー。
@@ -1878,6 +1906,10 @@ export type ViewingDetail = {
      * 最初に立つ位置と向き
      */
     start: Viewpoint;
+    /**
+     * 歩ける範囲。会社がまだ描いていなければ null で、どこでも歩ける
+     */
+    walk_area: WalkArea | null;
 };
 
 /**
@@ -1912,6 +1944,106 @@ export type Viewpoint = {
      * 上下の向き。0 で水平、見上げると増える
      */
     pitch: number;
+};
+
+/**
+ * WalkArea
+ *
+ * 内見で歩ける範囲と、最初に立つ位置。
+ */
+export type WalkArea = {
+    /**
+     * Floors
+     */
+    floors: Array<WalkFloor>;
+    /**
+     * Stairs
+     */
+    stairs: Array<WalkStairs>;
+    /**
+     * 最初に立つ位置と向き
+     */
+    start: StandingPlace;
+};
+
+/**
+ * WalkAreaDrawing
+ *
+ * 歩ける範囲を描く画面に要るもの。
+ */
+export type WalkAreaDrawing = {
+    /**
+     * Property Name
+     */
+    property_name: string;
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * まだ描いていなければ null
+     */
+    walk_area: WalkArea | null;
+};
+
+/**
+ * WalkFloor
+ *
+ * 同じ高さの床の上の、歩ける所。
+ */
+export type WalkFloor = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
+};
+
+/**
+ * WalkStairs
+ *
+ * 歩いて上り下りできる階段。線に沿って、床の高さが下の階から上の階まで変わる。
+ */
+export type WalkStairs = {
+    /**
+     * Lower Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    lower_floor_height_m: number;
+    /**
+     * Upper Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    upper_floor_height_m: number;
+    /**
+     * Path
+     *
+     * 階段の真ん中を、下の端から上の端までなぞった線の点
+     */
+    path: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Width M
+     *
+     * 階段の幅（メートル）
+     */
+    width_m: number;
 };
 
 export type ListScansData = {
@@ -2333,6 +2465,10 @@ export type AddEntityFactErrors = {
      */
     401: ErrorMessage;
     /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
      * 指定したものが無い
      */
     404: ErrorMessage;
@@ -2370,6 +2506,10 @@ export type AdoptFactErrors = {
      * ログインしていない
      */
     401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
     /**
      * 指定したものが無い
      */
@@ -3406,6 +3546,90 @@ export type SaveDrawnRoomsResponses = {
 };
 
 export type SaveDrawnRoomsResponse = SaveDrawnRoomsResponses[keyof SaveDrawnRoomsResponses];
+
+export type GetWalkAreaDrawingData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/walk-area';
+};
+
+export type GetWalkAreaDrawingErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetWalkAreaDrawingError = GetWalkAreaDrawingErrors[keyof GetWalkAreaDrawingErrors];
+
+export type GetWalkAreaDrawingResponses = {
+    /**
+     * Successful Response
+     */
+    200: WalkAreaDrawing;
+};
+
+export type GetWalkAreaDrawingResponse = GetWalkAreaDrawingResponses[keyof GetWalkAreaDrawingResponses];
+
+export type SaveWalkAreaData = {
+    body: WalkArea;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/walk-area';
+};
+
+export type SaveWalkAreaErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveWalkAreaError = SaveWalkAreaErrors[keyof SaveWalkAreaErrors];
+
+export type SaveWalkAreaResponses = {
+    /**
+     * Successful Response
+     */
+    200: WalkArea;
+};
+
+export type SaveWalkAreaResponse = SaveWalkAreaResponses[keyof SaveWalkAreaResponses];
 
 export type GetHealthData = {
     body?: never;

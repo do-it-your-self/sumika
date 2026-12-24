@@ -1,7 +1,7 @@
 """部屋の区画のテーブルを作る。
 
 Revision ID: 8b41c6e0f3d9
-Revises: 2c7e94d1b0a6
+Revises: 7f1b3d95e2c8
 Create Date: 2026-12-25 00:10:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "8b41c6e0f3d9"
-down_revision: str | Sequence[str] | None = "2c7e94d1b0a6"
+down_revision: str | Sequence[str] | None = "7f1b3d95e2c8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

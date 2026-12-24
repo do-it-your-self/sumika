@@ -5,12 +5,13 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND, ErrorMessage
+from app.errors import FORBIDDEN, NOT_FOUND, ErrorMessage
 from app.facts.adoption import add_fact, adopt_fact
 from app.facts.models import Fact
 from app.facts.schemas import FactDetail, NewFact
 from app.facts.validation import InvalidFact, check_fact
-from app.viewing.viewable_scans import ViewableEntity, ViewableFact
+from app.facts.writable import WritableEntity, WritableFact
+from app.viewing.viewable_scans import ViewableEntity
 
 router = APIRouter()
 
@@ -36,11 +37,12 @@ def list_entity_facts(
     operation_id="addEntityFact",
     responses={
         **NOT_FOUND,
+        **FORBIDDEN,
         400: {"model": ErrorMessage, "description": "事実の種類の制約に合わない"},
     },
 )
 def add_entity_fact(
-    entity: ViewableEntity, new_fact: NewFact, session: DatabaseSession
+    entity: WritableEntity, new_fact: NewFact, session: DatabaseSession
 ) -> FactDetail:
     """人が入れた値や、AI が推定した値を足す。採用にするかは、出どころの順で決まる。"""
     fact = Fact(subject_entity_id=entity.id, created_at=datetime.now(UTC), **new_fact.model_dump())
@@ -53,8 +55,8 @@ def add_entity_fact(
     return FactDetail.model_validate(fact)
 
 
-@router.post("/facts/{fact_id}/adopt", operation_id="adoptFact", responses=NOT_FOUND)
-def adopt(fact: ViewableFact, session: DatabaseSession) -> FactDetail:
+@router.post("/facts/{fact_id}/adopt", operation_id="adoptFact", responses=NOT_FOUND | FORBIDDEN)
+def adopt(fact: WritableFact, session: DatabaseSession) -> FactDetail:
     """その値を採用にする。前に採用していた値は候補に戻る。"""
     adopt_fact(session, fact)
     session.commit()
