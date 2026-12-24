@@ -68,6 +68,7 @@ def test_viewing_starts_level_where_the_first_photo_was_taken(
     assert response.json() == {
         "property_name": "見本レジデンス 101",
         "start": {"x": 1, "y": 0, "z": 0, "yaw": pytest.approx(math.pi / 2), "pitch": 0},
+        "walk_area": None,
     }
 
 

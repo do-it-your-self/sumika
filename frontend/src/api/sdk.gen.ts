@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListDrawnRoomsData, ListDrawnRoomsErrors, ListDrawnRoomsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListHouseRoomsData, ListHouseRoomsErrors, ListHouseRoomsResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, GetWalkAreaDrawingData, GetWalkAreaDrawingErrors, GetWalkAreaDrawingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListDrawnRoomsData, ListDrawnRoomsErrors, ListDrawnRoomsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListHouseRoomsData, ListHouseRoomsErrors, ListHouseRoomsResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveWalkAreaData, SaveWalkAreaErrors, SaveWalkAreaResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -465,6 +465,30 @@ export const listDrawnRooms = <ThrowOnError extends boolean = false>(options: Op
 export const saveDrawnRooms = <ThrowOnError extends boolean = false>(options: Options<SaveDrawnRoomsData, ThrowOnError>): RequestResult<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError> => (options.client ?? client).put<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/companies/me/properties/{property_id}/rooms',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Walk Area Drawing
+ */
+export const getWalkAreaDrawing = <ThrowOnError extends boolean = false>(options: Options<GetWalkAreaDrawingData, ThrowOnError>): RequestResult<GetWalkAreaDrawingResponses, GetWalkAreaDrawingErrors, ThrowOnError> => (options.client ?? client).get<GetWalkAreaDrawingResponses, GetWalkAreaDrawingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/walk-area',
+    ...options
+});
+
+/**
+ * Save Walk Area
+ *
+ * 歩ける範囲と最初に立つ位置を、送られたものに置き換える。
+ */
+export const saveWalkArea = <ThrowOnError extends boolean = false>(options: Options<SaveWalkAreaData, ThrowOnError>): RequestResult<SaveWalkAreaResponses, SaveWalkAreaErrors, ThrowOnError> => (options.client ?? client).put<SaveWalkAreaResponses, SaveWalkAreaErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/walk-area',
     ...options,
     headers: {
         'Content-Type': 'application/json',
