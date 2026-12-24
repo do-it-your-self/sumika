@@ -1,0 +1,93 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import type { SplatScene } from "../house-viewer/splat-scene";
+import { composeMemo } from "./compose-memo";
+import type { Stroke } from "./strokes";
+import { CREATION_KEY, type useMemos } from "./use-memos";
+import { WritingSurface } from "./WritingSurface";
+
+interface MemoWriterProps {
+  propertyId: number;
+  scene: SplatScene;
+  creation: ReturnType<typeof useMemos>["creation"];
+  onClose: () => void;
+}
+
+/** 止めた画面に手書きし、残すか、やめるかを選ぶ。 */
+export function MemoWriter({
+  propertyId,
+  scene,
+  creation,
+  onClose,
+}: MemoWriterProps) {
+  const queryClient = useQueryClient();
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [isOutsideHouse, setIsOutsideHouse] = useState(false);
+
+  function change(next: Stroke[]) {
+    // 送っている間に書き足すと、残らない線ができる
+    if (creation.isPending) return;
+    setStrokes(next);
+    setIsOutsideHouse(false);
+  }
+
+  function save() {
+    // ボタンが押せなくなる前に、もう一度押されることがある
+    if (queryClient.isMutating({ mutationKey: CREATION_KEY })) return;
+    const memo = composeMemo(scene, strokes);
+    setIsOutsideHouse(!memo);
+    if (!memo) return;
+    creation.mutate(
+      { path: { property_id: propertyId }, body: memo },
+      { onSuccess: onClose },
+    );
+  }
+
+  let failure: string | undefined;
+  if (isOutsideHouse) {
+    failure = "家が写っていない所です。家に重ねて書いてください";
+  } else if (creation.isError) {
+    failure =
+      "メモを残せませんでした。通信の状態を確かめて、もう一度試してください";
+  }
+  const isEmpty = strokes.length === 0;
+
+  return (
+    <>
+      <WritingSurface strokes={strokes} onChange={change} />
+      <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
+        <div className="flex gap-1 rounded-full bg-panel p-1">
+          <button
+            type="button"
+            disabled={isEmpty || creation.isPending}
+            onClick={save}
+            className="rounded-full bg-accent px-4 py-1.5 font-bold text-background disabled:opacity-60"
+          >
+            残す
+          </button>
+          <button
+            type="button"
+            disabled={isEmpty || creation.isPending}
+            onClick={() => change(strokes.slice(0, -1))}
+            className="px-3 disabled:opacity-60"
+          >
+            1 本消す
+          </button>
+          <button
+            type="button"
+            disabled={creation.isPending}
+            onClick={onClose}
+            className="px-3 disabled:opacity-60"
+          >
+            やめる
+          </button>
+        </div>
+        {failure && (
+          <p role="alert" className="rounded-lg bg-panel px-4 py-2">
+            {failure}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
