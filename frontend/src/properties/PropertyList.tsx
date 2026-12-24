@@ -6,7 +6,7 @@ interface PropertyListProps {
   properties: PropertyDetail[];
   /** 物件が 1 つも無いときに出す文 */
   emptyMessage: string;
-  /** 会社が、自分の物件の歩ける範囲、部屋、資料を開くリンクも出す */
+  /** 会社が、自分の物件の歩ける範囲、部屋、資料、防犯の指摘を開くリンクも出す */
   linksToSettings?: boolean;
 }
 
@@ -32,6 +32,9 @@ export function PropertyList({
               </SettingLink>
               <SettingLink to={`/company/properties/${property.id}/documents`}>
                 資料
+              </SettingLink>
+              <SettingLink to={`/company/properties/${property.id}/security`}>
+                防犯
               </SettingLink>
             </>
           )}
