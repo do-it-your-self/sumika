@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STANDING_STILL, type WalkInput } from "./viewpoint";
 import { listenToWalkKeys } from "./walk-keys";
 
@@ -52,6 +52,27 @@ test("文字を打つ所で押したキーでは歩かない", () => {
   expect(input).toEqual(STANDING_STILL);
 
   send("keydown", { code: "KeyW" }, document.body);
+  expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
+});
+
+test("チャットの答えをキーボードで読んでいる間は、矢印キーでは歩かない", () => {
+  const answer = document.createElement("button");
+  document.body.append(answer);
+  // jsdom は、キーボードで選んだかどうかを見分けない
+  let isSelectedByKeyboard = true;
+  vi.spyOn(answer, "matches").mockImplementation(
+    (selector: string) =>
+      selector.includes(":focus-visible") && isSelectedByKeyboard,
+  );
+
+  answer.focus();
+  send("keydown", { code: "ArrowUp" }, answer);
+  expect(input).toEqual(STANDING_STILL);
+
+  answer.blur();
+  isSelectedByKeyboard = false;
+  answer.focus();
+  send("keydown", { code: "ArrowUp" }, answer);
   expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
 });
 

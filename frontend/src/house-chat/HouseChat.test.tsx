@@ -224,6 +224,32 @@ test("チャットを閉じて開いても、会話が残る", async () => {
   await screen.findByText("約 2.00 m です。");
 });
 
+test("選んでいたボタンが消えたら、答えの一覧を選び、続けてキーボードで操作できる", async () => {
+  const log = screen.getByRole("log");
+  screen.getByRole("button", { name: "窓の大きさは？" }).focus();
+  await user.keyboard("{Enter}");
+  await screen.findByText("答えを考えています");
+  expect(document.activeElement).toBe(log);
+
+  screen.getByRole("button", { name: "止める" }).focus();
+  receive({ type: "answer_failure", reason: "busy" });
+  const askAgain = await screen.findByRole("button", {
+    name: "もう一度質問する",
+  });
+  expect(document.activeElement).toBe(log);
+
+  askAgain.focus();
+  await user.keyboard("{Enter}");
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(document.activeElement).toBe(log);
+});
+
+test("質問の欄で送ったあとも、質問の欄を選んだままにする", async () => {
+  await ask("窓の幅は？");
+
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});
+
 test("画面を離れたら、答えの残りを受け取らない", async () => {
   await ask("窓の幅は？");
   cleanup();
