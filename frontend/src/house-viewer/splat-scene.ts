@@ -21,6 +21,8 @@ const MAX_STD_DEV = Math.sqrt(5);
 const MAX_PIXELS = 1920 * 1080;
 /** 1 フレームで進める秒数の上限。隠れていた画面に戻ったとき、遠くまで進まないようにする */
 const MAX_FRAME_SECONDS = 0.1;
+/** 粒を並べた位置からこれより離れたら、並べ直すまで描かない（メートル）。歩く間は届かない長さ */
+const MAX_SORT_LAG = 1;
 
 /** 家の Splat を、渡された視点から描く。 */
 export class SplatScene {
@@ -30,6 +32,8 @@ export class SplatScene {
   private readonly scene = new Scene();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
+  /** 離れた所へ移り、粒を並べ直している間 */
+  private isArriving = false;
   // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
   private readonly restore = () => {
     // 並べ替えの途中で消えると、この印が残り、次の並べ替えが始まらなくなる
@@ -89,12 +93,12 @@ export class SplatScene {
       const seconds = Math.min((now - last) / 1000, MAX_FRAME_SECONDS);
       last = now;
       const viewpoint = advance(seconds);
+      if (!this.arriveAt(viewpoint)) return;
       const resized = this.fitToDisplay();
       // 見える物が変わらない間は描かない。描き続けると、止まっていても GPU を使い切る
       if (viewpoint === shown && !resized && !this.spark.dirty) return;
 
       shown = viewpoint;
-      this.placeCamera(viewpoint);
       this.renderer.render(this.scene, this.camera);
     });
     return () => this.renderer.setAnimationLoop(null);
@@ -113,6 +117,24 @@ export class SplatScene {
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
     this.renderer.forceContextLoss();
     this.canvas.remove();
+  }
+
+  /**
+   * viewpoint から描けるときに true を返す。離れた所へ移った直後は、前の所での
+   * 粒の順番のまま描くと崩れて見えるので、並べ直すまで、前の絵を残す。
+   */
+  private arriveAt(viewpoint: Viewpoint): boolean {
+    this.placeCamera(viewpoint);
+    const lag = this.spark.sortedCenter.distanceTo(this.camera.position);
+    if (lag > MAX_SORT_LAG) this.isArriving = true;
+    if (!this.isArriving) return true;
+    if (this.spark.sorting) return false;
+    if (lag > MAX_SORT_LAG) {
+      void this.spark.update({ scene: this.scene, camera: this.camera });
+      return false;
+    }
+    this.isArriving = false;
+    return true;
   }
 
   private placeCamera({ x, y, z, yaw, pitch }: Viewpoint): void {

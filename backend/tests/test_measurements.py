@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.chat.measurements import describe_measurements
-from app.chat.schemas import FactBasis
+from app.chat.schemas import FactBasis, HouseObject
 from app.scene.models import Level, Relation
 from tests.sample_scan import SampleScan, save, save_entity, save_fact
 
@@ -22,9 +22,17 @@ def test_each_value_becomes_a_sentence_with_its_basis(session: Session, sample: 
         "窓 1 の近くに木がある。すき間は約 4.00 m",
         "ドア 1 の幅は約 0.70 m",
     ]
+    window = HouseObject(object_id=sample.window.id, name="窓 1")
+    door = HouseObject(object_id=sample.door.id, name="ドア 1")
+    tree = HouseObject(object_id=sample.tree.id, name="木")
     assert measurements[3].basis == FactBasis(
-        fact_id=width.id, name="ドアの幅", source="measured_3dgs"
+        fact_id=width.id, name="ドアの幅", source="measured_3dgs", objects=(door,)
     )
+    assert [measurement.basis.objects for measurement in measurements[:3]] == [
+        (),
+        (window,),
+        (window, tree),
+    ]
 
 
 def test_uncertain_value_is_told_with_its_reason(session: Session, sample: SampleScan):
@@ -75,3 +83,23 @@ def test_floor_is_called_by_its_name_or_by_its_order(session: Session, sample: S
     assert texts[0].startswith("1 階の高さは 0.00 m")
     assert texts[1].startswith("下から 2 番目の室内の床の高さは 2.90 m")
     assert texts[-1] == "ドア 1 がある床は、下から 2 番目の室内の床"
+
+
+def test_opening_has_the_same_name_as_a_neighbor(session: Session, sample: SampleScan):
+    near = save_entity(session, sample.scan.id, "relation")
+    save(
+        session,
+        Relation(
+            scan_id=sample.scan.id,
+            entity_id=near.id,
+            kind="near",
+            subject_entity_id=sample.window_opening.entity_id,
+            target_entity_id=sample.door.entity_id,
+        ),
+    )
+    save_fact(session, near.id, "relation.distance_m", 0.5, unit="m")
+
+    neighbor = describe_measurements(session, sample.scan)[-1]
+
+    assert neighbor.text == "窓 1 の近くにドア 1がある。すき間は約 0.50 m"
+    assert neighbor.basis.objects[1] == HouseObject(object_id=sample.door.id, name="ドア 1")

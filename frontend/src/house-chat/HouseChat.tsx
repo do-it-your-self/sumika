@@ -2,11 +2,17 @@ import { useState } from "react";
 import { ChatPanel } from "./ChatPanel";
 import { useConversation } from "./use-conversation";
 
+interface HouseChatProps {
+  propertyId: number;
+  /** 答えに出てきた物を選んだとき */
+  onVisitObject: (objectId: number) => void;
+}
+
 /**
  * 家について質問するチャット。家の表示と並べて置く。
  * 閉じている間も、会話は残り、答えの続きも届く。
  */
-export function HouseChat({ propertyId }: { propertyId: number }) {
+export function HouseChat({ propertyId, onVisitObject }: HouseChatProps) {
   const conversation = useConversation(propertyId);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
 
@@ -26,7 +32,7 @@ export function HouseChat({ propertyId }: { propertyId: number }) {
         hidden={!isOpen}
         className="h-3/5 shrink-0 p-3 landscape:h-full landscape:w-96"
       >
-        <ChatPanel conversation={conversation} />
+        <ChatPanel conversation={conversation} onVisitObject={onVisitObject} />
       </section>
     </>
   );

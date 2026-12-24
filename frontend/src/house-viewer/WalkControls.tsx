@@ -14,16 +14,21 @@ import { listenToWalkKeys } from "./walk-keys";
 interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
+  destination?: Viewpoint;
 }
 
-/** キー、ドラッグ、スティックの操作で、start から家の中を歩いて見回す。 */
-export function WalkControls({ scene, start }: WalkControlsProps) {
+/**
+ * キー、ドラッグ、スティックの操作で、start から家の中を歩いて見回す。
+ * destination が替わると、そこへ移る。
+ */
+export function WalkControls({ scene, start, destination }: WalkControlsProps) {
+  const viewpointRef = useRef(start);
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
+  const [hasVisited, setHasVisited] = useState(false);
 
   useEffect(() => {
-    let viewpoint = start;
     let keys = STANDING_STILL;
 
     const stops = [
@@ -33,8 +38,8 @@ export function WalkControls({ scene, start }: WalkControlsProps) {
       // つかんだ景色が、動かした方へ付いてくるように向きを変える
       listenToDrag(scene.canvas, (movedX, movedY) => {
         const { radiansPerPixel } = scene;
-        viewpoint = look(
-          viewpoint,
+        viewpointRef.current = look(
+          viewpointRef.current,
           movedX * radiansPerPixel,
           movedY * radiansPerPixel,
         );
@@ -42,28 +47,48 @@ export function WalkControls({ scene, start }: WalkControlsProps) {
       }),
       scene.animate((seconds) => {
         const input = combineInputs([keys, stickRef.current]);
-        const walked = walk(viewpoint, input, seconds);
-        if (walked.x !== viewpoint.x || walked.z !== viewpoint.z) {
-          setHasWalked(true);
-        }
-        viewpoint = walked;
-        return viewpoint;
+        const from = viewpointRef.current;
+        const walked = walk(from, input, seconds);
+        if (walked.x !== from.x || walked.z !== from.z) setHasWalked(true);
+        viewpointRef.current = walked;
+        return walked;
       }),
     ];
     return () => {
       for (const stop of stops) stop();
     };
-  }, [scene, start]);
+  }, [scene]);
+
+  useEffect(() => {
+    if (!destination) return;
+    viewpointRef.current = destination;
+    setHasVisited(true);
+  }, [destination]);
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[1fr_auto_1fr] items-end gap-4 p-6">
-      <WalkStick
-        onTilt={(input) => {
-          stickRef.current = input;
-        }}
-      />
-      <ControlsHint learned={hasWalked && hasLooked} />
-    </div>
+    <>
+      {/* 別の階へ移ると、歩いては戻れない */}
+      {hasVisited && (
+        <button
+          type="button"
+          onClick={() => {
+            viewpointRef.current = start;
+            setHasVisited(false);
+          }}
+          className="absolute top-16 right-4 rounded-full bg-panel px-4 py-2.5 text-sm"
+        >
+          最初の場所へ戻る
+        </button>
+      )}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[1fr_auto_1fr] items-end gap-4 p-6">
+        <WalkStick
+          onTilt={(input) => {
+            stickRef.current = input;
+          }}
+        />
+        <ControlsHint learned={hasWalked && hasLooked} />
+      </div>
+    </>
   );
 }
 

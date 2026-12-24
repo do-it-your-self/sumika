@@ -56,6 +56,15 @@ class DocumentBasis(BaseModel):
     title: str
 
 
+class HouseObject(BaseModel):
+    """家の中にある物。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    object_id: int
+    name: Annotated[str, Field(description="画面での呼び名。窓 3 や机 など")]
+
+
 class FactBasis(BaseModel):
     """採用中の値。"""
 
@@ -65,6 +74,10 @@ class FactBasis(BaseModel):
     fact_id: int
     name: Annotated[str, Field(description="何の値か。窓の幅 など")]
     source: FactSource
+    objects: Annotated[
+        tuple[HouseObject, ...],
+        Field(description="どの物の値か。物どうしの距離などでは、相手の物も入る"),
+    ]
 
 
 class GeneralKnowledgeBasis(BaseModel):

@@ -3,7 +3,13 @@ import { labelBases } from "./basis-label";
 import type { Basis } from "./conversation";
 
 function measured(name: string): Basis {
-  return { type: "fact", fact_id: 1, name, source: "measured_3dgs" };
+  return {
+    type: "fact",
+    fact_id: 1,
+    name,
+    source: "measured_3dgs",
+    objects: [],
+  };
 }
 
 test("同じ種類の根拠は、1 つの札にまとめる", () => {
@@ -22,8 +28,20 @@ test("根拠の種類ごとに、別の札にする", () => {
   const labels = labelBases([
     { type: "document", document_id: 1, title: "設備の一覧" },
     measured("窓の幅"),
-    { type: "fact", fact_id: 2, name: "窓の幅", source: "human_input" },
-    { type: "fact", fact_id: 3, name: "窓の高さ", source: "ai_estimate" },
+    {
+      type: "fact",
+      fact_id: 2,
+      name: "窓の幅",
+      source: "human_input",
+      objects: [],
+    },
+    {
+      type: "fact",
+      fact_id: 3,
+      name: "窓の高さ",
+      source: "ai_estimate",
+      objects: [],
+    },
     { type: "general_knowledge" },
   ]);
 

@@ -95,7 +95,7 @@ def ask(client: TestClient, **body: Any) -> list[dict[str, Any]]:
 
 
 def test_answer_tells_what_each_paragraph_is_based_on(
-    client: TestClient, ai: FakeAi, evidence: Evidence
+    client: TestClient, ai: FakeAi, evidence: Evidence, sample: SampleScan
 ):
     width = [measurement.basis.name for measurement in evidence.measurements].index("窓の幅")
     ai.will_answer(
@@ -121,6 +121,7 @@ def test_answer_tells_what_each_paragraph_is_based_on(
                 "fact_id": evidence.measurements[width].basis.fact_id,
                 "name": "窓の幅",
                 "source": "measured_3dgs",
+                "objects": [{"object_id": sample.window.id, "name": "窓 1"}],
             },
         },
         {"type": "answer_basis", "paragraph": 2, "basis": {"type": "general_knowledge"}},

@@ -6,8 +6,13 @@ import { useFollowEnd } from "./use-follow-end";
 
 const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", "ドアの幅は？"];
 
+interface ChatPanelProps {
+  conversation: Conversation;
+  onVisitObject: (objectId: number) => void;
+}
+
 /** 質問と答えの一覧と、質問の入力欄。 */
-export function ChatPanel({ conversation }: { conversation: Conversation }) {
+export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
   const { exchanges, isAnswering, ask, stop, askAgain } = conversation;
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, exchanges, exchanges.length);
@@ -30,6 +35,7 @@ export function ChatPanel({ conversation }: { conversation: Conversation }) {
               isLatest={exchange === exchanges.at(-1)}
               onStop={stop}
               onAskAgain={askAgain}
+              onVisitObject={onVisitObject}
             />
           </div>
         ))}

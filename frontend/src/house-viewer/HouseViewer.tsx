@@ -11,10 +11,16 @@ interface HouseViewerProps {
   fetchSplat: FetchFile;
   /** 最初に立つ位置と向き */
   start: Viewpoint;
+  /** 替わると、その視点へ移る */
+  destination?: Viewpoint;
 }
 
 /** 家の Splat を枠いっぱいに表示し、その中を歩いて見回せるようにする。 */
-export default function HouseViewer({ fetchSplat, start }: HouseViewerProps) {
+export default function HouseViewer({
+  fetchSplat,
+  start,
+  destination,
+}: HouseViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const house = useSplatScene(containerRef, fetchSplat, start);
 
@@ -24,7 +30,7 @@ export default function HouseViewer({ fetchSplat, start }: HouseViewerProps) {
         ref={containerRef}
         className="size-full cursor-grab touch-none bg-background active:cursor-grabbing"
       />
-      <Overlay house={house} start={start} />
+      <Overlay house={house} start={start} destination={destination} />
     </div>
   );
 }
@@ -32,12 +38,15 @@ export default function HouseViewer({ fetchSplat, start }: HouseViewerProps) {
 interface OverlayProps {
   house: SplatSceneState;
   start: Viewpoint;
+  destination?: Viewpoint;
 }
 
-function Overlay({ house, start }: OverlayProps) {
+function Overlay({ house, start, destination }: OverlayProps) {
   if (house.status === "loading") {
     return <LoadProgress percent={house.percent} />;
   }
   if (house.status === "failed") return <LoadFailure />;
-  return <WalkControls scene={house.scene} start={start} />;
+  return (
+    <WalkControls scene={house.scene} start={start} destination={destination} />
+  );
 }

@@ -362,6 +362,12 @@ export type FactBasis = {
      * Source
      */
     source: 'measured_3dgs' | 'human_input' | 'ai_estimate';
+    /**
+     * Objects
+     *
+     * どの物の値か。物どうしの距離などでは、相手の物も入る
+     */
+    objects: Array<HouseObject>;
 };
 
 /**
@@ -548,6 +554,24 @@ export type Health = {
      * Database
      */
     database: string;
+};
+
+/**
+ * HouseObject
+ *
+ * 家の中にある物。
+ */
+export type HouseObject = {
+    /**
+     * Object Id
+     */
+    object_id: number;
+    /**
+     * Name
+     *
+     * 画面での呼び名。窓 3 や机 など
+     */
+    name: string;
 };
 
 /**
