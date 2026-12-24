@@ -13,7 +13,7 @@ import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
-import { RoomMap } from "../rooms/RoomMap";
+import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 import { keepInside } from "../walk-area/keep-inside";
@@ -83,7 +83,7 @@ function House({ propertyId, viewing }: HouseProps) {
                     onWritingChange={setIsWritingMemo}
                   />
                   <div hidden={isWritingMemo}>
-                    <RoomMap
+                    <HouseMap
                       propertyId={propertyId}
                       scene={scene}
                       onEnterRoom={goTo}

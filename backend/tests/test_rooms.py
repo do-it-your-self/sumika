@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 from app.companies.models import Company
 from app.properties.models import Property
 from app.rooms.floor_outline import is_inside
+from app.scene.models import Level
 from tests.cognito_tokens import login_as
 from tests.sample_property import LISTED, UNPUBLISHED, property_scan, save_property
-from tests.sample_scan import SampleScan
+from tests.sample_scan import SampleScan, save, save_entity, save_fact
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -39,8 +40,12 @@ def drawn_rooms(house: Property) -> str:
     return f"/api/companies/me/properties/{house.id}/rooms"
 
 
+def map_of(client: TestClient, house: Property) -> Any:
+    return client.get(f"/api/properties/{house.id}/map", headers=PERSON).json()
+
+
 def viewpoint_of(client: TestClient, house: Property) -> Any:
-    [room] = client.get(f"/api/properties/{house.id}/rooms", headers=PERSON).json()
+    [room] = map_of(client, house)["rooms"]
     return room["viewpoint"]
 
 
@@ -112,7 +117,7 @@ def test_a_room_without_a_name_or_a_shape_is_refused(
         (UNPUBLISHED, ANOTHER_COMPANY, 404),
     ],
 )
-def test_rooms_are_shown_to_those_who_can_view_the_house(
+def test_the_map_is_shown_to_those_who_can_view_the_house(
     client: TestClient,
     session: Session,
     sample: SampleScan,
@@ -123,9 +128,23 @@ def test_rooms_are_shown_to_those_who_can_view_the_house(
 ):
     house = save_property(session, owner, [property_scan(session, sample.scan)], **changes)
 
-    response = client.get(f"/api/properties/{house.id}/rooms", headers=viewer)
+    response = client.get(f"/api/properties/{house.id}/map", headers=viewer)
 
     assert response.status_code == status
+
+
+def test_the_map_has_the_floors_inside_the_house_even_without_rooms(
+    client: TestClient, session: Session, sample: SampleScan, house: Property
+):
+    for number, (kind, height) in enumerate(
+        [("indoor_floor", 1.5), ("outdoor_ground", -2), ("indoor_floor", -1.5)]
+    ):
+        entity = save_entity(session, sample.scan.id, "level", f"level:floor-{number}")
+        save(session, Level(scan_id=sample.scan.id, entity_id=entity.id))
+        save_fact(session, entity.id, "level.kind", kind)
+        save_fact(session, entity.id, "level.height_m", height, unit="m")
+
+    assert map_of(client, house) == {"floor_heights_m": [-1.5, 1.5], "rooms": []}
 
 
 def test_viewers_enter_a_room_where_a_photo_was_taken_toward_its_middle(
@@ -133,7 +152,7 @@ def test_viewers_enter_a_room_where_a_photo_was_taken_toward_its_middle(
 ):
     client.put(drawn_rooms, json=[LIVING], headers=OWNER)
 
-    [room] = client.get(f"/api/properties/{house.id}/rooms", headers=PERSON).json()
+    [room] = map_of(client, house)["rooms"]
 
     # 横の写真も部屋の中だが、部屋の真ん中に背を向けている
     assert room == {
