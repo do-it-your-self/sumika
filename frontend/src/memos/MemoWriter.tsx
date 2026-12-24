@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import type { Stroke } from "../handwriting/strokes";
+import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { composeMemo } from "./compose-memo";
-import type { Stroke } from "./strokes";
 import { CREATION_KEY, type useMemos } from "./use-memos";
-import { WritingSurface } from "./WritingSurface";
 
 interface MemoWriterProps {
   propertyId: number;
@@ -54,7 +54,11 @@ export function MemoWriter({
 
   return (
     <>
-      <WritingSurface strokes={strokes} onChange={change} />
+      <WritingSurface
+        label="メモを書く所"
+        strokes={strokes}
+        onChange={change}
+      />
       <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
         <div className="flex gap-1 rounded-full bg-panel p-1">
           <button

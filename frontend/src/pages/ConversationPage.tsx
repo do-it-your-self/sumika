@@ -54,10 +54,7 @@ function Conversation({ conversation }: { conversation: ConversationDetail }) {
           内見する
         </Link>
       </div>
-      <ConversationMessages
-        propertyId={conversation.property_id}
-        messages={conversation.messages}
-      />
+      <ConversationMessages conversation={conversation} />
     </>
   );
 }
