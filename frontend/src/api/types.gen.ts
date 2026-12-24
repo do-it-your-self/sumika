@@ -738,6 +738,83 @@ export type FactValue = {
 };
 
 /**
+ * FloorPlanDrawing
+ *
+ * 間取り図を重ねるときに要るもの。
+ */
+export type FloorPlanDrawing = {
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順。まだ測っていなければ空
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * Candidates
+     */
+    candidates: Array<PlanCandidate>;
+    /**
+     * Floor Plans
+     *
+     * 重ねてある間取り図
+     */
+    floor_plans: Array<PlacedFloorPlan>;
+};
+
+/**
+ * FloorPlanInHouse
+ *
+ * 内見で見せる間取り図。
+ */
+export type FloorPlanInHouse = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Pins
+     *
+     * 離れた 2 か所。この 2 つで、位置と大きさと向きが決まる
+     */
+    pins: [
+        FloorPlanPin,
+        FloorPlanPin
+    ];
+    /**
+     * Id
+     */
+    id: number;
+};
+
+/**
+ * FloorPlanPin
+ *
+ * 間取り図の画像と、家の床で、同じ所を指す点。
+ */
+export type FloorPlanPin = {
+    /**
+     * On Image
+     *
+     * 画像の左上からの、右と下への長さ。画像の幅を 1 とする
+     */
+    on_image: [
+        number,
+        number
+    ];
+    /**
+     * On Floor
+     *
+     * 床の上の x と z（メートル）
+     */
+    on_floor: [
+        number,
+        number
+    ];
+};
+
+/**
  * GeneralKnowledgeBasis
  *
  * この物件に限らない、一般の知識。
@@ -781,6 +858,12 @@ export type HouseMap = {
      * 家の中の床の高さ。低い順。まだ測っていなければ空
      */
     floor_heights_m: Array<number>;
+    /**
+     * Floor Plans
+     *
+     * 会社が重ねた間取り図。無い階もある
+     */
+    floor_plans: Array<FloorPlanInHouse>;
     /**
      * Rooms
      *
@@ -1474,6 +1557,51 @@ export type PhotoDetail = {
 };
 
 /**
+ * PlacedFloorPlan
+ *
+ * 会社が重ねた間取り図。
+ */
+export type PlacedFloorPlan = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Pins
+     *
+     * 離れた 2 か所。この 2 つで、位置と大きさと向きが決まる
+     */
+    pins: [
+        FloorPlanPin,
+        FloorPlanPin
+    ];
+    /**
+     * File Id
+     *
+     * 資料に添えた画像
+     */
+    file_id: number;
+};
+
+/**
+ * PlanCandidate
+ *
+ * 資料に添えてある、間取り図に選べる画像。
+ */
+export type PlanCandidate = {
+    /**
+     * File Id
+     */
+    file_id: number;
+    /**
+     * Original Name
+     */
+    original_name: string;
+};
+
+/**
  * PropertyDetail
  *
  * 登録した物件。
@@ -1669,6 +1797,12 @@ export type RoomDrawing = {
      * 家の中の床の高さ。低い順。まだ測っていなければ空
      */
     floor_heights_m: Array<number>;
+    /**
+     * Floor Plans
+     *
+     * 重ねてある間取り図
+     */
+    floor_plans: Array<PlacedFloorPlan>;
     /**
      * Rooms
      *
@@ -3448,6 +3582,10 @@ export type GetPropertyDocumentPageImageErrors = {
      */
     404: ErrorMessage;
     /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -3787,6 +3925,199 @@ export type SaveDrawnRoomsResponses = {
 };
 
 export type SaveDrawnRoomsResponse = SaveDrawnRoomsResponses[keyof SaveDrawnRoomsResponses];
+
+export type GetFloorPlanImageData = {
+    body?: never;
+    path: {
+        /**
+         * Floor Plan Id
+         */
+        floor_plan_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/map/floor-plans/{floor_plan_id}/image';
+};
+
+export type GetFloorPlanImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetFloorPlanImageError = GetFloorPlanImageErrors[keyof GetFloorPlanImageErrors];
+
+export type GetFloorPlanImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetFloorPlanImageResponse = GetFloorPlanImageResponses[keyof GetFloorPlanImageResponses];
+
+export type GetFloorPlanDrawingData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans';
+};
+
+export type GetFloorPlanDrawingErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFloorPlanDrawingError = GetFloorPlanDrawingErrors[keyof GetFloorPlanDrawingErrors];
+
+export type GetFloorPlanDrawingResponses = {
+    /**
+     * Successful Response
+     */
+    200: FloorPlanDrawing;
+};
+
+export type GetFloorPlanDrawingResponse = GetFloorPlanDrawingResponses[keyof GetFloorPlanDrawingResponses];
+
+export type SaveFloorPlansData = {
+    /**
+     * Placed
+     */
+    body: Array<PlacedFloorPlan>;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans';
+};
+
+export type SaveFloorPlansErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveFloorPlansError = SaveFloorPlansErrors[keyof SaveFloorPlansErrors];
+
+export type SaveFloorPlansResponses = {
+    /**
+     * Response Savefloorplans
+     *
+     * Successful Response
+     */
+    200: Array<PlacedFloorPlan>;
+};
+
+export type SaveFloorPlansResponse = SaveFloorPlansResponses[keyof SaveFloorPlansResponses];
+
+export type GetPlanCandidateImageData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/image';
+};
+
+export type GetPlanCandidateImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPlanCandidateImageError = GetPlanCandidateImageErrors[keyof GetPlanCandidateImageErrors];
+
+export type GetPlanCandidateImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPlanCandidateImageResponse = GetPlanCandidateImageResponses[keyof GetPlanCandidateImageResponses];
 
 export type GetWalkAreaDrawingData = {
     body?: never;

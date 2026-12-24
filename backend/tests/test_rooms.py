@@ -144,7 +144,7 @@ def test_the_floors_inside_the_house_are_known_before_rooms_are_drawn(
         save_fact(session, entity.id, "level.kind", kind)
         save_fact(session, entity.id, "level.height_m", height, unit="m")
 
-    empty = {"floor_heights_m": [-1.5, 1.5], "rooms": []}
+    empty = {"floor_heights_m": [-1.5, 1.5], "floor_plans": [], "rooms": []}
     assert client.get(drawn_rooms, headers=OWNER).json() == empty
     assert map_of(client, house) == empty
 

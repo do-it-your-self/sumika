@@ -6,6 +6,7 @@ from alembic import context
 import app.companies.models
 import app.conversations.models
 import app.facts.models
+import app.floor_plans.models
 import app.kinds.models
 import app.memos.models
 import app.objects.models

@@ -5,12 +5,21 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Color, Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { HouseMap as HouseMapDetail, RoomInHouse } from "../api";
+import type {
+  FloorPlanInHouse,
+  HouseMap as HouseMapDetail,
+  RoomInHouse,
+} from "../api";
 import { client } from "../api/client.gen";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { createQueryClient } from "../query-client";
 import { HouseMap } from "./HouseMap";
+
+// jsdom は、画像を読まない
+vi.mock("../floor-plans/use-plan-image", () => ({
+  usePlanImage: (file?: Blob) => file && { url: "blob:plan", height: 0.5 },
+}));
 
 const INTO_KITCHEN = { x: 5, y: -0.5, z: 1, yaw: 0, pitch: 0 };
 const INTO_BEDROOM = { x: 1, y: 2.5, z: 1, yaw: 0, pitch: 0 };
@@ -20,6 +29,7 @@ const KITCHEN = drawRoom(2, "台所", -2, 4, INTO_KITCHEN);
 const BEDROOM = drawRoom(3, "寝室", 1, 0, INTO_BEDROOM);
 const MAP: HouseMapDetail = {
   floor_heights_m: [-2, 1],
+  floor_plans: [],
   rooms: [LIVING, KITCHEN, BEDROOM],
 };
 
@@ -46,7 +56,7 @@ function drawRoom(
 }
 
 let isWide: boolean;
-let answer: () => Response;
+let answer: (url: string) => Response;
 let entered: Viewpoint[];
 let viewpoint: Viewpoint;
 let redraw: () => void;
@@ -62,7 +72,7 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   client.setConfig({
     baseUrl: "http://localhost",
-    fetch: async () => answer(),
+    fetch: async (input) => answer((input as Request).url),
   });
 });
 afterEach(() => {
@@ -179,9 +189,42 @@ test("部屋を描いていない家でも、上から見た図が出る", async
   expect(currentRoom()).toBe("");
 });
 
+test("間取り図のある階には、上から見た図の代わりに、間取り図を敷く", async () => {
+  const plan: FloorPlanInHouse = {
+    id: 9,
+    floor_height_m: -2,
+    pins: [
+      { on_image: [0, 0], on_floor: [0, 0] },
+      { on_image: [1, 0.5], on_floor: [8, 4] },
+    ],
+  };
+  answer = (url) => {
+    if (url.endsWith("/properties/7/map/floor-plans/9/image")) {
+      return new Response(new Blob(["image"]));
+    }
+    return Response.json({ ...MAP, floor_plans: [plan] });
+  };
+  const { container } = openMap();
+  await vi.waitFor(() =>
+    expect(container.querySelector("image")?.getAttribute("href")).toBe(
+      "blob:plan",
+    ),
+  );
+  expect(enterButton("台所")).toBeTruthy();
+
+  walkTo(1, 2.5);
+  await vi.waitFor(() =>
+    expect(container.querySelector("canvas")).toBeTruthy(),
+  );
+  expect(container.querySelector("image")).toBeNull();
+
+  walkTo(1, -0.5);
+  expect(container.querySelector("canvas")).toBeNull();
+});
+
 test("床の高さを測っていない家では、何も出さない", async () => {
   const answered = vi.fn(() =>
-    Response.json({ floor_heights_m: [], rooms: [] }),
+    Response.json({ floor_heights_m: [], floor_plans: [], rooms: [] }),
   );
   answer = answered;
   const { container } = openMap();

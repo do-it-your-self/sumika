@@ -20,6 +20,8 @@ from app.errors import (
     report_validation_error,
 )
 from app.facts.router import router as facts_router
+from app.floor_plans.router import company_router as company_floor_plans_router
+from app.floor_plans.router import viewing_router as house_floor_plans_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
 from app.memos.router import router as memos_router
@@ -73,6 +75,8 @@ app.include_router(property_documents_router, prefix="/api")
 app.include_router(memos_router, prefix="/api")
 app.include_router(house_rooms_router, prefix="/api")
 app.include_router(company_rooms_router, prefix="/api")
+app.include_router(house_floor_plans_router, prefix="/api")
+app.include_router(company_floor_plans_router, prefix="/api")
 app.include_router(walk_area_router, prefix="/api")
 app.include_router(security_notes_router, prefix="/api")
 

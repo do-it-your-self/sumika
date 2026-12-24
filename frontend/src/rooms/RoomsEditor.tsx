@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import type { RoomShape } from "../api";
 import type { FetchFile } from "../house-viewer/download";
 import { LoadFailure } from "../house-viewer/LoadFailure";
@@ -38,6 +38,8 @@ interface RoomsEditorProps {
   fetchSplat: FetchFile;
   floorHeights: number[];
   saved: RoomShape[];
+  /** その階の部屋の下に敷くもの */
+  underlay: (floorHeight: number) => ReactNode;
   isSaving: boolean;
   /** 保存できなかった理由か、保存したことの知らせ */
   notice: string | null;
@@ -51,6 +53,7 @@ export default function RoomsEditor({
   fetchSplat,
   floorHeights,
   saved,
+  underlay,
   isSaving,
   notice,
   onSave,
@@ -226,6 +229,7 @@ export default function RoomsEditor({
             // 図を押しても、名前の欄から文字の入力先が外れないようにする
             onMouseDown={(event) => event.preventDefault()}
           >
+            {underlay(floorHeight)}
             <DrawnRooms
               rooms={rooms}
               floorHeight={floorHeight}

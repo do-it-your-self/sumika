@@ -4,6 +4,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.walk_area.schemas import WalkArea
 
+IndoorFloorHeights = Annotated[
+    list[float], Field(description="家の中の床の高さ。低い順。まだ測っていなければ空")
+]
+
 
 class Viewpoint(BaseModel):
     """家の中での視点。長さはメートル、角度はラジアン。"""
