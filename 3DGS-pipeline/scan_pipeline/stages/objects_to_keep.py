@@ -1,7 +1,7 @@
 """フェーズ 5: 敷地の外の物と、名前の合っていない物を外す。Splat の粒は消さない。"""
 
 import pycolmap
-from pydantic import BaseModel, PositiveFloat, PositiveInt, TypeAdapter
+from pydantic import PositiveFloat, PositiveInt, TypeAdapter
 
 from scan_pipeline.decision_points.land_range import LAND_RANGE, LandToDraw
 from scan_pipeline.decision_points.object_review import (
@@ -19,6 +19,12 @@ from scan_processing.cameras.reference import MODEL as REFERENCE_MODEL
 from scan_processing.labels.files import FILES, LabelTable, read_labels, write_labels
 from scan_processing.labels.narrowing import keep_inside, keep_objects, measure_area
 from scan_processing.labels.object_photos import ObjectPhoto, choose_photos
+from scan_processing.scene.scene_part import (
+    PhotosOfObject,
+    RankedPhoto,
+    ScenePart,
+    write_part,
+)
 from scan_processing.splats.web import turn_over
 
 IN_LAND = "labels/in_land"
@@ -89,18 +95,6 @@ def list_objects(table: LabelTable) -> ObjectsToReview:
     )
 
 
-class _PhotosOfObject(BaseModel):
-    object: int
-    photos: list[dict[str, object]]
-
-
-class _ScenePart(BaseModel):
-    """sumika が読み込む、値のファイルの形。"""
-
-    format: str = "scene-part/1"
-    object_photos: list[_PhotosOfObject]
-
-
 def _keep_right_objects(work: StageWork[StageParams]) -> str:
     version = work.folders.version
     before = read_labels(version / IN_LAND)
@@ -108,20 +102,19 @@ def _keep_right_objects(work: StageWork[StageParams]) -> str:
     after = keep_objects(before, answer.keep)
     write_labels(version / LABELS, after)
     photos = PHOTOS_OF_OBJECTS.validate_json((version / OBJECT_PHOTOS).read_bytes(), strict=False)
-    part = _ScenePart(
+    part = ScenePart(
         object_photos=[
-            _PhotosOfObject(
+            PhotosOfObject(
                 object=each.id,
                 photos=[
-                    {"rank": rank, **photo.model_dump()}
+                    RankedPhoto(rank=rank, **photo.model_dump())
                     for rank, photo in enumerate(photos[each.id], 1)
                 ],
             )
             for each in after.table.objects
         ]
     )
-    (version / SCENE_PHOTOS).parent.mkdir(parents=True, exist_ok=True)
-    (version / SCENE_PHOTOS).write_text(part.model_dump_json(indent=1), encoding="utf-8")
+    write_part(version / SCENE_PHOTOS, part)
     return f"{len(before.table.objects)} 個の物のうち、{len(after.table.objects)} 個を残しました"
 
 

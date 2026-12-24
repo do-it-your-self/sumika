@@ -139,6 +139,28 @@ def test_a_person_answers_for_each_subject(open_desk: OpenDesk) -> None:
         desk.decide(KEEP_OPENING, WIDE, "opening:2")
 
 
+def test_every_missing_answer_of_a_person_is_told_at_once(open_desk: OpenDesk) -> None:
+    answer = {"material": SEEN, "keep": False, "reason": "図面に無い"}
+    openings = {f"opening:{number}": WIDE for number in (1, 2, 3)}
+    desk = open_desk(Judge.HUMAN, {"keep_opening": {"opening:2": answer}})
+    with pytest.raises(NeedsPerson) as error:
+        desk.decide_each(KEEP_OPENING, openings)
+    asked = re.findall(r'"opening:\d"', str(error.value))
+    assert asked == ['"opening:1"', '"opening:3"']
+
+    desk = open_desk(Judge.HUMAN, {"keep_opening": dict.fromkeys(openings, answer)})
+    decided = desk.decide_each(KEEP_OPENING, openings)
+    assert [*decided] == [*openings]
+    assert {(each.judge, each.answer.keep) for each in decided.values()} == {(Judge.HUMAN, False)}
+
+
+def test_an_answer_tells_who_really_decided(open_desk: OpenDesk, claude: FakeClaude) -> None:
+    claude.status = 529
+    [decided] = open_desk(Judge.CLAUDE).decide_each(KEEP_OPENING, {"opening:1": WIDE}).values()
+    assert decided.judge is Judge.RULE
+    assert decided.fell_back
+
+
 def test_a_wrong_answer_of_a_person_is_pointed_out(open_desk: OpenDesk) -> None:
     answers = {"keep_opening": {"material": SEEN, "keep": "たぶん", "reason": "x"}}
     with pytest.raises(PipelineError) as error:
