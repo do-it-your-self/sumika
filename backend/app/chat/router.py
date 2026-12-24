@@ -1,9 +1,11 @@
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from functools import cache
 from typing import Annotated
 
 from anthropic import AsyncAnthropic, Timeout
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.sse import EventSourceResponse
 
 from app.authentication.access_token import verify_access_token
@@ -11,7 +13,15 @@ from app.chat.answering import answer_question
 from app.chat.documents import read_documents
 from app.chat.evidence import Evidence
 from app.chat.measurements import describe_measurements
-from app.chat.schemas import AnswerEvent, ChatQuestion
+from app.chat.schemas import (
+    AnswerBasis,
+    AnswerEnd,
+    AnswerEvent,
+    AnswerText,
+    ChatQuestion,
+    ConversationSaved,
+)
+from app.conversations.recording import AnswerRecord, Recorder
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.scans.models import Scan
@@ -54,11 +64,21 @@ def collect_evidence(chosen: ViewableProperty, session: DatabaseSession) -> Evid
 async def ask_about_house(
     question: ChatQuestion,
     evidence: Annotated[Evidence, Depends(collect_evidence)],
+    recorder: Recorder,
     client: Annotated[AsyncAnthropic, Depends(get_ai_client)],
 ) -> AsyncIterator[AnswerEvent]:
     """家についての質問に、物件の資料と、スキャンで測った値を根拠にして答える。
 
-    答えは、できた所から少しずつ返す。
+    答えは、できた所から少しずつ返す。最後まで答えたら、質問と答えを会話に残す。
     """
+    asked_at = datetime.now(UTC)
+    record = AnswerRecord()
     async for event in answer_question(client, evidence, question):
+        if isinstance(event, (AnswerText, AnswerBasis)):
+            record.add(event)
+        if isinstance(event, AnswerEnd):
+            conversation_id = await run_in_threadpool(
+                recorder.record, question.question, asked_at, event.answer, record
+            )
+            yield ConversationSaved(conversation_id=conversation_id)
         yield event

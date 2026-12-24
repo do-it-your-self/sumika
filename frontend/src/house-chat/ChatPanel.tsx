@@ -1,5 +1,7 @@
 import { useRef } from "react";
+import { Link } from "react-router";
 import { Answer } from "./Answer";
+import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
 import type { Conversation } from "./use-conversation";
 import { useFollowEnd } from "./use-follow-end";
@@ -27,9 +29,7 @@ export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
       >
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">
-            <p className="wrap-anywhere ml-10 justify-self-end whitespace-pre-wrap rounded-2xl bg-field px-3.5 py-2">
-              {exchange.question}
-            </p>
+            <Question>{exchange.question}</Question>
             <Answer
               exchange={exchange}
               isLatest={exchange === exchanges.at(-1)}
@@ -41,7 +41,17 @@ export function ChatPanel({ conversation, onVisitObject }: ChatPanelProps) {
         ))}
       </div>
       <div className="grid gap-3 p-4 pt-2">
-        {exchanges.length === 0 && <Examples onAsk={ask} />}
+        {exchanges.length === 0 && (
+          <>
+            <Link
+              to="/conversations"
+              className="justify-self-start leading-10 underline"
+            >
+              過去の会話を見る
+            </Link>
+            <Examples onAsk={ask} />
+          </>
+        )}
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
       </div>
     </div>

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.authentication.access_token import verify_access_token
 from app.chat.router import router as chat_router
 from app.companies.router import router as companies_router
+from app.conversations.router import router as conversations_router
 from app.database import DatabaseSession, engine
 from app.errors import (
     UNAUTHORIZED,
@@ -61,6 +62,7 @@ app.include_router(users_router, prefix="/api")
 app.include_router(companies_router, prefix="/api")
 app.include_router(properties_router, prefix="/api")
 app.include_router(chat_router, prefix="/api")
+app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
 

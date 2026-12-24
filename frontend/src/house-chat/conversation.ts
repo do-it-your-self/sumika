@@ -1,6 +1,6 @@
-import type { AnswerBasis, AnswerEvent, AnswerFailure, ChatTurn } from "../api";
+import type { AnswerEvent, AnswerFailure, Basis, ChatTurn } from "../api";
 
-export type Basis = AnswerBasis["basis"];
+export type { Basis };
 export type FailureReason = AnswerFailure["reason"];
 
 export interface Paragraph {
@@ -43,6 +43,8 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
         ...paragraph,
         bases: [...paragraph.bases, event.basis],
       }));
+    case "conversation_saved":
+      return exchange;
     case "answer_end":
       return {
         ...exchange,

@@ -56,10 +56,11 @@ export function Answer({
 interface AnswerParagraphProps {
   paragraph: Paragraph;
   isWriting: boolean;
-  onVisitObject: (objectId: number) => void;
+  /** 家を表示していない画面では渡さない。物へ移るボタンも出さない */
+  onVisitObject?: (objectId: number) => void;
 }
 
-function AnswerParagraph({
+export function AnswerParagraph({
   paragraph,
   isWriting,
   onVisitObject,
@@ -69,7 +70,7 @@ function AnswerParagraph({
     <div className="grid gap-2">
       <p className="wrap-anywhere whitespace-pre-wrap">{paragraph.text}</p>
       {/* 書いている途中で出すと、読んでいる文が動く */}
-      {!isWriting && (
+      {!isWriting && onVisitObject && (
         <ObjectButtons
           objects={objectsOf(paragraph.bases)}
           onVisit={onVisitObject}

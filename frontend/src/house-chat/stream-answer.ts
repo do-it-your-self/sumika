@@ -7,11 +7,14 @@ import { type AnswerEvent, askAboutHouse, type ChatQuestion } from "../api";
 export async function* streamAnswer(
   propertyId: number,
   question: ChatQuestion,
+  /** 続ける会話。無ければ、新しい会話として残る */
+  conversationId: number | undefined,
   signal: AbortSignal,
 ): AsyncGenerator<AnswerEvent> {
   try {
     const { stream } = await askAboutHouse({
       path: { property_id: propertyId },
+      query: { conversation_id: conversationId },
       body: question,
       signal,
       // 標準では、失敗すると何度でも送り直す
