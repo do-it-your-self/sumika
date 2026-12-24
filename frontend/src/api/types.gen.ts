@@ -2472,6 +2472,10 @@ export type AddEntityFactErrors = {
      */
     401: ErrorMessage;
     /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
      * 指定したものが無い
      */
     404: ErrorMessage;
@@ -2509,6 +2513,10 @@ export type AdoptFactErrors = {
      * ログインしていない
      */
     401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
     /**
      * 指定したものが無い
      */

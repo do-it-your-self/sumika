@@ -1,7 +1,7 @@
 """物件のスキャンに、歩ける範囲と最初に立つ位置の列を足す。
 
 Revision ID: 7f1b3d95e2c8
-Revises: 8b41c6e0f3d9
+Revises: 2c7e94d1b0a6
 Create Date: 2026-12-25 01:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "7f1b3d95e2c8"
-down_revision: str | Sequence[str] | None = "8b41c6e0f3d9"
+down_revision: str | Sequence[str] | None = "2c7e94d1b0a6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
