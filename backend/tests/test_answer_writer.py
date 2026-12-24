@@ -6,12 +6,14 @@ from app.chat.schemas import (
     DocumentBasis,
     FactBasis,
     GeneralKnowledgeBasis,
+    ScreenBasis,
 )
 
 DOCUMENT = DocumentBasis(document_id=1, title="設計の資料")
 EQUIPMENT = DocumentBasis(document_id=20, title="設備の一覧")
 WIDTH = FactBasis(fact_id=2, name="窓の幅", source="measured_3dgs", objects=())
 GENERAL = GeneralKnowledgeBasis()
+SCREEN = ScreenBasis()
 
 # 文の並びが str、根拠の並びが list。AI の答えの、1 つのブロックに届いたもの
 Block = tuple[str | list[Basis], ...]
@@ -74,6 +76,12 @@ def test_general_knowledge_is_told_by_the_mark():
         assert answer == expected
 
 
+def test_screen_is_told_by_the_mark():
+    answer = write(("【画面】白い壁です。\n\n【一般知識】漆喰は湿気を吸います。",))
+
+    assert answer == [("白い壁です。", [SCREEN]), ("漆喰は湿気を吸います。", [GENERAL])]
+
+
 def test_document_is_told_by_the_mark_without_a_citation():
     answer = write(
         ("【資料 1】梁は杉です。\n\n【資料 1】【資料 20】\n\n塗装と",),
@@ -98,13 +106,14 @@ def test_mark_of_an_unknown_document_is_only_removed():
 def test_answer_is_the_same_wherever_the_text_is_cut():
     text = (
         "幅は\n約 2.00 m です。\n\n【一般知識】広い窓は、\n明るいです。\n \n【一般】ではない段落。"
-        "\n\n【資料 1】【資料 20-5】【資料】の段落。"
+        "\n\n【資料 1】【資料 20-5】【資料】の段落。【画面】白く見えます。【画】ではない。"
     )
     expected = [
         ("幅は\n約 2.00 m です。", []),
         ("広い窓は、\n明るいです。", [GENERAL]),
         ("【一般】ではない段落。", []),
         ("【資料】の段落。", [DOCUMENT, EQUIPMENT]),
+        ("白く見えます。【画】ではない。", [SCREEN]),
     ]
 
     assert write(tuple(text)) == expected

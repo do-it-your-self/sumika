@@ -1,6 +1,7 @@
 import asyncio
 import json
 import threading
+from base64 import b64encode
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,6 +45,9 @@ pytestmark = pytest.mark.usefixtures("house")
 
 PROPERTY_ID = 7
 CHAT = f"/api/properties/{PROPERTY_ID}/chat"
+
+# 中身は読まれないので、JPEG だと分かる先頭だけを持つ
+PICTURE = b"\xff\xd8\xff\xe0"
 
 # 会話に入れて送れる、一番長い質問と答え
 LONGEST_TURN = {"question": "あ" * 1000, "answer": "あ" * 16000}
@@ -236,6 +240,72 @@ def test_long_documents_are_narrowed_down_to_the_question(
     assert basis["basis"]["document_id"] == long.id
 
 
+def circle_screen(*object_ids: int | None, picture: bytes = PICTURE) -> dict[str, Any]:
+    line = [[-0.1, 0.2], [0.1, 0.2], [0, 0.3]]
+    return {
+        "circles": [{"line": line, "object_id": object_id} for object_id in object_ids],
+        "picture": b64encode(picture).decode(),
+    }
+
+
+def test_ai_sees_the_circled_screen_and_the_names_of_the_objects(
+    client: TestClient, ai: FakeAi, sample: SampleScan
+):
+    """窓は、測った値と同じ名前で呼ぶ。物でない所には、名前が無い。"""
+    ai.will_answer(text_block("【画面】白い窓です。"))
+
+    basis, *_ = ask(
+        client,
+        question="これは何？",
+        history=[{"question": "窓の幅は？", "answer": "約 2.00 m です。"}],
+        screen=circle_screen(sample.window.id, None),
+    )
+
+    assert basis["basis"] == {"type": "screen"}
+    [request] = ai.requests
+    label, picture, names, question, reminder = request["messages"][-1]["content"]
+    assert picture["source"] == {
+        "type": "base64",
+        "media_type": "image/jpeg",
+        "data": b64encode(PICTURE).decode(),
+    }
+    assert names["text"].endswith("：窓 1")
+    assert (question["text"], reminder["text"]) == ("これは何？", CITATION_REMINDER)
+    assert "窓 1 の幅" in json.dumps(request["messages"][0], ensure_ascii=False)
+
+
+def test_circled_wall_has_no_name(client: TestClient, ai: FakeAi, sample: SampleScan):
+    ai.will_answer(text_block("【画面】白い壁です。"))
+
+    ask(client, screen=circle_screen(None))
+
+    types = [block["type"] for block in ai.requests[0]["messages"][0]["content"]]
+    assert types == ["document", "text", "image", "text", "text"]
+
+
+def test_object_of_another_house_cannot_be_circled(
+    client: TestClient, ai: FakeAi, session: Session, sample: SampleScan, image_dir: Path
+):
+    another = save_sample_scan(session, "another-house", image_dir)
+
+    for object_id in (another.window.id, 0):
+        body = {"question": "これは？", "screen": circle_screen(sample.window.id, object_id)}
+        assert client.post(CHAT, json=body).status_code == 404
+    assert ai.requests == []
+
+
+@pytest.mark.parametrize(
+    ("picture", "status"), [(b"\x89PNG\r\n\x1a\n", 415), (PICTURE + b"0" * 4_000_000, 413)]
+)
+def test_picture_that_cannot_be_sent_is_refused(
+    client: TestClient, ai: FakeAi, sample: SampleScan, picture: bytes, status: int
+):
+    body = {"question": "これは？", "screen": circle_screen(None, picture=picture)}
+
+    assert client.post(CHAT, json=body).status_code == status
+    assert ai.requests == []
+
+
 def test_document_is_told_even_when_the_ai_forgets_to_cite(
     client: TestClient, ai: FakeAi, evidence: Evidence
 ):
@@ -358,7 +428,7 @@ def test_answer_is_returned_while_the_ai_is_still_writing(evidence: Evidence):
         ai = FakeAi()
         ai.respond = lambda: httpx2.Response(200, content=write_slowly())
         question = ChatQuestion(question="窓の幅は？")
-        async for event in answer_question(ai.client(), evidence, question):
+        async for event in answer_question(ai.client(), evidence, question, []):
             received.append(event.type)
 
     asyncio.run(receive())

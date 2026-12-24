@@ -34,8 +34,15 @@ const DETAIL: ConversationDetail = {
       role: "user",
       body: "窓の幅は？",
       viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
+      circled: null,
     },
-    { id: 4, role: "user", body: "視点が残っていない質問", viewpoint: null },
+    {
+      id: 4,
+      role: "user",
+      body: "視点が残っていない質問",
+      viewpoint: null,
+      circled: null,
+    },
     {
       id: 2,
       role: "assistant",
