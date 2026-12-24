@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback } from "react";
+import { lazy, Suspense, useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
@@ -9,6 +9,7 @@ import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
@@ -50,6 +51,7 @@ function House({ propertyId, viewing }: HouseProps) {
   );
   const { destination, isFailed, visit } = useObjectVisit();
   useObjectInLink(visit);
+  const [isWritingMemo, setIsWritingMemo] = useState(false);
   return (
     <div className="relative flex h-full flex-col landscape:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1">
@@ -59,14 +61,24 @@ function House({ propertyId, viewing }: HouseProps) {
               fetchSplat={fetchHouse}
               start={viewing.start}
               destination={destination}
-            />
+              isHeld={isWritingMemo}
+            >
+              {(scene) => (
+                <MemoLayer
+                  propertyId={propertyId}
+                  scene={scene}
+                  isWriting={isWritingMemo}
+                  onWritingChange={setIsWritingMemo}
+                />
+              )}
+            </HouseViewer>
           </Suspense>
         </ErrorBoundary>
         <PropertyBar name={viewing.property_name} />
         {isFailed && (
           <p
             role="alert"
-            className="absolute inset-x-4 top-28 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+            className="absolute inset-x-4 top-40 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
           >
             この物の場所へ移れませんでした。
           </p>

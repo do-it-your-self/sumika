@@ -5,11 +5,12 @@ from sqlalchemy.orm import joinedload
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.memos.models import Memo
-from app.memos.ownership import MemoAuthor, OwnMemo
+from app.memos.ownership import OwnMemo
 from app.memos.schemas import MemoDetail, NewMemo
 from app.memos.writing import THUMBNAIL_TYPE, delete_memo, save_memo
 from app.objects.models import SceneObject
 from app.uploads.storage import UploadStorage
+from app.users.logged_in_person import LoggedInPerson
 from app.viewing.default_scan import default_scan_of
 from app.viewing.viewable_properties import ViewableProperty
 
@@ -22,7 +23,7 @@ MAX_MEMO_BYTES = 2_000_000
 
 @router.get("/properties/{property_id}/memos", operation_id="listMemos")
 def list_memos(
-    chosen: ViewableProperty, author: MemoAuthor, session: DatabaseSession
+    chosen: ViewableProperty, author: LoggedInPerson, session: DatabaseSession
 ) -> list[MemoDetail]:
     """いま見せている家に、自分が書いたメモを、書いた順に返す。"""
     memos = session.scalars(
@@ -47,7 +48,7 @@ def list_memos(
 def create_memo(
     content: NewMemo,
     chosen: ViewableProperty,
-    author: MemoAuthor,
+    author: LoggedInPerson,
     session: DatabaseSession,
     storage: UploadStorage,
 ) -> MemoDetail:

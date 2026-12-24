@@ -8,11 +8,15 @@ import {
   Color,
   MathUtils,
   PerspectiveCamera,
+  Raycaster,
   Scene,
+  Vector2,
+  Vector3,
   WebGLRenderer,
 } from "three";
 import { tintSplats } from "./tint-splats";
 import type { Viewpoint } from "./viewpoint";
+import { findVisibleSurface } from "./visible-surface";
 
 /** 縦の画角（度） */
 const FIELD_OF_VIEW = 60;
@@ -27,12 +31,19 @@ const MAX_SORT_LAG = 1;
 /** 光らせる色。木や壁に多い暖かい色に紛れない水色 */
 const HIGHLIGHT_COLOR = new Color(0.1, 0.85, 1);
 
+/** 画面の上の位置。中央が 0、画面の高さが 1 で、y は下が正。 */
+export type ScreenPoint = [x: number, y: number];
+/** 家の中の位置。長さはメートル、y が上。 */
+export type HousePoint = [x: number, y: number, z: number];
+
 /** 家の Splat を、渡された視点から描く。 */
 export class SplatScene {
   readonly canvas: HTMLCanvasElement;
   private readonly renderer: WebGLRenderer;
   private readonly spark: SparkRenderer;
   private readonly scene = new Scene();
+  private shown?: Viewpoint;
+  private readonly drawListeners = new Set<() => void>();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
   private house?: SplatMesh;
@@ -85,6 +96,7 @@ export class SplatScene {
     await this.spark.update({ scene: this.scene, camera: this.camera });
     this.fitToDisplay();
     this.renderer.render(this.scene, this.camera);
+    this.shown = start;
   }
 
   /** 番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
@@ -113,7 +125,6 @@ export class SplatScene {
    */
   animate(advance: (seconds: number) => Viewpoint): () => void {
     let last = performance.now();
-    let shown: Viewpoint | null = null;
     this.renderer.setAnimationLoop((now) => {
       const seconds = Math.min((now - last) / 1000, MAX_FRAME_SECONDS);
       last = now;
@@ -121,10 +132,11 @@ export class SplatScene {
       if (!this.arriveAt(viewpoint)) return;
       const resized = this.fitToDisplay();
       // 見える物が変わらない間は描かない。描き続けると、止まっていても GPU を使い切る
-      if (viewpoint === shown && !resized && !this.spark.dirty) return;
+      if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
 
-      shown = viewpoint;
+      this.shown = viewpoint;
       this.renderer.render(this.scene, this.camera);
+      for (const listener of this.drawListeners) listener();
     });
     return () => this.renderer.setAnimationLoop(null);
   }
@@ -133,6 +145,54 @@ export class SplatScene {
   get radiansPerPixel(): number {
     const halfView = MathUtils.degToRad(FIELD_OF_VIEW) / 2;
     return (2 * Math.tan(halfView)) / this.canvas.clientHeight;
+  }
+
+  /** 今、描いている視点。 */
+  get viewpoint(): Viewpoint {
+    if (!this.shown) throw new Error("家をまだ描いていません");
+    return this.shown;
+  }
+
+  /** listener を、すぐに 1 度と、描き直すたびに呼ぶ。返した関数で止める。 */
+  onDraw(listener: () => void): () => void {
+    this.drawListeners.add(listener);
+    listener();
+    return () => this.drawListeners.delete(listener);
+  }
+
+  /** 画面の上の位置に見えている、家の表面。空のように、何も無ければ null。 */
+  findSurface([x, y]: ScreenPoint): HousePoint | null {
+    const splats = this.house?.packedSplats;
+    if (!splats) return null;
+    const raycaster = new Raycaster();
+    raycaster.setFromCamera(
+      new Vector2((x * 2) / this.camera.aspect, -y * 2),
+      this.camera,
+    );
+    const surface = findVisibleSurface(splats, raycaster.ray);
+    return surface?.toArray() ?? null;
+  }
+
+  /** 家の中の位置が、画面のどこに、何 m 先に見えるか。後ろにあれば null。 */
+  locate(point: HousePoint): { at: ScreenPoint; distance: number } | null {
+    const position = new Vector3(...point);
+    const distance = position.distanceTo(this.camera.position);
+    const { x, y, z } = position.project(this.camera);
+    if (z > 1) return null;
+    return { at: [(x * this.camera.aspect) / 2, -y / 2], distance };
+  }
+
+  /** 今の画面を、縦 height px に縮めた絵にする。 */
+  capture(height: number): HTMLCanvasElement {
+    const picture = document.createElement("canvas");
+    picture.height = height;
+    picture.width = Math.round(height * this.camera.aspect);
+    // WebGL の絵は、描いた直後にしか読めない
+    this.renderer.render(this.scene, this.camera);
+    picture
+      .getContext("2d")
+      ?.drawImage(this.canvas, 0, 0, picture.width, picture.height);
+    return picture;
   }
 
   dispose(): void {
