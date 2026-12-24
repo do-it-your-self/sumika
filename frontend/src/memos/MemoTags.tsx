@@ -52,11 +52,13 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
 
   // 歩くたびに動くので、React を通さずに、描き直しと同時に動かす
   useEffect(() => {
-    return scene.onDraw(() => {
+    // 調べ終えるまでは出さない
+    let isInSight = false;
+    const place = () => {
       const tag = tagRef.current;
       if (!tag) return;
       const seen = scene.locate(memo.anchor);
-      if (!seen || seen.distance > VISIBLE_DISTANCE) {
+      if (!isInSight || !seen || seen.distance > VISIBLE_DISTANCE) {
         tag.hidden = true;
         return;
       }
@@ -64,7 +66,20 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
       const [x, y] = seen.at;
       tag.hidden = false;
       tag.style.translate = `${x * clientHeight}px ${y * clientHeight}px`;
-    });
+    };
+    const stopPlacing = scene.onDraw(place);
+    const stopWatching = scene.watchSight(
+      memo.anchor,
+      VISIBLE_DISTANCE,
+      (isVisible) => {
+        isInSight = isVisible;
+        place();
+      },
+    );
+    return () => {
+      stopPlacing();
+      stopWatching();
+    };
   }, [scene, memo.anchor]);
 
   return (

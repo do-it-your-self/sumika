@@ -32,12 +32,14 @@ let surface: [number, number, number] | null;
 let memos: MemoDetail[];
 let sent: NewMemo[];
 let isBroken: boolean;
+let isBehindWall: boolean;
 
 beforeEach(() => {
   surface = [1, 1, 0];
   memos = [];
   sent = [];
   isBroken = false;
+  isBehindWall = false;
   vi.spyOn(window, "confirm").mockReturnValue(true);
   // jsdom は、大きさも、指を追うことも、canvas も持たない
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
@@ -78,6 +80,14 @@ function House() {
           return () => {};
         },
         locate: () => ({ at: [0, 0], distance: 2 }),
+        watchSight: (
+          _point: unknown,
+          _maxDistance: number,
+          onChange: (isVisible: boolean) => void,
+        ) => {
+          onChange(!isBehindWall);
+          return () => {};
+        },
         findSurface: () => surface,
         capture: () => document.createElement("canvas"),
       }) as unknown as SplatScene,
@@ -155,6 +165,18 @@ test("残せなかったときは、書いた線を消さずに知らせる", as
     "メモを残せませんでした",
   );
   expect((await button("残す")).hasAttribute("disabled")).toBe(false);
+});
+
+test("壁の向こうにあるメモの札は、出さない", async () => {
+  memos = [MEMO];
+  isBehindWall = true;
+  openHouse();
+
+  const tag = await screen.findByRole("button", {
+    name: "棚のメモ",
+    hidden: true,
+  });
+  expect(tag.closest("[hidden]")).not.toBeNull();
 });
 
 test("札を押して、メモを消せる", async () => {
