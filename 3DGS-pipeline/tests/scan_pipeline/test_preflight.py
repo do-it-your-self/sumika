@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
+from scan_pipeline.locations import ScanInputs
 from scan_pipeline.workflow.stage import StageWork
 from scan_processing.errors import ProcessingError
-from tests.scan_pipeline.samples import SampleScan
+from tests.scan_pipeline.samples import SampleParams, SampleScan
 
 SHARED = {"version": "house/v2", "training": "house/v1/training"}
 
@@ -61,6 +62,16 @@ def test_finds_a_missing_input_of_a_later_stage(scan: SampleScan) -> None:
     scan.stages[2] = replace(scan.stages[2], inputs=("reference",))
     with pytest.raises(PipelineError, match="reference がありません"):
         scan.run()
+    assert scan.ran == []
+
+
+def test_finds_an_input_that_a_later_stage_cannot_use(scan: SampleScan) -> None:
+    def refuse(inputs: ScanInputs, params: SampleParams) -> None:
+        raise ProcessingError(f"size が {params.size} だと、{inputs.video.name} は使えません")
+
+    scan.stages[2] = replace(scan.stages[2], check_inputs=refuse)
+    with pytest.raises(ProcessingError, match="size が 3 だと、walk.mov は使えません"):
+        scan.run("[stages.train]\nsize = 3")
     assert scan.ran == []
 
 

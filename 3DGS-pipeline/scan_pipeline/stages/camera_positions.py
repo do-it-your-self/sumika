@@ -9,6 +9,7 @@ from pydantic import NonNegativeInt, PositiveFloat, PositiveInt
 
 from scan_pipeline.decision_points.alignment_acceptance import MIN_LANDMARKS
 from scan_pipeline.errors import PipelineError
+from scan_pipeline.locations import ScanInputs
 from scan_pipeline.stages.photo_selection import CHOSEN, PHOTOS
 from scan_pipeline.workflow.stage import Stage, StageParams, StageWork
 from scan_processing.cameras.alignment import (
@@ -25,7 +26,6 @@ from scan_processing.cameras.matching import (
 )
 from scan_processing.cameras.reconstruction import solve_positions
 from scan_processing.cameras.reference import (
-    ReferenceScan,
     check_photos,
     choose_landmarks,
     load_reference,
@@ -129,8 +129,6 @@ def _solve(work: StageWork[SolveParams]) -> str:
 def _align(work: StageWork[AlignParams]) -> str:
     cameras = work.folders.cameras
     reference = load_reference(work.inputs.reference)
-    check_photos(reference)
-    _require_landmarks(reference, work.params.landmark_every)
     landmarks = choose_landmarks(reference, list(reference.poses), work.params.landmark_every)
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames[:: work.params.photo_every]]
@@ -163,9 +161,11 @@ def _align(work: StageWork[AlignParams]) -> str:
     )
 
 
-def _require_landmarks(reference: ReferenceScan, every: int) -> None:
-    """目印が、位置合わせを受け入れるのに足りる枚数になることを確かめる。"""
-    photos = len(reference.poses)
+def _check_reference(inputs: ScanInputs, params: AlignParams) -> None:
+    """基準のスキャンの写真がそろっていて、目印が足りる枚数になることを確かめる。"""
+    reference = load_reference(inputs.reference)
+    check_photos(reference)
+    photos, every = len(reference.poses), params.landmark_every
     if math.ceil(photos / every) >= MIN_LANDMARKS:
         return
     if photos < MIN_LANDMARKS:
@@ -212,6 +212,7 @@ STAGES = (
         run=_align,
         params_type=AlignParams,
         inputs=("reference",),
+        check_inputs=_check_reference,
         if_program_fails=CHECK_GPU,
         uses_gpu=True,
     ),

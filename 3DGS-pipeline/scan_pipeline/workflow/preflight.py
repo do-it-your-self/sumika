@@ -7,7 +7,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from scan_pipeline.errors import NeedsPerson, PipelineError
-from scan_pipeline.locations import ScanInputs
 from scan_pipeline.records import StageRun, read_runs
 from scan_pipeline.settings import ScanSettings
 from scan_pipeline.workflow.progress import StageProgress, State, check_stages
@@ -45,20 +44,22 @@ def _describe_choices(progress: StageProgress, *, can_accept: bool) -> str:
 
 
 def require_ready(stages: Sequence[Stage], settings: ScanSettings) -> None:
-    """使う入力があり、流しても、使う人が置いたファイルを消さないことを確かめる。"""
+    """入力がそろっていて使え、流しても、使う人が置いたファイルを消さないことを確かめる。"""
     for stage in stages:
-        _require_inputs(stage, settings.inputs)
+        _require_inputs(stage, settings)
         folder = settings.folders.get(stage.folder)
         if not read_runs(folder, stage.name):
             _refuse_placed_files(stage, folder)
 
 
-def _require_inputs(stage: Stage, inputs: ScanInputs) -> None:
-    for path in (getattr(inputs, name) for name in stage.inputs):
+def _require_inputs(stage: Stage, settings: ScanSettings) -> None:
+    for path in (getattr(settings.inputs, name) for name in stage.inputs):
         if not path.exists():
             raise PipelineError(
                 f"{path} がありません。設定のファイルの [inputs] を確かめてください"
             )
+    if stage.check_inputs is not None:
+        stage.check_inputs(settings.inputs, settings.params[stage.name])
 
 
 def _refuse_placed_files(stage: Stage, folder: Path) -> None:
