@@ -13,11 +13,11 @@ from sqlalchemy.orm import Session
 from app.chat.schemas import FactBasis, HouseObject
 from app.facts.schemas import AdoptedFacts, FactValue
 from app.scans.models import Scan
+from app.scene.opening_names import OPENING_KINDS, name_openings
 from app.scene.scene_facts import describe_scene
 from app.scene.schemas import LevelInScene, OpeningInScene, RelationTarget
 
 LEVEL_KINDS = {"outdoor_ground": "外の地面", "indoor_floor": "室内の床", "stairs": "階段"}
-OPENING_KINDS = {"window": "窓", "door": "ドア"}
 
 # 答えに使う値と、その呼び名。座標で表した位置や向きは、質問する人には意味が無いので使わない
 OPENING_SIZES = {
@@ -49,7 +49,7 @@ class Measurement:
 def describe_measurements(session: Session, scan: Scan) -> list[Measurement]:
     scene = describe_scene(session, scan)
     level_names = _name_levels(scene.levels)
-    opening_names = _name_openings(scene.openings)
+    opening_names = name_openings(scene.openings)
 
     measurements = list(_describe_levels(scene.levels, level_names))
     for opening in scene.openings:
@@ -76,17 +76,6 @@ def _name_levels(levels: list[LevelInScene]) -> dict[int, str]:
         names[level.entity_id] = f"下から {counts[kind]} 番目の{kind}"
         if "level.name" in level.facts:
             names[level.entity_id] = level.facts["level.name"].value
-    return names
-
-
-def _name_openings(openings: list[OpeningInScene]) -> dict[int, str]:
-    """窓とドアの、番号の付いた呼び名を、物の ID で引けるようにして返す。"""
-    names: dict[int, str] = {}
-    counts: Counter[str] = Counter()
-    for opening in openings:
-        if _value_of(opening.facts, "opening.confirmed") != "not_opening":
-            counts[opening.kind] += 1
-            names[opening.object_id] = f"{OPENING_KINDS[opening.kind]} {counts[opening.kind]}"
     return names
 
 
