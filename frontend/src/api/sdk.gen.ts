@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -23,63 +23,99 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  *
  * スキャンの一覧。
  */
-export const listScans = <ThrowOnError extends boolean = false>(options?: Options<ListScansData, ThrowOnError>): RequestResult<ListScansResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListScansResponses, unknown, ThrowOnError>({ url: '/api/scans', ...options });
+export const listScans = <ThrowOnError extends boolean = false>(options?: Options<ListScansData, ThrowOnError>): RequestResult<ListScansResponses, ListScansErrors, ThrowOnError> => (options?.client ?? client).get<ListScansResponses, ListScansErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/scans',
+    ...options
+});
 
 /**
  * Get Scan
  *
  * スキャン 1 つと、その座標の値。
  */
-export const getScan = <ThrowOnError extends boolean = false>(options: Options<GetScanData, ThrowOnError>): RequestResult<GetScanResponses, GetScanErrors, ThrowOnError> => (options.client ?? client).get<GetScanResponses, GetScanErrors, ThrowOnError>({ url: '/api/scans/{key}', ...options });
+export const getScan = <ThrowOnError extends boolean = false>(options: Options<GetScanData, ThrowOnError>): RequestResult<GetScanResponses, GetScanErrors, ThrowOnError> => (options.client ?? client).get<GetScanResponses, GetScanErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/scans/{key}',
+    ...options
+});
 
 /**
  * List Scan Objects
  *
  * スキャンの物の一覧。label に英語名（window など）を渡すと、その名前の物だけを返す。
  */
-export const listScanObjects = <ThrowOnError extends boolean = false>(options: Options<ListScanObjectsData, ThrowOnError>): RequestResult<ListScanObjectsResponses, ListScanObjectsErrors, ThrowOnError> => (options.client ?? client).get<ListScanObjectsResponses, ListScanObjectsErrors, ThrowOnError>({ url: '/api/scans/{key}/objects', ...options });
+export const listScanObjects = <ThrowOnError extends boolean = false>(options: Options<ListScanObjectsData, ThrowOnError>): RequestResult<ListScanObjectsResponses, ListScanObjectsErrors, ThrowOnError> => (options.client ?? client).get<ListScanObjectsResponses, ListScanObjectsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/scans/{key}/objects',
+    ...options
+});
 
 /**
  * Get Object
  *
  * 物 1 つと、採用中の値、一番よく写っている写真とそのカメラ。
  */
-export const getObject = <ThrowOnError extends boolean = false>(options: Options<GetObjectData, ThrowOnError>): RequestResult<GetObjectResponses, GetObjectErrors, ThrowOnError> => (options.client ?? client).get<GetObjectResponses, GetObjectErrors, ThrowOnError>({ url: '/api/objects/{object_id}', ...options });
+export const getObject = <ThrowOnError extends boolean = false>(options: Options<GetObjectData, ThrowOnError>): RequestResult<GetObjectResponses, GetObjectErrors, ThrowOnError> => (options.client ?? client).get<GetObjectResponses, GetObjectErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/objects/{object_id}',
+    ...options
+});
 
 /**
  * List Object Photos
  *
  * 物が写っている写真を、よく写っている順に返す。
  */
-export const listObjectPhotos = <ThrowOnError extends boolean = false>(options: Options<ListObjectPhotosData, ThrowOnError>): RequestResult<ListObjectPhotosResponses, ListObjectPhotosErrors, ThrowOnError> => (options.client ?? client).get<ListObjectPhotosResponses, ListObjectPhotosErrors, ThrowOnError>({ url: '/api/objects/{object_id}/photos', ...options });
+export const listObjectPhotos = <ThrowOnError extends boolean = false>(options: Options<ListObjectPhotosData, ThrowOnError>): RequestResult<ListObjectPhotosResponses, ListObjectPhotosErrors, ThrowOnError> => (options.client ?? client).get<ListObjectPhotosResponses, ListObjectPhotosErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/objects/{object_id}/photos',
+    ...options
+});
 
 /**
  * Get Photo
  *
  * 写真 1 枚の、撮った姿勢とカメラ。
  */
-export const getPhoto = <ThrowOnError extends boolean = false>(options: Options<GetPhotoData, ThrowOnError>): RequestResult<GetPhotoResponses, GetPhotoErrors, ThrowOnError> => (options.client ?? client).get<GetPhotoResponses, GetPhotoErrors, ThrowOnError>({ url: '/api/photos/{photo_id}', ...options });
+export const getPhoto = <ThrowOnError extends boolean = false>(options: Options<GetPhotoData, ThrowOnError>): RequestResult<GetPhotoResponses, GetPhotoErrors, ThrowOnError> => (options.client ?? client).get<GetPhotoResponses, GetPhotoErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/photos/{photo_id}',
+    ...options
+});
 
 /**
  * Get Photo Image
  *
  * 写真の画像。
  */
-export const getPhotoImage = <ThrowOnError extends boolean = false>(options: Options<GetPhotoImageData, ThrowOnError>): RequestResult<GetPhotoImageResponses, GetPhotoImageErrors, ThrowOnError> => (options.client ?? client).get<GetPhotoImageResponses, GetPhotoImageErrors, ThrowOnError>({ url: '/api/photos/{photo_id}/image', ...options });
+export const getPhotoImage = <ThrowOnError extends boolean = false>(options: Options<GetPhotoImageData, ThrowOnError>): RequestResult<GetPhotoImageResponses, GetPhotoImageErrors, ThrowOnError> => (options.client ?? client).get<GetPhotoImageResponses, GetPhotoImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/photos/{photo_id}/image',
+    ...options
+});
 
 /**
  * Get Scene Facts
  *
  * スキャンの採用中の値、床の段、窓とドアとその関係を、1 つの文書で返す。
  */
-export const getSceneFacts = <ThrowOnError extends boolean = false>(options: Options<GetSceneFactsData, ThrowOnError>): RequestResult<GetSceneFactsResponses, GetSceneFactsErrors, ThrowOnError> => (options.client ?? client).get<GetSceneFactsResponses, GetSceneFactsErrors, ThrowOnError>({ url: '/api/scans/{key}/scene-facts', ...options });
+export const getSceneFacts = <ThrowOnError extends boolean = false>(options: Options<GetSceneFactsData, ThrowOnError>): RequestResult<GetSceneFactsResponses, GetSceneFactsErrors, ThrowOnError> => (options.client ?? client).get<GetSceneFactsResponses, GetSceneFactsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/scans/{key}/scene-facts',
+    ...options
+});
 
 /**
  * List Entity Facts
  *
  * 対象の事実の一覧。ふつうは採用中の値だけを返す。
  */
-export const listEntityFacts = <ThrowOnError extends boolean = false>(options: Options<ListEntityFactsData, ThrowOnError>): RequestResult<ListEntityFactsResponses, ListEntityFactsErrors, ThrowOnError> => (options.client ?? client).get<ListEntityFactsResponses, ListEntityFactsErrors, ThrowOnError>({ url: '/api/entities/{entity_id}/facts', ...options });
+export const listEntityFacts = <ThrowOnError extends boolean = false>(options: Options<ListEntityFactsData, ThrowOnError>): RequestResult<ListEntityFactsResponses, ListEntityFactsErrors, ThrowOnError> => (options.client ?? client).get<ListEntityFactsResponses, ListEntityFactsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/entities/{entity_id}/facts',
+    ...options
+});
 
 /**
  * Add Entity Fact
@@ -87,6 +123,7 @@ export const listEntityFacts = <ThrowOnError extends boolean = false>(options: O
  * 人が入れた値や、AI が推定した値を足す。採用にするかは、出どころの順で決まる。
  */
 export const addEntityFact = <ThrowOnError extends boolean = false>(options: Options<AddEntityFactData, ThrowOnError>): RequestResult<AddEntityFactResponses, AddEntityFactErrors, ThrowOnError> => (options.client ?? client).post<AddEntityFactResponses, AddEntityFactErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/entities/{entity_id}/facts',
     ...options,
     headers: {
@@ -100,21 +137,33 @@ export const addEntityFact = <ThrowOnError extends boolean = false>(options: Opt
  *
  * その値を採用にする。前に採用していた値は候補に戻る。
  */
-export const adoptFact = <ThrowOnError extends boolean = false>(options: Options<AdoptFactData, ThrowOnError>): RequestResult<AdoptFactResponses, AdoptFactErrors, ThrowOnError> => (options.client ?? client).post<AdoptFactResponses, AdoptFactErrors, ThrowOnError>({ url: '/api/facts/{fact_id}/adopt', ...options });
+export const adoptFact = <ThrowOnError extends boolean = false>(options: Options<AdoptFactData, ThrowOnError>): RequestResult<AdoptFactResponses, AdoptFactErrors, ThrowOnError> => (options.client ?? client).post<AdoptFactResponses, AdoptFactErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/facts/{fact_id}/adopt',
+    ...options
+});
 
 /**
  * List Fact Keys
  *
  * 事実の種類の一覧。
  */
-export const listFactKeys = <ThrowOnError extends boolean = false>(options?: Options<ListFactKeysData, ThrowOnError>): RequestResult<ListFactKeysResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListFactKeysResponses, unknown, ThrowOnError>({ url: '/api/fact-keys', ...options });
+export const listFactKeys = <ThrowOnError extends boolean = false>(options?: Options<ListFactKeysData, ThrowOnError>): RequestResult<ListFactKeysResponses, ListFactKeysErrors, ThrowOnError> => (options?.client ?? client).get<ListFactKeysResponses, ListFactKeysErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/fact-keys',
+    ...options
+});
 
 /**
  * List Relation Kinds
  *
  * 関係の種類の一覧。
  */
-export const listRelationKinds = <ThrowOnError extends boolean = false>(options?: Options<ListRelationKindsData, ThrowOnError>): RequestResult<ListRelationKindsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListRelationKindsResponses, unknown, ThrowOnError>({ url: '/api/relation-kinds', ...options });
+export const listRelationKinds = <ThrowOnError extends boolean = false>(options?: Options<ListRelationKindsData, ThrowOnError>): RequestResult<ListRelationKindsResponses, ListRelationKindsErrors, ThrowOnError> => (options?.client ?? client).get<ListRelationKindsResponses, ListRelationKindsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/relation-kinds',
+    ...options
+});
 
 /**
  * Get Current User
