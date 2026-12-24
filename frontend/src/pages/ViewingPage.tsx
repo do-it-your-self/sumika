@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
@@ -16,6 +16,7 @@ import { retryUnlessAnswered } from "../query-client";
 import { RoomMap } from "../rooms/RoomMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
+import { keepInside } from "../walk-area/keep-inside";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
 const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
@@ -51,6 +52,10 @@ function House({ propertyId, viewing }: HouseProps) {
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
     [propertyId],
   );
+  const walkArea = viewing.walk_area;
+  const keepInWalkArea = useMemo(() => {
+    if (walkArea) return keepInside(walkArea);
+  }, [walkArea]);
   const linked = viewpointInLink(useSearchParams()[0]);
   const viewpointRef = useRef(linked ?? viewing.start);
   const { destination, isFailed, visit, goTo } = useObjectVisit();
@@ -65,6 +70,7 @@ function House({ propertyId, viewing }: HouseProps) {
               fetchSplat={fetchHouse}
               start={viewing.start}
               viewpointRef={viewpointRef}
+              keepInside={keepInWalkArea}
               destination={destination}
               isHeld={isWritingMemo}
             >
