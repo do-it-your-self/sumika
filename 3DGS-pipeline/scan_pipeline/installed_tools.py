@@ -45,6 +45,18 @@ class InstalledTools:
         return self._find_program("rendering-env", "*", "python")
 
     @property
+    def segmentation_python(self) -> str:
+        """SAM 3 を動かす環境の Python。"""
+        return self._find_program("segmentation-env", "*", "python")
+
+    @property
+    def sam3_weights(self) -> Path:
+        component = self._components["sam3-model"]
+        if not component.is_installed(self._install_dir):
+            raise self._describe_missing(component)
+        return component.folder(self._install_dir)
+
+    @property
     def fixer(self) -> Fixer:
         model, container = (self._components[f"fixer-{part}"] for part in ("model", "container"))
         try:

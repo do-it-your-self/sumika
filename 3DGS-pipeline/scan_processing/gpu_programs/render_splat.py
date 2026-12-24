@@ -4,15 +4,14 @@
 1 画素を赤・緑・青の 3 バイトにして、視点の順に、標準出力へ続けて書く。
 """
 
-import os
 import sys
 from pathlib import Path
-from typing import BinaryIO
 
 import numpy as np
 import torch
 from gsplat.rendering import rasterization
 
+from scan_processing.gpu_programs.picture_output import take_standard_output
 from scan_processing.splats.ply import read_splats
 
 # カメラに重なった粒は、画面を覆うので描かない
@@ -21,20 +20,13 @@ NEAREST_M = 0.05
 
 def main() -> None:
     splat_path, views_path = map(Path, sys.argv[1:])
-    with _take_standard_output() as output:
+    with take_standard_output() as output:
         splat = _load(splat_path)
         views = np.load(views_path)
         for world_to_camera, lens, size in zip(
             views["world_to_camera"], views["lens"], views["size"], strict=True
         ):
             output.write(_draw(splat, world_to_camera, lens, *size.tolist()))
-
-
-def _take_standard_output() -> BinaryIO:
-    """描画のライブラリーが画面に出す文が画像に混ざらないように、そちらは標準エラーに向ける。"""
-    output = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
-    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
-    return output
 
 
 def _load(path: Path) -> dict[str, torch.Tensor]:

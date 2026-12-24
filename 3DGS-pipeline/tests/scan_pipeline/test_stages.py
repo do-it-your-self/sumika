@@ -22,6 +22,10 @@ def test_the_stages_run_in_this_order() -> None:
         ("evaluate", "training", ()),
         ("round_choice", "training", ()),
         ("web_build", "version", ()),
+        ("label_list", "version", ()),
+        ("sam3", "version", ()),
+        ("label_vote", "version", ()),
+        ("objects", "version", ()),
     ]
 
 
