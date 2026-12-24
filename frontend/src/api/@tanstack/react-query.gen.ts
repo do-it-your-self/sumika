@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, getConversation, getCurrentCompany, getCurrentUser, getHealth, getMemoThumbnail, getObject, getPhoto, getPhotoImage, getPropertyDocumentPageImage, getPropertySplat, getScan, getSceneFacts, getViewing, getWalkAreaDrawing, listCompanyProperties, listConversations, listDrawnRooms, listEntityFacts, listFactKeys, listHouseRooms, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, type Options, saveDrawnRooms, saveWalkArea, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, GetWalkAreaDrawingData, GetWalkAreaDrawingError, GetWalkAreaDrawingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListDrawnRoomsData, ListDrawnRoomsError, ListDrawnRoomsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListHouseRoomsData, ListHouseRoomsError, ListHouseRoomsResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveWalkAreaData, SaveWalkAreaError, SaveWalkAreaResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
+import { addEntityFact, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, getConversation, getCurrentCompany, getCurrentUser, getHealth, getHouseMap, getMemoThumbnail, getObject, getPhoto, getPhotoImage, getPropertyDocumentPageImage, getPropertySplat, getRoomDrawing, getScan, getSceneFacts, getViewing, getWalkAreaDrawing, listCompanyProperties, listConversations, listEntityFacts, listFactKeys, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, type Options, saveDrawnRooms, saveWalkArea, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, GetWalkAreaDrawingData, GetWalkAreaDrawingError, GetWalkAreaDrawingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveWalkAreaData, SaveWalkAreaError, SaveWalkAreaResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -743,16 +743,16 @@ export const deleteMemoMutation = (options?: Partial<Options<DeleteMemoData>>): 
     return mutationOptions;
 };
 
-export const listHouseRoomsQueryKey = (options: Options<ListHouseRoomsData>) => createQueryKey('listHouseRooms', options);
+export const getHouseMapQueryKey = (options: Options<GetHouseMapData>) => createQueryKey('getHouseMap', options);
 
 /**
- * List House Rooms
+ * Get House Map
  *
- * 選んだ物件で、最初に見せる家の部屋。
+ * 選んだ物件で、最初に見せる家の地図。
  */
-export const listHouseRoomsOptions = (options: Options<ListHouseRoomsData>) => queryOptions<ListHouseRoomsResponse, ListHouseRoomsError, ListHouseRoomsResponse, ReturnType<typeof listHouseRoomsQueryKey>>({
+export const getHouseMapOptions = (options: Options<GetHouseMapData>) => queryOptions<GetHouseMapResponse, GetHouseMapError, GetHouseMapResponse, ReturnType<typeof getHouseMapQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listHouseRooms({
+        const { data } = await getHouseMap({
             ...options,
             ...queryKey[0],
             signal,
@@ -760,17 +760,17 @@ export const listHouseRoomsOptions = (options: Options<ListHouseRoomsData>) => q
         });
         return data;
     },
-    queryKey: listHouseRoomsQueryKey(options)
+    queryKey: getHouseMapQueryKey(options)
 });
 
-export const listDrawnRoomsQueryKey = (options: Options<ListDrawnRoomsData>) => createQueryKey('listDrawnRooms', options);
+export const getRoomDrawingQueryKey = (options: Options<GetRoomDrawingData>) => createQueryKey('getRoomDrawing', options);
 
 /**
- * List Drawn Rooms
+ * Get Room Drawing
  */
-export const listDrawnRoomsOptions = (options: Options<ListDrawnRoomsData>) => queryOptions<ListDrawnRoomsResponse, ListDrawnRoomsError, ListDrawnRoomsResponse, ReturnType<typeof listDrawnRoomsQueryKey>>({
+export const getRoomDrawingOptions = (options: Options<GetRoomDrawingData>) => queryOptions<GetRoomDrawingResponse, GetRoomDrawingError, GetRoomDrawingResponse, ReturnType<typeof getRoomDrawingQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listDrawnRooms({
+        const { data } = await getRoomDrawing({
             ...options,
             ...queryKey[0],
             signal,
@@ -778,7 +778,7 @@ export const listDrawnRoomsOptions = (options: Options<ListDrawnRoomsData>) => q
         });
         return data;
     },
-    queryKey: listDrawnRoomsQueryKey(options)
+    queryKey: getRoomDrawingQueryKey(options)
 });
 
 /**

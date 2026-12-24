@@ -1,4 +1,5 @@
-import type { PackedSplats } from "@sparkjsdev/spark";
+import { type PackedSplats, unpackSplat } from "@sparkjsdev/spark";
+import type { Color, Vector3 } from "three";
 
 /** 1 m を何画素で描くか */
 const PIXELS_PER_METER = 30;
@@ -11,6 +12,8 @@ const MIN_OPACITY = 0.3;
 const CROWDED_SHARE = 0.1;
 /** 図の端と、家の間に空ける長さ（メートル） */
 const MARGIN = 0.5;
+/** 続けて読む粒の数。多いほど、その間、画面が止まる */
+const SPLATS_AT_ONCE = 50_000;
 
 /** 図に描く範囲。長さはメートルで、家の座標の x と z。 */
 export interface MapArea {
@@ -32,18 +35,18 @@ export interface FloorPicture {
 }
 
 /** 床の高さ（家の座標の y）ごとに、その階を真上から見た図を描く。どの図も、同じ範囲を同じ大きさで描く。 */
-export function drawFloors(
+export async function drawFloors(
   splats: PackedSplats,
   floorHeights: number[],
-): FloorPicture[] {
-  const area = findArea(splats, floorHeights);
+): Promise<FloorPicture[]> {
+  const area = await findArea(splats, floorHeights);
   if (!area) return [];
   const columns = Math.ceil(area.width * PIXELS_PER_METER);
   const rows = Math.ceil(area.height * PIXELS_PER_METER);
   // 画素ごとの、赤、緑、青の合計と、粒の数
   const sums = floorHeights.map(() => new Float32Array(columns * rows * 4));
 
-  splats.forEachSplat((_index, center, _scales, _rotation, opacity, color) => {
+  await readSplats(splats, (center, opacity, color) => {
     if (opacity < MIN_OPACITY) return;
     const column = Math.floor((center.x - area.left) * PIXELS_PER_METER);
     const row = Math.floor((center.z - area.top) * PIXELS_PER_METER);
@@ -68,17 +71,32 @@ export function drawFloors(
   }));
 }
 
+/** すべての粒を読む。間に、画面を動かす時間を空ける。 */
+async function readSplats(
+  { packedArray, numSplats, splatEncoding }: PackedSplats,
+  read: (center: Vector3, opacity: number, color: Color) => void,
+) {
+  if (!packedArray) return;
+  for (let index = 0; index < numSplats; index += 1) {
+    if (index % SPLATS_AT_ONCE === 0) {
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    const splat = unpackSplat(packedArray, index, splatEncoding);
+    read(splat.center, splat.opacity, splat.color);
+  }
+}
+
 function isInFloor(y: number, floorHeight: number): boolean {
   return y >= floorHeight + LOWEST && y <= floorHeight + HIGHEST;
 }
 
 /** どれかの階に描く粒が、集まっている範囲。粒が無ければ null。 */
-function findArea(
+async function findArea(
   splats: PackedSplats,
   floorHeights: number[],
-): MapArea | null {
+): Promise<MapArea | null> {
   const blocks = new Map<string, { x: number; z: number; count: number }>();
-  splats.forEachSplat((_index, center, _scales, _rotation, opacity) => {
+  await readSplats(splats, (center, opacity) => {
     if (opacity < MIN_OPACITY) return;
     if (!floorHeights.some((height) => isInFloor(center.y, height))) return;
     const x = Math.floor(center.x);

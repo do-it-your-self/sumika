@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
+import { PackedSplats } from "@sparkjsdev/spark";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Color, Quaternion, Vector3 } from "three";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { RoomInHouse } from "../api";
+import type { HouseMap as HouseMapDetail, RoomInHouse } from "../api";
 import { client } from "../api/client.gen";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { createQueryClient } from "../query-client";
-import { RoomMap } from "./RoomMap";
+import { HouseMap } from "./HouseMap";
 
 const INTO_KITCHEN = { x: 5, y: -0.5, z: 1, yaw: 0, pitch: 0 };
 const INTO_BEDROOM = { x: 1, y: 2.5, z: 1, yaw: 0, pitch: 0 };
@@ -16,6 +18,10 @@ const INTO_BEDROOM = { x: 1, y: 2.5, z: 1, yaw: 0, pitch: 0 };
 const LIVING = drawRoom(1, "リビング", -2, 0, null);
 const KITCHEN = drawRoom(2, "台所", -2, 4, INTO_KITCHEN);
 const BEDROOM = drawRoom(3, "寝室", 1, 0, INTO_BEDROOM);
+const MAP: HouseMapDetail = {
+  floor_heights_m: [-2, 1],
+  rooms: [LIVING, KITCHEN, BEDROOM],
+};
 
 function drawRoom(
   id: number,
@@ -47,11 +53,13 @@ let redraw: () => void;
 
 beforeEach(() => {
   isWide = true;
-  answer = () => Response.json([LIVING, KITCHEN, BEDROOM]);
+  answer = () => Response.json(MAP);
   entered = [];
   viewpoint = { x: 1, y: -0.5, z: 1, yaw: 0, pitch: 0 };
   // jsdom は、画面の幅の条件を持たない
   window.matchMedia = () => ({ matches: isWide }) as MediaQueryList;
+  // jsdom は、canvas に描けない
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async () => answer(),
@@ -62,9 +70,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** 1 階に粒が 1 つだけある家。 */
+function oneSplat() {
+  const splats = new PackedSplats({ maxSplats: 1 });
+  splats.pushSplat(
+    new Vector3(1, -1, 1),
+    new Vector3(0.01, 0.01, 0.01),
+    new Quaternion(),
+    1,
+    new Color("white"),
+  );
+  return splats;
+}
+
 function openMap() {
   const listeners = new Set<() => void>();
   const scene = {
+    splats: oneSplat(),
     get viewpoint() {
       return viewpoint;
     },
@@ -81,7 +103,7 @@ function openMap() {
   queryClient.setDefaultOptions({ queries: { retryDelay: 0 } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <RoomMap
+      <HouseMap
         propertyId={7}
         scene={scene}
         onEnterRoom={(chosen) => entered.push(chosen)}
@@ -101,7 +123,7 @@ const currentRoom = () => document.querySelector("[aria-live]")?.textContent;
 
 test("歩くと、今いる部屋の名前と、地図の階が変わる", async () => {
   openMap();
-  await screen.findByRole("region", { name: "部屋の地図" });
+  await screen.findByRole("region", { name: "家の地図" });
   expect(currentRoom()).toBe("リビング");
   expect(enterButton("リビング").getAttribute("aria-current")).toBe("location");
 
@@ -119,7 +141,7 @@ test("歩くと、今いる部屋の名前と、地図の階が変わる", async
 
 test("部屋を押すと移る。見せる所の無い部屋は押せない", async () => {
   openMap();
-  await screen.findByRole("region", { name: "部屋の地図" });
+  await screen.findByRole("region", { name: "家の地図" });
   expect(enterButton("リビング").disabled).toBe(true);
 
   await userEvent.click(enterButton("台所"));
@@ -148,8 +170,19 @@ test("狭い画面では、地図を閉じて始める", async () => {
   expect(enterButton("台所")).toBeTruthy();
 });
 
-test("部屋が無ければ、何も出さない", async () => {
-  const answered = vi.fn(() => Response.json([]));
+test("部屋を描いていない家でも、上から見た図が出る", async () => {
+  answer = () => Response.json({ ...MAP, rooms: [] });
+  const { container } = openMap();
+
+  await screen.findByRole("button", { name: "2 階" });
+  expect(container.querySelector("canvas")).toBeTruthy();
+  expect(currentRoom()).toBe("");
+});
+
+test("床の高さを測っていない家では、何も出さない", async () => {
+  const answered = vi.fn(() =>
+    Response.json({ floor_heights_m: [], rooms: [] }),
+  );
   answer = answered;
   const { container } = openMap();
 
@@ -163,6 +196,6 @@ test("読み込めなければ、そう知らせる", async () => {
   openMap();
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "部屋の地図を読み込めませんでした",
+    "地図を読み込めませんでした",
   );
 });

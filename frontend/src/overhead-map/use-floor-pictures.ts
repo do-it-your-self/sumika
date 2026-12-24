@@ -41,7 +41,8 @@ export function useFloorPictures(
         });
         await splats.initialized;
         if (signal.aborted) return;
-        show({ status: "ready", pictures: drawFloors(splats, floorHeights) });
+        const pictures = await drawFloors(splats, floorHeights);
+        show({ status: "ready", pictures });
       } catch (error) {
         if (signal.aborted) return;
         console.error(error);

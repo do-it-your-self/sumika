@@ -21,6 +21,10 @@ export function boundsOf(points: FloorPoint[]): FloorBounds {
   };
 }
 
+export function distanceBetween(a: FloorPoint, b: FloorPoint): number {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
 /** 点から右へ伸ばした線が、まわりの線と奇数回交わるか。 */
 export function isInside(outline: FloorPoint[], [x, z]: FloorPoint): boolean {
   const crossings = edgesOf(outline).filter(([[x1, z1], [x2, z2]]) => {

@@ -17,6 +17,7 @@ import {
 } from "three";
 import { SightWatch } from "./sight-watch";
 import { tintSplats } from "./tint-splats";
+import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
 import { findVisibleSurface } from "./visible-surface";
 
@@ -65,6 +66,7 @@ export class SplatScene {
   private readonly sightWatch = new SightWatch((point) =>
     this.isVisible(point),
   );
+  private readonly culling: ViewCulling;
   private house?: SplatMesh;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
@@ -92,6 +94,7 @@ export class SplatScene {
       maxStdDev: MAX_STD_DEV,
     });
     this.scene.add(this.spark);
+    this.culling = new ViewCulling(this.spark, this.camera);
     const { backgroundColor } = getComputedStyle(container);
     this.scene.background = new Color(backgroundColor);
     // 左右の向きを決めてから、上下に傾ける
@@ -115,6 +118,7 @@ export class SplatScene {
     // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
     this.placeCamera(start);
     await this.spark.update({ scene: this.scene, camera: this.camera });
+    this.culling.start(packedSplats);
     this.fitToDisplay();
     this.renderer.render(this.scene, this.camera);
     this.shown = start;
@@ -175,6 +179,13 @@ export class SplatScene {
     return this.shown;
   }
 
+  /** 家の粒。 */
+  get splats(): PackedSplats {
+    const splats = this.house?.packedSplats;
+    if (!splats) throw new Error("家をまだ読み込んでいません");
+    return splats;
+  }
+
   /** listener を、すぐに 1 度と、描き直すたびに呼ぶ。返した関数で止める。 */
   onDraw(listener: () => void): () => void {
     this.drawListeners.add(listener);
@@ -233,6 +244,7 @@ export class SplatScene {
   dispose(): void {
     this.canvas.removeEventListener("webglcontextrestored", this.restore);
     this.sightTarget.dispose();
+    this.culling.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する

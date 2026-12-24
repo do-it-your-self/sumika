@@ -1,6 +1,7 @@
 import type { StandingPlace } from "../api";
+import { Corners } from "../overhead-map/Corners";
+import type { FloorPoint } from "../overhead-map/floor-outline";
 import { cornersOf, type Drawing, type Shape, shapesOn } from "./drawing";
-import type { FloorPoint } from "./surfaces";
 
 interface DrawnAreaProps {
   drawing: Drawing;
@@ -48,22 +49,6 @@ export function DrawnArea({ drawing, floorHeight, selected }: DrawnAreaProps) {
   );
 }
 
-/** 囲んでいる途中の範囲や、なぞっている途中の階段。 */
-export function DraftLine({ corners }: { corners: FloorPoint[] }) {
-  return (
-    <g className="text-white">
-      <polyline
-        points={corners.join(" ")}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        vectorEffect="non-scaling-stroke"
-      />
-      <Corners corners={corners} isLarge={false} />
-    </g>
-  );
-}
-
 function StairsLine({ path, width }: { path: FloorPoint[]; width: number }) {
   return (
     <>
@@ -84,27 +69,6 @@ function StairsLine({ path, width }: { path: FloorPoint[]; width: number }) {
         vectorEffect="non-scaling-stroke"
       />
     </>
-  );
-}
-
-function Corners({
-  corners,
-  isLarge,
-}: {
-  corners: FloorPoint[];
-  isLarge: boolean;
-}) {
-  let size = 9;
-  if (isLarge) size = 15;
-  // 長さ 0 の線の、丸い端だけを出す。図の大きさが変わっても、画面では同じ大きさに見える
-  return (
-    <path
-      d={corners.map(([x, z]) => `M${x} ${z}h0`).join("")}
-      stroke="currentColor"
-      strokeWidth={size}
-      strokeLinecap="round"
-      vectorEffect="non-scaling-stroke"
-    />
   );
 }
 

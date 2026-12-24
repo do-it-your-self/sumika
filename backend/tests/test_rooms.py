@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 from app.companies.models import Company
 from app.floor_outline import is_inside
 from app.properties.models import Property
+from app.scene.models import Level
 from tests.cognito_tokens import login_as
 from tests.sample_property import LISTED, UNPUBLISHED, property_scan, save_property
-from tests.sample_scan import SampleScan
+from tests.sample_scan import SampleScan, save, save_entity, save_fact
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -39,8 +40,16 @@ def drawn_rooms(house: Property) -> str:
     return f"/api/companies/me/properties/{house.id}/rooms"
 
 
+def rooms_drawn(client: TestClient, drawn_rooms: str) -> Any:
+    return client.get(drawn_rooms, headers=OWNER).json()["rooms"]
+
+
+def map_of(client: TestClient, house: Property) -> Any:
+    return client.get(f"/api/properties/{house.id}/map", headers=PERSON).json()
+
+
 def viewpoint_of(client: TestClient, house: Property) -> Any:
-    [room] = client.get(f"/api/properties/{house.id}/rooms", headers=PERSON).json()
+    [room] = map_of(client, house)["rooms"]
     return room["viewpoint"]
 
 
@@ -50,11 +59,8 @@ def test_saved_rooms_replace_the_ones_drawn_before(client: TestClient, drawn_roo
     saved = client.put(drawn_rooms, json=[HALLWAY, LIVING], headers=OWNER)
 
     assert saved.status_code == 200
-    assert [{**room, "id": None} for room in saved.json()] == [
-        {**HALLWAY, "id": None},
-        {**LIVING, "id": None},
-    ]
-    assert client.get(drawn_rooms, headers=OWNER).json() == saved.json()
+    assert saved.json() == [HALLWAY, LIVING]
+    assert rooms_drawn(client, drawn_rooms) == [HALLWAY, LIVING]
 
 
 def test_saving_no_rooms_erases_them(client: TestClient, drawn_rooms: str):
@@ -62,7 +68,7 @@ def test_saving_no_rooms_erases_them(client: TestClient, drawn_rooms: str):
 
     client.put(drawn_rooms, json=[], headers=OWNER)
 
-    assert client.get(drawn_rooms, headers=OWNER).json() == []
+    assert rooms_drawn(client, drawn_rooms) == []
 
 
 @pytest.mark.parametrize("method", ["GET", "PUT"])
@@ -98,8 +104,7 @@ def test_a_room_without_a_name_or_a_shape_is_refused(
     response = client.put(drawn_rooms, json=[LIVING | mistake], headers=OWNER)
 
     assert response.status_code == 422
-    [kept] = client.get(drawn_rooms, headers=OWNER).json()
-    assert kept["name"] == "廊下"
+    assert rooms_drawn(client, drawn_rooms) == [HALLWAY]
 
 
 @pytest.mark.parametrize(
@@ -112,7 +117,7 @@ def test_a_room_without_a_name_or_a_shape_is_refused(
         (UNPUBLISHED, ANOTHER_COMPANY, 404),
     ],
 )
-def test_rooms_are_shown_to_those_who_can_view_the_house(
+def test_the_map_is_shown_to_those_who_can_view_the_house(
     client: TestClient,
     session: Session,
     sample: SampleScan,
@@ -123,9 +128,25 @@ def test_rooms_are_shown_to_those_who_can_view_the_house(
 ):
     house = save_property(session, owner, [property_scan(session, sample.scan)], **changes)
 
-    response = client.get(f"/api/properties/{house.id}/rooms", headers=viewer)
+    response = client.get(f"/api/properties/{house.id}/map", headers=viewer)
 
     assert response.status_code == status
+
+
+def test_the_floors_inside_the_house_are_known_before_rooms_are_drawn(
+    client: TestClient, session: Session, sample: SampleScan, house: Property, drawn_rooms: str
+):
+    for number, (kind, height) in enumerate(
+        [("indoor_floor", 1.5), ("outdoor_ground", -2), ("indoor_floor", -1.5)]
+    ):
+        entity = save_entity(session, sample.scan.id, "level", f"level:floor-{number}")
+        save(session, Level(scan_id=sample.scan.id, entity_id=entity.id))
+        save_fact(session, entity.id, "level.kind", kind)
+        save_fact(session, entity.id, "level.height_m", height, unit="m")
+
+    empty = {"floor_heights_m": [-1.5, 1.5], "rooms": []}
+    assert client.get(drawn_rooms, headers=OWNER).json() == empty
+    assert map_of(client, house) == empty
 
 
 def test_viewers_enter_a_room_where_a_photo_was_taken_toward_its_middle(
@@ -133,7 +154,7 @@ def test_viewers_enter_a_room_where_a_photo_was_taken_toward_its_middle(
 ):
     client.put(drawn_rooms, json=[LIVING], headers=OWNER)
 
-    [room] = client.get(f"/api/properties/{house.id}/rooms", headers=PERSON).json()
+    [room] = map_of(client, house)["rooms"]
 
     # 横の写真も部屋の中だが、部屋の真ん中に背を向けている
     assert room == {
