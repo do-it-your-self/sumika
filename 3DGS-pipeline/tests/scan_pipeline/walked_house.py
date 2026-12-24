@@ -1,13 +1,14 @@
 """テストで使う、物を選び終えた、小さなスキャン。外の地面から、高い家の中へ歩いて入る。"""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pycolmap
 from PIL import Image
 
 from scan_pipeline.settings import ScanSettings, load_settings
-from scan_pipeline.stages.scene_values import STAGES
+from scan_pipeline.stages import opening_refinement, scene_values
 from scan_pipeline.workflow.runner import run_stages
 from scan_processing.labels.files import (
     NO_LABEL,
@@ -41,6 +42,8 @@ OBJECTS = {
     STOOL_ID: (CHAIR, [1.9, 0.5, -0.8], [2.1, 0.9, -0.6]),
     LAMP_ID: (CHAIR, [3.4, 2, -1], [3.6, 2.2, -0.8]),
 }
+STAGES = (*scene_values.STAGES, *opening_refinement.STAGES)
+TOOLS = SimpleNamespace(segmentation_python="python", sam3_weights=Path("weights"))
 PHOTOS = {WINDOW_ID: ("000010.jpg", "000020.jpg"), SCRAP_ID: ("000020.jpg",)}
 
 
@@ -64,7 +67,7 @@ class WalkedHouse:
         ]
         self.reference = self.work_dir / "house" / "reference"
         self._write_model(self.reference, path, points)
-        self._write_model(self.work_dir / "house" / "cameras-1" / "photos", path[:1], points)
+        self._write_model(self.work_dir / "house" / "cameras-1" / "photos", path[:21], points)
 
     def _write_model(self, folder: Path, path: list[pycolmap.Rigid3d], points: np.ndarray) -> None:
         model = make_model({f"{number:06}.jpg": pose for number, pose in enumerate(path)})
@@ -147,7 +150,7 @@ class WalkedHouse:
         return load_settings(write_settings(self.work_dir, text), self.work_dir, STAGES)
 
     def run(self, text: str = "", rerun_from: str | None = None) -> None:
-        run_stages(STAGES, self.settings(text), None, rerun_from)
+        run_stages(STAGES, self.settings(text), TOOLS, rerun_from)
 
     def read(self, name: str) -> ScenePart:
         return read_part(self.version / "out" / "scene" / f"{name}.json")
