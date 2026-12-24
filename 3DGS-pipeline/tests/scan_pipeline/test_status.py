@@ -43,6 +43,10 @@ def test_nothing_has_run_yet(status: StatusReader, scan: SampleScan) -> None:
     assert [path.name for path in (scan.work_dir / "house").iterdir()] == ["input"]
 
 
+def test_the_model_to_ask_is_not_needed_to_look(status: StatusReader) -> None:
+    assert len(status.read('[judges]\nkeep_opening = "claude"')) == 4
+
+
 def test_shows_the_result_of_finished_stages(status: StatusReader, scan: SampleScan) -> None:
     scan.run()
     assert status.read()[:4] == [

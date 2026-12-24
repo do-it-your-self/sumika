@@ -6,6 +6,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from scan_pipeline.decisions.point import Judge
 from scan_pipeline.errors import NeedsPerson, PipelineError
 from scan_pipeline.installed_tools import InstalledTools
 from scan_pipeline.records import StageRun, read_runs
@@ -46,6 +47,7 @@ def _describe_choices(progress: StageProgress, *, can_accept: bool) -> str:
 
 def require_ready(stages: Sequence[Stage], settings: ScanSettings, tools: InstalledTools) -> None:
     """ソフトと入力がそろっていて使え、流しても、使う人が置いたファイルを消さないことを確かめる。"""
+    _require_model(stages, settings)
     for stage in stages:
         for name in stage.tools:
             # 入っていなければ、入れ方を書いた PipelineError が出る
@@ -55,6 +57,16 @@ def require_ready(stages: Sequence[Stage], settings: ScanSettings, tools: Instal
         _refuse_links(stage, folder)
         if not read_runs(folder, stage.name):
             _refuse_placed_files(stage, folder)
+
+
+def _require_model(stages: Sequence[Stage], settings: ScanSettings) -> None:
+    points = [point.name for stage in stages for point in stage.decisions]
+    names = [name for name in points if settings.judges[name] is Judge.CLAUDE]
+    if names and settings.claude is None:
+        raise PipelineError(
+            f"{'、'.join(names)} を claude に任せるので、設定のファイルの [claude] に"
+            "使うモデルが要ります"
+        )
 
 
 def _require_inputs(stage: Stage, settings: ScanSettings) -> None:
