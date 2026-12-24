@@ -130,7 +130,8 @@ fn read_option<'a>(options: &'a [String], name: &str) -> Option<&'a str> {
 
 /// ほかのプロジェクトにある、同じ名前のスクリプトと取り違えないようにする
 fn is_startup_script(path: &str) -> bool {
-    let path = path.to_lowercase();
+    // PowerShell は、区切りが / のパスでもスクリプトを動かせる
+    let path = path.to_lowercase().replace('/', r"\");
     let repository = repository().to_string_lossy().to_lowercase();
     Path::new(&path).starts_with(repository) && path.ends_with(r"\scripts\startup.ps1")
 }
@@ -192,6 +193,15 @@ mod tests {
     #[test]
     fn defaults_to_main() {
         let script = in_repository(r"scripts\startup.ps1");
+        assert_eq!(
+            read_command(&command(&script, &[])),
+            Some(("main".to_owned(), ports::MAIN))
+        );
+    }
+
+    #[test]
+    fn reads_a_script_path_with_forward_slashes() {
+        let script = in_repository(r"scripts\startup.ps1").replace('\\', "/");
         assert_eq!(
             read_command(&command(&script, &[])),
             Some(("main".to_owned(), ports::MAIN))
