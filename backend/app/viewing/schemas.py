@@ -1,10 +1,12 @@
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Viewpoint(BaseModel):
     """家の中での視点。長さはメートル、角度はラジアン。"""
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     x: float
     y: Annotated[float, Field(description="目の高さ。上へ行くほど大きい")]

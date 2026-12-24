@@ -30,6 +30,9 @@ class LocalFolder:
         with target.open("wb") as file:
             shutil.copyfileobj(content, file)
 
+    def read(self, path: str) -> bytes:
+        return (self._folder / path).read_bytes()
+
     def delete(self, path: str) -> None:
         (self._folder / path).unlink(missing_ok=True)
 
@@ -48,6 +51,9 @@ class S3Bucket:
         self._client.upload_fileobj(
             content, self._bucket, path, ExtraArgs={"ContentType": content_type}
         )
+
+    def read(self, path: str) -> bytes:
+        return self._client.get_object(Bucket=self._bucket, Key=path)["Body"].read()
 
     def delete(self, path: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=path)

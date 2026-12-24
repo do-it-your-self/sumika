@@ -4,13 +4,12 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
-from app.scans.models import StorageRoot
 from app.uploads.content_types import detect_content_type
 from app.uploads.storage import LocalFolder, S3Bucket
+from app.uploads.storage_roots import ensure_storage_root
 
 # 画面でも、送る前に同じ大きさで断る（frontend/src/property-documents/choose-files.ts）
 MAX_FILE_BYTES = 30 * 1024 * 1024
@@ -31,7 +30,7 @@ def attach_file(
     session.commit()
     storage.save(path, file.file, content_type)
     try:
-        _ensure_storage_root(session, storage)
+        ensure_storage_root(session, storage)
         attached = PropertyDocumentFile(
             original_name=file.filename,
             content_type=content_type,
@@ -47,12 +46,6 @@ def attach_file(
         storage.delete(path)
         raise
     return attached
-
-
-def _ensure_storage_root(session: Session, storage: LocalFolder | S3Bucket) -> None:
-    """置き場所ごとに 1 行。途中で S3 に切り替えても、前のファイルの場所が分かる。"""
-    root = {"name": storage.location, "storage": storage.kind, "location": storage.location}
-    session.execute(insert(StorageRoot).values(root).on_conflict_do_nothing())
 
 
 def delete_content(storage: LocalFolder | S3Bucket, file: PropertyDocumentFile) -> None:

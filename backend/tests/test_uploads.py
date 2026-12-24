@@ -8,7 +8,7 @@ from botocore.stub import ANY, Stubber
 from app.uploads.storage import S3Bucket
 
 
-def test_s3_bucket_saves_and_deletes_by_path():
+def test_s3_bucket_saves_reads_and_deletes_by_path():
     client = boto3.client(
         "s3", region_name="ap-northeast-1", aws_access_key_id="test", aws_secret_access_key="test"
     )
@@ -20,9 +20,11 @@ def test_s3_bucket_saves_and_deletes_by_path():
             {},
             {**place, "Body": ANY, "ContentType": "application/pdf", "ChecksumAlgorithm": ANY},
         )
+        stubber.add_response("get_object", {"Body": BytesIO(b"%PDF-1.7")}, place)
         stubber.add_response("delete_object", {}, place)
 
         bucket.save("properties/1/abc", BytesIO(b"%PDF-1.7"), "application/pdf")
+        assert bucket.read("properties/1/abc") == b"%PDF-1.7"
         bucket.delete("properties/1/abc")
 
         stubber.assert_no_pending_responses()

@@ -1,0 +1,190 @@
+"""内見の途中で、手書きのメモを残し、見返し、消す。"""
+
+import json
+from base64 import b64encode
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.companies.models import Company
+from app.main import app
+from app.objects.models import SceneObject
+from app.properties.models import Property
+from app.uploads.storage import LocalFolder, get_upload_storage
+from tests.cognito_tokens import login_as
+from tests.sample_property import UNPUBLISHED, property_scan, save_property
+from tests.sample_scan import SampleScan
+
+pytestmark = pytest.mark.usefixtures("cognito_keys", "uploads")
+
+WRITER = login_as("person-1")
+SOMEONE_ELSE = login_as("person-2")
+OWNER = login_as("company-1", groups=["company"])
+JPEG = b"\xff\xd8\xff..."
+ON_THE_WINDOW = [1.5, 0.5, 1.0]
+MEMO = {
+    "strokes": [[[-0.1, 0.0], [0.1, 0.05]], [[0.0, 0.2]]],
+    "anchor": ON_THE_WINDOW,
+    "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},
+}
+
+
+@pytest.fixture
+def shown(session: Session, sample: SampleScan, owner: Company) -> Property:
+    return save_property(session, owner, [property_scan(session, sample.scan)])
+
+
+@pytest.fixture
+def memos(shown: Property) -> str:
+    return f"/api/properties/{shown.id}/memos"
+
+
+def write(client: TestClient, memos: str, headers: dict[str, str], **changes: Any) -> Any:
+    content = {**MEMO, "thumbnail": b64encode(JPEG).decode(), **changes}
+    return client.post(memos, json=content, headers=headers)
+
+
+def saved_files(folder: Path) -> list[bytes]:
+    return [path.read_bytes() for path in folder.rglob("*") if path.is_file()]
+
+
+@pytest.mark.parametrize("writer", [WRITER, OWNER])
+def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: dict[str, str]):
+    response = write(client, memos, writer)
+
+    assert response.status_code == 201
+    memo = response.json()
+    assert {name: memo[name] for name in MEMO} == MEMO
+    assert memo["object"]["label"]["ja"] == "窓"
+    assert client.get(memos, headers=writer).json() == [memo]
+    thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=writer)
+    assert (thumbnail.content, thumbnail.headers["content-type"]) == (JPEG, "image/jpeg")
+    assert thumbnail.headers["cache-control"] == "no-store"
+
+
+def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER, anchor=[50.0, 0.0, 0.0]).json()
+
+    assert memo["object"] is None
+
+
+def test_memo_on_the_glass_belongs_to_the_window(client: TestClient, memos: str):
+    """窓の外の景色が見えていても、窓に書いたものとして、窓に札を立てる。"""
+    memo = write(
+        client,
+        memos,
+        WRITER,
+        anchor=[1.5, 0.5, -30.0],
+        viewpoint={"x": 1.5, "y": 0.5, "z": 3.0, "yaw": 0.0, "pitch": 0.0},
+    ).json()
+
+    assert memo["object"]["label"]["ja"] == "窓"
+    assert memo["anchor"] == pytest.approx([1.5, 0.5, 0.5])
+
+
+@pytest.mark.parametrize(("gap", "name"), [(0.05, "木"), (0.2, None)])
+def test_object_just_beside_the_point_is_chosen(
+    client: TestClient, memos: str, gap: float, name: str | None
+):
+    memo = write(client, memos, WRITER, anchor=[4.0 + gap, 0.5, 0.5]).json()
+
+    found = memo["object"] and memo["object"]["label"]["ja"]
+    assert found == name
+
+
+def test_smallest_object_around_the_point_is_chosen(
+    client: TestClient, session: Session, sample: SampleScan, memos: str
+):
+    query = select(SceneObject).where(SceneObject.scan_id == sample.scan.id)
+    _window, door, tree = session.scalars(query.order_by(SceneObject.local_id))
+    tree.box_min, tree.box_max = [0.0, 0.0, 0.0], [9.0, 9.0, 9.0]
+    door.box_min, door.box_max = [1.4, 0.4, 0.9], [1.6, 0.6, 1.1]
+    session.commit()
+
+    memo = write(client, memos, WRITER).json()
+
+    assert memo["object"]["id"] == door.id
+
+
+def test_memo_is_only_for_its_writer(client: TestClient, memos: str, uploads: Path):
+    memo = write(client, memos, WRITER).json()
+
+    for other in (SOMEONE_ELSE, OWNER):
+        assert client.get(memos, headers=other).json() == []
+        thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=other)
+        assert thumbnail.status_code == 404
+        assert client.delete(f"/api/memos/{memo['id']}", headers=other).status_code == 404
+    assert client.get(memos, headers=WRITER).json() == [memo]
+    assert saved_files(uploads) == [JPEG]
+
+
+def test_memo_is_hidden_while_the_property_is_not_listed(
+    client: TestClient, session: Session, shown: Property, memos: str
+):
+    memo = write(client, memos, WRITER).json()
+    shown.published = UNPUBLISHED["published"]
+    session.commit()
+
+    assert client.get(memos, headers=WRITER).status_code == 404
+    assert write(client, memos, WRITER).status_code == 404
+    thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
+    assert thumbnail.status_code == 404
+    assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 404
+
+    shown.published = True
+    session.commit()
+    assert client.get(memos, headers=WRITER).json() == [memo]
+
+
+def test_deleted_memo_leaves_nothing(client: TestClient, memos: str, uploads: Path):
+    memo = write(client, memos, WRITER).json()
+
+    assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 204
+
+    assert client.get(memos, headers=WRITER).json() == []
+    assert saved_files(uploads) == []
+
+
+def test_thumbnail_in_another_storage_is_kept(
+    client: TestClient, memos: str, uploads: Path, image_dir: Path
+):
+    memo = write(client, memos, WRITER).json()
+    app.dependency_overrides[get_upload_storage] = lambda: LocalFolder(image_dir / "another")
+
+    thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
+    assert thumbnail.status_code == 404
+    assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 204
+    assert saved_files(uploads) == [JPEG]
+
+
+@pytest.mark.parametrize(
+    ("changes", "status"),
+    [
+        ({"strokes": []}, 422),
+        ({"strokes": [[]]}, 422),
+        ({"anchor": [0.0, 0.0]}, 422),
+        ({"thumbnail": "これは画像ではない"}, 415),
+        ({"thumbnail": b64encode(b"%PDF-1.7").decode()}, 415),
+        ({"thumbnail": "A" * 2_000_000}, 413),
+    ],
+)
+def test_broken_memo_is_refused(
+    client: TestClient, memos: str, uploads: Path, changes: dict[str, Any], status: int
+):
+    assert write(client, memos, WRITER, **changes).status_code == status
+
+    assert client.get(memos, headers=WRITER).json() == []
+    assert saved_files(uploads) == []
+
+
+def test_viewpoint_must_be_finite(client: TestClient, memos: str, uploads: Path):
+    # JSON の仕様に無い NaN も、Python のパーサーは読める
+    viewpoint = {**MEMO["viewpoint"], "yaw": float("nan")}
+    content = json.dumps({**MEMO, "viewpoint": viewpoint, "thumbnail": b64encode(JPEG).decode()})
+
+    assert client.post(memos, content=content, headers=WRITER).status_code == 422
+    assert saved_files(uploads) == []

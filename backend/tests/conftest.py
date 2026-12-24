@@ -29,6 +29,7 @@ from app.companies.models import Company  # noqa: E402
 from app.database import engine, get_session, get_session_opener  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
+from app.uploads.storage import LocalFolder, get_upload_storage  # noqa: E402
 from tests.cognito_tokens import PUBLIC_KEYS, login_as  # noqa: E402
 from tests.sample_property import property_scan, save_property  # noqa: E402
 from tests.sample_scan import SampleScan, save, save_sample_scan  # noqa: E402
@@ -111,6 +112,15 @@ def logged_in(client: TestClient, cognito_keys: None) -> None:
 @pytest.fixture
 def logged_in_as_company(client: TestClient, cognito_keys: None) -> None:
     client.headers.update(login_as("company-1", groups=["company"]))
+
+
+@pytest.fixture
+def uploads() -> Iterator[Path]:
+    """リポジトリの uploads/ の代わりに、一時フォルダーへ置く。"""
+    with TemporaryDirectory() as directory:
+        folder = Path(directory)
+        app.dependency_overrides[get_upload_storage] = lambda: LocalFolder(folder)
+        yield folder
 
 
 @pytest.fixture
