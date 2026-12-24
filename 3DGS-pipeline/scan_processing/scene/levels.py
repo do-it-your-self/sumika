@@ -28,6 +28,8 @@ SURROUNDINGS_M = 1.0
 OUTDOOR_NAMES = {"ground", "lawn"}
 INDOOR_NAMES = {"floor", "rug", "deck"}
 MIN_PLANE_SPLATS = 100
+MIN_AROUND_SPLATS = 20
+"""まわりの床と地面の粒がこれより少なければ、外か家の中かは分からないとする。"""
 STANDING_GAP_M = 0.2
 """物の下端がこれだけ床にもぐっていても、その床の上にあるとみなす。"""
 
@@ -49,10 +51,11 @@ class Surroundings:
     """地面や芝生の粒の位置。"""
     indoor: np.ndarray
 
-    def outdoor_share(self) -> float:
+    def outdoor_share(self) -> float | None:
+        """外の地面の割合。粒が少なすぎて分からなければ None。"""
         total = len(self.outdoor) + len(self.indoor)
-        if total == 0:
-            return 0.0
+        if total < MIN_AROUND_SPLATS:
+            return None
         return len(self.outdoor) / total
 
 

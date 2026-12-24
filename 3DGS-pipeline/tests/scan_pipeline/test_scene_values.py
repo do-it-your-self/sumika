@@ -70,6 +70,17 @@ def test_finds_the_ground_and_the_floor(measured: WalkedHouse) -> None:
     assert floor["level.kind"].uncertainty == {"confidence": 1.0}
 
 
+def test_a_level_with_no_floor_around_it_has_no_kind(
+    house: WalkedHouse, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scene_values, "OUTDOOR_NAMES", ())
+    monkeypatch.setattr(scene_values, "INDOOR_NAMES", ())
+    house.run()
+    level = values_of(house.read("levels"), "level:1")
+    assert {*level} == {"level.height_m"}
+    assert "外か家の中か分からない段 -0." in messages(house)["levels"]
+
+
 def test_puts_every_object_on_a_level(measured: WalkedHouse) -> None:
     levels = measured.read("levels")
     assert {relation.subject: relation.target for relation in levels.relations} == {

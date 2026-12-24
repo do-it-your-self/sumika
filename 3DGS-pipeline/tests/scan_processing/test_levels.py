@@ -4,6 +4,7 @@ import pytest
 
 from scan_processing.scene.levels import (
     Level,
+    Surroundings,
     find_level_under,
     find_levels,
     find_steps,
@@ -96,13 +97,17 @@ def test_only_the_splats_near_the_steps_tell_what_a_level_is() -> None:
     around = look_around(level, points, outdoor, indoor)
     assert around.outdoor.tolist() == [[0.9, 0, 0]]
     assert around.indoor.tolist() == [[0, 0.29, 0.9], [0, -0.29, 0]]
-    assert around.outdoor_share() == pytest.approx(1 / 3)
 
 
-def test_a_level_without_named_splats_is_not_outdoor() -> None:
-    level = Level(0.0, 0.0, np.array([[0.0, 0, 0]]))
-    nothing = np.zeros(1, bool)
-    assert look_around(level, np.zeros((1, 3)), nothing, nothing).outdoor_share() == 0
+@pytest.mark.parametrize(
+    ("outdoor", "indoor", "share"),
+    [(5, 15, 0.25), (20, 0, 1), (0, 20, 0), (5, 14, None), (0, 0, None)],
+)
+def test_too_few_splats_do_not_tell_what_a_level_is(
+    outdoor: int, indoor: int, share: float | None
+) -> None:
+    around = Surroundings(np.zeros((outdoor, 3)), np.zeros((indoor, 3)))
+    assert around.outdoor_share() == share
 
 
 def test_a_slope_is_fitted_without_what_stands_on_it() -> None:
