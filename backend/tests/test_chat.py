@@ -352,6 +352,18 @@ def test_failure_of_the_ai_is_told(
     assert ask(client) == [{"type": "answer_failure", "reason": reason}]
 
 
+@pytest.mark.parametrize(
+    ("status", "reason"), [(408, "busy"), (429, "busy"), (502, "busy"), (403, "unavailable")]
+)
+def test_failure_of_a_server_on_the_way_is_told(
+    client: TestClient, ai: FakeAi, sample: SampleScan, status: int, reason: str
+):
+    """途中のサーバーは、AI の API と違う形でエラーを返す。"""
+    ai.respond = lambda: httpx2.Response(status, text="<h1>Error</h1>")
+
+    assert ask(client) == [{"type": "answer_failure", "reason": reason}]
+
+
 def test_unreachable_ai_is_told(client: TestClient, ai: FakeAi, sample: SampleScan):
     def respond() -> httpx2.Response:
         raise httpx2.ConnectError("つながらない")

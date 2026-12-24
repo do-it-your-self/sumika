@@ -3,7 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 
-from anthropic import APIConnectionError, APIError, APIStatusError, AsyncAnthropic
+from anthropic import APIError, APIStatusError, AsyncAnthropic
 from anthropic.types import Message
 
 from app.chat.answer_writer import AnswerWriter
@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 # 1 つの答えに使うトークンの上限。AI が考える分も含む
 MAX_TOKENS = 4000
 
-# 少し待つと、同じ質問に答えられることがあるエラー
-TEMPORARY_ERRORS = ("rate_limit_error", "overloaded_error", "api_error", "timeout_error")
+# 400 番台のうち、少し待つと、同じ質問に答えられることがあるもの（時間切れと、混雑）
+TEMPORARY_CLIENT_ERRORS = (408, 429)
 
 
 async def answer_question(
@@ -53,11 +53,17 @@ async def answer_question(
 
 
 def _failure_of(error: APIError) -> AnswerFailure:
-    if isinstance(error, APIConnectionError):
-        return AnswerFailure(reason="busy")
-    if isinstance(error, APIStatusError) and error.type in TEMPORARY_ERRORS:
-        return AnswerFailure(reason="busy")
-    return AnswerFailure(reason="unavailable")
+    if isinstance(error, APIStatusError) and _needs_fixing(error.status_code):
+        return AnswerFailure(reason="unavailable")
+    return AnswerFailure(reason="busy")
+
+
+def _needs_fixing(status: int) -> bool:
+    """設定や質問の送り方を直すまで、答えられない。
+
+    エラーの種類の欄は、途中のサーバーが返したエラーには無いので、番号で見分ける。
+    """
+    return 400 <= status < 500 and status not in TEMPORARY_CLIENT_ERRORS
 
 
 def _ending_of(message: Message) -> AnswerEnd | AnswerFailure:
