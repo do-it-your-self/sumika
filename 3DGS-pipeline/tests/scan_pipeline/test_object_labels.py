@@ -196,6 +196,28 @@ def test_masks_of_other_settings_are_kept_and_not_used(
         assert last_message(version).endswith("（3 枚は、前に切り抜いてありました）")
 
 
+def test_masks_are_made_again_when_nothing_changed(version: Path, segmenter: FakeSegmenter) -> None:
+    """切り抜きが壊れたときや、重みを替えたときに、作り直せる。"""
+    settings = read_settings(version)
+    run_stages([LIST, SEGMENT], settings, TOOLS)
+    segmenter.fails_at = 1
+    with pytest.raises(KeyboardInterrupt):
+        run_stages([LIST, SEGMENT], settings, TOOLS, "sam3")
+    segmenter.fails_at = None
+    # 途中で止めたら、作り直した分は残して、続きから切り抜く
+    run_stages([LIST, SEGMENT], settings, TOOLS)
+    assert [len(asked) for asked in segmenter.asked] == [3, 3, 2]
+
+
+def test_a_new_list_of_the_same_names_keeps_the_masks(
+    version: Path, segmenter: FakeSegmenter
+) -> None:
+    settings = read_settings(version)
+    run_stages([LIST, SEGMENT], settings, TOOLS)
+    run_stages([LIST, SEGMENT], settings, TOOLS, "label_list")
+    assert [len(asked) for asked in segmenter.asked] == [3, 0]
+
+
 def write_web_splat(version: Path, points: np.ndarray) -> None:
     """points は、撮影位置と同じ、y が下を向く座標。"""
     (version / "out" / "splat").mkdir(parents=True)

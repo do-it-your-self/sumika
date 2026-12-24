@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
@@ -39,7 +40,10 @@ SAMPLES = "photo_samples.jpg"
 SEARCHED = "searched_labels.json"
 """写真から探す物の名前の一覧。"""
 MASKS = "sam3"
-"""切り抜きのフォルダー。探す名前などを変えると、中に別のフォルダーを作る。前の切り抜きは消さない。"""
+"""切り抜きのフォルダー。探す名前などを変えると、中に別のフォルダーを作る。前の切り抜きは消さない。
+
+何も変えずに流し直すときだけ、今の設定の切り抜きを消して、作り直す。
+"""
 MASKS_IN_USE = "sam3/in_use.txt"
 """今の設定で使う、MASKS の中のフォルダーの名前。"""
 NAMED = "labels/named"
@@ -126,6 +130,8 @@ def _segment(work: StageWork[SegmentParams]) -> str:
     photos = _list_photos(work.folders.cameras)[:: work.params.photo_every]
     folder = _name_folder(photos, labels, work.params.threshold)
     masks = version / MASKS / folder
+    if work.remakes and masks.exists():
+        shutil.rmtree(masks)
     masks.mkdir(parents=True, exist_ok=True)
     left = [photo for photo in photos if not _find_mask(masks, photo.name).exists()]
     painted = segment_photos(
