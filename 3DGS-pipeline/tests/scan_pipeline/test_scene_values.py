@@ -263,7 +263,7 @@ def test_a_person_is_told_every_missing_answer_at_once(house: WalkedHouse) -> No
 
 
 def test_the_files_have_only_what_sumika_can_read(measured: WalkedHouse) -> None:
-    for name in ("levels", "openings", "judgements"):
+    for name in ("levels", "openings", "judgements", "refinements"):
         path = measured.version / "out" / "scene" / f"{name}.json"
         part = json.loads(path.read_text(encoding="utf-8"))
         assert {*part} == {"format", "entities", "relations", "facts", "object_photos"}

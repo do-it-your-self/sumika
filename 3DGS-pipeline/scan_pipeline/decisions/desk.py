@@ -61,6 +61,10 @@ class DecisionDesk:
         self._records = records
         self._claude = claude
 
+    def judge_of(self, point: DecisionPoint) -> Judge:
+        """設定で選んだ役。"""
+        return self._judges[point.name]
+
     def decide[Material: BaseModel, A: Answer](
         self, point: DecisionPoint[Material, A], material: Material, subject: str = WHOLE_SCAN
     ) -> A:
@@ -74,7 +78,7 @@ class DecisionDesk:
 
         人の答えが足りなければ、足りないものを全部まとめて知らせる。
         """
-        judge = self._judges[point.name]
+        judge = self.judge_of(point)
         decided, waiting = {}, []
         for subject, material in materials.items():
             try:

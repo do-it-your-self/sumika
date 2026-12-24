@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from scan_processing.images.close_up import FRAME_COLOR, cut_out
+from scan_processing.images.close_up import FRAME_COLOR, cut_out, cut_wide, show_mask
 
 
 def cut(work_dir: Path, box: tuple[int, int, int, int], longest_px: int = 1000) -> np.ndarray:
@@ -38,3 +38,31 @@ def test_stays_inside_the_photo(
 
 def test_is_shrunk_to_the_given_size(work_dir: Path) -> None:
     assert cut(work_dir, (100, 90, 199, 139), longest_px=110).shape[:2] == (55, 110)
+
+
+def test_a_wide_cut_has_room_for_the_whole_opening(work_dir: Path) -> None:
+    rows, columns = np.mgrid[:300, :400]
+    photo = np.stack([columns // 2, rows // 2, np.full_like(rows, 200)], axis=2)
+    Image.fromarray(photo.astype(np.uint8)).save(work_dir / "photo.png")
+    box = (150, 90, 249, 139)
+    # 幅 100、高さ 50 の枠のまわりに、100 ずつ。上は写真の端まで
+    whole = cut_wide(work_dir / "photo.png", box, work_dir / "cut.png", 1000)
+    assert (whole.left, whole.top, whole.width, whole.height) == (50, 0, 300, 240)
+    assert whole.place(box) == (100, 90, 199, 139)
+    small = cut_wide(work_dir / "photo.png", box, work_dir / "small.png", 150)
+    assert (small.width, small.height, small.scale_x, small.scale_y) == (150, 120, 2, 2)
+    assert small.place((150, 90, 349, 239)) == (50, 45, 149, 119)
+    with Image.open(work_dir / "small.png") as picture:
+        assert picture.size == (150, 120)
+        assert picture.getpixel((50, 45)) == pytest.approx((150 // 2, 90 // 2, 200), abs=2)
+
+
+def test_the_mask_is_shown_in_color(work_dir: Path) -> None:
+    Image.new("RGB", (40, 30), (100, 100, 100)).save(work_dir / "cut.png")
+    mask = np.zeros((30, 40), bool)
+    mask[10:20, 10:20] = True
+    show_mask(work_dir / "cut.png", mask, (5, 5, 30, 25), work_dir / "shown.png")
+    with Image.open(work_dir / "shown.png") as picture:
+        assert picture.getpixel((15, 15)) == (73, 145, 82)
+        assert picture.getpixel((25, 15)) == (100, 100, 100)
+        assert picture.getpixel((5, 15)) == FRAME_COLOR
