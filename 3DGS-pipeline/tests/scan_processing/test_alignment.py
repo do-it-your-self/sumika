@@ -4,7 +4,13 @@ import numpy as np
 import pycolmap
 import pytest
 
-from scan_processing.cameras.alignment import find_transform, measure_alignment
+from scan_processing.cameras import alignment
+from scan_processing.cameras.alignment import (
+    find_transform,
+    measure_alignment,
+    register_landmarks,
+)
+from scan_processing.cameras.matching import Device
 from scan_processing.cameras.reference import ReferenceScan
 from scan_processing.errors import ProcessingError
 from tests.camera_models import PINHOLE, look_from, make_model
@@ -134,3 +140,23 @@ def test_measures_how_far_the_landmarks_are_from_where_they_should_be() -> None:
         {"photo": "images/0.jpg", "position_m": 0.03, "rotation_deg": 1},
         {"photo": "images/3.jpg", "position_m": 0.02, "rotation_deg": 3},
     ]
+
+
+def test_the_landmarks_are_found_and_compared_on_the_given_device(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used = []
+    for name in ("find_features", "match_pairs"):
+        monkeypatch.setattr(alignment, name, lambda *given: used.append(given[-1]))
+    model = make_model({"000030.jpg": look_from([0, 0, 0])})
+    monkeypatch.setattr(alignment, "run_colmap", lambda *_: model.write(work_dir / "output"))
+    register_landmarks(
+        "colmap",
+        work_dir / "database.db",
+        work_dir / "model",
+        make_reference(3),
+        [("images/000.jpg", "000030.jpg")],
+        work_dir / "output",
+        Device.CPU,
+    )
+    assert used == [Device.CPU, Device.CPU]

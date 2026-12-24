@@ -1,8 +1,17 @@
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
-from scan_processing.cameras.matching import choose_pairs, guess_camera
+from scan_processing.cameras import matching
+from scan_processing.cameras.matching import (
+    Device,
+    choose_pairs,
+    find_features,
+    guess_camera,
+    match_pairs,
+)
+from tests.camera_models import PINHOLE
 
 NAMES = [f"{frame:06}.jpg" for frame in range(0, 120, 10)]
 
@@ -44,3 +53,16 @@ def test_the_first_camera_has_no_distortion_and_uses_the_long_side(work_dir: Pat
     assert camera.model_name == "OPENCV"
     assert (camera.width, camera.height) == (60, 100)
     assert camera.params.tolist() == [50, 50, 30, 50, 0, 0, 0, 0]
+
+
+@pytest.mark.parametrize(("device", "use_gpu"), [(Device.GPU, 1), (Device.CPU, 0)])
+def test_the_same_device_finds_the_features_and_compares_them(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch, device: Device, use_gpu: int
+) -> None:
+    given = {}
+    monkeypatch.setattr(matching, "run_colmap", lambda *command: given.update(command[-1]))
+    database = work_dir / "database.db"
+    find_features("colmap", database, work_dir, ["1.jpg"], PINHOLE, device)
+    match_pairs("colmap", database, [("1.jpg", "2.jpg")], device)
+    assert given["FeatureExtraction.use_gpu"] == use_gpu
+    assert given["FeatureMatching.use_gpu"] == use_gpu

@@ -2,6 +2,7 @@
 
 import tempfile
 from collections.abc import Iterable, Sequence
+from enum import StrEnum
 from itertools import combinations
 from pathlib import Path
 
@@ -9,6 +10,13 @@ import pycolmap
 from PIL import Image
 
 from scan_processing.cameras.colmap import run_colmap, write_list
+
+
+class Device(StrEnum):
+    """特徴点を探して見比べる計算に使うもの。"""
+
+    GPU = "gpu"
+    CPU = "cpu"
 
 
 def guess_camera(photo: Path, focal_ratio: float) -> pycolmap.Camera:
@@ -34,7 +42,12 @@ def choose_pairs(names: Sequence[str], nearby: int, revisit_every: int) -> list[
 
 
 def find_features(
-    colmap: str, database: Path, folder: Path, names: Iterable[str], camera: pycolmap.Camera
+    colmap: str,
+    database: Path,
+    folder: Path,
+    names: Iterable[str],
+    camera: pycolmap.Camera,
+    device: Device,
 ) -> None:
     """写真の特徴点を database に足す。
 
@@ -51,11 +64,14 @@ def find_features(
                 "ImageReader.single_camera": 1,
                 "ImageReader.camera_model": camera.model_name,
                 "ImageReader.camera_params": camera.params_to_string(),
+                "FeatureExtraction.use_gpu": int(device is Device.GPU),
             },
         )
 
 
-def match_pairs(colmap: str, database: Path, pairs: Iterable[tuple[str, str]]) -> None:
+def match_pairs(
+    colmap: str, database: Path, pairs: Iterable[tuple[str, str]], device: Device
+) -> None:
     """組ごとに、2 枚に写っている同じ点を探し、database に足す。"""
     with tempfile.TemporaryDirectory(dir=database.parent) as directory:
         lines = (f"{first} {second}" for first, second in pairs)
@@ -65,6 +81,7 @@ def match_pairs(colmap: str, database: Path, pairs: Iterable[tuple[str, str]]) -
             {
                 "database_path": database,
                 "match_list_path": write_list(Path(directory) / "pairs.txt", lines),
+                "FeatureMatching.use_gpu": int(device is Device.GPU),
             },
         )
 

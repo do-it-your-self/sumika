@@ -3,6 +3,7 @@
 import math
 import shutil
 from itertools import product
+from pathlib import Path
 
 from pydantic import NonNegativeInt, PositiveFloat, PositiveInt
 
@@ -16,6 +17,7 @@ from scan_processing.cameras.alignment import (
     register_landmarks,
 )
 from scan_processing.cameras.matching import (
+    Device,
     choose_pairs,
     count_matched_pairs,
     find_features,
@@ -32,20 +34,23 @@ from scan_processing.cameras.reference import (
 from scan_processing.video.selection import read_frame_table
 
 MATCHES = "matches"
-"""写真どうしの対応。DATABASE を入れる。"""
+"""写真どうしの対応。DATABASE と DEVICE を入れる。"""
 RELATIVE_MODEL = "relative_model"
 """撮影位置のモデル。大きさと向きは、まだ決まっていない。"""
 ALIGNED = "aligned"
 """メートルの座標に合わせた結果。DATABASE、MODEL、CHECK を入れる。"""
 # 途中で止めると DATABASE のとなりにもファイルが残るので、フォルダーごと消せるようにする
 DATABASE = "database.db"
+DEVICE = "device.txt"
+"""特徴点の計算に使った Device。"""
 MODEL = "model"
 """撮影位置のモデル。目印にした基準の写真も入っている。"""
 CHECK = "check.json"
 """目印のずれ。"""
 CHECK_GPU = (
-    "写真の見比べには、NVIDIA の GPU を使います。nvidia-smi で GPU が見えることと、ほかのソフトが "
-    "GPU のメモリーを使い切っていないことを確かめてください"
+    "標準の設定では、写真の見比べに NVIDIA の GPU を使います。nvidia-smi で GPU が見えることと、"
+    "ほかのソフトが GPU のメモリーを使い切っていないことを確かめてください。設定のファイルの "
+    '[stages.colmap_match] に device = "cpu" と書くと、時間はかかりますが、GPU を使わずに計算します'
 )
 CHECK_LENS = (
     "写真どうしの対応が足りないと、位置を求められません。設定のファイルの [stages.colmap_match] の "
@@ -64,6 +69,12 @@ class MatchParams(StageParams):
     """撮った順に、何枚先までの写真と見比べるか。"""
     revisit_every: PositiveInt = 9
     """歩いて戻ってきた場所を見つけるために、何枚ごとの写真を総当たりで見比べるか。"""
+    device: Device = Device.GPU
+    """写真の特徴点を探して見比べる計算を、GPU と CPU のどちらで行うか。
+
+    COLMAP が GPU で使う SiftGPU は、教育・研究・非営利の目的に限って使える。CPU では SiftGPU を
+    使わないが、時間がかかる。あとの工程で足す基準の写真も、ここで選んだほうで計算する。
+    """
 
 
 class SolveParams(StageParams):
@@ -82,16 +93,23 @@ class AlignParams(StageParams):
     """目印の位置のずれがこの距離（m）以内なら、重なったと見なす。"""
 
 
+def read_device(cameras: Path) -> Device:
+    return Device((cameras / MATCHES / DEVICE).read_text(encoding="utf-8"))
+
+
 def _match(work: StageWork[MatchParams]) -> str:
     frames = read_frame_table(work.folders.frames / CHOSEN)
     names = [frame.photo_name for frame in frames]
     photos = work.folders.frames / PHOTOS
-    database = work.folders.cameras / MATCHES / DATABASE
-    database.parent.mkdir()
+    matches = work.folders.cameras / MATCHES
+    matches.mkdir()
+    device = work.params.device
+    (matches / DEVICE).write_text(device, encoding="utf-8")
+    database = matches / DATABASE
     camera = guess_camera(photos / names[0], work.params.focal_ratio)
-    find_features(work.tools.colmap, database, photos, names, camera)
+    find_features(work.tools.colmap, database, photos, names, camera, device)
     pairs = choose_pairs(names, work.params.nearby, work.params.revisit_every)
-    match_pairs(work.tools.colmap, database, pairs)
+    match_pairs(work.tools.colmap, database, pairs, device)
     found = count_matched_pairs(database)
     return f"{len(names)} 枚の写真の {len(pairs)} 組を見比べ、{found} 組で同じ点が見つかりました"
 
@@ -128,6 +146,7 @@ def _align(work: StageWork[AlignParams]) -> str:
         reference,
         list(product(landmarks, names)),
         aligned / MODEL,
+        read_device(cameras),
     )
     model.transform(find_transform(model, reference, work.params.close_m))
     model.write(aligned / MODEL)

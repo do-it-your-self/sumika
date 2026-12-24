@@ -12,7 +12,7 @@ import pycolmap
 from pydantic import BaseModel
 
 from scan_processing.cameras.colmap import run_colmap
-from scan_processing.cameras.matching import find_features, match_pairs
+from scan_processing.cameras.matching import Device, find_features, match_pairs
 from scan_processing.cameras.reference import ReferenceScan
 from scan_processing.errors import ProcessingError
 
@@ -64,14 +64,16 @@ def register_landmarks(
     reference: ReferenceScan,
     pairs: Sequence[tuple[str, str]],
     output: Path,
+    device: Device,
 ) -> pycolmap.Reconstruction:
     """目印をモデルに足して output に書く。もとからある写真の位置は動かさない。
 
-    pairs は、同じ点を探す、目印と動画の写真の組。
+    pairs は、同じ点を探す、目印と動画の写真の組。device は、動画の写真に使ったものにする。GPU と
+    CPU では、同じ点の特徴が少し違う。
     """
     landmarks = sorted({landmark for landmark, _ in pairs})
-    find_features(colmap, database, reference.folder, landmarks, reference.camera)
-    match_pairs(colmap, database, pairs)
+    find_features(colmap, database, reference.folder, landmarks, reference.camera, device)
+    match_pairs(colmap, database, pairs, device)
     output.mkdir()
     run_colmap(
         colmap,

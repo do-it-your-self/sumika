@@ -9,9 +9,12 @@ from PIL import Image
 
 from scan_pipeline.errors import PipelineError
 from scan_pipeline.installed_tools import InstalledTools
+from scan_pipeline.records import stage_runs
 from scan_pipeline.settings import load_settings
+from scan_pipeline.stages import camera_positions
 from scan_pipeline.stages.camera_positions import STAGES
 from scan_pipeline.workflow.runner import run_stages
+from scan_processing.cameras.matching import Device
 from scan_processing.errors import ProcessingError, ProgramFailed
 from scan_processing.video.selection import ScoredFrame, write_frame_table
 from tests.camera_models import PINHOLE, look_from, make_model
@@ -21,16 +24,23 @@ from tests.scan_pipeline.samples import write_settings
 FAKE_TOOLS = SimpleNamespace(colmap="colmap")
 
 
-def write_unrelated_photos(work_dir: Path) -> None:
-    """動画から選んだ、同じ所が 1 つも写っていない写真。"""
+def write_photos(work_dir: Path, pictures: list[Image.Image]) -> None:
+    """動画から選んだ写真。"""
     photos = work_dir / "house" / "frames" / "photos"
     photos.mkdir(parents=True)
-    frames = [ScoredFrame(number, 0, number, 0.1) for number in range(3)]
+    frames = [ScoredFrame(number, 0, number, 0.1) for number in range(len(pictures))]
     write_frame_table(photos.parent / "frames.csv", frames)
-    for seed, frame in enumerate(frames):
-        blocks = np.random.default_rng(seed).integers(0, 256, (24, 32), np.uint8)
-        photo = Image.fromarray(blocks).resize((640, 480), Image.Resampling.NEAREST)
-        photo.save(photos / frame.photo_name)
+    for frame, picture in zip(frames, pictures, strict=True):
+        picture.save(photos / frame.photo_name)
+
+
+def draw(seed: int, columns: int = 32) -> Image.Image:
+    blocks = np.random.default_rng(seed).integers(0, 256, (24, columns), np.uint8)
+    return Image.fromarray(blocks).resize((20 * columns, 480), Image.Resampling.NEAREST)
+
+
+def write_unrelated_photos(work_dir: Path) -> None:
+    write_photos(work_dir, [draw(seed) for seed in range(3)])
 
 
 def write_reference(work_dir: Path, photos: int) -> Path:
@@ -51,6 +61,20 @@ def test_a_pc_without_a_gpu(
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "-1")
     with pytest.raises(ProgramFailed, match="nvidia-smi で GPU が見えること"):
         run_stages([MATCH], load_settings(write_settings(work_dir), work_dir, [MATCH]), tools)
+
+
+def test_photos_are_compared_without_a_gpu_when_the_settings_say_so(
+    tools: InstalledTools, work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wall = draw(0, columns=40)
+    write_photos(work_dir, [wall.crop((shift, 0, shift + 640, 480)) for shift in (0, 60, 150)])
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "-1")
+    text = '[stages.colmap_match]\ndevice = "cpu"'
+    settings = load_settings(write_settings(work_dir, text), work_dir, [MATCH])
+    run_stages([MATCH], settings, tools)
+    message = stage_runs(settings.folders.cameras).read()[-1].message
+    assert message == "3 枚の写真の 3 組を見比べ、3 組で同じ点が見つかりました"
+    assert camera_positions.read_device(settings.folders.cameras) is Device.CPU
 
 
 def test_photos_that_have_nothing_in_common(tools: InstalledTools, work_dir: Path) -> None:
@@ -86,6 +110,24 @@ def test_as_many_landmarks_as_needed(work_dir: Path) -> None:
     # 目印の枚数は足りているので、次に使う、動画から選んだ写真の一覧が無いことで止まる
     with pytest.raises(FileNotFoundError, match="frames.csv"):
         align(work_dir, 2)
+
+
+def test_the_landmarks_are_compared_on_the_device_used_for_the_video(
+    work_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_unrelated_photos(work_dir)
+    write_reference(work_dir, 30)
+    matches = work_dir / "house" / "cameras-1" / "matches"
+    matches.mkdir(parents=True)
+    (matches / "database.db").touch()
+    (matches / "device.txt").write_text("cpu", encoding="utf-8")
+
+    def register_landmarks(*given: object) -> None:
+        raise ProcessingError(f"{given[-1]} で見比べる")
+
+    monkeypatch.setattr(camera_positions, "register_landmarks", register_landmarks)
+    with pytest.raises(ProcessingError, match="cpu で見比べる"):
+        align(work_dir, 1)
 
 
 def test_a_missing_photo_of_the_reference(work_dir: Path) -> None:
