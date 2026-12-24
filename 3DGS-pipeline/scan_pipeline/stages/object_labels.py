@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -169,17 +169,13 @@ def _name_splats(work: StageWork[NameParams]) -> str:
     version = work.folders.version
     labels = _read_searched(version)
     ids = [label.id for label in labels]
-    masks = version / MASKS / (version / MASKS_IN_USE).read_text(encoding="utf-8")
     model = pycolmap.Reconstruction(work.folders.cameras / PHOTO_SET / MODEL)
-    images = [image for image in model.images.values() if _find_mask(masks, image.name).exists()]
-
-    def read_views() -> Iterator[tuple[pycolmap.Image, pycolmap.Camera, np.ndarray]]:
-        for image in images:
-            with Image.open(_find_mask(masks, image.name)) as mask:
-                yield image, model.camera(image.camera_id), np.asarray(mask)
-
+    masks = list_masks(version, model)
     votes = count_votes(
-        turn_over(_read_points(version)), read_views(), ids, depth_m=work.params.depth_m
+        turn_over(read_points(version)),
+        read_views(model, masks),
+        ids,
+        depth_m=work.params.depth_m,
     )
     chosen = choose_labels(
         votes, ids, min_votes=work.params.min_votes, min_share=work.params.min_share
@@ -195,15 +191,32 @@ def _name_splats(work: StageWork[NameParams]) -> str:
             ),
         ],
         objects=[],
-        method={"photos": len(images), **work.params.model_dump()},
+        method={"photos": len(masks), **work.params.model_dump()},
     )
     (version / NAMED).mkdir(parents=True)
     write_labels(version / NAMED, LabeledSplats(chosen, np.zeros(len(chosen), np.uint16), table))
     share = np.count_nonzero(chosen) / len(chosen)
-    return f"写真 {len(images)} 枚の切り抜きから、粒の {share:.1%} に名前が付きました"
+    return f"写真 {len(masks)} 枚の切り抜きから、粒の {share:.1%} に名前が付きました"
 
 
-def _read_points(version: Path) -> np.ndarray:
+def list_masks(version: Path, model: pycolmap.Reconstruction) -> dict[str, Path]:
+    """今の設定で切り抜いた写真の名前ごとの、切り抜きのファイル。"""
+    folder = version / MASKS / (version / MASKS_IN_USE).read_text(encoding="utf-8")
+    masks = {image.name: _find_mask(folder, image.name) for image in model.images.values()}
+    return {name: mask for name, mask in masks.items() if mask.exists()}
+
+
+def read_views(
+    model: pycolmap.Reconstruction, masks: Mapping[str, Path]
+) -> Iterator[tuple[pycolmap.Image, pycolmap.Camera, np.ndarray]]:
+    """写真と、カメラと、画素ごとの名前の番号。"""
+    for name, path in masks.items():
+        image = model.find_image_with_name(name)
+        with Image.open(path) as mask:
+            yield image, model.camera(image.camera_id), np.asarray(mask)
+
+
+def read_points(version: Path) -> np.ndarray:
     """粒の位置。ブラウザーの座標。"""
     splats = read_splats(version / WEB_SPLATS)
     return np.stack([splats[axis] for axis in "xyz"], axis=1)
@@ -214,7 +227,7 @@ def _split_objects(work: StageWork[SplitParams]) -> str:
     named = read_labels(version / NAMED)
     names = {label.id: label for label in named.table.labels}
     numbers, objects = split_objects(
-        _read_points(version),
+        read_points(version),
         named.labels,
         [label.id for label in names.values() if label.kind == LabelKind.OBJECT],
         gap_m=work.params.gap_m,

@@ -88,6 +88,11 @@ class DecisionDesk:
             unused = ""
             if given is not None:
                 unused = "今ある答えは、今の材料を見て決めたものではないので、使いません。"
+            if point.has_page:
+                raise NeedsPerson(
+                    f"「{point.title}」を、人が決めてください。{unused}answer に {point.name} を"
+                    "付けて流すと、答えるページのアドレスが出ます。答えてから、もう一度流すと進みます"
+                )
             raise NeedsPerson(
                 f"「{point.title}」を、人が決めてください。{unused}設定のファイルの [{table}] に "
                 f'{MATERIAL} = "{mark}" と {_list_items(point.answer_type)} を書いて、'
@@ -102,7 +107,7 @@ class DecisionDesk:
             raise PipelineError(
                 f"設定のファイルの [{table}] が正しくありません\n{describe_invalid(error)}"
             ) from error
-        fault = _find_fault(point, material, answer)
+        fault = find_fault(point, material, answer)
         if fault is not None:
             raise PipelineError(
                 f"設定のファイルの [{table}] が、材料と合いません: {fault}\n"
@@ -129,7 +134,7 @@ class DecisionDesk:
                 )
         try:
             reply = self._claude.ask(question, point.answer_type, f"{point.name}:{subject}")
-            fault = _find_fault(point, material, reply.answer)
+            fault = find_fault(point, material, reply.answer)
             if fault is not None:
                 raise ClaudeUnavailable(f"答えが材料と合わない: {fault}", reply.call.id)
         except ClaudeUnavailable as unavailable:
@@ -175,7 +180,7 @@ class DecisionDesk:
         )
 
 
-def _find_fault[Material: BaseModel, A: Answer](
+def find_fault[Material: BaseModel, A: Answer](
     point: DecisionPoint[Material, A], material: Material, answer: A
 ) -> str | None:
     if point.find_fault is None:

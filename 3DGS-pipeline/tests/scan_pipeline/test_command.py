@@ -5,6 +5,7 @@ import pytest
 
 from scan_pipeline import __main__ as command
 from scan_pipeline.locations import WORK_DIR_VARIABLE
+from scan_pipeline.settings import ScanSettings
 from scan_processing.errors import ProcessingError
 from tests.scan_pipeline.samples import SampleScan, write_settings
 
@@ -107,3 +108,29 @@ def test_accept_keeps_the_result_and_shows_what_changed(
     scan.ran.clear()
     assert execute("run") == 0
     assert scan.ran == []
+
+
+def test_answer_says_what_to_do_next(
+    execute: Callable[..., int], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def ask(_stages: object, settings: ScanSettings, name: str, port: int) -> str:
+        return f"{settings.name} の {name} を {port} で答えました"
+
+    monkeypatch.setattr(command, "ask_person", ask)
+    assert execute("answer", "land_range") == 0
+    assert execute("answer", "object_review", "--port", "5300") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "house/v1 の land_range を 5200 で答えました",
+        "house/v1 の object_review を 5300 で答えました",
+    ]
+
+
+def test_answer_can_be_left_without_an_answer(
+    execute: Callable[..., int], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def leave(*_arguments: object) -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(command, "ask_person", leave)
+    assert execute("answer", "land_range") == 130
+    assert capsys.readouterr().err == "答えを保存せずに終わりました\n"

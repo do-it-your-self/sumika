@@ -26,6 +26,9 @@ def test_the_stages_run_in_this_order() -> None:
         ("sam3", "version", ()),
         ("label_vote", "version", ()),
         ("objects", "version", ()),
+        ("land", "version", ("reference",)),
+        ("link_photos", "version", ()),
+        ("object_review", "version", ()),
     ]
 
 
