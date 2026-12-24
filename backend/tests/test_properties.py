@@ -87,13 +87,18 @@ def test_registered_property_appears_in_the_list(
     assert client.get(PROPERTIES, headers=COMPANY).json() == [registered]
 
 
-def test_company_sees_only_its_own_properties_newest_first(client: TestClient, splat: FileRef):
-    for name, company in (
-        ("1 件目", COMPANY),
-        ("よその物件", ANOTHER_COMPANY),
-        ("2 件目", COMPANY),
+def test_company_sees_only_its_own_properties_newest_first(
+    client: TestClient, session: Session, image_dir: Path, splat: FileRef
+):
+    another = splat_of(session, save_sample_scan(session, "another-house", image_dir).scan)
+    session.commit()
+    for name, company, file in (
+        ("1 件目", COMPANY, splat),
+        ("よその物件", ANOTHER_COMPANY, another),
+        ("2 件目", COMPANY, splat),
     ):
-        client.post(PROPERTIES, json=new_property(splat, name=name), headers=company)
+        response = client.post(PROPERTIES, json=new_property(file, name=name), headers=company)
+        assert response.status_code == 201
 
     names = [row["name"] for row in client.get(PROPERTIES, headers=COMPANY).json()]
     assert names == ["2 件目", "1 件目"]
@@ -220,6 +225,45 @@ def test_showable_scans_have_a_splat_and_the_first_photo(
             "photo_id": sample.side_photo.id,
         }
     ]
+
+
+def test_scan_belongs_to_the_company_that_first_used_it(
+    client: TestClient, session: Session, image_dir: Path, splat: FileRef
+):
+    unowned = splat_of(session, save_sample_scan(session, "another-house", image_dir).scan)
+    session.commit()
+
+    def showable(company: dict[str, str]) -> list[int]:
+        scans = client.get(SHOWABLE_SCANS, headers=company).json()
+        return [scan["splat_file_id"] for scan in scans]
+
+    assert showable(ANOTHER_COMPANY) == [unowned.id, splat.id]
+    client.post(PROPERTIES, json=new_property(splat), headers=COMPANY)
+
+    assert showable(COMPANY) == [unowned.id, splat.id]
+    assert showable(ANOTHER_COMPANY) == [unowned.id]
+
+
+def test_scan_of_another_company_cannot_be_used(
+    client: TestClient, session: Session, image_dir: Path, splat: FileRef
+):
+    unowned = splat_of(session, save_sample_scan(session, "another-house", image_dir).scan)
+    session.commit()
+    client.post(PROPERTIES, json=new_property(splat), headers=COMPANY)
+    scans = [
+        {"splat_file_id": unowned.id, "label": "家の中", "is_default": True},
+        {"splat_file_id": splat.id, "label": "家の外", "is_default": False},
+    ]
+
+    response = client.post(
+        PROPERTIES, json=new_property(splat, scans=scans), headers=ANOTHER_COMPANY
+    )
+
+    assert response.status_code == 404
+    assert client.get(PROPERTIES, headers=ANOTHER_COMPANY).json() == []
+    # 断られた登録で一緒に選んだスキャンは、だれのものにもならない
+    session.expire_all()
+    assert session.get_one(Scan, unowned.scan_id).company_id is None
 
 
 def test_scan_without_a_photo_cannot_be_shown(

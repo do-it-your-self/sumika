@@ -4,6 +4,7 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.companies.models import Company
 from app.database import AutoId, Base
 
 
@@ -14,6 +15,8 @@ class Scan(Base):
 
     id: Mapped[AutoId]
     entity_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("entities.id"))
+    # 最初に物件に付けた会社。まだどの会社のものでもなければ null
+    company_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey(Company.id))
     key: Mapped[str] = mapped_column(unique=True)
     room_key: Mapped[str | None]
     name: Mapped[str] = mapped_column(Text)

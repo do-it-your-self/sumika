@@ -37,6 +37,10 @@ def save_property(
         "layout": "2LDK",
         "floor_area_m2": 64.8,
     }
+    # 登録の API と同じく、最初に付けた会社をスキャンの持ち主にする
+    for property_scan in scans:
+        scan = session.get_one(Scan, property_scan.scan_id)
+        scan.company_id = scan.company_id or owner.id
     saved = save(
         session, Property(company_id=owner.id, scans=scans, **(columns | LISTED | changes))
     )
