@@ -27,6 +27,7 @@ settings.cognito_web_client_id = "test-web-client"
 from app.authentication import access_token  # noqa: E402
 from app.companies.models import Company  # noqa: E402
 from app.database import engine, get_session, get_session_opener  # noqa: E402
+from app.document_reading.file_reading import get_reading_client  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
 from app.uploads.storage import LocalFolder, get_upload_storage  # noqa: E402
@@ -83,6 +84,8 @@ def client(connection: Connection) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_session] = get_test_session
     app.dependency_overrides[get_session_opener] = lambda: open_test_session
+    # 本物の AI には送らない
+    app.dependency_overrides[get_reading_client] = lambda: None
     yield TestClient(app)
     app.dependency_overrides.clear()
 

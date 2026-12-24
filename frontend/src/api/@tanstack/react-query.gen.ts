@@ -593,6 +593,8 @@ export const updatePropertyDocumentMutation = (options?: Partial<Options<UpdateP
  * Attach Property Document File
  *
  * 資料に、PDF か画像を 1 つ添える。
+ *
+ * 中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
  */
 export const attachPropertyDocumentFileMutation = (options?: Partial<Options<AttachPropertyDocumentFileData>>): UseMutationOptions<AttachPropertyDocumentFileResponse, AttachPropertyDocumentFileError, Options<AttachPropertyDocumentFileData>> => {
     const mutationOptions: UseMutationOptions<AttachPropertyDocumentFileResponse, AttachPropertyDocumentFileError, Options<AttachPropertyDocumentFileData>> = {

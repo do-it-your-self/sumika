@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     # 防犯の指摘の重さを分ける高さ。地面か足場の上から、窓やドアの下端まで
     security_high_max_height_m: float = 1.0
     security_medium_max_height_m: float = 2.0
+    # 資料に添えた PDF と画像を、文章にするモデル
+    document_reader_model: str = "claude-opus-5-6"
     # 資料のファイルを置く S3 のバケット。空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
     # S3 を使うときの、AWS CLI のプロファイル。空なら、サーバーに割り当てたロールなどを使う
