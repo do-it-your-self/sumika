@@ -8,6 +8,7 @@ import {
   readCredentials,
 } from "../authentication/credentials";
 import { FormPanel } from "../authentication/FormPanel";
+import { NewPasswordField } from "../authentication/NewPasswordField";
 import { TextField } from "../form-fields/TextField";
 
 export function SignUpPage() {
@@ -44,13 +45,7 @@ export function SignUpPage() {
         type="email"
         autoComplete="username"
       />
-      <TextField
-        label="パスワード（英小文字を含む 8 文字以上）"
-        name="password"
-        type="password"
-        autoComplete="new-password"
-        minLength={8}
-      />
+      <NewPasswordField label="パスワード" />
     </FormPanel>
   );
 }
