@@ -12,11 +12,12 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
+from app.ai_client import get_ai_client
 from app.chat.answering import answer_question
 from app.chat.evidence import Evidence, HouseDocument
 from app.chat.measurements import describe_measurements
 from app.chat.prompt import CITATION_REMINDER
-from app.chat.router import collect_evidence, get_ai_client
+from app.chat.router import collect_evidence
 from app.chat.schemas import ChatQuestion
 from app.companies.models import Company
 from app.database import get_session

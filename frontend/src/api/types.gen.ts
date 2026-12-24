@@ -1776,6 +1776,56 @@ export type SceneFacts = {
 };
 
 /**
+ * SecurityNote
+ *
+ * 窓かドア 1 つについての、防犯の指摘。
+ */
+export type SecurityNote = {
+    /**
+     * Object Id
+     */
+    object_id: number;
+    /**
+     * Name
+     *
+     * 窓 3 など。チャットと同じ番号
+     */
+    name: string;
+    /**
+     * Severity
+     */
+    severity: 'high' | 'medium' | 'low';
+    /**
+     * Evidence
+     *
+     * 重さの根拠にした値の文
+     */
+    evidence: Array<string>;
+    /**
+     * Text
+     *
+     * 指摘の文。まだ書いていなければ null
+     */
+    text: string | null;
+};
+
+/**
+ * SecurityNotes
+ */
+export type SecurityNotes = {
+    /**
+     * Notes
+     *
+     * 重い順
+     */
+    notes: Array<SecurityNote>;
+    /**
+     * Unmeasured
+     */
+    unmeasured: Array<UnmeasuredOpening>;
+};
+
+/**
  * ShowableScan
  *
  * 内見で見せられるスキャン。同じスキャンに Splat が 2 つあれば、2 つに分かれる。
@@ -1829,6 +1879,22 @@ export type StandingPlace = {
      * 左右の向き。0 で -z を向き、左へ回ると増える
      */
     yaw: number;
+};
+
+/**
+ * UnmeasuredOpening
+ *
+ * 外の地面からの高さを測れていないので、重さを決められない窓やドア。
+ */
+export type UnmeasuredOpening = {
+    /**
+     * Object Id
+     */
+    object_id: number;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -3648,6 +3714,98 @@ export type SaveWalkAreaResponses = {
 };
 
 export type SaveWalkAreaResponse = SaveWalkAreaResponses[keyof SaveWalkAreaResponses];
+
+export type ListSecurityNotesData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/security-notes';
+};
+
+export type ListSecurityNotesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSecurityNotesError = ListSecurityNotesErrors[keyof ListSecurityNotesErrors];
+
+export type ListSecurityNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SecurityNotes;
+};
+
+export type ListSecurityNotesResponse = ListSecurityNotesResponses[keyof ListSecurityNotesResponses];
+
+export type WriteSecurityNoteTextsData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/security-notes/texts';
+};
+
+export type WriteSecurityNoteTextsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * AI が文を書けなかった
+     */
+    502: ErrorMessage;
+    /**
+     * AI の API キーが設定されていない
+     */
+    503: ErrorMessage;
+};
+
+export type WriteSecurityNoteTextsError = WriteSecurityNoteTextsErrors[keyof WriteSecurityNoteTextsErrors];
+
+export type WriteSecurityNoteTextsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SecurityNotes;
+};
+
+export type WriteSecurityNoteTextsResponse = WriteSecurityNoteTextsResponses[keyof WriteSecurityNoteTextsResponses];
 
 export type GetHealthData = {
     body?: never;
