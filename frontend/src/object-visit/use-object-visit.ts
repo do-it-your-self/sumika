@@ -1,21 +1,40 @@
 import { useMutation } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { getObject, listObjectSplats } from "../api";
 import type { Destination } from "../house-viewer/destination";
+import type { Viewpoint } from "../house-viewer/viewpoint";
 import { viewpointOfObject } from "./viewpoint-of-object";
 
 export interface ObjectVisit {
-  /** 物が見える所。同じ物をもう一度選んでも、新しいものになる */
+  /** 選んだ所。同じ所をもう一度選んでも、新しいものになる */
   destination?: Destination;
+  /** 選んだ物の場所が分からなかった */
   isFailed: boolean;
   visit: (objectId: number) => void;
+  /** 物ではなく、決まった視点へ行く */
+  goTo: (viewpoint: Viewpoint) => void;
 }
 
-/** 選んだ物を見に行く。続けて選んだときは、最後に選んだ物へ行く。 */
+/** 選んだ物か場所を見に行く。続けて選んだときは、最後に選んだ所へ行く。 */
 export function useObjectVisit(): ObjectVisit {
-  const { data, isError, mutate } = useMutation({
+  const [destination, setDestination] = useState<Destination>();
+  const { isError, mutate, reset } = useMutation({
     mutationFn: findDestination,
   });
-  return { destination: data, isFailed: isError, visit: mutate };
+  const visit = useCallback(
+    // 続けて選ぶと、最後の 1 つだけが知らされる
+    (objectId: number) => mutate(objectId, { onSuccess: setDestination }),
+    [mutate],
+  );
+  const goTo = useCallback(
+    (viewpoint: Viewpoint) => {
+      // 前に選んだ物の場所が、あとから分かっても、そちらへ行かない
+      reset();
+      setDestination({ viewpoint, splats: [] });
+    },
+    [reset],
+  );
+  return { destination, isFailed: isError, visit, goTo };
 }
 
 async function findDestination(objectId: number): Promise<Destination> {

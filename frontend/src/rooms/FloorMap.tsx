@@ -1,0 +1,197 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { RoomInHouse } from "../api";
+import type { SplatScene } from "../house-viewer/splat-scene";
+import type { Viewpoint } from "../house-viewer/viewpoint";
+import { boundsOf, type FloorPoint, roomiestPoint } from "./floor-outline";
+
+/** 地図の大きさの上限（px） */
+const MAX_WIDTH = 240;
+const MAX_HEIGHT = 180;
+/** 名前の 1 文字の大きさ（px）。text-xs に合わせる */
+const LETTER_SIZE = 12;
+
+interface FloorMapProps {
+  rooms: RoomInHouse[];
+  /** 部屋のある階の床の高さ。下の階から並ぶ */
+  floors: number[];
+  currentRoom?: RoomInHouse;
+  currentFloor?: number;
+  scene: SplatScene;
+  onEnterRoom: (viewpoint: Viewpoint) => void;
+}
+
+/** 1 つの階の部屋を上から見た図。部屋を押すと、そこへ移る。 */
+export function FloorMap({
+  rooms,
+  floors,
+  currentRoom,
+  currentFloor,
+  scene,
+  onEnterRoom,
+}: FloorMapProps) {
+  const [chosenFloor, setChosenFloor] = useState<number>();
+  // 選んだ階を見せるのは、別の階へ移るまで
+  const [lastFloor, setLastFloor] = useState(currentFloor);
+  if (currentFloor !== lastFloor) {
+    setLastFloor(currentFloor);
+    setChosenFloor(undefined);
+  }
+  const shownFloor = chosenFloor ?? currentFloor ?? floors[0];
+
+  // 階を切り替えても、同じ縮尺で、同じ所に出す
+  const paper = useMemo(() => fitToMap(rooms), [rooms]);
+
+  return (
+    <>
+      <div
+        className="relative"
+        style={{ width: paper.width, height: paper.height }}
+      >
+        {rooms
+          .filter((room) => room.floor_height_m === shownFloor)
+          .map((room) => (
+            <RoomArea
+              key={room.id}
+              room={room}
+              paper={paper}
+              isCurrent={room === currentRoom}
+              onEnterRoom={onEnterRoom}
+            />
+          ))}
+        {currentFloor === shownFloor && (
+          <ViewerArrow scene={scene} paper={paper} />
+        )}
+      </div>
+      {floors.length > 1 && (
+        <div className="flex gap-1">
+          {floors.map((floor, index) => (
+            <button
+              key={floor}
+              type="button"
+              aria-pressed={floor === shownFloor}
+              onClick={() => setChosenFloor(floor)}
+              className="flex-1 rounded-md leading-9 hover:bg-white/10 aria-pressed:bg-white/20"
+            >
+              {index + 1} 階
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+interface Paper {
+  width: number;
+  height: number;
+  /** 床の上の点の、地図の左上からの位置（px） */
+  place: (point: FloorPoint) => [x: number, y: number];
+}
+
+function fitToMap(rooms: RoomInHouse[]): Paper {
+  const outlines = rooms.flatMap((room) => room.outline);
+  const { left, top, width, depth } = boundsOf(outlines);
+  const scale = Math.min(MAX_WIDTH / width, MAX_HEIGHT / depth);
+  return {
+    width: width * scale,
+    height: depth * scale,
+    place: ([x, z]) => [(x - left) * scale, (z - top) * scale],
+  };
+}
+
+interface RoomAreaProps {
+  room: RoomInHouse;
+  paper: Paper;
+  isCurrent: boolean;
+  onEnterRoom: (viewpoint: Viewpoint) => void;
+}
+
+function RoomArea({ room, paper, isCurrent, onEnterRoom }: RoomAreaProps) {
+  const { name, outline, viewpoint } = room;
+  const corners = outline.map(paper.place);
+  const { width, depth } = boundsOf(corners);
+  const [labelX, labelY] = paper.place(
+    useMemo(() => roomiestPoint(outline), [outline]),
+  );
+  const isNameShown =
+    name.length * LETTER_SIZE <= width && depth >= LETTER_SIZE;
+
+  return (
+    <>
+      {/* 部屋の形に切り抜いて、形の中だけを押せるようにする */}
+      <button
+        type="button"
+        aria-label={`${name}へ移る`}
+        title={name}
+        aria-current={isCurrent && "location"}
+        disabled={!viewpoint}
+        onClick={() => viewpoint && onEnterRoom(viewpoint)}
+        className="absolute inset-0 bg-white/10 focus-visible:bg-white/40 enabled:hover:bg-white/25 aria-[current=location]:bg-accent/50"
+        style={{
+          clipPath: `polygon(${corners.map(([x, y]) => `${x}px ${y}px`).join()})`,
+        }}
+      />
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 size-full overflow-visible"
+      >
+        <polygon
+          points={corners.join(" ")}
+          className="fill-none stroke-2 stroke-panel"
+        />
+      </svg>
+      {isNameShown && (
+        <span
+          aria-hidden="true"
+          className="-translate-1/2 pointer-events-none absolute whitespace-nowrap text-xs"
+          style={{ left: labelX, top: labelY }}
+        >
+          {name}
+        </span>
+      )}
+    </>
+  );
+}
+
+interface ViewerArrowProps {
+  scene: SplatScene;
+  paper: Paper;
+}
+
+/** 今いる所と、向いている方。部屋の地図の外にいるときは、近い端に出す。 */
+function ViewerArrow({ scene, paper }: ViewerArrowProps) {
+  const arrowRef = useRef<SVGGElement>(null);
+
+  // 歩くたびに動くので、React を通さずに、描き直しと同時に動かす
+  useEffect(
+    () =>
+      scene.onDraw(() => {
+        const { x, z, yaw } = scene.viewpoint;
+        const [mapX, mapY] = paper.place([x, z]);
+        const shownX = Math.min(paper.width, Math.max(0, mapX));
+        const shownY = Math.min(paper.height, Math.max(0, mapY));
+        const degrees = (-yaw * 180) / Math.PI;
+        arrowRef.current?.setAttribute(
+          "transform",
+          `translate(${shownX} ${shownY}) rotate(${degrees})`,
+        );
+      }),
+    [scene, paper],
+  );
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+    >
+      <g ref={arrowRef}>
+        <path
+          d="M0 -9 L7 7 L0 3 L-7 7 Z"
+          className="fill-accent stroke-2 stroke-panel"
+          strokeLinejoin="round"
+          paintOrder="stroke"
+        />
+      </g>
+    </svg>
+  );
+}
