@@ -51,4 +51,5 @@ def get_photo_image(photo_id: int, session: DatabaseSession) -> FileResponse:
     path = Path(root.location) / photo.image_file.path
     if not path.is_file():
         raise HTTPException(404, f"{photo.name} の画像が保存先にありません")
-    return FileResponse(path)
+    # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
