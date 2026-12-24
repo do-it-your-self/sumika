@@ -28,7 +28,7 @@ from app.authentication import access_token  # noqa: E402
 from app.database import engine, get_session  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
-from tests.cognito_tokens import PUBLIC_KEYS  # noqa: E402
+from tests.cognito_tokens import PUBLIC_KEYS, login_as  # noqa: E402
 from tests.sample_scan import SampleScan, save_sample_scan  # noqa: E402
 
 BACKEND_DIR = Path(__file__).parent.parent
@@ -94,6 +94,12 @@ def cognito_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(PyJWKClient, "fetch_data", fetch_data)
     # 前のテストで取った鍵を使い回さない
     monkeypatch.setattr(access_token, "public_keys", PyJWKClient(access_token.public_keys.uri))
+
+
+@pytest.fixture
+def logged_in(client: TestClient, cognito_keys: None) -> None:
+    """client のリクエストを、ログインした人からのものにする。"""
+    client.headers.update(login_as("person-1"))
 
 
 @pytest.fixture

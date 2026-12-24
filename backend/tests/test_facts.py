@@ -11,6 +11,8 @@ from app.facts.validation import MAX_DEPTH
 from tests.nested_values import in_list, in_object, nest
 from tests.sample_scan import SampleScan
 
+pytestmark = pytest.mark.usefixtures("logged_in")
+
 NEW_WIDTH = {
     "key": "opening.width_m",
     "value": 2.5,

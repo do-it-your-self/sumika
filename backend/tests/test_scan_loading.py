@@ -58,6 +58,7 @@ def values(facts: dict[str, dict[str, Any]]) -> dict[str, Any]:
     return {key: fact["value"] for key, fact in facts.items()}
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_scan_and_its_scene_are_served_by_the_api(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -80,6 +81,7 @@ def test_scan_and_its_scene_are_served_by_the_api(
     assert values(door["facts"]) == {"opening.confirmed": "not_opening"}
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_value_is_served_with_how_it_was_measured(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -94,6 +96,7 @@ def test_value_is_served_with_how_it_was_measured(
     assert width["evidence"] == [{"type": "photo", "name": "000010.jpg"}]
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_objects_are_served_with_their_photos(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
@@ -135,6 +138,7 @@ def test_objects_are_served_with_their_photos(
     assert image.content == artifacts.photo("000020.jpg").read_bytes()
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_thumbnail_is_the_chosen_photo_or_the_one_showing_the_object_best(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):

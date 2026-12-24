@@ -22,7 +22,7 @@ def test_connection_is_returned_before_the_response_is_sent():
 
         await app(scope, receive, watched_send)
 
-    assert TestClient(watched_app).get("/api/fact-keys").status_code == 200
+    assert TestClient(watched_app).get("/api/health").status_code == 200
     assert connections_in_use == {0}
 
 

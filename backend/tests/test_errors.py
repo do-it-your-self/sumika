@@ -10,6 +10,7 @@ from app.main import app
 DEPTH = sys.getrecursionlimit()
 
 
+@pytest.mark.usefixtures("logged_in")
 @pytest.mark.parametrize(
     "value",
     [
@@ -35,6 +36,7 @@ def test_invalid_item_is_reported_even_if_json_cannot_hold_its_value(
     } in response.json()["detail"]
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_only_where_and_why_is_reported(client: TestClient):
     """元の入力や、FastAPI が付ける補足（ctx）は返さない。"""
     response = client.post(
@@ -46,6 +48,7 @@ def test_only_where_and_why_is_reported(client: TestClient):
     }
 
 
+@pytest.mark.usefixtures("logged_in")
 def test_body_that_is_not_utf_8_is_an_invalid_input(client: TestClient):
     response = client.post("/api/entities/1/facts", content=b"\xff")
 
@@ -61,4 +64,4 @@ def test_encoding_mistake_of_the_server_is_a_server_error(monkeypatch: pytest.Mo
     monkeypatch.setitem(app.dependency_overrides, get_session, set_japanese_header)
 
     with pytest.raises(UnicodeEncodeError):
-        TestClient(app).get("/api/scans")
+        TestClient(app).get("/api/health")
