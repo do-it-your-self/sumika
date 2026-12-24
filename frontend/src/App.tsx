@@ -17,6 +17,7 @@ import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
+import { WalkAreaPage } from "./pages/WalkAreaPage";
 
 /** 画面の一覧。 */
 export function App() {
@@ -44,6 +45,10 @@ export function App() {
           <Route path="/company" element={<CompanyLayout />}>
             <Route index element={<CompanyPage />} />
             <Route path="properties/new" element={<NewPropertyPage />} />
+            <Route
+              path="properties/:propertyId/walk-area"
+              element={<WalkAreaPage />}
+            />
             <Route path="properties/:propertyId/documents">
               <Route index element={<PropertyDocumentsPage />} />
               <Route path="new" element={<NewDocumentPage />} />

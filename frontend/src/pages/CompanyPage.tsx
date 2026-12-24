@@ -24,7 +24,7 @@ export function CompanyPage() {
         <PropertyList
           properties={properties.data}
           emptyMessage="登録した物件はまだありません"
-          linksToDocuments
+          linksToSettings
         />
       )}
     </div>
