@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -14,6 +14,7 @@ vi.mock("../../src/authentication/cognito", () => ({
     email: "person@example.com",
     isCompany: false,
   }),
+  logOut: vi.fn(),
 }));
 
 const SUMMARY: ConversationSummary = {
@@ -108,6 +109,10 @@ test("一覧から選んだ会話を、答えたときと同じ根拠の札と�
   open("/conversations");
   await userEvent.click(await screen.findByRole("link", { name: /窓の幅は/ }));
 
+  const menu = screen.getByRole("navigation", { name: "メニュー" });
+  expect(within(menu).getByRole("link", { current: "page" }).textContent).toBe(
+    "AIチャット履歴",
+  );
   expect(await screen.findByText("約 2.00 m です。")).toBeTruthy();
   expect(screen.getByText("測った値：窓の幅")).toBeTruthy();
   expect(screen.getByText("一般知識で補足")).toBeTruthy();

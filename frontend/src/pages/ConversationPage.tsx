@@ -21,10 +21,10 @@ export function ConversationPage() {
         to="/conversations"
         className="justify-self-start leading-10 underline lg:hidden"
       >
-        会話の履歴へ戻る
+        AIチャット履歴へ戻る
       </Link>
       {conversation.isError && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-alert">
           {explainFailure(conversation.error.detail)}
         </p>
       )}
@@ -43,7 +43,7 @@ function Conversation({ conversation }: { conversation: ConversationDetail }) {
           <h2 className="wrap-anywhere font-bold text-xl">
             {conversation.property_name}
           </h2>
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-foreground/70">
             {describeTime(conversation.started_at)}
           </p>
         </div>

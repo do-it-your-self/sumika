@@ -13,6 +13,7 @@ vi.mock("../../src/authentication/cognito", () => ({
     email: "person@example.com",
     isCompany: false,
   }),
+  logOut: vi.fn(),
 }));
 
 const SCENE = {

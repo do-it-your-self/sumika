@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router";
 import { RequireCompany } from "./authentication/RequireCompany";
 import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
+import { HomeLayout } from "./home/HomeLayout";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
 import { ConversationPage } from "./pages/ConversationPage";
@@ -26,23 +27,28 @@ import { WalkAreaPage } from "./pages/WalkAreaPage";
 export function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      {/* ホームのメニューから開く画面は、この中に置く */}
+      <Route element={<HomeLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route element={<RequireLogin />}>
+          <Route path="/conversations" element={<ConversationsPage />}>
+            <Route index element={null} />
+            <Route path=":conversationId" element={<ConversationPage />} />
+          </Route>
+          <Route path="/memos" element={<MemosPage />} />
+        </Route>
+      </Route>
       <Route element={<SkipIfLoggedIn />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
-      {/* ログインした人だけが使える画面は、この中に置く */}
+      {/* そのほかの、ログインした人だけが使える画面は、この中に置く */}
       <Route element={<RequireLogin />}>
         <Route
           path="/properties/:propertyId/viewing"
           element={<ViewingPage />}
         />
-        <Route path="/conversations" element={<ConversationsPage />}>
-          <Route index element={null} />
-          <Route path=":conversationId" element={<ConversationPage />} />
-        </Route>
-        <Route path="/memos" element={<MemosPage />} />
         {/* 不動産会社だけが使える画面は、この中に置く */}
         <Route element={<RequireCompany />}>
           <Route path="/company" element={<CompanyLayout />}>

@@ -1,4 +1,5 @@
 import { Box, Search } from "lucide-react";
+import { Link } from "react-router";
 import type { LoggedInUser } from "../authentication/cognito";
 import { MyPageButton } from "./MyPageButton";
 
@@ -6,12 +7,12 @@ import { MyPageButton } from "./MyPageButton";
 export function HomeHeader({ user }: { user?: LoggedInUser | null }) {
   return (
     <header className="flex min-h-15 flex-wrap items-center justify-between gap-x-8 gap-y-3 border-line border-b bg-white px-4 py-2 sm:px-6">
-      <h1 className="flex items-center gap-2 font-bold text-lg">
+      <Link to="/" className="flex items-center gap-2 font-bold text-lg">
         <span className="grid size-9 place-items-center rounded-xl bg-wood text-white">
           <Box aria-hidden="true" className="size-5" />
         </span>
         sumika
-      </h1>
+      </Link>
       {user && (
         <>
           <SearchField />
