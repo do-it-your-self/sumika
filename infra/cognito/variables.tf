@@ -1,4 +1,9 @@
-# 違う AWS プロジェクトやリージョンに作る事故を防ぐため、既定値は置かない
+# 値は terraform.tfvars に置く
+
+variable "aws_account_id" {
+  description = "作る先の AWS アカウント ID"
+  type        = string
+}
 
 variable "aws_profile" {
   description = "使う AWS CLI のプロファイル名"
