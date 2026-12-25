@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     # 無いと、/api/health のほかは使えない
     cognito_user_pool_id: str = ""
     cognito_web_client_id: str = ""
+    # この PC からは、ログインなしで使えるようにするか。startup.bat だけが入れる。本番では入れない
+    development_login: bool = False
     # 無くても、チャットのほかの API は動く。ログに出ても中身が見えないように SecretStr で持つ
     anthropic_api_key: SecretStr = SecretStr("")
     chat_model: str = "claude-sonnet-5-6"

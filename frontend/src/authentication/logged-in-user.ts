@@ -4,11 +4,12 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import { getLoggedInUser } from "./cognito";
+import { getDevelopmentUser, skipsLogin } from "./development-login";
 
 /** ログイン中の人。ログインしていなければ null。 */
 export const loggedInUserOptions = queryOptions({
   queryKey: ["loggedInUser"],
-  queryFn: getLoggedInUser,
+  queryFn: () => (skipsLogin() ? getDevelopmentUser() : getLoggedInUser()),
   // 変わるのはログインとログアウトのときだけで、そのたびに知らせる
   staleTime: Number.POSITIVE_INFINITY,
   // 通信の失敗は Amplify が試し直すので、重ねて待たせない

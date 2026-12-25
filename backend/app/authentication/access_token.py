@@ -3,10 +3,12 @@
 from typing import Annotated, Any
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import InvalidTokenError, PyJWKClientConnectionError, PyJWKClientError
 
+from app.authentication.development_login import find_development_claims
+from app.database import DatabaseSession
 from app.settings import settings
 
 # ユーザープールの ID は、「リージョン_文字列」の形をしている
@@ -27,15 +29,22 @@ def verify_access_token(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
     ],
+    request: Request,
+    session: DatabaseSession,
 ) -> dict[str, Any]:
     """トークンの署名、発行元、期限、種類、クライアントを確かめて、中身を返す。"""
     if credentials is None:
         raise LoginRequired
+    token = credentials.credentials
+    client_host = request.client.host if request.client else None
+    development_claims = find_development_claims(token, client_host, session)
+    if development_claims is not None:
+        return development_claims
+
     if not (settings.cognito_user_pool_id and settings.cognito_web_client_id):
         # 設定が足りないのはサーバー側の問題で、ログインし直しても直らない
         raise RuntimeError("COGNITO_USER_POOL_ID と COGNITO_WEB_CLIENT_ID を設定してください")
 
-    token = credentials.credentials
     try:
         claims = jwt.decode(
             token,

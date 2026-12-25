@@ -23,6 +23,7 @@ settings.database_url = development.set(database=f"{development.database}_test")
 # ログインも、本物の Cognito ではなく、テスト用の値で確かめる
 settings.cognito_user_pool_id = "ap-northeast-1_TestPool"
 settings.cognito_web_client_id = "test-web-client"
+settings.development_login = False
 
 from app.authentication import access_token  # noqa: E402
 from app.companies.models import Company  # noqa: E402
