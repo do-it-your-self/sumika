@@ -7,10 +7,10 @@ BACKEND = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    # cognito.env は Git に入り、.env はこの PC だけのもの。同じ項目は、後ろの .env が優先される。
+    # cognito.env と uploads.env は Git に入り、.env はこの PC だけのもの。同じ項目は、後ろの .env が優先される。
     # 空の項目は無いものとするので、.env に空の行が残っていても、ID は消えない
     model_config = SettingsConfigDict(
-        env_file=(BACKEND / "cognito.env", BACKEND / ".env"),
+        env_file=(BACKEND / "cognito.env", BACKEND / "uploads.env", BACKEND / ".env"),
         env_ignore_empty=True,
         extra="ignore",
     )
@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     security_medium_max_height_m: float = 2.0
     # 資料に添えた PDF と画像を、文章にするモデル
     document_reader_model: str = "claude-opus-5-6"
-    # 資料のファイルを置く S3 のバケット。空なら、この PC の uploads/ に置く
+    # 資料のファイルを置く S3 のバケット。uploads.env にある。空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
     # S3 を使うときの、AWS CLI のプロファイル。空なら、サーバーに割り当てたロールなどを使う
     aws_profile: str = ""
