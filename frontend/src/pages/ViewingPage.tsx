@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { ViewingDetail } from "../api";
@@ -184,16 +185,20 @@ function ViewingFailure({ reason }: { reason: unknown }) {
   );
 }
 
-/** 見ている物件の名前と、一覧に戻るリンク。 */
+/** 見ている物件の名前と、一覧に戻るボタン。 */
 function PropertyBar({ name }: { name?: string }) {
   const { data: user } = useQuery(loggedInUserOptions);
   if (!user) return null;
   return (
-    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-4 rounded-full bg-panel px-5 text-sm">
-      <Link to={firstPageOf(user)} className="shrink-0 leading-10 underline">
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel p-1 text-sm">
+      <Link
+        to={firstPageOf(user)}
+        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-white/20"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
         一覧へ戻る
       </Link>
-      {name && <h1 className="truncate font-bold">{name}</h1>}
+      {name && <h1 className="truncate pr-4 font-bold">{name}</h1>}
     </div>
   );
 }
