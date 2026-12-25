@@ -79,6 +79,14 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+// jsdom には、ダイアログを開け閉めする動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
+
 function open(path: string) {
   const queryClient = createQueryClient();
   // API が失敗したときに、間を空けずに試し直す
@@ -417,7 +425,7 @@ test("ログアウトすると、ログインしていない表示に戻り、�
 
   await press("マイページ");
   expect(signOut).not.toHaveBeenCalled();
-  await press("ログアウトする");
+  await press("ログアウト");
 
   expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   expect(signOut).toHaveBeenCalled();
@@ -436,7 +444,7 @@ test("トークンの更新の途中でログアウトすると、更新が済�
     }),
   );
 
-  await press("ログアウトする");
+  await press("ログアウト");
   expect(signOut).not.toHaveBeenCalled();
   finishRefresh();
 
@@ -454,7 +462,7 @@ test("通信が切れていても、ログアウトできる", async () => {
     cognitoError("NetworkError"),
   );
 
-  await press("ログアウトする");
+  await press("ログアウト");
 
   expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   expect(reload).not.toHaveBeenCalled();
@@ -679,4 +687,33 @@ test("会社の管理画面でログアウトすると、ログインの画面�
 
   expect(await screen.findByLabelText("パスワード")).toBeTruthy();
   expect(signOut).toHaveBeenCalled();
+});
+
+test("マイページから、ログアウトできる。プロフィールは、まだ使えない", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await press("マイページ");
+
+  const profile = screen.getByRole("button", { name: /プロフィール.*準備中/ });
+  expect(profile).toHaveProperty("disabled", true);
+  await press("ログアウト");
+
+  expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
+  expect(signOut).toHaveBeenCalled();
+});
+
+test("マイページは、閉じるボタンか、外を押すと閉じる", async () => {
+  loggedInEmail = "person@example.com";
+  open("/");
+  await press("マイページ");
+  const dialog = screen.getByRole("dialog");
+
+  await user.click(screen.getByText("ログイン：person@example.com"));
+  expect(dialog).toHaveProperty("open", true);
+  await press("閉じる");
+  expect(dialog).toHaveProperty("open", false);
+
+  await press("マイページ");
+  await user.click(dialog);
+  expect(dialog).toHaveProperty("open", false);
 });
