@@ -1,12 +1,6 @@
-import {
-  onlineManager,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { logOut } from "./cognito";
 import { skipsLogin } from "./development-login";
-import { forgetLoggedInUser } from "./logged-in-user";
 import { SwitchRoleButton } from "./SwitchRoleButton";
+import { useLogOut } from "./use-log-out";
 
 export function LogOutButton() {
   // ログインを飛ばしているときは、ログアウトするものが無い
@@ -15,16 +9,7 @@ export function LogOutButton() {
 }
 
 function CognitoLogOutButton() {
-  const queryClient = useQueryClient();
-  const logout = useMutation({
-    mutationFn: logOut,
-    onSuccess: () => {
-      forgetLoggedInUser(queryClient);
-      // 入力したパスワードは、React の中などにも残る。画面を読み込み直して、まとめて消す。
-      // 通信が切れているときは、画面が出なくなるので読み込み直さない
-      if (onlineManager.isOnline()) window.location.reload();
-    },
-  });
+  const logout = useLogOut();
 
   return (
     <button

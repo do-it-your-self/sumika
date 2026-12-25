@@ -4,40 +4,28 @@ import { describeHidden, describePrice } from "./describe-property";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
-  /** 物件が 1 つも無いときに出す文 */
-  emptyMessage: string;
-  /** 会社が、自分の物件の歩ける範囲、部屋、資料、防犯の指摘を開くリンクも出す */
-  linksToSettings?: boolean;
 }
 
-/** 物件の一覧。行を押すと、その物件の内見を始める。 */
-export function PropertyList({
-  properties,
-  emptyMessage,
-  linksToSettings = false,
-}: PropertyListProps) {
-  if (properties.length === 0) return <p>{emptyMessage}</p>;
+/** 会社の物件の一覧。行を押すと、その物件の内見を始める。横に、設定を開くリンクを出す。 */
+export function PropertyList({ properties }: PropertyListProps) {
+  if (properties.length === 0) return <p>登録した物件はまだありません</p>;
   return (
     <ul className="grid gap-3">
       {properties.map((property) => (
         <li key={property.id} className="flex flex-wrap gap-2 sm:flex-nowrap">
           <PropertyRow property={property} />
-          {linksToSettings && (
-            <>
-              <SettingLink to={`/company/properties/${property.id}/walk-area`}>
-                歩ける範囲
-              </SettingLink>
-              <SettingLink to={`/company/properties/${property.id}/rooms`}>
-                部屋
-              </SettingLink>
-              <SettingLink to={`/company/properties/${property.id}/documents`}>
-                資料
-              </SettingLink>
-              <SettingLink to={`/company/properties/${property.id}/security`}>
-                防犯
-              </SettingLink>
-            </>
-          )}
+          <SettingLink to={`/company/properties/${property.id}/walk-area`}>
+            歩ける範囲
+          </SettingLink>
+          <SettingLink to={`/company/properties/${property.id}/rooms`}>
+            部屋
+          </SettingLink>
+          <SettingLink to={`/company/properties/${property.id}/documents`}>
+            資料
+          </SettingLink>
+          <SettingLink to={`/company/properties/${property.id}/security`}>
+            防犯
+          </SettingLink>
         </li>
       ))}
     </ul>

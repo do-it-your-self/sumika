@@ -11,6 +11,12 @@
   /* ボタンと、選択中の印 */
   --color-accent: #f6b37f;
 
+  /* 明るい画面（ホーム）の、地、文字、線、ボタン */
+  --color-paper: #f6f6f9;
+  --color-ink: #1c1b1a;
+  --color-line: #d5cabc;
+  --color-wood: #7d552e;
+
   /* 残りの分からない待ちの間、バーの中を帯が流れる */
   --animate-sweep: sweep 1.2s ease-in-out infinite;
 
