@@ -59,7 +59,7 @@ export function MemoWriter({
         strokes={strokes}
         onChange={change}
       />
-      <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
+      <div className="absolute top-16 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
         <div className="flex gap-1 rounded-full bg-panel p-1">
           <button
             type="button"

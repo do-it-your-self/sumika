@@ -97,7 +97,7 @@ function House({ propertyId, viewing }: HouseProps) {
   }
 
   return (
-    <div className="relative h-full portrait:has-[#house-chat:not([hidden])]:[--stick-bottom:calc(45dvh+2rem)]">
+    <div className="relative h-full portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+2rem)]">
       <ErrorBoundary fallback={<LoadFailure />}>
         <Suspense fallback={<LoadProgress />}>
           <HouseViewer
@@ -164,14 +164,14 @@ function House({ propertyId, viewing }: HouseProps) {
           この物の場所へ移れませんでした。
         </p>
       )}
-      {/* 右上のメニューの下に、地図とチャットを並べる。縦長の画面では、左上のボタンも避ける。
+      {/* 右上のメニューの下に、地図とチャットを並べる。
           資料のページは、メニューのボタンも覆う */}
-      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
         <div
           ref={setMapPlace}
           data-held={isHeld || undefined}
           // 消すと、チャットの大きさが変わる
-          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-16rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
         />
         <HouseChat
           propertyId={propertyId}

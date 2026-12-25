@@ -279,9 +279,9 @@ test("次の質問をしたら、前の失敗を送り直すボタンは消え�
   expect(screen.queryByRole("button", { name: "もう一度質問する" })).toBeNull();
 });
 
-test("チャットを閉じて開いても、会話が残る", async () => {
+test("チャットをたたんで開いても、会話が残る", async () => {
   await ask("窓の幅は？");
-  await user.click(screen.getByRole("button", { name: "チャットを閉じる" }));
+  await user.click(screen.getByRole("button", { name: "チャットをたたむ" }));
   expect(screen.queryByRole("textbox")).toBeNull();
 
   receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
@@ -290,7 +290,7 @@ test("チャットを閉じて開いても、会話が残る", async () => {
   await screen.findByText("約 2.00 m です。");
 });
 
-test("チャットが家を覆う狭い画面では、答えの物へ移ると、チャットを閉じる", async () => {
+test("チャットが家を覆う狭い画面では、答えの物へ移ると、チャットをたたむ", async () => {
   await ask("窓の幅は？");
   receive(
     {
