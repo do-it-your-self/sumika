@@ -54,15 +54,17 @@ export function CirclingLayer({
       />
       <PlaceTags places={places} />
       <div className="absolute top-40 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
-        <button
-          type="button"
-          onClick={circling.finish}
-          className="rounded-full bg-accent px-4 py-2.5 font-bold text-background"
-        >
-          囲み終える
-        </button>
+        <div className="rounded-full bg-panel p-1 shadow-md">
+          <button
+            type="button"
+            onClick={circling.finish}
+            className="rounded-full bg-accent px-4 py-1.5 font-bold text-background"
+          >
+            囲み終える
+          </button>
+        </div>
         {places.length === 0 && (
-          <p className="rounded-lg bg-panel px-4 py-2">
+          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
             聞きたい物を、ペンで囲んでください
           </p>
         )}

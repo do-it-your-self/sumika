@@ -17,12 +17,8 @@ export function HomePage() {
   const { data: user, isPending } = useQuery(loggedInUserOptions);
 
   return (
-    // data-light は、画面の外側の色も明るくする印（index.html）。
-    // 知らせの赤は、暗い画面に合わせてあるので、ここでは濃くする
-    <div
-      data-light
-      className="flex min-h-dvh flex-col bg-paper text-ink [&_[role=alert]]:text-red-700"
-    >
+    // data-light は、明るい画面の印（index.css と index.html）
+    <div data-light className="flex min-h-dvh flex-col bg-paper text-ink">
       <HomeHeader user={user} />
       {user && <ListedProperties user={user} />}
       {!user && !isPending && <LoginLinks />}

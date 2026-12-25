@@ -25,7 +25,7 @@ export function HouseMap({ propertyId, scene, onEnterRoom }: HouseMapProps) {
     return (
       <p
         role="alert"
-        className="pointer-events-auto rounded-lg bg-panel px-4 py-2 text-sm"
+        className="pointer-events-auto rounded-lg bg-panel shadow-md px-4 py-2 text-sm"
       >
         地図を読み込めませんでした
       </p>
@@ -67,7 +67,7 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   return (
     <section
       aria-label="家の地図"
-      className="pointer-events-auto grid max-h-full gap-2 overflow-y-auto overflow-x-hidden rounded-lg bg-panel p-2 text-sm"
+      className="pointer-events-auto grid max-h-full gap-2 overflow-y-auto overflow-x-hidden rounded-lg bg-panel shadow-md p-2 text-sm"
     >
       <div className="flex items-center gap-2">
         <p aria-live="polite" className="max-w-48 flex-1 truncate font-bold">
@@ -79,7 +79,7 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
           title={describeToggle(isOpen)}
           aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
-          className="grid size-9 place-content-center rounded-md hover:bg-white/10"
+          className="grid size-9 place-content-center rounded-md hover:bg-foreground/10"
         >
           <MapIcon className="size-5" aria-hidden />
         </button>

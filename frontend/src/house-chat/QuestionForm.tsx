@@ -29,7 +29,7 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
         onChange={(event) => setQuestion(event.target.value)}
         onKeyDown={sendWithEnter}
         // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
-        className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-white/60"
+        className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60"
       />
       <button
         type="submit"

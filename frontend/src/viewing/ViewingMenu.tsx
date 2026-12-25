@@ -25,12 +25,12 @@ export function ViewingMenu({
         title={action}
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className="grid size-10 place-content-center rounded-full bg-panel"
+        className="grid size-10 place-content-center rounded-full bg-panel shadow-md"
       >
         <Menu className="size-5" aria-hidden />
       </button>
       {isOpen && (
-        <label className="flex items-center gap-3 rounded-full bg-panel px-4 max-sm:w-[calc(100vw-5rem)]">
+        <label className="flex items-center gap-3 rounded-full bg-panel shadow-md px-4 max-sm:w-[calc(100vw-5rem)]">
           目の高さ
           <input
             type="range"

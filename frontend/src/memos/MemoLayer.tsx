@@ -39,7 +39,7 @@ export function MemoLayer({
       {isLoadingError && (
         <p
           role="alert"
-          className="absolute top-28 portrait:top-56 left-4 rounded-lg bg-panel px-4 py-2 text-sm"
+          className="absolute top-28 portrait:top-56 left-4 rounded-lg bg-panel shadow-md px-4 py-2 text-sm"
         >
           残したメモを読み込めませんでした
         </p>

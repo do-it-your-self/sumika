@@ -23,7 +23,7 @@ export function ViewingToolbar({ pen, onPenChange }: ViewingToolbarProps) {
       <div
         role="toolbar"
         aria-label="道具"
-        className="flex rounded-full bg-panel p-1"
+        className="flex rounded-full bg-panel shadow-md p-1"
       >
         <ToolButton
           icon={Rotate3d}
@@ -43,7 +43,7 @@ export function ViewingToolbar({ pen, onPenChange }: ViewingToolbarProps) {
         <ToolButton icon={ShieldCheck} name="防犯評価" />
       </div>
       {pen && (
-        <div className="flex rounded-full bg-panel p-1">
+        <div className="flex rounded-full bg-panel shadow-md p-1">
           <PenButton
             name="囲んで聞く"
             isChosen={pen === "circle"}
@@ -83,7 +83,7 @@ function ToolButton({ icon: Icon, name, isChosen, onClick }: ToolButtonProps) {
       disabled={!onClick}
       aria-pressed={isChosen}
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-full px-3 leading-8 max-sm:px-2 enabled:hover:bg-white/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
+      className="flex items-center gap-1.5 rounded-full px-3 leading-8 max-sm:px-2 enabled:hover:bg-foreground/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
     >
       <Icon aria-hidden="true" className="size-4" />
       <span className={nameStyle}>{name}</span>
@@ -103,7 +103,7 @@ function PenButton({ name, isChosen, onClick }: PenButtonProps) {
       type="button"
       aria-pressed={isChosen}
       onClick={onClick}
-      className="rounded-full px-3 leading-8 hover:bg-white/10 aria-pressed:bg-white/20"
+      className="rounded-full px-3 leading-8 hover:bg-foreground/10 aria-pressed:bg-foreground/20"
     >
       {name}
     </button>

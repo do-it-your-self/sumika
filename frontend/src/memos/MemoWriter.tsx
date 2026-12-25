@@ -67,7 +67,7 @@ export function MemoWriter({
         onChange={change}
       />
       <div className="absolute top-40 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
-        <div className="flex gap-1 rounded-full bg-panel p-1">
+        <div className="flex gap-1 rounded-full bg-panel shadow-md p-1">
           <button
             type="button"
             disabled={isEmpty || creation.isPending}
@@ -94,7 +94,7 @@ export function MemoWriter({
           </button>
         </div>
         {failure && (
-          <p role="alert" className="rounded-lg bg-panel px-4 py-2">
+          <p role="alert" className="rounded-lg bg-panel shadow-md px-4 py-2">
             {failure}
           </p>
         )}

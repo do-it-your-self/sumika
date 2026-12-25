@@ -5,13 +5,18 @@
 
 @theme {
   --color-background: #16171b;
+  --color-foreground: #ffffff;
   --color-panel: #1f2228;
   /* 入力欄と、一覧の行 */
   --color-field: #2a2d35;
   /* ボタンと、選択中の印 */
   --color-accent: #f6b37f;
+  /* うまくいかなかったときの知らせ */
+  --color-alert: var(--color-red-300);
+  /* 家の絵の後ろ。明るい画面でも、家の見え方を変えない */
+  --color-behind-house: #16171b;
 
-  /* 明るい画面（ホーム）の、地、文字、線、ボタン */
+  /* 明るい画面（ホームと内見）の、地、文字、線、ボタン */
   --color-paper: #f6f6f9;
   --color-ink: #1c1b1a;
   --color-line: #d5cabc;
@@ -28,4 +33,14 @@
       transform: translateX(300%);
     }
   }
+}
+
+/* 明るい画面。中の部品の色を、まとめて替える */
+[data-light] {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-panel: #ffffff;
+  --color-field: #f1ece4;
+  --color-accent: var(--color-wood);
+  --color-alert: var(--color-red-700);
 }
