@@ -5,7 +5,7 @@ import {
   readNewProperty,
   toDateTimeInput,
   WHOLE_NUMBER,
-} from "../../src/properties/property-form";
+} from "../../src/property-registration/property-form";
 
 function fill(changes: Record<string, string> = {}) {
   const form = new FormData();

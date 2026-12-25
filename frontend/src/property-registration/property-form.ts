@@ -1,5 +1,7 @@
 import type { NewProperty } from "../api";
 
+/** 空白のほかに、1 文字はある */
+export const NOT_BLANK = ".*\\S.*";
 // 全角の数字と、桁区切りのカンマも受け付ける
 export const WHOLE_NUMBER = "[0-9０-９][0-9０-９,，]{0,14}";
 export const POSITIVE_NUMBER =

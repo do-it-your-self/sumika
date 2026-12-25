@@ -2,13 +2,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "../../src/App";
 import type { NewProperty, PropertyDetail } from "../../src/api";
 import { client } from "../../src/api/client.gen";
-import { CompanyLayout } from "../../src/pages/CompanyLayout";
-import { CompanyPage } from "../../src/pages/CompanyPage";
-import { NewPropertyPage } from "../../src/pages/NewPropertyPage";
+import { loggedInUserOptions } from "../../src/authentication/logged-in-user";
 import { createQueryClient } from "../../src/query-client";
 
 const user = userEvent.setup();
@@ -57,37 +56,54 @@ beforeEach(() => {
       return answer(request as Request);
     },
   });
+});
+
+function open(path = "/", isCompany = true) {
   const queryClient = createQueryClient();
   // API が失敗したときに、間を空けずに試し直す
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
     queries: { retryDelay: 0 },
   });
+  queryClient.setQueryData(loggedInUserOptions.queryKey, {
+    email: "company@example.com",
+    isCompany,
+  });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={["/company"]}>
-        <Routes>
-          <Route path="/company" element={<CompanyLayout />}>
-            <Route index element={<CompanyPage />} />
-            <Route path="properties/new" element={<NewPropertyPage />} />
-          </Route>
-        </Routes>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-});
+}
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
 
-async function openForm() {
+/** 登録中の画面を見せておく分、いつもより長く待つ */
+const SLOW = { timeout: 3000 };
+
+const next = () => user.click(screen.getByRole("button", { name: "次へ" }));
+const back = () => user.click(screen.getByRole("button", { name: "戻る" }));
+const register = () => screen.getByRole("button", { name: "登録する" });
+const seesStep = (name: string) => screen.findByRole("heading", { name });
+
+async function fillProperty() {
   await user.click(await screen.findByRole("link", { name: "物件を登録する" }));
-  await user.type(screen.getByLabelText("物件名"), "見本レジデンス 101");
+  await user.type(await screen.findByLabelText("物件名"), "見本レジデンス 101");
   await user.type(screen.getByLabelText("住所"), "見本県見本市 1-2-3");
   await user.type(screen.getByLabelText("間取り"), "2LDK");
   await user.type(screen.getByLabelText("広さ（㎡）"), "64.8");
+}
+
+async function openScans() {
+  await fillProperty();
+  await next();
+  await user.click(screen.getByRole("radio", { name: "賃貸" }));
+  await next();
 }
 
 async function choose(scan: RegExp, label: string) {
@@ -98,25 +114,82 @@ async function choose(scan: RegExp, label: string) {
   await user.type(empty, label);
 }
 
-const register = () => screen.getByRole("button", { name: "登録する" });
-
-test("登録すると、一覧に戻って、登録した物件が出る", async () => {
-  expect(await screen.findByText("登録した物件はまだありません")).toBeTruthy();
-  await openForm();
+async function openConfirmation() {
+  await openScans();
   await choose(/見本の家 1/, "家の中");
+  await next();
+  await seesStep("確認");
+}
+
+test("ホームから順に入力して登録すると、完了を知らせ、戻ったホームの一覧に出る", async () => {
+  open();
+  await openConfirmation();
+  expect(screen.getByText("見本県見本市 1-2-3")).toBeTruthy();
+  expect(screen.getByText("賃貸 価格未定")).toBeTruthy();
+  expect(screen.getByText("見本の家 1", { selector: "dd p" })).toBeTruthy();
 
   await user.click(register());
+  await screen.findByRole("heading", { name: "物件を登録しています" });
+  await screen.findByRole("heading", { name: "物件を登録しました" }, SLOW);
+  expect(received.mock.calls[0][0]).toMatchObject({
+    name: "見本レジデンス 101",
+    published: true,
+    scans: [{ splat_file_id: 7, label: "家の中", is_default: true }],
+  });
 
-  expect(await screen.findByText("見本レジデンス 101")).toBeTruthy();
-  expect(screen.getByText("賃貸 価格未定")).toBeTruthy();
-  expect(screen.getByText("非公開")).toBeTruthy();
-  expect(received.mock.calls[0][0].scans).toEqual([
-    { splat_file_id: 7, label: "家の中", is_default: true },
-  ]);
+  await user.click(screen.getByRole("link", { name: "ホームへ戻る" }));
+  await screen.findByRole("link", { name: /見本レジデンス 101/ });
+});
+
+test("一般ユーザーには登録のボタンを出さず、登録の画面からはホームへ送る", async () => {
+  saved = [];
+  open("/properties/new", false);
+
+  await screen.findByRole("link", { name: "物件一覧", current: "page" });
+  expect(screen.queryByRole("link", { name: "物件を登録する" })).toBeNull();
+});
+
+test("誤りのある歩からは進めず、戻っても入力が残る", async () => {
+  open();
+  await fillProperty();
+  const area = screen.getByLabelText("広さ（㎡）");
+  await user.clear(area);
+  await user.type(area, "0");
+  await next();
+  expect(screen.getByRole("heading", { name: "物件の情報" })).toBeTruthy();
+
+  await user.clear(area);
+  await user.type(area, "70");
+  await next();
+  await seesStep("価格と公開");
+  // 後の歩に誤りを残して戻っても、前の歩からは進める
+  await user.type(screen.getByLabelText("価格（1 か月、円）"), "十万");
+  await back();
+  await seesStep("物件の情報");
+  expect(area).toHaveProperty("value", "70");
+  await user.click(area);
+  await next();
+  await seesStep("価格と公開");
+  await next();
+  expect(screen.getByRole("heading", { name: "価格と公開" })).toBeTruthy();
+});
+
+test("非公開で登録したら、ホームの一覧に出ないことを知らせる", async () => {
+  open();
+  await fillProperty();
+  await next();
+  await user.click(screen.getByRole("radio", { name: "非公開" }));
+  await next();
+  await choose(/見本の家 1/, "家の中");
+  await next();
+  await user.click(register());
+
+  await screen.findByText(/^ホームの一覧には出ません（非公開）/, {}, SLOW);
 });
 
 test("最初に見せるスキャンは選び直せて、外したら、残りの 1 つに戻る", async () => {
-  await openForm();
+  open();
+  await openScans();
   await choose(/見本の家 1/, "家の中");
   expect(screen.queryByRole("radio", { name: "最初に見せる" })).toBeNull();
   await choose(/見本の家 2/, "家の外");
@@ -128,49 +201,65 @@ test("最初に見せるスキャンは選び直せて、外したら、残り�
   await user.click(second);
   expect(second).toHaveProperty("checked", true);
   await user.click(screen.getByRole("checkbox", { name: /見本の家 2/ }));
+  await next();
   await user.click(register());
 
-  await screen.findByText("見本レジデンス 101");
+  await waitFor(() => expect(received).toHaveBeenCalled());
   expect(received.mock.calls[0][0].scans).toEqual([
     { splat_file_id: 7, label: "家の中", is_default: true },
   ]);
 });
 
-test("スキャンを選ばずに登録しようとしたら、知らせる", async () => {
-  await openForm();
+test("スキャンを選ばずに進もうとしたら、知らせる", async () => {
+  open();
+  await openScans();
   await screen.findByRole("checkbox", { name: /見本の家 1/ });
 
-  await user.click(register());
-
+  await next();
   expect(screen.getByRole("alert").textContent).toBe(
     "見せるスキャンを選んでください",
   );
-  expect(received).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("checkbox", { name: /見本の家 1/ }));
   expect(screen.getByRole("alert").textContent).toBe("");
 });
 
 test("続けて 2 回押しても、1 回だけ登録する", async () => {
-  await openForm();
-  await choose(/見本の家 1/, "家の中");
+  open();
+  await openConfirmation();
 
   register().click();
   register().click();
 
-  await screen.findByText("見本レジデンス 101");
+  await screen.findByRole("heading", { name: "物件を登録しました" }, SLOW);
   expect(received).toHaveBeenCalledTimes(1);
 });
 
-test("登録できなければ、理由を出して、入力を残す", async () => {
-  const detail = "選んだスキャンが見つかりません。画面を読み込み直してください";
-  refusal = Response.json({ detail }, { status: 404 });
-  await openForm();
+test("「次へ」を 2 回続けて押しても、確認を飛ばして登録しない", async () => {
+  open();
+  await openScans();
   await choose(/見本の家 1/, "家の中");
 
+  await user.dblClick(screen.getByRole("button", { name: "次へ" }));
+
+  await seesStep("確認");
+  expect(received).not.toHaveBeenCalled();
+});
+
+test("登録できなければ、理由を出して、入力を残したまま戻れる", async () => {
+  const detail = "選んだスキャンが見つかりません。画面を読み込み直してください";
+  refusal = Response.json({ detail }, { status: 404 });
+  open();
+  await openConfirmation();
   await user.click(register());
 
   expect(await screen.findByText(detail)).toBeTruthy();
+  await back();
+  expect(screen.queryByText(detail)).toBeNull();
+  expect(screen.getByLabelText("内見の画面に出す名前")).toHaveProperty(
+    "value",
+    "家の中",
+  );
   expect(screen.getByLabelText("物件名")).toHaveProperty(
     "value",
     "見本レジデンス 101",
@@ -178,18 +267,15 @@ test("登録できなければ、理由を出して、入力を残す", async ()
 });
 
 test("入力の途中で、別のタブから戻ったときの読み直しに失敗しても、入力を残す", async () => {
-  await openForm();
+  open();
+  await openScans();
   await choose(/見本の家 1/, "家の中");
+  const before = reads("/showable-scans");
 
   disconnected = true;
   window.dispatchEvent(new Event("visibilitychange"));
 
-  await screen.findByText(/^ログインを確かめられませんでした/);
-  await waitFor(() => expect(reads("/showable-scans")).toBe(5));
-  expect(screen.getByLabelText("物件名")).toHaveProperty(
-    "value",
-    "見本レジデンス 101",
-  );
+  await waitFor(() => expect(reads("/showable-scans")).toBe(before + 4));
   expect(screen.getByLabelText("内見の画面に出す名前")).toHaveProperty(
     "value",
     "家の中",

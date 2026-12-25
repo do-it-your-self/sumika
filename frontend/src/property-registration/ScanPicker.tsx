@@ -24,7 +24,7 @@ export function ScanPicker() {
   // 読み直しに失敗しただけなら、選んだものと、付けた名前を残す
   if (scans.isLoadingError) {
     return (
-      <p role="alert" className="text-red-300">
+      <p role="alert" className="text-alert">
         スキャンを読み込めませんでした。時間をおいて、画面を読み込み直してください
       </p>
     );
@@ -95,7 +95,9 @@ function ScanChoice({ scan, checked, onToggle }: ScanChoiceProps) {
       )}
       <span className="wrap-anywhere grid min-w-20 flex-1 gap-1">
         {scan.scan_name}
-        <span className="text-sm text-white/70">{scan.splat_file_name}</span>
+        <span className="text-sm text-foreground/70">
+          {scan.splat_file_name}
+        </span>
       </span>
     </label>
   );
