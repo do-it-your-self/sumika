@@ -59,7 +59,7 @@ export function WalkAreaPage() {
       <div className="grid gap-1">
         <h1 className="font-bold text-2xl">歩ける範囲</h1>
         {/* 名前が出たときに下が動かないように、いつも 1 行分の場所を取る */}
-        <p className="wrap-anywhere min-h-6 text-white/70">
+        <p className="wrap-anywhere min-h-6 text-foreground/70">
           {drawing.data?.property_name}
         </p>
       </div>
@@ -88,7 +88,7 @@ function Failure({ reason }: { reason: unknown }) {
   let text = "読み込めませんでした。時間をおいて、画面を読み込み直してください";
   if (typeof reason === "string") text = reason;
   return (
-    <p role="alert" className="mx-auto max-w-5xl text-red-300">
+    <p role="alert" className="mx-auto max-w-5xl text-alert">
       {text}
     </p>
   );

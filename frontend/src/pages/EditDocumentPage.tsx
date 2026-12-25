@@ -11,7 +11,7 @@ export function EditDocumentPage() {
 
   if (failure || (documents && !document)) {
     return (
-      <p role="alert" className="mx-auto max-w-5xl text-red-300">
+      <p role="alert" className="mx-auto max-w-5xl text-alert">
         {failure ?? "資料が見つかりません"}
       </p>
     );

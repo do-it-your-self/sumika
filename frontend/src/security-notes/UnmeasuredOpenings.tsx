@@ -15,7 +15,7 @@ export function UnmeasuredOpenings({
   return (
     <section className="grid gap-3">
       <h2 className="font-bold text-lg">重さを決められないもの</h2>
-      <p className="text-white/70">
+      <p className="text-foreground/70">
         外の地面からの高さを測れていません。室内のドアも入ります。
       </p>
       <ObjectLinks propertyId={propertyId} objects={openings} />

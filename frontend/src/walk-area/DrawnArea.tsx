@@ -78,7 +78,7 @@ function StartMark({ start: { x, z, yaw } }: { start: StandingPlace }) {
     <path
       d="M0 -0.45L0.27 0.27L0 0.12L-0.27 0.27Z"
       transform={`translate(${x} ${z}) rotate(${(-yaw * 180) / Math.PI})`}
-      className="fill-white stroke-background"
+      className="fill-foreground stroke-background"
       strokeWidth={2}
       vectorEffect="non-scaling-stroke"
     />

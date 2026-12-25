@@ -98,7 +98,7 @@ export function DocumentForm({
               />
             ))}
           </ul>
-          <div role="alert" className="wrap-anywhere text-red-300 text-sm">
+          <div role="alert" className="wrap-anywhere text-alert text-sm">
             {draft.refusals.map((reason) => (
               <p key={reason}>{reason}</p>
             ))}
@@ -107,7 +107,7 @@ export function DocumentForm({
         <div className="grid gap-2">
           {/* 文が出てもボタンが動かないように、場所を空けておく */}
           <div className="wrap-anywhere min-h-10 text-sm">
-            <p role="alert" className="text-red-300">
+            <p role="alert" className="text-alert">
               {saving.error?.message}
             </p>
             <p role="status">

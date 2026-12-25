@@ -38,7 +38,7 @@ export function DrawnRooms({ rooms, floorHeight, selected }: DrawnRoomsProps) {
           dominantBaseline="central"
           strokeWidth={LETTER_SIZE / 4}
           paintOrder="stroke"
-          className="pointer-events-none fill-white stroke-panel"
+          className="pointer-events-none fill-foreground stroke-panel"
         >
           {name}
         </text>

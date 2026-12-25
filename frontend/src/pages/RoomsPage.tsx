@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { RoomShape } from "../api";
 import {
   getHouseMapQueryKey,
@@ -57,7 +57,7 @@ export function RoomsPage() {
 
   if (drawing.isLoadingError) {
     return (
-      <p role="alert" className="mx-auto max-w-5xl text-red-300">
+      <p role="alert" className="mx-auto max-w-5xl text-alert">
         {readReason(drawing.error) ??
           "読み込めませんでした。時間をおいて、画面を読み込み直してください"}
       </p>
@@ -65,17 +65,9 @@ export function RoomsPage() {
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="grid gap-1">
-          <h1 className="font-bold text-2xl">部屋</h1>
-          <PropertyName propertyId={propertyId} />
-        </div>
-        <Link
-          to={`/company/properties/${propertyId}/floor-plans`}
-          className="underline"
-        >
-          間取り図を重ねる
-        </Link>
+      <div className="grid gap-1">
+        <h1 className="font-bold text-2xl">部屋</h1>
+        <PropertyName propertyId={propertyId} />
       </div>
       {drawing.data?.floor_heights_m.length === 0 && (
         <p>この家は、床の高さがまだ測られていないので、部屋を描けません</p>

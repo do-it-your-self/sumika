@@ -50,5 +50,5 @@ test("カードを押すと内見へ行ける。検索とお気に入りは、�
   const favorites = screen.getByRole("button", { name: "お気に入り" });
   expect(favorites).toHaveProperty("disabled", true);
   expect(screen.getByRole("link", { name: "メモの一覧" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "会社の管理画面" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "物件の管理" })).toBeNull();
 });

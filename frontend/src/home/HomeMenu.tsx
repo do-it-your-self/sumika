@@ -47,7 +47,7 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
       />
       <MenuLink to="/memos" icon={PenLine} name="メモの一覧" />
       {isCompany && (
-        <MenuLink to="/company" icon={Building2} name="会社の管理画面" />
+        <MenuLink to="/company" icon={Building2} name="物件の管理" />
       )}
     </nav>
   );

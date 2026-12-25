@@ -9,7 +9,7 @@ export function PropertyDocumentsPage() {
 
   if (failure) {
     return (
-      <p role="alert" className="mx-auto max-w-5xl text-red-300">
+      <p role="alert" className="mx-auto max-w-5xl text-alert">
         {failure}
       </p>
     );
@@ -34,7 +34,7 @@ export function PropertyDocumentsPage() {
           <li key={document.id}>
             <Link
               to={String(document.id)}
-              className="flex items-center justify-between gap-4 rounded-lg bg-field px-5 py-4"
+              className="flex items-center justify-between gap-4 rounded-lg border border-line bg-panel px-5 py-4 hover:border-accent"
             >
               <span className="wrap-anywhere min-w-0">{document.title}</span>
               <ChevronRight className="size-5 shrink-0" aria-hidden />

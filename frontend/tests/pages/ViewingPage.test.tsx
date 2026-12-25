@@ -146,7 +146,7 @@ test("トップページで選んだ物件の家に入り、一覧に戻れる",
   expect(await screen.findByText("見本県見本市 1-2-3")).toBeTruthy();
 });
 
-test("会社は、公開していない自分の物件の家に入り、管理画面に戻れる", async () => {
+test("会社は、公開していない自分の物件の家に入り、物件の管理に戻れる", async () => {
   viewer.isCompany = true;
   open("/company");
   await clickLink(/見本レジデンス 101.*非公開/);
@@ -154,7 +154,7 @@ test("会社は、公開していない自分の物件の家に入り、管理�
 
   await clickLink(/一覧へ戻る/);
   expect(
-    await screen.findByRole("link", { name: "物件を登録する" }),
+    await screen.findByRole("heading", { name: "物件の管理" }),
   ).toBeTruthy();
 });
 

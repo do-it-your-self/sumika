@@ -16,7 +16,7 @@
   /* 家の絵の後ろ。明るい画面でも、家の見え方を変えない */
   --color-behind-house: #16171b;
 
-  /* 明るい画面（ホーム、会話の履歴、メモの一覧、内見）の、地、文字、線、ボタン */
+  /* 明るい画面（ログインの画面のほか、すべて）の、地、文字、線、ボタン */
   --color-paper: #f6f6f9;
   --color-ink: #1c1b1a;
   --color-line: #d5cabc;
@@ -43,4 +43,14 @@
   --color-field: #f1ece4;
   --color-accent: var(--color-wood);
   --color-alert: var(--color-red-700);
+}
+
+/* 明るい画面の中の、上から見た家の図。白い壁が見えるように、地を暗いままにする */
+[data-light] [data-house-picture] {
+  --color-background: var(--color-behind-house);
+  --color-foreground: #ffffff;
+  --color-panel: #1f2228;
+  --color-field: #2a2d35;
+  --color-accent: #f6b37f;
+  --color-alert: var(--color-red-300);
 }

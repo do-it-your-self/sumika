@@ -207,7 +207,7 @@ export default function WalkAreaEditor({
         />
       </div>
       <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="text-sm text-white/70">{hint}</p>
+        <p className="text-sm text-foreground/70">{hint}</p>
         {draft.length > 0 && (
           <SmallButton onClick={() => setDraft(draft.slice(0, -1))}>
             1 つ戻す
@@ -250,7 +250,10 @@ export default function WalkAreaEditor({
           </SmallButton>
         )}
       </div>
-      <div className="relative h-[calc(100dvh-24rem)] min-h-80 overflow-hidden rounded-lg bg-panel">
+      <div
+        data-house-picture
+        className="relative h-[calc(100dvh-27rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
+      >
         {map.status === "loading" && <LoadProgress percent={map.percent} />}
         {map.status === "failed" && <LoadFailure />}
         {picture && (

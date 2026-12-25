@@ -30,20 +30,12 @@ export function FloorPlansPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="grid gap-1">
-          <h1 className="font-bold text-2xl">間取り図</h1>
-          <PropertyName propertyId={propertyId} />
-        </div>
-        <Link
-          to={`/company/properties/${propertyId}/rooms`}
-          className="underline"
-        >
-          部屋を描く
-        </Link>
+      <div className="grid gap-1">
+        <h1 className="font-bold text-2xl">間取り図</h1>
+        <PropertyName propertyId={propertyId} />
       </div>
       {drawing.isLoadingError && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-alert">
           {readReason(drawing.error) ??
             "読み込めませんでした。時間をおいて、画面を読み込み直してください"}
         </p>

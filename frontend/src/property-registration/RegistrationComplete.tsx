@@ -29,7 +29,7 @@ export function RegistrationComplete({
         <p className="text-sm">
           ホームの一覧には出ません（{hidden}）。
           <Link to="/company" className="underline">
-            会社の管理画面
+            物件の管理
           </Link>
           で見られます
         </p>

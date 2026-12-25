@@ -128,11 +128,11 @@ export default function FloorPlansEditor({
             ))}
           </select>
         </label>
-        <p className="text-sm text-white/70">
+        <p className="text-sm text-foreground/70">
           選んだ画像は、内見する人にも見えます
         </p>
       </div>
-      {draft && <p className="text-sm text-white/70">{HINT}</p>}
+      {draft && <p className="text-sm text-foreground/70">{HINT}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <Frame>
           {map.status === "loading" && <LoadProgress percent={map.percent} />}
@@ -157,7 +157,7 @@ export default function FloorPlansEditor({
         {draft && (
           <Frame>
             {file.isError && (
-              <p role="alert" className="p-4 text-red-300">
+              <p role="alert" className="p-4 text-alert">
                 {readReason(file.error) ?? "画像を読み込めませんでした"}
               </p>
             )}
@@ -189,7 +189,10 @@ export default function FloorPlansEditor({
 function Frame({ children }: { children: ReactNode }) {
   return (
     // 縦に並べる狭い画面では、2 つの図を見比べられる高さにする
-    <div className="relative h-72 overflow-hidden rounded-lg bg-panel md:h-[calc(100dvh-25rem)] md:min-h-80">
+    <div
+      data-house-picture
+      className="relative h-72 overflow-hidden rounded-lg bg-panel text-foreground md:h-[calc(100dvh-27rem)] md:min-h-80"
+    >
       {children}
     </div>
   );
