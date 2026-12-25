@@ -83,7 +83,7 @@ function ToolButton({ icon: Icon, name, isChosen, onClick }: ToolButtonProps) {
       disabled={!onClick}
       aria-pressed={isChosen}
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-full px-3 leading-8 enabled:hover:bg-white/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
+      className="flex items-center gap-1.5 rounded-full px-3 leading-8 max-sm:px-2 enabled:hover:bg-white/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
     >
       <Icon aria-hidden="true" className="size-4" />
       <span className={nameStyle}>{name}</span>
