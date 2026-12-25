@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import type { KeepInside } from "../walk-area/keep-inside";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
+import { DEFAULT_EYE_HEIGHT, raise } from "./eye-height";
 import type { SplatScene } from "./splat-scene";
 import {
   combineInputs,
@@ -22,6 +23,8 @@ interface WalkControlsProps {
   viewpointRef: RefObject<Viewpoint>;
   /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
   keepInside?: KeepInside;
+  /** 床から目までの高さ（メートル） */
+  eyeHeight: number;
   destination?: Destination;
   /** 今の視点で止める。止めている間に destination が替わったら、動けるようになってから移る */
   isHeld: boolean;
@@ -36,11 +39,14 @@ export function WalkControls({
   start,
   viewpointRef,
   keepInside,
+  eyeHeight,
   destination,
   isHeld,
 }: WalkControlsProps) {
   const isHeldRef = useRef(isHeld);
   isHeldRef.current = isHeld;
+  const eyeHeightRef = useRef(eyeHeight);
+  eyeHeightRef.current = eyeHeight;
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
@@ -70,7 +76,9 @@ export function WalkControls({
         const input = combineInputs([keys, stickRef.current]);
         const from = viewpointRef.current;
         let walked = walk(from, input, seconds);
-        if (keepInside) walked = keepInside(from, walked);
+        if (keepInside) {
+          walked = keepInside(from, walked, eyeHeightRef.current);
+        }
         if (walked.x !== from.x || walked.z !== from.z) setHasWalked(true);
         viewpointRef.current = walked;
         return walked;
@@ -101,7 +109,7 @@ export function WalkControls({
         <button
           type="button"
           onClick={() => {
-            viewpointRef.current = start;
+            viewpointRef.current = raise(start, eyeHeight - DEFAULT_EYE_HEIGHT);
             setHasVisited(false);
           }}
           className="absolute top-16 right-4 rounded-full bg-panel px-4 py-2.5 text-sm"

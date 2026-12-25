@@ -11,6 +11,11 @@ import { usePlacesInLink } from "../circling/question-in-link";
 import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
+import {
+  atEyeHeight,
+  DEFAULT_EYE_HEIGHT,
+  raise,
+} from "../house-viewer/eye-height";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
 import { MemoLayer } from "../memos/MemoLayer";
@@ -19,6 +24,7 @@ import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
 import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
+import { ViewingMenu } from "../viewing/ViewingMenu";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 import { keepInside } from "../walk-area/keep-inside";
 
@@ -63,12 +69,23 @@ function House({ propertyId, viewing }: HouseProps) {
   const [query] = useSearchParams();
   const [linked] = useState(() => viewpointInLink(query));
   const askedPlaces = usePlacesInLink(query);
-  const viewpointRef = useRef(linked ?? viewing.start);
+  // 別の値を渡すと、家が読み直されるので、目の高さを変えても作り直さない
+  const start = useMemo(
+    () => atEyeHeight(viewing.start, DEFAULT_EYE_HEIGHT),
+    [viewing.start],
+  );
+  const viewpointRef = useRef(linked ?? start);
+  const [eyeHeight, setEyeHeight] = useState(DEFAULT_EYE_HEIGHT);
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
   const circling = useCircling();
   const isHeld = isWritingMemo || circling.isActive;
+
+  function changeEyeHeight(next: number) {
+    viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
+    setEyeHeight(next);
+  }
 
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
@@ -83,9 +100,10 @@ function House({ propertyId, viewing }: HouseProps) {
           <Suspense fallback={<LoadProgress />}>
             <HouseViewer
               fetchSplat={fetchHouse}
-              start={viewing.start}
+              start={start}
               viewpointRef={viewpointRef}
               keepInside={keepInWalkArea}
+              eyeHeight={eyeHeight}
               destination={destination}
               isHeld={isHeld}
             >
@@ -117,7 +135,13 @@ function House({ propertyId, viewing }: HouseProps) {
                     <HouseMap
                       propertyId={propertyId}
                       scene={scene}
-                      onEnterRoom={goTo}
+                      onEnterRoom={(viewpoint) =>
+                        goTo(atEyeHeight(viewpoint, eyeHeight))
+                      }
+                    />
+                    <ViewingMenu
+                      eyeHeight={eyeHeight}
+                      onEyeHeightChange={changeEyeHeight}
                     />
                   </div>
                 </>
@@ -165,7 +189,7 @@ function PropertyBar({ name }: { name?: string }) {
   const { data: user } = useQuery(loggedInUserOptions);
   if (!user) return null;
   return (
-    <div className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] items-center gap-4 rounded-full bg-panel px-5 text-sm">
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-4 rounded-full bg-panel px-5 text-sm">
       <Link to={firstPageOf(user)} className="shrink-0 leading-10 underline">
         一覧へ戻る
       </Link>
