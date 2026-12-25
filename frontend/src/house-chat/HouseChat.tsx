@@ -12,8 +12,8 @@ interface HouseChatProps {
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
   circling: Circling;
-  /** 今の画面を囲み始められるか */
-  canCircle: boolean;
+  /** 書いたり囲んだりするために、家の表示を止めている間 */
+  isHouseHeld: boolean;
   /** 答えに出てきた物を選んだとき */
   onVisitObject: (objectId: number) => void;
 }
@@ -26,14 +26,20 @@ export function HouseChat({
   propertyId,
   viewpointRef,
   circling,
-  canCircle,
+  isHouseHeld,
   onVisitObject,
 }: HouseChatProps) {
   const conversation = useConversation(propertyId, viewpointRef, circling.view);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
   const [openPage, setOpenPage] = useState<DocumentPage>();
   // 書いたり囲んだりする間は、家の下半分を覆わない
-  const isSetAside = !canCircle && coversHouse();
+  // 囲み終えたら、続けて質問できるように開く
+  const [wasCircling, setWasCircling] = useState(circling.isActive);
+  if (circling.isActive !== wasCircling) {
+    setWasCircling(circling.isActive);
+    if (!isHouseHeld && circling.view) setIsOpen(true);
+  }
+  const isSetAside = isHouseHeld && coversHouse();
 
   function visitObject(objectId: number) {
     if (coversHouse()) setIsOpen(false);
@@ -61,7 +67,6 @@ export function HouseChat({
           <ChatPanel
             conversation={conversation}
             circling={circling}
-            canCircle={canCircle}
             onVisitObject={visitObject}
             onOpenPage={setOpenPage}
           />

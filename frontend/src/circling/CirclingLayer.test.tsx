@@ -85,6 +85,9 @@ function House() {
   );
   return (
     <>
+      <button type="button" onClick={circling.start}>
+        囲んで聞く
+      </button>
       {circling.isActive && (
         <CirclingLayer scanKey="sample" scene={scene} circling={circling} />
       )}
@@ -92,7 +95,7 @@ function House() {
         propertyId={7}
         viewpointRef={{ current: ELSEWHERE }}
         circling={circling}
-        canCircle={!circling.isActive}
+        isHouseHeld={circling.isActive}
         onVisitObject={() => {}}
       />
     </>
@@ -129,7 +132,7 @@ function attached() {
 }
 
 async function circleShelf() {
-  click("画面を囲んで聞く");
+  click("囲んで聞く");
   // 物の一覧が届くまでは、名前が分からない
   await waitFor(() => {
     draw([75, 25], [125, 75]);
@@ -190,15 +193,25 @@ test("歩いてから囲み直すと、前の囲みは残らない", async () =>
   expect(attached()).toContain("棚を外す");
 
   house.viewpoint = ELSEWHERE;
-  click("画面を囲んで聞く");
+  click("囲んで聞く");
   draw([10, 10], [20, 20]);
 
   expect(attached()).toEqual(["囲んだ所を外す"]);
 });
 
 test("触れただけの点は、囲みにしない", () => {
-  click("画面を囲んで聞く");
+  click("囲んで聞く");
   draw([50, 50], [50, 50]);
 
   expect(attached()).toEqual([]);
+});
+
+test("チャットをたたんでいても、囲み終えると開き、続けて質問できる", async () => {
+  click("チャットをたたむ");
+  click("囲んで聞く");
+  draw([75, 25], [125, 75]);
+  click("囲み終える");
+
+  expect(attached()).toHaveLength(1);
+  expect(screen.getByRole("textbox")).toBeTruthy();
 });

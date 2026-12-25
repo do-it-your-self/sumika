@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
@@ -10,6 +10,7 @@ interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
   creation: ReturnType<typeof useMemos>["creation"];
+  onDraftChange: (hasDraft: boolean) => void;
   onClose: () => void;
 }
 
@@ -18,16 +19,22 @@ export function MemoWriter({
   propertyId,
   scene,
   creation,
+  onDraftChange,
   onClose,
 }: MemoWriterProps) {
   const queryClient = useQueryClient();
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [isOutsideHouse, setIsOutsideHouse] = useState(false);
 
+  // 前に残せなかったことを、書き始めに出さない
+  const { reset } = creation;
+  useEffect(() => reset(), [reset]);
+
   function change(next: Stroke[]) {
     // 送っている間に書き足すと、残らない線ができる
     if (creation.isPending) return;
     setStrokes(next);
+    onDraftChange(next.length > 0);
     setIsOutsideHouse(false);
   }
 
@@ -59,7 +66,7 @@ export function MemoWriter({
         strokes={strokes}
         onChange={change}
       />
-      <div className="absolute top-16 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
+      <div className="absolute top-40 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
         <div className="flex gap-1 rounded-full bg-panel p-1">
           <button
             type="button"

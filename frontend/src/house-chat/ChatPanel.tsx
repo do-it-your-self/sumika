@@ -1,4 +1,3 @@
-import { PenLine } from "lucide-react";
 import { useRef } from "react";
 import { Link } from "react-router";
 import type { DocumentPage } from "../api";
@@ -16,7 +15,6 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 interface ChatPanelProps {
   conversation: Conversation;
   circling: Circling;
-  canCircle: boolean;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -25,7 +23,6 @@ interface ChatPanelProps {
 export function ChatPanel({
   conversation,
   circling,
-  canCircle,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -80,38 +77,17 @@ export function ChatPanel({
             <Examples onAsk={ask} />
           </>
         )}
-        <CirclingRow circling={circling} canCircle={canCircle} />
+        {circling.view && (
+          <CircledPlaces
+            places={circling.view.places}
+            onRemove={circling.remove}
+          />
+        )}
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
         <p className="text-white/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>
       </div>
-    </div>
-  );
-}
-
-/** 次の質問に付ける囲みと、囲み始めるボタン。 */
-function CirclingRow({
-  circling,
-  canCircle,
-}: Pick<ChatPanelProps, "circling" | "canCircle">) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        disabled={!canCircle}
-        onClick={circling.start}
-        className="flex items-center gap-1.5 rounded-lg bg-field px-3 py-2 disabled:opacity-60"
-      >
-        <PenLine aria-hidden="true" className="size-4" />
-        画面を囲んで聞く
-      </button>
-      {circling.view && (
-        <CircledPlaces
-          places={circling.view.places}
-          onRemove={circling.remove}
-        />
-      )}
     </div>
   );
 }

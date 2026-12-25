@@ -27,6 +27,7 @@ import { retryUnlessAnswered } from "../query-client";
 import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { ViewingMenu } from "../viewing/ViewingMenu";
+import { type PenTool, ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 import { keepInside } from "../walk-area/keep-inside";
 
@@ -81,6 +82,7 @@ function House({ propertyId, viewing }: HouseProps) {
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
+  const [hasMemoDraft, setHasMemoDraft] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
   const isHeld = isWritingMemo || circling.isActive;
@@ -88,6 +90,19 @@ function House({ propertyId, viewing }: HouseProps) {
   function changeEyeHeight(next: number) {
     viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
     setEyeHeight(next);
+  }
+
+  let pen: PenTool | undefined;
+  if (circling.isActive) pen = "circle";
+  if (isWritingMemo) pen = "memo";
+
+  function changePen(next?: PenTool) {
+    if (next === pen) return;
+    if (hasMemoDraft && !window.confirm("書きかけのメモを消します。")) return;
+    setHasMemoDraft(false);
+    setIsWritingMemo(next === "memo");
+    if (next === "circle") circling.start();
+    else circling.finish();
   }
 
   function visitObject(objectId: number) {
@@ -130,9 +145,14 @@ function House({ propertyId, viewing }: HouseProps) {
                     propertyId={propertyId}
                     scene={scene}
                     isWriting={isWritingMemo}
-                    onWritingChange={setIsWritingMemo}
+                    onDraftChange={setHasMemoDraft}
+                    onWritingEnd={() => {
+                      setHasMemoDraft(false);
+                      setIsWritingMemo(false);
+                    }}
                   />
                 )}
+                <ViewingToolbar pen={pen} onPenChange={changePen} />
                 {mapPlace &&
                   createPortal(
                     <HouseMap
@@ -166,19 +186,18 @@ function House({ propertyId, viewing }: HouseProps) {
       )}
       {/* 右上のメニューの下に、地図とチャットを並べる。
           資料のページは、メニューのボタンも覆う */}
-      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
         <div
           ref={setMapPlace}
           data-held={isHeld || undefined}
           // 消すと、チャットの大きさが変わる
-          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-16rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
         />
         <HouseChat
           propertyId={propertyId}
           viewpointRef={viewpointRef}
           circling={circling}
-          // 書きかけのメモを消さない
-          canCircle={!isHeld}
+          isHouseHeld={isHeld}
           onVisitObject={visitObject}
         />
       </div>

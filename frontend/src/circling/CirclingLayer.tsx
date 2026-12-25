@@ -53,7 +53,7 @@ export function CirclingLayer({
         onStrokeEnd={addCircle}
       />
       <PlaceTags places={places} />
-      <div className="absolute top-16 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
+      <div className="absolute top-40 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
         <button
           type="button"
           onClick={circling.finish}
