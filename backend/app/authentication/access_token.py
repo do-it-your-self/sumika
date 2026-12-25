@@ -44,7 +44,7 @@ def verify_access_token(
     if not (settings.cognito_user_pool_id and settings.cognito_web_client_id):
         # 設定が足りないのはサーバー側の問題で、ログインし直しても直らない
         raise RuntimeError(
-            "backend/.env に、COGNITO_USER_POOL_ID と COGNITO_WEB_CLIENT_ID を書いてください"
+            "backend/cognito.env の COGNITO_USER_POOL_ID と COGNITO_WEB_CLIENT_ID がありません"
         )
 
     try:

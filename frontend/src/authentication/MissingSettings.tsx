@@ -9,8 +9,7 @@ export function MissingSettings({ names }: MissingSettingsProps) {
       <div className="grid w-full max-w-md gap-5 rounded-2xl bg-panel p-8">
         <h1 className="font-bold text-2xl">ログインの設定が足りません</h1>
         <p className="wrap-anywhere">
-          <code>frontend/.env.development.local</code>{" "}
-          に、次の値を書いてください。
+          <code>frontend/.env</code> にある次の値が、読めていません。
         </p>
         <ul className="wrap-anywhere grid gap-2">
           {names.map((name) => (
@@ -20,7 +19,8 @@ export function MissingSettings({ names }: MissingSettingsProps) {
           ))}
         </ul>
         <p className="wrap-anywhere">
-          書き方と値の調べ方は、<code>frontend/.env.example</code> にあります。
+          <code>frontend/.env.development.local</code>{" "}
+          に同じ名前の行があるときは、消してください。
         </p>
       </div>
     </main>

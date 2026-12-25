@@ -11,11 +11,11 @@ function Invoke-Step([string] $Name, [scriptblock] $Command) {
     if ($LASTEXITCODE -ne 0) { throw "失敗しました：$Name" }
 }
 
-# 名前が $Prefix で始まる項目のうち、どの設定のファイルにも値が無いもの。項目の一覧は、見本のファイルから取る
-function Get-MissingSetting([string] $Folder, [string[]] $Files, [string] $Prefix) {
+# 名前が $Prefix で始まる項目のうち、どの設定のファイルにも値が無いもの。項目の一覧は、$List のファイルから取る
+function Get-MissingSetting([string] $Folder, [string] $List, [string[]] $Files, [string] $Prefix) {
     $lines = $Files | ForEach-Object { "$Folder\$_" } | Where-Object { Test-Path $_ } |
         ForEach-Object { Get-Content $_ -Encoding UTF8 }
-    Get-Content "$Folder\.env.example" -Encoding UTF8 | Where-Object { $_ -match "^$Prefix\w+=" } |
+    Get-Content "$Folder\$List" -Encoding UTF8 | Where-Object { $_ -match "^$Prefix\w+=" } |
         ForEach-Object { $_.Split("=")[0] } |
         Where-Object { -not ($lines -match "^\s*(export\s+)?$_\s*=[\s'`"]*[^\s'`"#]") }
 }
@@ -77,14 +77,15 @@ uv run alembic downgrade $head
 # ログインの設定が無くても、ログインを飛ばして開発できるので、止めずに知らせる
 $places = @(
     # 画面の設定は、Vite が開発のときに読むファイルのどれに書いてもよい
-    @{ Folder = "frontend"; File = ".env.development.local"; Prefix = "VITE_COGNITO_"
+    @{ Folder = "frontend"; File = ".env.development.local"; List = ".env"; Prefix = "VITE_COGNITO_"
        Files = ".env", ".env.local", ".env.development", ".env.development.local" }
-    @{ Folder = "backend"; File = ".env"; Prefix = "COGNITO_"; Files = @(".env") }
+    @{ Folder = "backend"; File = ".env"; List = "cognito.env"; Prefix = "COGNITO_"
+       Files = "cognito.env", ".env" }
 )
 $notices = foreach ($place in $places) {
-    $names = Get-MissingSetting "$root\$($place.Folder)" $place.Files $place.Prefix
+    $names = Get-MissingSetting "$root\$($place.Folder)" $place.List $place.Files $place.Prefix
     if ($names) {
-        "$($place.Folder)\$($place.File) に書く（書き方は $($place.Folder)\.env.example にあります）"
+        "$($place.Folder)\$($place.File) に書く（値は $($place.Folder)\$($place.List) にあります）"
         $names | ForEach-Object { "  $_" }
     }
 }
