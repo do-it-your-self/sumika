@@ -24,6 +24,8 @@ beforeEach(() => {
   reload.mockClear();
   vi.stubGlobal("location", { ...window.location, reload });
   vi.stubEnv("VITE_DEVELOPMENT_LOGIN", "true");
+  vi.stubEnv("VITE_COGNITO_USER_POOL_ID", "ap-northeast-1_TestPool");
+  vi.stubEnv("VITE_COGNITO_WEB_CLIENT_ID", "test-client");
   vi.mocked(fetchAuthSession).mockResolvedValue({});
   client.setConfig({
     baseUrl: "http://localhost",

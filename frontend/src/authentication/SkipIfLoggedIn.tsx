@@ -2,6 +2,8 @@ import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { firstPageOf } from "./first-page";
 import { loggedInUserOptions } from "./logged-in-user";
+import { MissingSettings } from "./MissingSettings";
+import { findMissingSettings } from "./missing-settings";
 
 /** ログインするための画面を包む。ログインできたら、もともと開こうとしていた画面へ送る。 */
 export function SkipIfLoggedIn() {
@@ -14,5 +16,8 @@ export function SkipIfLoggedIn() {
   if (isSending) return <Outlet />;
   if (isPending) return null;
   if (user) return <Navigate to={state?.from ?? firstPageOf(user)} replace />;
+
+  const missing = findMissingSettings();
+  if (missing.length > 0) return <MissingSettings names={missing} />;
   return <Outlet />;
 }
