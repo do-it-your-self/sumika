@@ -18,7 +18,7 @@ interface HouseChatProps {
 }
 
 /**
- * 家について質問するチャット。家の表示と並べて置く。
+ * 家について質問するチャット。家の表示に重ねて置く。
  * 閉じている間も、会話は残り、答えの続きも届く。
  */
 export function HouseChat({
@@ -31,6 +31,13 @@ export function HouseChat({
   const conversation = useConversation(propertyId, viewpointRef, circling.view);
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
   const [openPage, setOpenPage] = useState<DocumentPage>();
+  // 書いたり囲んだりする間は、家の下半分を覆わない
+  const isShown = isOpen && (canCircle || !coversHouse());
+
+  function visitObject(objectId: number) {
+    if (coversHouse()) setIsOpen(false);
+    onVisitObject(objectId);
+  }
 
   return (
     <>
@@ -39,20 +46,21 @@ export function HouseChat({
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         // 物件の名前の下に並べる
-        className="absolute top-16 left-4 rounded-full bg-panel px-4 py-2.5 text-sm"
+        className="pointer-events-auto fixed top-16 left-4 rounded-full bg-panel px-4 py-2.5 text-sm"
       >
         {describeToggle(isOpen)}
       </button>
       <section
         aria-label="チャット"
-        hidden={!isOpen}
-        className="h-3/5 shrink-0 p-3 landscape:h-full landscape:w-96"
+        id="house-chat"
+        hidden={!isShown}
+        className="pointer-events-auto min-h-72 w-full flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:max-w-md portrait:flex-none landscape:w-96 short:h-full short:min-h-0 short:w-88 short:flex-none"
       >
         <ChatPanel
           conversation={conversation}
           circling={circling}
           canCircle={canCircle}
-          onVisitObject={onVisitObject}
+          onVisitObject={visitObject}
           onOpenPage={setOpenPage}
         />
       </section>
@@ -66,6 +74,12 @@ export function HouseChat({
 /** チャットを開いたままでも、家の表示が狭くならない広さがある。 */
 function hasRoomForChat() {
   return window.matchMedia("(min-width: 64rem)").matches;
+}
+
+/** 開いたチャットが、家の表示の真ん中まで覆う。 */
+function coversHouse() {
+  return !window.matchMedia("(orientation: landscape) and (min-height: 30rem)")
+    .matches;
 }
 
 function describeToggle(isOpen: boolean) {

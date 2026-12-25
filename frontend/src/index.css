@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* 横にしたスマートフォン。地図とチャットを縦に並べる高さが無い */
+@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
+
 @theme {
   --color-background: #16171b;
   --color-panel: #1f2228;

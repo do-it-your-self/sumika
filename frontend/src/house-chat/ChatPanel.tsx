@@ -68,7 +68,7 @@ export function ChatPanel({
           </div>
         ))}
       </div>
-      <div className="grid gap-3 p-4 pt-2">
+      <div className="grid min-h-0 gap-3 overflow-y-auto p-4 pt-2">
         {exchanges.length === 0 && (
           <>
             <Link
@@ -119,7 +119,7 @@ function CirclingRow({
 /** 質問の例。押すと、そのまま質問する。 */
 function Examples({ onAsk }: { onAsk: (question: string) => void }) {
   return (
-    <ul className="grid justify-items-start gap-2">
+    <ul className="flex flex-wrap gap-2">
       {EXAMPLES.map((example) => (
         <li key={example}>
           <button

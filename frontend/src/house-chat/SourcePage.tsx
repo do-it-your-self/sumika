@@ -30,11 +30,12 @@ export function SourcePage({ page, onClose }: SourcePageProps) {
 
   return (
     <section
+      id="source-page"
       aria-label={name}
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
       }}
-      className="absolute inset-0 z-10 flex flex-col bg-background text-sm landscape:right-96"
+      className="pointer-events-auto fixed inset-0 z-10 flex flex-col bg-background text-sm landscape:right-[26rem] short:right-0"
     >
       <div className="flex items-center justify-between gap-4 p-3 pl-4">
         <h2 className="truncate font-bold">{name}</h2>

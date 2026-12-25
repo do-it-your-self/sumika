@@ -131,12 +131,13 @@ export function WalkControls({
             walkerRef.current?.stand(returned, eyeHeight);
             setHasVisited(false);
           }}
-          className="absolute top-16 right-4 rounded-full bg-panel px-4 py-2.5 text-sm"
+          className="absolute top-16 right-4 rounded-full bg-panel px-4 py-2.5 text-sm lg:landscape:top-4 lg:landscape:right-16"
         >
           最初の場所へ戻る
         </button>
       )}
-      <div className="absolute bottom-6 left-6">
+      {/* 縦長の画面では、下に出したチャットの上に置く */}
+      <div className="absolute bottom-[var(--stick-bottom,1.5rem)] left-6">
         <WalkStick
           onTilt={(input) => {
             stickRef.current = input;

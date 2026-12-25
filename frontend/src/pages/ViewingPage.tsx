@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
@@ -81,6 +82,7 @@ function House({ propertyId, viewing }: HouseProps) {
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
   const circling = useCircling();
+  const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
   const isHeld = isWritingMemo || circling.isActive;
 
   function changeEyeHeight(next: number) {
@@ -95,79 +97,91 @@ function House({ propertyId, viewing }: HouseProps) {
   }
 
   return (
-    <div className="relative flex h-full flex-col landscape:flex-row">
-      <div className="relative min-h-0 min-w-0 flex-1">
-        <ErrorBoundary fallback={<LoadFailure />}>
-          <Suspense fallback={<LoadProgress />}>
-            <HouseViewer
-              fetchSplat={fetchHouse}
-              start={start}
-              viewpointRef={viewpointRef}
-              keepInside={keepInWalkArea}
-              eyeHeight={eyeHeight}
-              destination={destination}
-              isHeld={isHeld}
-            >
-              {(scene) => (
-                <>
-                  {circling.isActive && (
-                    <CirclingLayer
-                      scanKey={viewing.scan_key}
-                      scene={scene}
-                      circling={circling}
-                    />
-                  )}
-                  {linked && askedPlaces && !isHeld && (
-                    <AskedPlaces
-                      scene={scene}
-                      viewpoint={linked}
-                      places={askedPlaces}
-                    />
-                  )}
-                  {!circling.isActive && (
-                    <MemoLayer
-                      propertyId={propertyId}
-                      scene={scene}
-                      isWriting={isWritingMemo}
-                      onWritingChange={setIsWritingMemo}
-                    />
-                  )}
-                  <div hidden={isHeld}>
+    <div className="relative h-full portrait:has-[#house-chat:not([hidden])]:[--stick-bottom:calc(45dvh+2rem)]">
+      <ErrorBoundary fallback={<LoadFailure />}>
+        <Suspense fallback={<LoadProgress />}>
+          <HouseViewer
+            fetchSplat={fetchHouse}
+            start={start}
+            viewpointRef={viewpointRef}
+            keepInside={keepInWalkArea}
+            eyeHeight={eyeHeight}
+            destination={destination}
+            isHeld={isHeld}
+          >
+            {(scene) => (
+              <>
+                {circling.isActive && (
+                  <CirclingLayer
+                    scanKey={viewing.scan_key}
+                    scene={scene}
+                    circling={circling}
+                  />
+                )}
+                {linked && askedPlaces && !isHeld && (
+                  <AskedPlaces
+                    scene={scene}
+                    viewpoint={linked}
+                    places={askedPlaces}
+                  />
+                )}
+                {!circling.isActive && (
+                  <MemoLayer
+                    propertyId={propertyId}
+                    scene={scene}
+                    isWriting={isWritingMemo}
+                    onWritingChange={setIsWritingMemo}
+                  />
+                )}
+                {mapPlace &&
+                  createPortal(
                     <HouseMap
                       propertyId={propertyId}
                       scene={scene}
                       onEnterRoom={(viewpoint) =>
                         goTo(atEyeHeight(viewpoint, eyeHeight))
                       }
-                    />
-                    <ViewingMenu
-                      eyeHeight={eyeHeight}
-                      onEyeHeightChange={changeEyeHeight}
-                    />
-                  </div>
-                </>
-              )}
-            </HouseViewer>
-          </Suspense>
-        </ErrorBoundary>
-        <PropertyBar name={viewing.property_name} />
-        {isFailed && (
-          <p
-            role="alert"
-            className="absolute inset-x-4 top-40 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
-          >
-            この物の場所へ移れませんでした。
-          </p>
-        )}
+                    />,
+                    mapPlace,
+                  )}
+                <div hidden={isHeld}>
+                  <ViewingMenu
+                    eyeHeight={eyeHeight}
+                    onEyeHeightChange={changeEyeHeight}
+                  />
+                </div>
+              </>
+            )}
+          </HouseViewer>
+        </Suspense>
+      </ErrorBoundary>
+      <PropertyBar name={viewing.property_name} />
+      {isFailed && (
+        <p
+          role="alert"
+          className="absolute inset-x-4 top-40 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+        >
+          この物の場所へ移れませんでした。
+        </p>
+      )}
+      {/* 右上のメニューの下に、地図とチャットを並べる。縦長の画面では、左上のボタンも避ける。
+          資料のページは、メニューのボタンも覆う */}
+      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+        <div
+          ref={setMapPlace}
+          data-held={isHeld || undefined}
+          // 消すと、チャットの大きさが変わる
+          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+        />
+        <HouseChat
+          propertyId={propertyId}
+          viewpointRef={viewpointRef}
+          circling={circling}
+          // 書きかけのメモを消さない
+          canCircle={!isHeld}
+          onVisitObject={visitObject}
+        />
       </div>
-      <HouseChat
-        propertyId={propertyId}
-        viewpointRef={viewpointRef}
-        circling={circling}
-        // 書きかけのメモを消さない
-        canCircle={!isHeld}
-        onVisitObject={visitObject}
-      />
     </div>
   );
 }
