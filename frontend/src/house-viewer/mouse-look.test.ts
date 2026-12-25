@@ -28,11 +28,8 @@ beforeEach(() => {
     get: () => locked,
   });
   document.exitPointerLock = () => setLocked(null);
-  stop = listenToMouseLook(house, {
-    onMove: (x, y) => {
-      moves.push([x, y]);
-    },
-    onCapturedChange: () => {},
+  stop = listenToMouseLook(house, (x, y) => {
+    moves.push([x, y]);
   });
 });
 
