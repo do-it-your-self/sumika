@@ -48,6 +48,18 @@ resource "aws_cognito_user_pool_client" "web" {
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]
 
+  # 開発中に何度もログインし直さずに済むように、どれも Cognito の上限にする。
+  # 盗まれたトークンも長く使えてしまうので、公開する前に短くする
+  access_token_validity  = 24
+  id_token_validity      = 24
+  refresh_token_validity = 3650
+
+  token_validity_units {
+    access_token  = "hours"
+    id_token      = "hours"
+    refresh_token = "days"
+  }
+
   # 登録済みのメールアドレスかどうかを、ログインのエラーからは分からないようにする。
   # アカウントを作るときは、登録済みだと分かる
   prevent_user_existence_errors = "ENABLED"

@@ -1,24 +1,36 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { configureCognito, getLoggedInUser } from "./cognito";
+import {
+  configureCognito,
+  getAccessToken,
+  getLoggedInUser,
+  onLoginChangedInAnotherTab,
+} from "./cognito";
 
 afterEach(() => {
   localStorage.clear();
-  sessionStorage.clear();
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
 /** 期限の切れていないトークン。署名は、ブラウザーでは確かめない。 */
-function token(claims: object) {
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  return ["{}", JSON.stringify({ exp, ...claims }), ""].map(btoa).join(".");
+function token(claims: object, secondsLeft = 3600) {
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + secondsLeft;
+  return ["{}", JSON.stringify({ iat, exp, ...claims }), ""]
+    .map(btoa)
+    .join(".");
 }
 
-function saveLogin(storage: Storage, claims = {}) {
-  const client = "CognitoIdentityServiceProvider.test-client";
-  storage.setItem(`${client}.LastAuthUser`, "person");
-  storage.setItem(`${client}.person.accessToken`, token({ sub: "person" }));
-  storage.setItem(
+const client = "CognitoIdentityServiceProvider.test-client";
+
+function saveLogin(claims = {}) {
+  localStorage.setItem(`${client}.LastAuthUser`, "person");
+  localStorage.setItem(
+    `${client}.person.accessToken`,
+    token({ sub: "person" }),
+  );
+  localStorage.setItem(
     `${client}.person.idToken`,
     token({ email: "person@example.com", ...claims }),
   );
@@ -30,21 +42,58 @@ beforeEach(() => {
   configureCognito();
 });
 
-test("ログインは、新しいタブに引き継がない sessionStorage に持つ", async () => {
-  saveLogin(localStorage);
+test("新しいタブやブラウザーの開き直しでも使えるように、ログインを localStorage から読む", async () => {
   expect(await getLoggedInUser()).toBeNull();
 
-  saveLogin(sessionStorage);
+  saveLogin();
   expect(await getLoggedInUser()).toEqual({
     email: "person@example.com",
     isCompany: false,
   });
 });
 
+test("アクセストークンの期限が切れていたら、ログインし直さずに更新する", async () => {
+  saveLogin();
+  const expired = token({ sub: "person" }, -60);
+  const renewed = token({ sub: "person", renewed: true });
+  localStorage.setItem(`${client}.person.accessToken`, expired);
+  localStorage.setItem(`${client}.person.refreshToken`, "refresh-token");
+  const fetch = vi.fn(async () =>
+    Response.json({
+      AuthenticationResult: {
+        AccessToken: renewed,
+        IdToken: token({ email: "person@example.com" }),
+      },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+
+  expect(await getAccessToken()).toBe(renewed);
+  expect(await getAccessToken()).toBe(renewed);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(localStorage.getItem(`${client}.person.refreshToken`)).toBe(
+    "refresh-token",
+  );
+});
+
+test("ほかのタブでのログインとログアウトだけを知らせる", () => {
+  const callback = vi.fn();
+  onLoginChangedInAnotherTab(callback);
+  const change = (key: string) =>
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+
+  change("another-key");
+  change(`${client}.person.accessToken`);
+  expect(callback).not.toHaveBeenCalled();
+
+  change(`${client}.person.refreshToken`);
+  expect(callback).toHaveBeenCalledOnce();
+});
+
 test("会社かどうかを、Cognito のグループで見分ける", async () => {
-  saveLogin(sessionStorage, { "cognito:groups": ["company"] });
+  saveLogin({ "cognito:groups": ["company"] });
   expect(await getLoggedInUser()).toMatchObject({ isCompany: true });
 
-  saveLogin(sessionStorage, { "cognito:groups": ["another-group"] });
+  saveLogin({ "cognito:groups": ["another-group"] });
   expect(await getLoggedInUser()).toMatchObject({ isCompany: false });
 });
