@@ -1,4 +1,6 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { GroundMap } from "../ground/ground-map";
+import { Walker } from "../ground/walker";
 import type { KeepInside } from "../walk-area/keep-inside";
 import { ControlsHint } from "./ControlsHint";
 import type { Destination } from "./destination";
@@ -11,7 +13,6 @@ import {
   look,
   STANDING_STILL,
   type Viewpoint,
-  walk,
 } from "./viewpoint";
 import { WalkStick } from "./WalkStick";
 import { listenToWalkKeys } from "./walk-keys";
@@ -51,6 +52,7 @@ export function WalkControls({
   isHeldRef.current = isHeld;
   const eyeHeightRef = useRef(eyeHeight);
   eyeHeightRef.current = eyeHeight;
+  const walkerRef = useRef<Walker>(null);
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
@@ -60,8 +62,15 @@ export function WalkControls({
     () => viewpointRef.current !== start,
   );
 
+  const ground = useMemo(() => new GroundMap(scene.splats), [scene]);
+
   useEffect(() => {
     let keys = STANDING_STILL;
+    const walker = new Walker({ ground, keepInside });
+    walkerRef.current = walker;
+    if (viewpointRef.current === start) {
+      walker.stand(start, eyeHeightRef.current);
+    }
 
     const stops = [
       listenToWalkKeys((input) => {
@@ -81,10 +90,7 @@ export function WalkControls({
         if (isHeldRef.current) return scene.viewpoint;
         const input = combineInputs([keys, stickRef.current]);
         const from = viewpointRef.current;
-        let walked = walk(from, input, seconds);
-        if (keepInside) {
-          walked = keepInside(from, walked, eyeHeightRef.current);
-        }
+        const walked = walker.step(from, input, seconds, eyeHeightRef.current);
         if (walked.x !== from.x || walked.z !== from.z) setHasWalked(true);
         viewpointRef.current = walked;
         return walked;
@@ -93,7 +99,7 @@ export function WalkControls({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [scene, viewpointRef, keepInside]);
+  }, [scene, viewpointRef, keepInside, ground, start]);
 
   useEffect(() => {
     // 書いたり囲んだりする間は、マウスを使えるようにする
@@ -138,7 +144,9 @@ export function WalkControls({
         <button
           type="button"
           onClick={() => {
-            viewpointRef.current = raise(start, eyeHeight - DEFAULT_EYE_HEIGHT);
+            const returned = raise(start, eyeHeight - DEFAULT_EYE_HEIGHT);
+            viewpointRef.current = returned;
+            walkerRef.current?.stand(returned, eyeHeight);
             setHasVisited(false);
           }}
           className="absolute top-16 right-4 rounded-full bg-panel px-4 py-2.5 text-sm"
