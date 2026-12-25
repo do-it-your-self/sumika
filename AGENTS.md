@@ -1,0 +1,120 @@
+# sumika で作業するときの手順
+
+Windows と PowerShell を使う。
+コマンドは、ことわりが無ければリポジトリの直下で動かす。
+
+## 要るもの
+
+- Git
+- Node.js 24 以上（古いと、画面のパッケージを入れるところで止まる）
+- uv（API が使う Python 3.12 は uv が用意する）
+- Docker Desktop（開発用の DB を動かす。セットアップの前に起動しておく）
+
+## セットアップ
+
+```powershell
+.\setup.bat
+```
+
+何度動かしてもよい。次の順に行う。
+
+1. 画面と API のパッケージを入れる
+2. 開発用の DB を Docker で起動する（`compose.yaml`。PostgreSQL 18、`127.0.0.1:5435`）
+3. `backend\.env` が無ければ作る。main 以外のブランチでは、main の DB をコピーした専用の DB も作る
+4. DB のテーブルをそろえる
+
+## 起動
+
+```powershell
+.\startup.bat
+```
+
+画面は http://localhost:5173、API は 8000 番で動く。
+先にセットアップも行うので、ふだんはこれだけでよい。
+
+この PC の localhost で開くと、ログインは要らない（次の「ログインを飛ばすかの切り替え」）。
+
+別のブランチは、ポートを変えて起動する。
+フォルダーが無ければ `.worktrees` に作る。
+
+```powershell
+.\startup.bat -Branch <ブランチ名> -FrontendPort 5174 -BackendPort 8001
+```
+
+## ログインを飛ばすかの切り替え
+
+`startup.bat` で起動すると、Cognito のログインを飛ばす。
+ログインを必須にするときは、次のように起動する。
+
+```powershell
+.\startup.bat -RequireLogin
+```
+
+切り替えるのは次の 2 つの環境変数で、`scripts\startup.ps1` が起動のたびに両方へ同じ値を入れる。
+
+| 変数 | 読むコード | 効くところ |
+| --- | --- | --- |
+| `DEVELOPMENT_LOGIN` | `backend/app/settings.py` の `development_login` | API |
+| `VITE_DEVELOPMENT_LOGIN` | `frontend/src/authentication/development-login.ts` の `skipsLogin()` | 画面 |
+
+- 2 つはそろえる。画面だけ `true` だと API に断られ、API だけ `true` だと画面がログインを求める
+- `startup.bat` で起動するときは、`.env` に書いても、スクリプトが入れる値が優先される
+
+飛ばすのは、次の条件がそろったときだけ。
+
+- 画面：開発サーバーで動いていて、変数が `true` で、開いたアドレスが `localhost` か `127.0.0.1`
+- API：変数が `true` で、リクエスト元が `127.0.0.1`
+
+同じ LAN のスマートフォンから開いたときと、ビルドした画面では、ログインが要る。
+開いた機器のアドレスは、画面の開発サーバーが API に伝える（`frontend/vite.config.ts` の `xfwd`）。
+
+飛ばすときは、次のように動く。
+
+- 画面は、アクセストークンの代わりに `development-company` か `development-user` を送る（`send-access-token.ts`）
+- API は、Cognito の確認より先にこの値を受け付ける（`access_token.py` の `verify_access_token` から、`development_login.py` の `find_development_claims` を呼ぶ）
+- 会社の役は、最初に登録した会社になる。会社が無ければ「開発用の会社」を作る
+- ログアウトのボタンが、会社と一般ユーザーを切り替えるボタンになる（`LogOutButton.tsx`）
+
+## スキャンの読み込み
+
+家のスキャンのデータは Git に入れないので、持っている人から受け取る。
+
+1. 受け取った `data` フォルダーを、main のフォルダーの直下に置く
+2. `.\setup.bat` を済ませてから、`backend` フォルダーで読み込む
+
+```powershell
+uv run python -m app.scan_loading ..\data\scans\<家>\<撮影日>\<バージョン>\scene\manifest.json
+```
+
+- 読み込みは main のフォルダーで行う。DB は `data` の場所を絶対パスで覚えるので、読み込んだあとは `data` を移動しない
+- `data` の中のファイルは書き換えない。DB に入った値やハッシュと合わなくなる
+- 同じスキャンは 2 回読み込めない
+- ブランチの DB は、作る時点の main の DB のコピーになる。スキャンは先に main で読み込んでおく
+
+## 会社の登録
+
+ログインを飛ばして開発するだけなら、登録は要らない（「開発用の会社」が自動で使われる）。
+実際のアカウントで会社としてログインするときだけ登録する。
+AWS CLI と、AWS のアクセスキーを入れたプロファイル（`infra\scripts\set_aws_profile.py` で作る）が要る。
+ユーザープールの ID は `backend\cognito.env` にある。
+
+1. 画面でアカウントを作る
+2. そのアカウントを、Cognito のグループ `company` に入れる
+
+```powershell
+aws cognito-idp admin-add-user-to-group --user-pool-id <ユーザープールの ID> --username <メールアドレス> --group-name company --profile sumika-profile
+```
+
+3. ユーザー ID（sub）を調べる
+
+```powershell
+aws cognito-idp admin-get-user --user-pool-id <ユーザープールの ID> --username <メールアドレス> --profile sumika-profile --query "UserAttributes[?Name=='sub'].Value" --output text
+```
+
+4. `backend` フォルダーで、DB に登録する
+
+```powershell
+uv run python -m app.companies.register "<会社名>" <ユーザー ID>
+```
+
+グループに入れる前からログインしていたときは、ログアウトしてログインし直す。
