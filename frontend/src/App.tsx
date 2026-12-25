@@ -36,6 +36,9 @@ export function App() {
             <Route path=":conversationId" element={<ConversationPage />} />
           </Route>
           <Route path="/memos" element={<MemosPage />} />
+          <Route element={<RequireCompany />}>
+            <Route path="/properties/new" element={<NewPropertyPage />} />
+          </Route>
         </Route>
       </Route>
       <Route element={<SkipIfLoggedIn />}>
@@ -49,11 +52,10 @@ export function App() {
           path="/properties/:propertyId/viewing"
           element={<ViewingPage />}
         />
-        {/* 不動産会社だけが使える画面は、この中に置く */}
+        {/* 会社の管理画面 */}
         <Route element={<RequireCompany />}>
           <Route path="/company" element={<CompanyLayout />}>
             <Route index element={<CompanyPage />} />
-            <Route path="properties/new" element={<NewPropertyPage />} />
             <Route
               path="properties/:propertyId/walk-area"
               element={<WalkAreaPage />}

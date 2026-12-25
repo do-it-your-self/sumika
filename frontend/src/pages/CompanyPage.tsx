@@ -13,7 +13,7 @@ export function CompanyPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-bold text-2xl">物件</h1>
         <Link
-          to="/company/properties/new"
+          to="/properties/new"
           className="rounded-lg bg-accent px-5 py-3 font-bold text-background"
         >
           物件を登録する
