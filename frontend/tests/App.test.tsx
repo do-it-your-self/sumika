@@ -27,6 +27,11 @@ vi.mock("../src/pages/CompanyPage", () => ({
   CompanyPage: () => <p>会社の物件</p>,
 }));
 
+// jsdom には、ダイアログを開く動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+
 const reload = vi.fn();
 vi.stubGlobal("location", { ...window.location, reload });
 
@@ -410,7 +415,9 @@ test("ログアウトすると、ログインしていない表示に戻り、�
   const queryClient = open("/");
   queryClient.setQueryData(["その人だけのデータ"], "会話");
 
-  await press("ログアウト");
+  await press("マイページ");
+  expect(signOut).not.toHaveBeenCalled();
+  await press("ログアウトする");
 
   expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   expect(signOut).toHaveBeenCalled();
@@ -421,7 +428,7 @@ test("ログアウトすると、ログインしていない表示に戻り、�
 test("トークンの更新の途中でログアウトすると、更新が済んでから消す", async () => {
   loggedInEmail = "person@example.com";
   open("/");
-  await screen.findByRole("button", { name: "ログアウト" });
+  await press("マイページ");
   let finishRefresh = () => {};
   vi.mocked(fetchAuthSession).mockReturnValueOnce(
     new Promise((resolve) => {
@@ -429,7 +436,7 @@ test("トークンの更新の途中でログアウトすると、更新が済�
     }),
   );
 
-  await press("ログアウト");
+  await press("ログアウトする");
   expect(signOut).not.toHaveBeenCalled();
   finishRefresh();
 
@@ -440,14 +447,14 @@ test("トークンの更新の途中でログアウトすると、更新が済�
 test("通信が切れていても、ログアウトできる", async () => {
   loggedInEmail = "person@example.com";
   open("/");
-  await screen.findByRole("button", { name: "ログアウト" });
+  await press("マイページ");
   window.dispatchEvent(new Event("offline"));
   // 期限の切れたトークンは、更新できない
   vi.mocked(fetchAuthSession).mockRejectedValueOnce(
     cognitoError("NetworkError"),
   );
 
-  await press("ログアウト");
+  await press("ログアウトする");
 
   expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   expect(reload).not.toHaveBeenCalled();
@@ -479,7 +486,7 @@ test.each(["/unknown", "/company/unknown"])(
 
     await user.click(screen.getByRole("link", { name: "トップページへ" }));
 
-    expect(await screen.findByText(/^API と DB/)).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "ログイン" })).toBeTruthy();
   },
 );
 

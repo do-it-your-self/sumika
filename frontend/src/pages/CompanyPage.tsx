@@ -20,13 +20,7 @@ export function CompanyPage() {
         </Link>
       </div>
       {properties.isError && <PropertyListFailure />}
-      {properties.isSuccess && (
-        <PropertyList
-          properties={properties.data}
-          emptyMessage="登録した物件はまだありません"
-          linksToSettings
-        />
-      )}
+      {properties.isSuccess && <PropertyList properties={properties.data} />}
     </div>
   );
 }

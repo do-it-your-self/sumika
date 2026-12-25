@@ -58,6 +58,11 @@ function open(path: string) {
   );
 }
 
+// jsdom には、ダイアログを開く動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+
 /** ボタンを押して切り替え、画面の読み込み直しの代わりに、開き直す。 */
 async function switchRole(name: string, path: string) {
   tokens = {};
@@ -80,6 +85,7 @@ test("ログインしなくても会社の画面を開けて、一般ユーザ�
   await screen.findByText("ログイン：開発用の一般ユーザー");
   await screen.findByText("掲載中の物件はまだありません");
   expect(tokens["/api/users/me"]).toBe("Bearer development-user");
+  await user.click(screen.getByRole("button", { name: "マイページ" }));
   await switchRole("会社に切り替える", "/");
   await screen.findByText("ログイン：開発用の会社");
 });
