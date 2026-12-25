@@ -43,6 +43,8 @@ client.setConfig({
 
 beforeEach(() => {
   loggedInEmail = undefined;
+  vi.stubEnv("VITE_COGNITO_USER_POOL_ID", "ap-northeast-1_TestPool");
+  vi.stubEnv("VITE_COGNITO_WEB_CLIENT_ID", "test-client");
   api.mockRejectedValue(new TypeError("API が動いていない"));
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.mocked(fetchAuthSession).mockImplementation(async () => {
