@@ -13,7 +13,7 @@ export function RegistrationComplete({
   const hidden = describeHidden(property);
 
   return (
-    <div className="grid justify-items-center gap-6 rounded-2xl bg-panel px-4 py-16 text-center">
+    <div className="mx-auto grid w-full max-w-2xl justify-items-center gap-6 rounded-2xl bg-panel px-4 py-16 text-center">
       <CircleCheck aria-hidden="true" className="size-12 text-accent" />
       <div className="grid gap-2">
         <h1
