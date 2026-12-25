@@ -1,18 +1,20 @@
 """会社が、自分の物件の資料を書き、PDF や画像を添える。"""
 
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
 from app.main import app
 from app.properties.models import Property
-from app.property_documents import attachments
+from app.property_documents import attachments, thumbnails
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.scans.models import StorageRoot
 from app.uploads.storage import LocalFolder, get_upload_storage
@@ -255,9 +257,76 @@ def test_other_companies_cannot_touch_the_documents(
             client.post(documents, json=TEXT, headers=headers),
             client.put(document, json=TEXT, headers=headers),
             attach(client, document, "よその.pdf", PDF, headers=headers),
+            client.get(f"{file_url}/thumbnail", headers=headers),
             client.delete(file_url, headers=headers),
             client.delete(document, headers=headers),
         ):
             assert response.status_code == status
     assert client.get(documents, headers=COMPANY).json() == listed
+    assert saved_files(uploads) == [PDF]
+
+
+def picture(kind: str, size: tuple[int, int] = (1600, 800)) -> bytes:
+    content = BytesIO()
+    Image.new("RGB", size, "red").save(content, kind)
+    return content.getvalue()
+
+
+def thumbnail_url(file: dict[str, Any]) -> str:
+    return f"/api/companies/me/property-document-files/{file['id']}/thumbnail"
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "PNG", "PDF"])
+def test_thumbnail_is_small(client: TestClient, document: str, kind: str):
+    file = attach(client, document, "居間", picture(kind)).json()
+
+    response = client.get(thumbnail_url(file), headers=COMPANY)
+
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "image/jpeg"
+    assert response.headers["Cache-Control"] == "no-store"
+    with Image.open(BytesIO(response.content)) as shown:
+        assert shown.size == (480, 240)
+
+
+def test_thumbnail_is_made_once_and_deleted_with_the_file(
+    client: TestClient, document: str, uploads: Path, monkeypatch: pytest.MonkeyPatch
+):
+    file = attach(client, document, "居間.png", picture("PNG")).json()
+    first = client.get(thumbnail_url(file), headers=COMPANY)
+    assert len(saved_files(uploads)) == 2
+
+    def refuse(*args: Any, **options: Any) -> None:
+        raise AssertionError("もう一度作った")
+
+    monkeypatch.setattr(thumbnails, "render_page", refuse)
+    assert client.get(thumbnail_url(file), headers=COMPANY).content == first.content
+
+    client.delete(f"/api/companies/me/property-document-files/{file['id']}", headers=COMPANY)
+    assert saved_files(uploads) == []
+
+
+def test_thumbnail_is_not_left_when_the_file_is_removed_while_making_it(
+    client: TestClient, document: str, uploads: Path, monkeypatch: pytest.MonkeyPatch
+):
+    file = attach(client, document, "居間.png", picture("PNG")).json()
+    render_page = thumbnails.render_page
+
+    def remove_and_render(*args: Any, **options: Any) -> Any:
+        for path in uploads.rglob("*"):
+            if path.is_file():
+                path.unlink()
+        return render_page(*args, **options)
+
+    monkeypatch.setattr(thumbnails, "render_page", remove_and_render)
+
+    client.get(thumbnail_url(file), headers=COMPANY)
+
+    assert saved_files(uploads) == []
+
+
+def test_broken_file_has_no_thumbnail(client: TestClient, document: str, uploads: Path):
+    file = attach(client, document, "壊れた図面.pdf", PDF).json()
+
+    assert client.get(thumbnail_url(file), headers=COMPANY).status_code == 415
     assert saved_files(uploads) == [PDF]

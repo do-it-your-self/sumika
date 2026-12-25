@@ -7,6 +7,7 @@ from typing import Annotated, Any, BinaryIO
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from fastapi import Depends
 
 from app.settings import settings
@@ -33,6 +34,9 @@ class LocalFolder:
     def read(self, path: str) -> bytes:
         return (self._folder / path).read_bytes()
 
+    def exists(self, path: str) -> bool:
+        return (self._folder / path).is_file()
+
     def delete(self, path: str) -> None:
         (self._folder / path).unlink(missing_ok=True)
 
@@ -54,6 +58,15 @@ class S3Bucket:
 
     def read(self, path: str) -> bytes:
         return self._client.get_object(Bucket=self._bucket, Key=path)["Body"].read()
+
+    def exists(self, path: str) -> bool:
+        try:
+            self._client.head_object(Bucket=self._bucket, Key=path)
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "404":
+                return False
+            raise
+        return True
 
     def delete(self, path: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=path)

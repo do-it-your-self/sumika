@@ -27,5 +27,10 @@ def test_s3_bucket_saves_reads_and_deletes_by_path():
         assert bucket.read("properties/1/abc") == b"%PDF-1.7"
         bucket.delete("properties/1/abc")
 
+        stubber.add_response("head_object", {}, place)
+        assert bucket.exists("properties/1/abc")
+        stubber.add_client_error("head_object", "404", http_status_code=404, expected_params=place)
+        assert not bucket.exists("properties/1/abc")
+
         stubber.assert_no_pending_responses()
     assert (bucket.kind, bucket.location) == ("s3", "s3://sample-uploads")

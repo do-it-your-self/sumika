@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -39,6 +40,10 @@ let documents: DocumentDetail[];
 let received: string[];
 /** API が、受け取らずに返す返事。受け取ったものと同じ書き方で指定する */
 let refusals: Map<string, () => Response>;
+/** API に頼んだ、小さい絵 */
+let thumbnails: string[];
+/** 一覧の i 番目の絵を、画面に入れる */
+let show: (index: number) => void;
 
 function pdf(name: string) {
   return new File(["%PDF-"], name, { type: "application/pdf" });
@@ -52,8 +57,12 @@ async function answer(request: Request) {
     return Response.json([{ id: 1, name: "見本レジデンス 101" }]);
   }
   if (request.method !== "GET") received.push(call);
+  if (path.endsWith("/thumbnail")) thumbnails.push(call);
   const refuse = refusals.get(call);
   if (refuse) return refuse();
+  if (path.endsWith("/thumbnail")) {
+    return new Response("絵", { headers: { "Content-Type": "image/jpeg" } });
+  }
 
   if (call === "GET /properties/1/documents") return Response.json(documents);
   if (call === "POST /properties/1/documents") {
@@ -94,6 +103,23 @@ beforeEach(() => {
   documents = [];
   received = [];
   refusals = new Map();
+  thumbnails = [];
+  // jsdom には、この 3 つが無い
+  URL.createObjectURL = vi.fn(() => "blob:picture");
+  URL.revokeObjectURL = vi.fn();
+  const watching: (() => void)[] = [];
+  show = (index) => act(() => watching[index]());
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private callback: (entries: unknown[]) => void) {}
+      observe() {
+        const notice = () => this.callback([{ isIntersecting: true }]);
+        watching.push(notice);
+      }
+      disconnect() {}
+    },
+  );
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: (request) => answer(request as Request),
@@ -103,6 +129,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function open(path: string) {
@@ -127,6 +154,11 @@ const fileNames = () =>
   screen
     .queryAllByRole("button", { name: /を外す$/ })
     .map((button) => button.getAttribute("aria-label")?.replace(" を外す", ""));
+/** ファイルごとに、絵が出ているか */
+const pictures = () =>
+  screen
+    .queryAllByRole("listitem")
+    .map((tile) => tile.querySelector("img") !== null);
 
 test("資料を書いて、ファイルを添えると、一覧に出る", async () => {
   open(DOCUMENTS);
@@ -182,6 +214,39 @@ test("書いた資料を直して、ファイルを外す", async () => {
     "PUT /property-documents/5",
     "DELETE /property-document-files/8",
   ]);
+});
+
+test("添えたファイルの小さい絵を、画面に入ったものから読み込む", async () => {
+  documents = [structuredClone(WRITTEN)];
+  const broken = "GET /property-document-files/8/thumbnail";
+  refusals.set(broken, () =>
+    Response.json({ detail: "開けません" }, { status: 415 }),
+  );
+  open(`${DOCUMENTS}/5`);
+  await screen.findByText("居間.jpg");
+  expect(thumbnails).toEqual([]);
+
+  show(1);
+
+  await waitFor(() => expect(pictures()).toEqual([false, true]));
+  expect(thumbnails).toEqual(["GET /property-document-files/9/thumbnail"]);
+
+  // 絵にできなければ、種類の印のまま
+  show(0);
+  await waitFor(() => expect(thumbnails).toContain(broken));
+  expect(pictures()).toEqual([false, true]);
+});
+
+test("選んだ画像は、送る前から絵を出す", async () => {
+  open(`${DOCUMENTS}/new`);
+  const photo = new File(["絵"], "居間.png", { type: "image/png" });
+  await user.upload(chooser(), [pdf("図面.pdf"), photo]);
+
+  show(0);
+  show(1);
+
+  expect(pictures()).toEqual([false, true]);
+  expect(thumbnails).toEqual([]);
 });
 
 test("やめると、何も変えない", async () => {
