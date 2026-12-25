@@ -7,7 +7,8 @@ BACKEND = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    # cognito.env と uploads.env は Git に入り、.env はこの PC だけのもの。同じ項目は、後ろの .env が優先される。
+    # cognito.env と uploads.env は Git に入り、.env はこの PC だけのもの。
+    # 同じ項目は、後ろの .env が優先される。
     # 空の項目は無いものとするので、.env に空の行が残っていても、ID は消えない
     model_config = SettingsConfigDict(
         env_file=(BACKEND / "cognito.env", BACKEND / "uploads.env", BACKEND / ".env"),
@@ -38,8 +39,12 @@ class Settings(BaseSettings):
     document_reader_model: str = "claude-opus-5-6"
     # 資料のファイルを置く S3 のバケット。uploads.env にある。空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
-    # S3 を使うときの、AWS CLI のプロファイル。空なら、サーバーに割り当てたロールなどを使う
-    aws_profile: str = ""
+    # バケットのあるリージョン。uploads.env にある
+    uploads_region: str = ""
+    # バケットを読み書きするキー。開発では .env に書く。秘密なので、Git に入れない。
+    # 空なら、サーバーに割り当てたロールなど、AWS のふつうの探し方で見つかるものを使う
+    uploads_access_key_id: str = ""
+    uploads_secret_access_key: SecretStr = SecretStr("")
 
 
 settings = Settings()

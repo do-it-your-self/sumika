@@ -95,10 +95,13 @@ uv run python -m app.scan_loading ..\data\scans\<家>\<撮影日>\<バージョ�
 ## 資料のファイルの置き場所
 
 物件の資料に添えた PDF と画像、メモの画像は、開発でも S3 のバケットに置く。
-バケットの名前とプロファイルの名前は、Git に入る `backend\uploads.env` にある。
+バケットの名前とリージョンは、Git に入る `backend\uploads.env` にある。
 
-- 読み書きには、AWS のアクセスキーを入れたプロファイルが要る（`infra\scripts\set_aws_profile.py` で作る）。無いと、資料にファイルを添える所とメモを残す所が失敗する
-- バケットは `infra\uploads` の Terraform で作ってある。外からは見えない設定で、消したファイルは 30 日で完全に消える
+- 読み書きには、このバケット専用のキーが要る。持っている人から受け取り、`backend\.env` の `UPLOADS_ACCESS_KEY_ID` と `UPLOADS_SECRET_ACCESS_KEY` に書く。秘密なので、Git に入れない。無いと、資料にファイルを添える所とメモを残す所が失敗する
+- AWS CLI のプロファイルは要らない
+- キーでできるのは、資料用のバケット（名前が `sumika-uploads-` で始まるもの）の中の読み書きだけ
+- キーを持つのは、API だけ。画面には渡さない。だれが何を読み書きできるかは、API がログインと物件の持ち主、公開かどうかを見て決める
+- バケットと、キーの持ち主の利用者（`sumika-uploads`）は、`infra\uploads` の Terraform で作ってある。外からは見えない設定で、消したファイルは 30 日で完全に消える
 - この PC だけ別の置き場所にするときは、`backend\.env` に `UPLOADS_BUCKET` を書く
 - 1 つのファイルは 100 MB まで
 
