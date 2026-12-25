@@ -66,3 +66,22 @@ test("キーとスティックを一緒に使っても、歩く速さは変わ�
   const both = combineInputs([{ forward: 1 }, { forward: 1 }]);
   expect(distance(walk(origin, both, 1))).toBeCloseTo(distance(once));
 });
+
+test("走ると、前へ進むときだけ速くなる", () => {
+  const run = (input: { forward: number; right: number }) => {
+    const walked = walk(origin, { ...input, turn: 0 }, 1);
+    const ran = walk(origin, { ...input, turn: 0, isRunning: true }, 1);
+    return { walked, ran };
+  };
+
+  const ahead = run({ forward: 1, right: 0 });
+  expect(distance(ahead.ran)).toBeGreaterThan(distance(ahead.walked));
+  const back = run({ forward: -1, right: 0 });
+  expect(back.ran).toEqual(back.walked);
+  const aside = run({ forward: 0, right: 1 });
+  expect(aside.ran).toEqual(aside.walked);
+  // 斜めでは、前へ進む分だけが速くなる
+  const diagonal = run({ forward: 1, right: 1 });
+  expect(diagonal.ran.x).toBeCloseTo(diagonal.walked.x);
+  expect(diagonal.ran.z).toBeLessThan(diagonal.walked.z);
+});

@@ -3,6 +3,7 @@ import type { WalkArea } from "../api";
 import {
   STANDING_STILL,
   type Viewpoint,
+  WALK_SPEED,
   walk,
 } from "../house-viewer/viewpoint";
 import { keepInside } from "./keep-inside";
@@ -54,12 +55,13 @@ function at(x: number, z: number, yaw = 0, y = 1.5): Viewpoint {
   return { x, y, z, yaw, pitch: 0 };
 }
 
-/** yaw を向いて、60 fps で meters だけ前へ歩く。 */
+/** yaw を向いて、およそ 60 fps で meters だけ前へ歩く。 */
 function walkForward(from: Viewpoint, yaw: number, meters: number): Viewpoint {
   const keep = keepInside(HOUSE);
-  const seconds = 1 / 60;
+  const frames = Math.ceil((meters / WALK_SPEED) * 60);
+  const seconds = meters / WALK_SPEED / frames;
   let now = { ...from, yaw };
-  for (let step = 0; step < meters / (1.4 * seconds); step += 1) {
+  for (let step = 0; step < frames; step += 1) {
     now = keep(now, walk(now, { ...STANDING_STILL, forward: 1 }, seconds));
   }
   return now;
@@ -113,4 +115,34 @@ test("範囲の外へ移っていても、見回すだけなら動かず、歩�
     x: 0,
     y: 4.5,
   });
+});
+
+test("1 フレームが長くても、走って壁の向こうの部屋へ抜けない", () => {
+  const { floors, ...house } = HOUSE;
+  const nextRoom = {
+    floor_height_m: 0,
+    outline: [
+      [-4, 0],
+      [-0.1, 0],
+      [-0.1, 4],
+      [-4, 4],
+    ] satisfies [number, number][],
+  };
+  const keep = keepInside({ ...house, floors: [...floors, nextRoom] });
+  const from = at(0.2, 3, TO_LEFT);
+  const input = { ...STANDING_STILL, forward: 1, isRunning: true };
+
+  expect(keep(from, walk(from, input, 0.1)).x).toBeCloseTo(0);
+});
+
+test("1 フレームが長くても、走って階段を上がれる", () => {
+  const keep = keepInside(HOUSE);
+  const input = { ...STANDING_STILL, forward: 1, isRunning: true };
+  let now = at(2, 1, TO_RIGHT);
+  for (let step = 0; step < 10; step += 1) {
+    now = keep(now, walk(now, input, 0.1));
+  }
+
+  expect(now.x).toBeGreaterThan(6);
+  expect(now.y).toBeGreaterThan(2.5);
 });

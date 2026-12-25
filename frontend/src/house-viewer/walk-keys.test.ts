@@ -39,6 +39,15 @@ test("2 つのキーを合わせて斜めに歩く", () => {
   expect(input).toEqual({ forward: 1, right: 1, turn: 0 });
 });
 
+test("Shift を押している間だけ走る", () => {
+  send("keydown", { code: "KeyW" });
+  send("keydown", { code: "ShiftLeft" });
+  expect(input).toEqual({ forward: 1, right: 0, turn: 0, isRunning: true });
+
+  send("keyup", { code: "ShiftLeft" });
+  expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
+});
+
 test("ブラウザーのショートカットでは歩かない", () => {
   send("keydown", { code: "KeyS", ctrlKey: true });
   expect(input).toEqual(STANDING_STILL);
