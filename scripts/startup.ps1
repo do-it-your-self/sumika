@@ -9,6 +9,8 @@
     画面のポート。同じ LAN の機器からも開ける。
 .PARAMETER BackendPort
     API のポート。この PC の中からだけ開ける。
+.PARAMETER RequireLogin
+    この PC で開くときも、ログインを必須にする。ログインの画面を試すときに付ける。
 .EXAMPLE
     .\startup.bat -Branch feature/example -FrontendPort 5174 -BackendPort 8001
 #>
@@ -17,7 +19,8 @@
 param(
     [string] $Branch = "main",
     [int] $FrontendPort = 5173,
-    [int] $BackendPort = 8000
+    [int] $BackendPort = 8000,
+    [switch] $RequireLogin
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,6 +77,10 @@ if (-not (Test-Path "$folder\scripts\setup.ps1")) {
 & "$folder\scripts\setup.ps1"
 
 Write-Host "$Branch ブランチを起動します（$folder）" -ForegroundColor Green
+
+# この PC の画面では、ログインを飛ばす。DEVELOPMENT_LOGIN は API が、VITE_ の付くほうは画面が読む
+$env:DEVELOPMENT_LOGIN = "$(-not $RequireLogin)".ToLower()
+$env:VITE_DEVELOPMENT_LOGIN = $env:DEVELOPMENT_LOGIN
 
 # uvicorn の --reload は使わない。Windows では、再起動のたびに Ctrl+C が画面のサーバーにも届いて止まる
 $backend = Start-Process uv -WorkingDirectory "$folder\backend" -NoNewWindow -PassThru -ArgumentList `
