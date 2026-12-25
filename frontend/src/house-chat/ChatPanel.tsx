@@ -38,7 +38,7 @@ export function ChatPanel({
     // biome-ignore lint/a11y/noStaticElementInteractions: 操作を受けるのではなく、中で選ばれたものを覚える
     <div
       onFocus={rememberFocus}
-      className="flex h-full flex-col rounded-2xl bg-panel text-sm/relaxed"
+      className="flex h-full flex-col text-sm/relaxed"
     >
       <div
         ref={listRef}
@@ -47,7 +47,7 @@ export function ChatPanel({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードで選んで、矢印キーで読み進める
         tabIndex={0}
         aria-busy={isAnswering}
-        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain rounded-t-2xl p-4 -outline-offset-2"
+        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain px-4 pb-4 -outline-offset-2 empty:pb-0"
       >
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">

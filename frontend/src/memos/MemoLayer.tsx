@@ -32,7 +32,7 @@ export function MemoLayer({
   return (
     <>
       <MemoTags scene={scene} memos={memos} deletion={deletion} />
-      <div className="absolute top-28 left-4 grid justify-items-start gap-2 text-sm">
+      <div className="absolute top-16 left-4 grid justify-items-start gap-2 text-sm">
         <button
           type="button"
           onClick={() => {

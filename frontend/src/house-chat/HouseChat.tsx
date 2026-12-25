@@ -1,3 +1,4 @@
+import { MessageCircle, Minus } from "lucide-react";
 import { type RefObject, useState } from "react";
 import type { DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
@@ -19,7 +20,7 @@ interface HouseChatProps {
 
 /**
  * 家について質問するチャット。家の表示に重ねて置く。
- * 閉じている間も、会話は残り、答えの続きも届く。
+ * たたんでいる間も、会話は残り、答えの続きも届く。
  */
 export function HouseChat({
   propertyId,
@@ -32,37 +33,39 @@ export function HouseChat({
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
   const [openPage, setOpenPage] = useState<DocumentPage>();
   // 書いたり囲んだりする間は、家の下半分を覆わない
-  const isShown = isOpen && (canCircle || !coversHouse());
+  const isSetAside = !canCircle && coversHouse();
 
   function visitObject(objectId: number) {
     if (coversHouse()) setIsOpen(false);
     onVisitObject(objectId);
   }
 
+  // たたんでも、ボタンは同じ角に残す
+  let size = "";
+  if (isOpen) {
+    size =
+      "min-h-72 w-full flex-1 portrait:h-[45dvh] portrait:max-w-md portrait:flex-none landscape:w-96 short:h-full short:min-h-0 short:w-88 short:flex-none";
+  }
+
   return (
     <>
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        // 物件の名前の下に並べる
-        className="pointer-events-auto fixed top-16 left-4 rounded-full bg-panel px-4 py-2.5 text-sm"
-      >
-        {describeToggle(isOpen)}
-      </button>
       <section
-        aria-label="チャット"
         id="house-chat"
-        hidden={!isShown}
-        className="pointer-events-auto min-h-72 w-full flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:max-w-md portrait:flex-none landscape:w-96 short:h-full short:min-h-0 short:w-88 short:flex-none"
+        aria-label="チャット"
+        data-open={isOpen || undefined}
+        hidden={isSetAside}
+        className={`pointer-events-auto flex flex-col rounded-2xl bg-panel text-sm portrait:mt-auto [&[hidden]]:hidden ${size}`}
       >
-        <ChatPanel
-          conversation={conversation}
-          circling={circling}
-          canCircle={canCircle}
-          onVisitObject={visitObject}
-          onOpenPage={setOpenPage}
-        />
+        <ToggleButton isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
+        <div hidden={!isOpen} className="min-h-0 flex-1">
+          <ChatPanel
+            conversation={conversation}
+            circling={circling}
+            canCircle={canCircle}
+            onVisitObject={visitObject}
+            onOpenPage={setOpenPage}
+          />
+        </div>
       </section>
       {openPage && (
         <SourcePage page={openPage} onClose={() => setOpenPage(undefined)} />
@@ -82,7 +85,31 @@ function coversHouse() {
     .matches;
 }
 
-function describeToggle(isOpen: boolean) {
-  if (isOpen) return "チャットを閉じる";
-  return "チャットを開く";
+interface ToggleButtonProps {
+  isOpen: boolean;
+  onClick: () => void;
+}
+
+/** 開いている間は、右上の横棒。たたむと、開くボタンだけが残る。 */
+function ToggleButton({ isOpen, onClick }: ToggleButtonProps) {
+  let action = "チャットを開く";
+  if (isOpen) action = "チャットをたたむ";
+  return (
+    <button
+      type="button"
+      aria-label={action}
+      title={action}
+      aria-expanded={isOpen}
+      onClick={onClick}
+      className="flex h-10 min-w-11 items-center justify-center gap-2 self-end rounded-2xl px-3 hover:bg-white/10"
+    >
+      {isOpen && <Minus aria-hidden="true" className="size-5" />}
+      {!isOpen && (
+        <>
+          <MessageCircle aria-hidden="true" className="size-5" />
+          チャット
+        </>
+      )}
+    </button>
+  );
 }
