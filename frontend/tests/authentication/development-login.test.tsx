@@ -16,13 +16,10 @@ vi.mock("../../src/pages/CompanyPage", () => ({
 }));
 
 const user = userEvent.setup();
-const reload = vi.fn();
 let tokens: Record<string, string | null>;
 
 beforeEach(() => {
   tokens = {};
-  reload.mockClear();
-  vi.stubGlobal("location", { ...window.location, reload });
   vi.stubEnv("VITE_DEVELOPMENT_LOGIN", "true");
   vi.stubEnv("VITE_COGNITO_USER_POOL_ID", "ap-northeast-1_TestPool");
   vi.stubEnv("VITE_COGNITO_WEB_CLIENT_ID", "test-client");
@@ -41,7 +38,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  sessionStorage.clear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -63,31 +59,25 @@ HTMLDialogElement.prototype.showModal = function showModal() {
   this.open = true;
 };
 
-/** ボタンを押して切り替え、画面の読み込み直しの代わりに、開き直す。 */
-async function switchRole(name: string, path: string) {
-  tokens = {};
-  await user.click(await screen.findByRole("button", { name }));
-  expect(reload).toHaveBeenCalledOnce();
-  // 前の役の画面のまま、次の役で API を呼ぶと、断られて警告が出る
-  expect(tokens).toEqual({});
-  reload.mockClear();
-  cleanup();
-  open(path);
-}
-
-test("ログインしなくても会社の画面を開けて、一般ユーザーにも切り替えられる", async () => {
+test("ログインしなくても、会社の画面を開ける", async () => {
   open("/company");
+
   await screen.findByText("会社の物件");
   expect(tokens["/api/companies/me"]).toBe("Bearer development-company");
+  expect(
+    screen.queryByRole("button", { name: /ログアウト|切り替える/ }),
+  ).toBeNull();
+});
 
-  await switchRole("一般ユーザーに切り替える", "/company");
+test("マイページには、ログアウトできない理由を出す", async () => {
+  open("/");
+  await user.click(await screen.findByRole("button", { name: "マイページ" }));
 
-  await screen.findByText("ログイン：開発用の一般ユーザー");
-  await screen.findByText("掲載中の物件はまだありません");
-  expect(tokens["/api/users/me"]).toBe("Bearer development-user");
-  await user.click(screen.getByRole("button", { name: "マイページ" }));
-  await switchRole("会社に切り替える", "/");
-  await screen.findByText("ログイン：開発用の会社");
+  await screen.findByText(/ログアウトはできません/);
+  expect(
+    screen.queryByRole("button", { name: /ログアウト|切り替える/ }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "閉じる" })).toBeTruthy();
 });
 
 test.each([

@@ -2,7 +2,6 @@ import { ChevronDown, UserRound } from "lucide-react";
 import { useRef } from "react";
 import type { LoggedInUser } from "../authentication/cognito";
 import { skipsLogin } from "../authentication/development-login";
-import { SwitchRoleButton } from "../authentication/SwitchRoleButton";
 import { useLogOut } from "../authentication/use-log-out";
 
 /** 押すと、だれがログインしているかと、ログアウトするかを確かめるダイアログを出す。 */
@@ -37,16 +36,22 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
         <p className="wrap-anywhere mt-2 text-ink/70 text-sm">
           ログイン：{user.email}
         </p>
+        {!canLogOut && (
+          <p className="mt-4 text-sm">
+            ログインを飛ばして起動しているので、ログアウトはできません。アカウントでログインするときは、startup.bat
+            -RequireLogin で起動してください
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
             onClick={close}
             className="rounded-lg px-4 py-2.5 hover:bg-paper"
           >
-            やめる
+            {canLogOut && "やめる"}
+            {!canLogOut && "閉じる"}
           </button>
           {canLogOut && <ConfirmButton />}
-          {!canLogOut && <SwitchRoleButton />}
         </div>
       </dialog>
     </>
