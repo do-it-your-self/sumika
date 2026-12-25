@@ -21,7 +21,7 @@ export function configureCognito() {
   const userPoolClientId = import.meta.env.VITE_COGNITO_WEB_CLIENT_ID;
   if (!userPoolId || !userPoolClientId) {
     console.warn(
-      "ログインを使うには、VITE_COGNITO_USER_POOL_ID と VITE_COGNITO_WEB_CLIENT_ID を設定してください（.env.example を参照）",
+      "ログインを使うには、VITE_COGNITO_USER_POOL_ID と VITE_COGNITO_WEB_CLIENT_ID を設定してください（frontend/.env を参照）",
     );
   }
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });

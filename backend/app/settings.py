@@ -3,10 +3,16 @@ from pathlib import Path
 from pydantic import NonNegativeInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND = Path(__file__).resolve().parent.parent
+
 
 class Settings(BaseSettings):
+    # cognito.env は Git に入り、.env はこの PC だけのもの。同じ項目は、後ろの .env が優先される。
+    # 空の項目は無いものとするので、.env に空の行が残っていても、ID は消えない
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parent.parent / ".env", extra="ignore"
+        env_file=(BACKEND / "cognito.env", BACKEND / ".env"),
+        env_ignore_empty=True,
+        extra="ignore",
     )
 
     database_url: str
