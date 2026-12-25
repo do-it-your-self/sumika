@@ -8,10 +8,7 @@ export function MissingSettings({ names }: MissingSettingsProps) {
     <main className="grid min-h-dvh place-items-center p-4">
       <div className="grid w-full max-w-md gap-5 rounded-2xl bg-panel p-8">
         <h1 className="font-bold text-2xl">ログインの設定が足りません</h1>
-        <p className="wrap-anywhere">
-          <code>frontend/.env.development.local</code>{" "}
-          に、次の値を書いてください。
-        </p>
+        <p>次の設定が空です。</p>
         <ul className="wrap-anywhere grid gap-2">
           {names.map((name) => (
             <li key={name}>
@@ -20,7 +17,9 @@ export function MissingSettings({ names }: MissingSettingsProps) {
           ))}
         </ul>
         <p className="wrap-anywhere">
-          書き方と値の調べ方は、<code>frontend/.env.example</code> にあります。
+          <code>frontend/.env.development.local</code>{" "}
+          に空の行があれば、消してください。無ければ、
+          <code>frontend/.env</code> に値を書いてください。
         </p>
       </div>
     </main>

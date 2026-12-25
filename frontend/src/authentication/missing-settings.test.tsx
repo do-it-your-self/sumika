@@ -41,6 +41,7 @@ test.each(["/login", "/signup", "/reset-password", "/memos"])(
     screen.getByText("VITE_COGNITO_USER_POOL_ID");
     screen.getByText("VITE_COGNITO_WEB_CLIENT_ID");
     screen.getByText("frontend/.env.development.local");
+    screen.getByText("frontend/.env");
     expect(screen.queryByRole("button")).toBeNull();
   },
 );
