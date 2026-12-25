@@ -7,7 +7,8 @@ import { TextAreaField } from "../form-fields/TextAreaField";
 import { TextField } from "../form-fields/TextField";
 import { identify } from "./choose-files";
 import { FileDropZone } from "./FileDropZone";
-import { FileRow } from "./FileRow";
+import { AttachedFilePicture, ChosenFilePicture } from "./FilePicture";
+import { FileTile } from "./FileTile";
 import { PropertyName } from "./PropertyName";
 import { useDocumentDraft } from "./use-document-draft";
 
@@ -75,25 +76,27 @@ export function DocumentForm({
             defaultValue={document?.body_md ?? ""}
           />
         </section>
-        <section className="grid gap-3 rounded-2xl bg-panel p-4 sm:p-6 lg:row-span-2">
+        <section className="grid gap-3 @container rounded-2xl bg-panel p-4 sm:p-6 lg:row-span-2">
           <h2 className="mb-2 font-bold text-xl">PDF・画像</h2>
           <FileDropZone onChoose={draft.choose} disabled={saving.isPending} />
-          <ul className="grid gap-2">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:grid-cols-3">
             {draft.attached.map((file) => (
-              <FileRow
+              <FileTile
                 key={file.id}
                 name={file.original_name}
                 type={file.content_type}
                 bytes={file.bytes}
+                picture={<AttachedFilePicture file={file} />}
                 onRemove={() => draft.remove(file.id)}
               />
             ))}
             {draft.chosen.map((file) => (
-              <FileRow
+              <FileTile
                 key={identify(file)}
                 name={file.name}
                 type={file.type}
                 bytes={file.size}
+                picture={<ChosenFilePicture file={file} />}
                 onRemove={() => draft.cancelChoice(file)}
               />
             ))}

@@ -3576,6 +3576,56 @@ export type DeletePropertyDocumentFileResponses = {
 
 export type DeletePropertyDocumentFileResponse = DeletePropertyDocumentFileResponses[keyof DeletePropertyDocumentFileResponses];
 
+export type GetPropertyDocumentFileThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-document-files/{file_id}/thumbnail';
+};
+
+export type GetPropertyDocumentFileThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPropertyDocumentFileThumbnailError = GetPropertyDocumentFileThumbnailErrors[keyof GetPropertyDocumentFileThumbnailErrors];
+
+export type GetPropertyDocumentFileThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyDocumentFileThumbnailResponse = GetPropertyDocumentFileThumbnailResponses[keyof GetPropertyDocumentFileThumbnailResponses];
+
 export type GetPropertyDocumentPageImageData = {
     body?: never;
     path: {

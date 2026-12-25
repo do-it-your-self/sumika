@@ -7,6 +7,7 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
+from app.property_documents.thumbnails import thumbnail_path
 from app.uploads.content_types import detect_content_type
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
@@ -49,10 +50,11 @@ def attach_file(
 
 
 def delete_content(storage: LocalFolder | S3Bucket, file: PropertyDocumentFile) -> None:
-    """ファイルの中身を消す。
+    """ファイルの中身を、小さい絵と一緒に消す。
 
     ブランチの DB は main の DB のコピーなので、main のファイルを指す行もある。
     今の置き場所に無いものは、よそで使われているかもしれないので、消さない。
     """
     if file.storage_root.location == storage.location:
         storage.delete(file.path)
+        storage.delete(thumbnail_path(file))
