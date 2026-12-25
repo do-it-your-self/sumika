@@ -1,10 +1,9 @@
 import { skipsLogin } from "./development-login";
-import { SwitchRoleButton } from "./SwitchRoleButton";
 import { useLogOut } from "./use-log-out";
 
 export function LogOutButton() {
   // ログインを飛ばしているときは、ログアウトするものが無い
-  if (skipsLogin()) return <SwitchRoleButton />;
+  if (skipsLogin()) return null;
   return <CognitoLogOutButton />;
 }
 

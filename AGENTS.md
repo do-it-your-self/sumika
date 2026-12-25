@@ -70,10 +70,11 @@ Windows と PowerShell を使う。
 
 飛ばすときは、次のように動く。
 
-- 画面は、アクセストークンの代わりに `development-company` か `development-user` を送る（`send-access-token.ts`）
+- 画面は、アクセストークンの代わりに `development-company` を送る（`send-access-token.ts`）
 - API は、Cognito の確認より先にこの値を受け付ける（`access_token.py` の `verify_access_token` から、`development_login.py` の `find_development_claims` を呼ぶ）
 - 会社の役は、最初に登録した会社になる。会社が無ければ「開発用の会社」を作る
-- ログアウトのボタンが、会社と一般ユーザーを切り替えるボタンになる（`LogOutButton.tsx`）
+- いつも会社の役になる。一般ユーザーとして見るときは、`.\startup.bat -RequireLogin` で起動して、一般ユーザーのアカウントでログインする
+- ログアウトはできない。マイページには、ログアウトのボタンの代わりに、その理由が出る（`MyPageButton.tsx`）
 
 ## スキャンの読み込み
 
