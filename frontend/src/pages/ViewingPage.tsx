@@ -43,7 +43,8 @@ export function ViewingPage() {
   });
 
   return (
-    <main className="relative h-dvh overflow-hidden text-white">
+    // data-light は、明るい画面の印（index.css と index.html）
+    <main data-light className="relative h-dvh overflow-hidden text-foreground">
       {viewing.isPending && <LoadProgress />}
       {viewing.isLoadingError && (
         <ViewingFailure reason={viewing.error.detail} />
@@ -179,7 +180,7 @@ function House({ propertyId, viewing }: HouseProps) {
       {isFailed && (
         <p
           role="alert"
-          className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+          className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel shadow-md px-4 py-2 text-alert text-sm"
         >
           この物の場所へ移れませんでした。
         </p>
@@ -223,10 +224,10 @@ function PropertyBar({ name }: { name?: string }) {
   const { data: user } = useQuery(loggedInUserOptions);
   if (!user) return null;
   return (
-    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel p-1 text-sm">
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
       <Link
         to={firstPageOf(user)}
-        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-white/20"
+        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         一覧へ戻る

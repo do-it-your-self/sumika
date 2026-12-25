@@ -131,7 +131,7 @@ function Basis({ label, onOpenPage }: BasisProps) {
     );
   }
   return (
-    <li className="flex gap-1.5 rounded-md bg-field px-2 py-1 text-white/80 text-xs">
+    <li className="flex gap-1.5 rounded-md bg-field px-2 py-1 text-foreground/80 text-xs">
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       {label.text}
     </li>
@@ -166,7 +166,7 @@ interface FailureProps {
 function Failure({ reason, isLatest, onAskAgain }: FailureProps) {
   return (
     <div className="grid gap-2">
-      <p role="alert" className="text-red-300">
+      <p role="alert" className="text-alert">
         {FAILURES[reason]}
       </p>
       {reason === "busy" && isLatest && (

@@ -107,7 +107,7 @@ export function FloorMap({
               type="button"
               aria-pressed={floor === shownFloor}
               onClick={() => setChosenFloor(floor)}
-              className="flex-1 rounded-md leading-9 hover:bg-white/10 aria-pressed:bg-white/20"
+              className="flex-1 rounded-md leading-9 hover:bg-foreground/10 aria-pressed:bg-foreground/20"
             >
               {nameFloor(floors, floor)}
             </button>
@@ -197,7 +197,7 @@ function RoomArea({ room, paper, isCurrent, onEnterRoom }: RoomAreaProps) {
       >
         <polygon
           points={corners.join(" ")}
-          className="fill-none stroke-white/60"
+          className="fill-none stroke-foreground/60"
         />
       </svg>
       {isNameShown && (

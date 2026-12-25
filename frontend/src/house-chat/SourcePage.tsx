@@ -56,7 +56,7 @@ export function SourcePage({ page, onClose }: SourcePageProps) {
       >
         {image.isPending && <p>読み込んでいます</p>}
         {image.isError && (
-          <p role="alert" className="text-red-300">
+          <p role="alert" className="text-alert">
             {explainFailure(image.error.detail)}
           </p>
         )}

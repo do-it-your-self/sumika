@@ -37,7 +37,7 @@ export function WalkStick({ onTilt }: WalkStickProps) {
   return (
     <div
       aria-hidden="true"
-      className="hidden size-28 touch-none place-content-center rounded-full bg-panel/70 any-pointer-coarse:grid"
+      className="hidden size-28 touch-none place-content-center rounded-full bg-panel/70 shadow-md any-pointer-coarse:grid"
       onPointerDown={(event) => {
         if (heldPointerRef.current !== null) return;
         heldPointerRef.current = event.pointerId;

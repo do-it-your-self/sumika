@@ -12,7 +12,7 @@ export function PlaceTags({ places }: { places: CircledPlace[] }) {
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: 札は、中に状態を持たない
             key={index}
-            className="absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-panel px-2 py-1"
+            className="absolute -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-panel shadow-md px-2 py-1"
             style={{
               left: `calc(50% + ${(left + width / 2) * 100}cqh)`,
               // 線に重ねず、画面の上にもはみ出さない

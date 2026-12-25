@@ -60,7 +60,7 @@ export function HouseChat({
         aria-label="チャット"
         data-open={isOpen || undefined}
         hidden={isSetAside}
-        className={`pointer-events-auto flex flex-col rounded-2xl bg-panel text-sm portrait:mt-auto [&[hidden]]:hidden ${size}`}
+        className={`pointer-events-auto flex flex-col rounded-2xl bg-panel shadow-md text-sm portrait:mt-auto [&[hidden]]:hidden ${size}`}
       >
         <ToggleButton isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
         <div hidden={!isOpen} className="min-h-0 flex-1">
@@ -106,7 +106,7 @@ function ToggleButton({ isOpen, onClick }: ToggleButtonProps) {
       title={action}
       aria-expanded={isOpen}
       onClick={onClick}
-      className="flex h-10 min-w-11 items-center justify-center gap-2 self-end rounded-2xl px-3 hover:bg-white/10"
+      className="flex h-10 min-w-11 items-center justify-center gap-2 self-end rounded-2xl px-3 hover:bg-foreground/10"
     >
       {isOpen && <Minus aria-hidden="true" className="size-5" />}
       {!isOpen && (

@@ -91,7 +91,7 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
       data-open={isOpen || undefined}
     >
       <div className="-translate-x-1/2 -translate-y-full absolute flex w-max flex-col items-center">
-        <div className="pointer-events-auto grid justify-items-center gap-2 rounded-lg bg-panel p-1.5">
+        <div className="pointer-events-auto grid justify-items-center gap-2 rounded-lg bg-panel shadow-md p-1.5">
           <button
             type="button"
             aria-label={name}
@@ -125,7 +125,8 @@ function MemoPicture({ strokes, isLarge }: MemoPictureProps) {
       viewBox={`${left - margin} ${top - margin} ${width + margin * 2} ${height + margin * 2}`}
       className={size}
     >
-      <Handwriting strokes={strokes} />
+      {/* 家の上に書いたときの黄色は、明るい札では見えない */}
+      <Handwriting strokes={strokes} color="currentColor" />
     </svg>
   );
 }
@@ -147,12 +148,12 @@ function DeleteMemoButton({ memo, deletion }: DeleteMemoButtonProps) {
         type="button"
         disabled={deletion.isPending}
         onClick={confirmAndDelete}
-        className="px-3 text-red-300 leading-8 underline disabled:opacity-60"
+        className="px-3 text-alert leading-8 underline disabled:opacity-60"
       >
         メモを消す
       </button>
       {deletion.isError && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-alert">
           消せませんでした
         </p>
       )}

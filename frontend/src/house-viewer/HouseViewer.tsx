@@ -46,7 +46,7 @@ export default function HouseViewer({
     <div className="relative size-full select-none">
       <div
         ref={containerRef}
-        className="size-full cursor-pointer touch-none bg-background"
+        className="size-full cursor-pointer touch-none bg-behind-house"
       />
       <Overlay
         house={house}
