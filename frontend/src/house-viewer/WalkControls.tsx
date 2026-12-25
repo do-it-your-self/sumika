@@ -5,6 +5,7 @@ import type { KeepInside } from "../walk-area/keep-inside";
 import { ControlsHint } from "./ControlsHint";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
+import { lookByDrag } from "./drag-look";
 import { DEFAULT_EYE_HEIGHT, raise } from "./eye-height";
 import { canCaptureMouse, listenToMouseLook } from "./mouse-look";
 import type { SplatScene } from "./splat-scene";
@@ -76,13 +77,11 @@ export function WalkControls({
       listenToWalkKeys((input) => {
         keys = input;
       }),
-      // つかんだ景色が、動かした方へ付いてくるように向きを変える
-      listenToDrag(scene.canvas, isDragged, (movedX, movedY) => {
-        const { radiansPerPixel } = scene;
-        viewpointRef.current = look(
+      listenToDrag(scene.canvas, isDragged, (movedX, movedY, pointerType) => {
+        viewpointRef.current = lookByDrag(
           viewpointRef.current,
-          movedX * radiansPerPixel,
-          movedY * radiansPerPixel,
+          { movedX, movedY, pointerType },
+          scene.radiansPerPixel,
         );
         setHasLooked(true);
       }),
