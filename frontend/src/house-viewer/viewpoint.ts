@@ -34,7 +34,7 @@ export function combineInputs(inputs: Iterable<Partial<WalkInput>>): WalkInput {
 }
 
 /** 1 秒に歩く長さ */
-export const WALK_SPEED = 4.2;
+export const WALK_SPEED = 2.1;
 /** 走るとき、前へ進む速さを何倍にするか */
 const RUN_SCALE = 2;
 /** 1 秒に回る角度 */
