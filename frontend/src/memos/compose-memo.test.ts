@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type {
+  HousePoint,
+  ScreenPoint,
+  SplatScene,
+} from "../house-viewer/splat-scene";
+import { composeMemo } from "./compose-memo";
+import type { Stroke } from "./strokes";
+
+const STROKES: Stroke[] = [
+  [
+    [-0.2, 0],
+    [-0.1, 0],
+  ],
+  [
+    [0.1, 0],
+    [0.2, 0],
+  ],
+];
+
+beforeEach(() => {
+  // jsdom は canvas を持たない
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
+    "data:image/jpeg;base64,AAAA",
+  );
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** 画面の横の位置 x ごとに、見えている家の表面を決める。 */
+function sceneWith(surfaces: Record<number, HousePoint>) {
+  return {
+    viewpoint: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    findSurface: (points: ScreenPoint[]) =>
+      points.map(([x]) => surfaces[x]).find(Boolean) ?? null,
+    capture: () => document.createElement("canvas"),
+  } as unknown as SplatScene;
+}
+
+test("札は、書いた所の真ん中に立てる", () => {
+  const scene = sceneWith({ 0: [0, 1, 0], [-0.2]: [1, 1, 0] });
+
+  expect(composeMemo(scene, STROKES)?.anchor).toEqual([0, 1, 0]);
+});
+
+test("真ん中に家が無ければ、線の書き始めに立てる", () => {
+  const scene = sceneWith({ 0.1: [2, 1, 0] });
+
+  expect(composeMemo(scene, STROKES)?.anchor).toEqual([2, 1, 0]);
+});

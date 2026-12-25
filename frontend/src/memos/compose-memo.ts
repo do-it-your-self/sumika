@@ -28,9 +28,6 @@ function findAnchor(scene: SplatScene, strokes: Stroke[]): HousePoint | null {
   const { left, top, width, height } = boundsOf(strokes);
   const center: ScreenPoint = [left + width / 2, top + height / 2];
   const starts = strokes.map(([start]) => start);
-  for (const point of [center, ...starts]) {
-    const surface = scene.findSurface(point);
-    if (surface) return surface;
-  }
-  return null;
+  // 真ん中で見つかることが多いので、線の下は、見つからなかったときだけ調べる
+  return scene.findSurface([center]) ?? scene.findSurface(starts);
 }
