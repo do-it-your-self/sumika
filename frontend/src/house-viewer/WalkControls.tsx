@@ -127,6 +127,7 @@ function ControlsHint({ learned }: { learned: boolean }) {
   return (
     <div className="col-start-2 flex gap-6 rounded-full bg-panel px-5 py-2.5 text-sm">
       <span className="pointer-coarse:hidden">矢印キーで歩く</span>
+      <span className="pointer-coarse:hidden">Shift を押すと速く進む</span>
       <span>ドラッグで見回す</span>
     </div>
   );

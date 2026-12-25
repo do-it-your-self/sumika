@@ -6,6 +6,8 @@ import { type Footing, type Surface, surfacesOf } from "./surfaces";
 const EYE_HEIGHT = 1.5;
 /** 足をそのまま踏み出せる段差（メートル）。階段の途中から、下の床へ落ちないようにする */
 const MAX_STEP = 0.3;
+/** 行き先を確かめる間隔（メートル）。速く歩いても、壁の向こうの範囲へ飛び移らないようにする */
+const CHECK_INTERVAL = 0.02;
 /** 計算の誤差で、縁に立っているのに外にいるとみなさないための長さ（メートル） */
 const EDGE = 0.01;
 
@@ -25,7 +27,7 @@ export function keepInside(area: WalkArea): KeepInside {
     if (!isStanding(surfaces, feet)) {
       return standOn(walked, findClosest(surfaces, feet));
     }
-    return standOn(walked, stepTo(surfaces, feet, walked));
+    return standOn(walked, walkTo(surfaces, feet, walked));
   };
 }
 
@@ -44,11 +46,28 @@ function isInReach(feet: Footing, { y }: Footing): boolean {
   return Math.abs(y - feet.y) <= MAX_STEP;
 }
 
+/** 行き先まで、少しずつ踏み出す。 */
+function walkTo(
+  surfaces: Surface[],
+  from: Footing,
+  { x, z }: Viewpoint,
+): Footing {
+  const dx = x - from.x;
+  const dz = z - from.z;
+  const count = Math.ceil(Math.hypot(dx, dz) / CHECK_INTERVAL);
+  let feet = from;
+  for (let step = 0; step < count; step += 1) {
+    const next = { x: feet.x + dx / count, z: feet.z + dz / count };
+    feet = stepTo(surfaces, feet, next);
+  }
+  return feet;
+}
+
 /** 今の足の高さから踏み出せる面のうち、行き先に一番近い所。床と階段が重なる所では、階段に乗る。 */
 function stepTo(
   surfaces: Surface[],
   feet: Footing,
-  { x, z }: Viewpoint,
+  { x, z }: Pick<Footing, "x" | "z">,
 ): Footing {
   const reachable = surfaces
     .map((surface) => surface([x, z]))
