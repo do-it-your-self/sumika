@@ -175,7 +175,7 @@ export default function RoomsEditor({
       </div>
       <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
         {selected === null && (
-          <p className="text-sm text-white/70">{HINTS[tool]}</p>
+          <p className="text-sm text-foreground/70">{HINTS[tool]}</p>
         )}
         {draft.length > 0 && (
           <SmallButton onClick={() => setDraft(draft.slice(0, -1))}>
@@ -213,7 +213,10 @@ export default function RoomsEditor({
           </>
         )}
       </div>
-      <div className="relative h-[calc(100dvh-25rem)] min-h-80 overflow-hidden rounded-lg bg-panel">
+      <div
+        data-house-picture
+        className="relative h-[calc(100dvh-27rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
+      >
         {map.status === "loading" && <LoadProgress percent={map.percent} />}
         {map.status === "failed" && <LoadFailure />}
         {picture && (

@@ -1,45 +1,21 @@
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
+import { SETTINGS } from "../property-settings/settings";
 import { describeHidden, describePrice } from "./describe-property";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
 }
 
-/** 会社の物件の一覧。行を押すと、その物件の内見を始める。横に、設定を開くリンクを出す。 */
+/** 会社の物件の一覧。物件ごとに、内見と設定を開くリンクを並べる。 */
 export function PropertyList({ properties }: PropertyListProps) {
   if (properties.length === 0) return <p>登録した物件はまだありません</p>;
   return (
-    <ul className="grid gap-3">
+    <ul className="grid gap-4">
       {properties.map((property) => (
-        <li key={property.id} className="flex flex-wrap gap-2 sm:flex-nowrap">
-          <PropertyRow property={property} />
-          <SettingLink to={`/company/properties/${property.id}/walk-area`}>
-            歩ける範囲
-          </SettingLink>
-          <SettingLink to={`/company/properties/${property.id}/rooms`}>
-            部屋
-          </SettingLink>
-          <SettingLink to={`/company/properties/${property.id}/documents`}>
-            資料
-          </SettingLink>
-          <SettingLink to={`/company/properties/${property.id}/security`}>
-            防犯
-          </SettingLink>
-        </li>
+        <PropertyRow key={property.id} property={property} />
       ))}
     </ul>
-  );
-}
-
-function SettingLink({ to, children }: { to: string; children: string }) {
-  return (
-    <Link
-      to={to}
-      className="flex shrink-0 items-center rounded-lg bg-field px-4 py-3 underline"
-    >
-      {children}
-    </Link>
   );
 }
 
@@ -47,29 +23,47 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
   const hidden = describeHidden(property);
 
   return (
-    <Link
-      to={`/properties/${property.id}/viewing`}
-      className="wrap-anywhere grid min-w-0 flex-1 basis-full gap-x-6 gap-y-2 rounded-lg bg-field px-5 py-4 sm:grid-cols-[1fr_auto]"
-    >
-      <div className="grid gap-1">
-        <h2 className="font-bold">{property.name}</h2>
-        <p className="text-sm text-white/70">{property.address}</p>
-      </div>
-      <div className="grid gap-1 sm:justify-items-end">
-        <p>{describePrice(property)}</p>
-        <p className="flex flex-wrap gap-x-4 text-sm text-white/70">
-          <span>{property.layout}</span>
-          <span>{property.floor_area_m2} ㎡</span>
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-        <span className="underline">内見する</span>
-        {hidden && (
-          <span className="rounded-full bg-white/10 px-3 py-1 text-sm">
-            {hidden}
-          </span>
-        )}
-      </div>
-    </Link>
+    <li className="wrap-anywhere overflow-hidden rounded-3xl border border-line bg-panel text-sm">
+      <Link
+        to={`/properties/${property.id}/viewing`}
+        className="grid gap-1 px-5 pt-4 pb-2 hover:bg-background"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+          <h2 className="font-bold text-base">
+            {property.name}
+            {hidden && (
+              <span className="ml-3 inline-block rounded-full bg-foreground px-3 font-normal text-background text-xs leading-6">
+                {hidden}
+              </span>
+            )}
+          </h2>
+          <p className="font-bold text-accent text-base">
+            {describePrice(property)}
+          </p>
+        </div>
+        <p className="text-foreground/70">{property.address}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <p className="flex flex-wrap gap-x-4 text-foreground/70">
+            <span>{property.layout}</span>
+            <span>{property.floor_area_m2} ㎡</span>
+          </p>
+          <span className="leading-8 underline">内見する</span>
+        </div>
+      </Link>
+      <nav
+        aria-label={`${property.name} の設定`}
+        className="flex flex-wrap gap-2 px-5 pt-2 pb-4"
+      >
+        {SETTINGS.map(({ address, name }) => (
+          <Link
+            key={address}
+            to={`/company/properties/${property.id}/${address}`}
+            className="rounded-full border border-line px-4 leading-9 hover:border-accent"
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
+    </li>
   );
 }

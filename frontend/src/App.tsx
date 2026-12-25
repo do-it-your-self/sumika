@@ -22,6 +22,7 @@ import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 import { WalkAreaPage } from "./pages/WalkAreaPage";
+import { SettingsLayout } from "./property-settings/SettingsLayout";
 
 /** 画面の一覧。 */
 export function App() {
@@ -38,6 +39,21 @@ export function App() {
           <Route path="/memos" element={<MemosPage />} />
           <Route element={<RequireCompany />}>
             <Route path="/properties/new" element={<NewPropertyPage />} />
+            {/* 物件の管理 */}
+            <Route path="/company" element={<CompanyLayout />}>
+              <Route index element={<CompanyPage />} />
+              <Route path="properties/:propertyId" element={<SettingsLayout />}>
+                <Route path="walk-area" element={<WalkAreaPage />} />
+                <Route path="rooms" element={<RoomsPage />} />
+                <Route path="floor-plans" element={<FloorPlansPage />} />
+                <Route path="security" element={<SecurityNotesPage />} />
+                <Route path="documents">
+                  <Route index element={<PropertyDocumentsPage />} />
+                  <Route path="new" element={<NewDocumentPage />} />
+                  <Route path=":documentId" element={<EditDocumentPage />} />
+                </Route>
+              </Route>
+            </Route>
           </Route>
         </Route>
       </Route>
@@ -52,33 +68,6 @@ export function App() {
           path="/properties/:propertyId/viewing"
           element={<ViewingPage />}
         />
-        {/* 会社の管理画面 */}
-        <Route element={<RequireCompany />}>
-          <Route path="/company" element={<CompanyLayout />}>
-            <Route index element={<CompanyPage />} />
-            <Route
-              path="properties/:propertyId/walk-area"
-              element={<WalkAreaPage />}
-            />
-            <Route
-              path="properties/:propertyId/rooms"
-              element={<RoomsPage />}
-            />
-            <Route
-              path="properties/:propertyId/floor-plans"
-              element={<FloorPlansPage />}
-            />
-            <Route
-              path="properties/:propertyId/security"
-              element={<SecurityNotesPage />}
-            />
-            <Route path="properties/:propertyId/documents">
-              <Route index element={<PropertyDocumentsPage />} />
-              <Route path="new" element={<NewDocumentPage />} />
-              <Route path=":documentId" element={<EditDocumentPage />} />
-            </Route>
-          </Route>
-        </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -36,7 +36,7 @@ export function FileDropZone({ onChoose, disabled }: FileDropZoneProps) {
   }
 
   return (
-    <label className="cursor-pointer break-keep rounded-lg border-2 border-white/30 border-dashed px-4 py-8 text-center text-white/70 has-focus-visible:outline-2 has-focus-visible:outline-white">
+    <label className="cursor-pointer break-keep rounded-lg border-2 border-foreground/30 border-dashed px-4 py-8 text-center text-foreground/70 has-focus-visible:outline-2 has-focus-visible:outline-foreground">
       ファイルを選ぶか、
       <wbr />
       ここにドラッグ

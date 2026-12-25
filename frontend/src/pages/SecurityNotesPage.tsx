@@ -16,12 +16,12 @@ export function SecurityNotesPage() {
       <div className="grid gap-1">
         <h1 className="font-bold text-2xl">窓とドアの防犯</h1>
         <PropertyName propertyId={propertyId} />
-        <p className="text-white/70">
+        <p className="text-foreground/70">
           重さは、外の地面か、下にある足場からの高さで決めています。上の階の足場、鍵、雨戸や面格子は見ていないので、「低」でも安全とは限りません。
         </p>
       </div>
       {isWritingFailed && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-alert">
           説明の文を作れませんでした。重さと測った値だけを出しています。
         </p>
       )}
@@ -51,7 +51,7 @@ function Failure({ reason }: { reason: unknown }) {
     "防犯の指摘を読み込めませんでした。時間をおいて、画面を読み込み直してください";
   if (typeof reason === "string") message = reason;
   return (
-    <p role="alert" className="mx-auto max-w-5xl text-red-300">
+    <p role="alert" className="mx-auto max-w-5xl text-alert">
       {message}
     </p>
   );

@@ -25,7 +25,7 @@ export function Corners({
 /** 描いている途中の線。 */
 export function DraftLine({ corners }: { corners: FloorPoint[] }) {
   return (
-    <g className="text-white">
+    <g className="text-foreground">
       <polyline
         points={corners.join(" ")}
         fill="none"

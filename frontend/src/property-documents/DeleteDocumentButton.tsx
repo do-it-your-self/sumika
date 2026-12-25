@@ -53,11 +53,11 @@ export function DeleteDocumentButton({
         type="button"
         disabled={deletion.isPending}
         onClick={confirmAndDelete}
-        className="text-red-300 leading-10 underline disabled:opacity-60"
+        className="text-alert leading-10 underline disabled:opacity-60"
       >
         この資料を消す
       </button>
-      <p role="alert" className="min-h-5 text-red-300 text-sm">
+      <p role="alert" className="min-h-5 text-alert text-sm">
         {failure}
       </p>
     </div>

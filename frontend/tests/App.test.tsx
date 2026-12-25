@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   type AuthSession,
@@ -16,15 +22,13 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App";
+import type { PropertyDetail } from "../src/api";
 import { client } from "../src/api/client.gen";
 import { createQueryClient } from "../src/query-client";
 
 vi.mock("aws-amplify/auth");
 vi.mock("../src/pages/ViewingPage", () => ({
   ViewingPage: () => <p>家の中</p>,
-}));
-vi.mock("../src/pages/CompanyPage", () => ({
-  CompanyPage: () => <p>会社の物件</p>,
 }));
 
 // jsdom には、ダイアログを開く動きが無い
@@ -86,6 +90,36 @@ HTMLDialogElement.prototype.showModal = function showModal() {
 HTMLDialogElement.prototype.close = function close() {
   this.open = false;
 };
+
+const PROPERTY: PropertyDetail = {
+  id: 7,
+  name: "見本レジデンス 101",
+  address: "見本県見本市 1-2",
+  deal_type: "rent",
+  price_yen: 285000,
+  layout: "2LDK",
+  floor_area_m2: 64.8,
+  published: false,
+  listed_at: "2026-01-01T00:00:00Z",
+  scans: [],
+};
+
+interface Company {
+  name: string;
+  properties?: PropertyDetail[];
+}
+
+/** 会社と、その会社の物件を返す API の代わり。 */
+function answerCompany({ name, properties = [] }: Company) {
+  api.mockImplementation(async ({ url }) => {
+    const { pathname } = new URL(url);
+    if (pathname === "/api/companies/me") return Response.json({ id: 1, name });
+    if (pathname === "/api/companies/me/properties") {
+      return Response.json(properties);
+    }
+    return Response.json([]);
+  });
+}
 
 function open(path: string) {
   const queryClient = createQueryClient();
@@ -513,10 +547,8 @@ test("ログイン済みなら、ログインの画面を飛ばす", async () =>
   expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
 });
 
-test("会社がログインすると、会社の管理画面に移り、会社名を出す", async () => {
-  api.mockImplementation(async () =>
-    Response.json({ id: 1, name: "見本不動産" }),
-  );
+test("会社がログインすると、物件の管理に移り、会社名を出す", async () => {
+  answerCompany({ name: "見本不動産" });
   open("/login");
   await fillInCredentials(COMPANY);
   await press("ログイン");
@@ -553,8 +585,7 @@ function leavePreviousLogin(email: string) {
 }
 
 test("前の会社のログインが残っていても、その会社の画面は開かず、次の会社の画面に移る", async () => {
-  let name = "前の会社";
-  api.mockImplementation(async () => Response.json({ id: 1, name }));
+  answerCompany({ name: "前の会社" });
   leavePreviousLogin(COMPANY);
   const queryClient = open("/login");
   queryClient.setQueryData(["前の人だけのデータ"], "会話");
@@ -562,7 +593,7 @@ test("前の会社のログインが残っていても、その会社の画面�
 
   await pressDuringRefresh("ログイン");
   expect(screen.queryByText("前の会社")).toBeNull();
-  name = "次の会社";
+  answerCompany({ name: "次の会社" });
 
   expect(await screen.findByText("次の会社")).toBeTruthy();
   expect(queryClient.getQueryData(["前の人だけのデータ"])).toBeUndefined();
@@ -626,14 +657,11 @@ test("前の人のログインが残っていても、確認コードを間違�
 });
 
 test("会社がトップページを開いても、一般ユーザーとしては扱わない", async () => {
-  api.mockImplementation(async ({ url }) => {
-    if (url.endsWith("/api/properties")) return Response.json([]);
-    return Response.json({ id: 1, name: "見本不動産" });
-  });
+  answerCompany({ name: "見本不動産" });
   loggedInEmail = COMPANY;
   open("/");
 
-  await user.click(await screen.findByRole("link", { name: "会社の管理画面" }));
+  await user.click(await screen.findByRole("link", { name: "物件の管理" }));
 
   await screen.findByText("見本不動産");
   const paths = api.mock.calls.map(([{ url }]) => new URL(url).pathname);
@@ -641,12 +669,12 @@ test("会社がトップページを開いても、一般ユーザーとして�
   expect(paths).not.toContain("/api/users/me");
 });
 
-test("一般ユーザーは、会社の管理画面を開けない", async () => {
+test("一般ユーザーは、物件の管理を開けない", async () => {
   loggedInEmail = "person@example.com";
   open("/company");
 
   expect(await screen.findByText("ログイン：person@example.com")).toBeTruthy();
-  expect(screen.queryByText(/会社の管理画面/)).toBeNull();
+  expect(screen.queryByText(/物件の管理/)).toBeNull();
 });
 
 test("会社の登録が済んでいなければ、API が返した理由をすぐに出す", async () => {
@@ -662,9 +690,7 @@ test("会社の登録が済んでいなければ、API が返した理由をす�
 });
 
 test("会社を確かめる API が一度失敗しても、試し直して会社名を出す", async () => {
-  api.mockImplementation(async () =>
-    Response.json({ id: 1, name: "見本不動産" }),
-  );
+  answerCompany({ name: "見本不動産" });
   api.mockRejectedValueOnce(new TypeError("API が再起動している"));
   loggedInEmail = COMPANY;
   open("/company");
@@ -679,10 +705,11 @@ test("API が会社を確かめられなければ、知らせる", async () => {
   await screen.findByText(/^ログインを確かめられませんでした/);
 });
 
-test("会社の管理画面でログアウトすると、ログインの画面に戻る", async () => {
+test("物件の管理でログアウトすると、ログインの画面に戻る", async () => {
   loggedInEmail = COMPANY;
   open("/company");
 
+  await press("マイページ");
   await press("ログアウト");
 
   expect(await screen.findByLabelText("パスワード")).toBeTruthy();
@@ -716,4 +743,44 @@ test("マイページは、閉じるボタンか、外を押すと閉じる", as
   await press("マイページ");
   await user.click(dialog);
   expect(dialog).toHaveProperty("open", false);
+});
+
+test("物件の管理に、公開していない物件も、内見と設定への入り口を付けて出す", async () => {
+  answerCompany({ name: "見本不動産", properties: [PROPERTY] });
+  loggedInEmail = COMPANY;
+  open("/company");
+
+  const viewing = await screen.findByRole("link", { name: /内見する/ });
+  expect(viewing.textContent).toContain("非公開");
+  expect(viewing.getAttribute("href")).toBe("/properties/7/viewing");
+  const settings = within(
+    screen.getByRole("navigation", { name: "見本レジデンス 101 の設定" }),
+  ).getAllByRole("link");
+  expect(
+    settings.map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["歩ける範囲", "/company/properties/7/walk-area"],
+    ["部屋", "/company/properties/7/rooms"],
+    ["間取り図", "/company/properties/7/floor-plans"],
+    ["資料", "/company/properties/7/documents"],
+    ["防犯", "/company/properties/7/security"],
+  ]);
+});
+
+test("物件の設定を開いている間も、メニューの「物件の管理」に色が付く", async () => {
+  answerCompany({ name: "見本不動産", properties: [PROPERTY] });
+  loggedInEmail = COMPANY;
+  open("/company/properties/7/documents");
+
+  const tabs = await screen.findByRole("navigation", { name: "物件の設定" });
+  expect(
+    within(tabs)
+      .getByRole("link", { name: "資料" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
+    screen
+      .getByRole("link", { name: "物件の管理" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
 });

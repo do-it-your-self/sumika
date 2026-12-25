@@ -37,7 +37,7 @@ function LoginLinks() {
 
 /** 掲載中の物件の一覧。ログインした人だけが読める。 */
 function ListedProperties({ user }: { user: LoggedInUser }) {
-  // 会社は一般ユーザーではないので、会社の管理画面で確かめる
+  // 会社は一般ユーザーではないので、物件の管理の画面で確かめる
   const currentUser = useQuery({
     ...getCurrentUserOptions(),
     enabled: !user.isCompany,
