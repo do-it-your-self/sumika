@@ -9,7 +9,8 @@ beforeEach(() => {
     setPointerCapture() {},
   }) as unknown as HTMLElement;
   moves = [];
-  listenToDrag(element, (x, y) => {
+  const isTouch = (event: PointerEvent) => event.pointerType === "touch";
+  listenToDrag(element, isTouch, (x, y) => {
     moves.push([x, y]);
   });
 });
@@ -18,6 +19,7 @@ function send(type: string, pointer: Partial<PointerEvent> = {}) {
   element.dispatchEvent(
     Object.assign(new Event(type), {
       pointerId: 1,
+      pointerType: "touch",
       button: 0,
       clientX: 0,
       clientY: 0,
@@ -56,5 +58,11 @@ test("2 本目の指では動かない", () => {
 test("右ボタンでは動かない", () => {
   send("pointerdown", { button: 2 });
   send("pointermove", { clientX: 5 });
+  expect(moves).toEqual([]);
+});
+
+test("選ばなかった種類のポインターでは動かない", () => {
+  send("pointerdown", { pointerType: "mouse" });
+  send("pointermove", { pointerType: "mouse", clientX: 5 });
   expect(moves).toEqual([]);
 });

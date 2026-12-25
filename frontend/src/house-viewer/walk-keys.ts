@@ -79,7 +79,7 @@ export function listenToWalkKeys(
 }
 
 /** 文字を打つ所。ここで押したキーでは歩かない。 */
-function isTextField(target: EventTarget | null): boolean {
+export function isTextField(target: EventTarget | null): boolean {
   return target instanceof Element && target.matches("input, textarea");
 }
 

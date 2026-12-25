@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { KeepInside } from "../walk-area/keep-inside";
+import { ControlsHint } from "./ControlsHint";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import { DEFAULT_EYE_HEIGHT, raise } from "./eye-height";
+import { canCaptureMouse, listenToMouseLook } from "./mouse-look";
 import type { SplatScene } from "./splat-scene";
 import {
   combineInputs,
@@ -16,6 +18,8 @@ import { listenToWalkKeys } from "./walk-keys";
 
 /** 物を光らせておく時間。過ぎたら元の色に戻し、実際の見た目を確かめられるようにする */
 const HIGHLIGHT_MS = 3000;
+/** 捕まえたマウスが 1 px 動いたときに、向きを変える角度（ラジアン） */
+const MOUSE_LOOK_SPEED = 0.002;
 
 interface WalkControlsProps {
   scene: SplatScene;
@@ -31,7 +35,7 @@ interface WalkControlsProps {
 }
 
 /**
- * キー、ドラッグ、スティックの操作で、viewpointRef の視点から家の中を歩いて見回す。
+ * キー、マウス、指、スティックの操作で、viewpointRef の視点から家の中を歩いて見回す。
  * destination が替わると、そこへ移り、物を光らせる。
  */
 export function WalkControls({
@@ -50,6 +54,8 @@ export function WalkControls({
   const stickRef = useRef(STANDING_STILL);
   const [hasWalked, setHasWalked] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
+  const [isCaptured, setIsCaptured] = useState(false);
+  const [hasReleased, setHasReleased] = useState(false);
   const [hasVisited, setHasVisited] = useState(
     () => viewpointRef.current !== start,
   );
@@ -62,7 +68,7 @@ export function WalkControls({
         keys = input;
       }),
       // つかんだ景色が、動かした方へ付いてくるように向きを変える
-      listenToDrag(scene.canvas, (movedX, movedY) => {
+      listenToDrag(scene.canvas, isDragged, (movedX, movedY) => {
         const { radiansPerPixel } = scene;
         viewpointRef.current = look(
           viewpointRef.current,
@@ -88,6 +94,29 @@ export function WalkControls({
       for (const stop of stops) stop();
     };
   }, [scene, viewpointRef, keepInside]);
+
+  useEffect(() => {
+    // 書いたり囲んだりする間は、マウスを使えるようにする
+    if (isHeld || !canCaptureMouse()) return;
+    const stop = listenToMouseLook(scene.canvas, {
+      onMove: (movedX, movedY) => {
+        // マウスを動かした方へ、顔を向ける
+        viewpointRef.current = look(
+          viewpointRef.current,
+          -movedX * MOUSE_LOOK_SPEED,
+          -movedY * MOUSE_LOOK_SPEED,
+        );
+      },
+      onCapturedChange: (isCaptured) => {
+        setIsCaptured(isCaptured);
+        if (!isCaptured) setHasReleased(true);
+      },
+    });
+    return () => {
+      stop();
+      setIsCaptured(false);
+    };
+  }, [scene, viewpointRef, isHeld]);
 
   useEffect(() => {
     if (!destination) return;
@@ -123,20 +152,18 @@ export function WalkControls({
             stickRef.current = input;
           }}
         />
-        <ControlsHint learned={hasWalked && hasLooked} />
+        <ControlsHint
+          hasWalked={hasWalked}
+          hasLooked={hasLooked}
+          isCaptured={isCaptured}
+          hasReleased={hasReleased}
+        />
       </div>
     </div>
   );
 }
 
-/** 操作の案内。歩くことと見回すことを両方試したら消す。 */
-function ControlsHint({ learned }: { learned: boolean }) {
-  if (learned) return null;
-  return (
-    <div className="col-start-2 flex gap-6 rounded-full bg-panel px-5 py-2.5 text-sm">
-      <span className="pointer-coarse:hidden">矢印キーで歩く</span>
-      <span className="pointer-coarse:hidden">Shift を押すと速く進む</span>
-      <span>ドラッグで見回す</span>
-    </div>
-  );
+/** ドラッグで向きを変える操作か。マウスは、捕まえられるなら、ドラッグでは使わない。 */
+function isDragged({ pointerType }: PointerEvent): boolean {
+  return pointerType !== "mouse" || !canCaptureMouse();
 }
