@@ -16,7 +16,7 @@ interface HouseMapProps {
   onEnterRoom: (viewpoint: Viewpoint) => void;
 }
 
-/** 家の表示に重ねる、今いる部屋の名前と、部屋へ移れる地図。床の高さを測っていない家では、出さない。 */
+/** 今いる部屋の名前と、部屋へ移れる地図。床の高さを測っていない家では、出さない。 */
 export function HouseMap({ propertyId, scene, onEnterRoom }: HouseMapProps) {
   const map = useQuery(
     getHouseMapOptions({ path: { property_id: propertyId } }),
@@ -25,7 +25,7 @@ export function HouseMap({ propertyId, scene, onEnterRoom }: HouseMapProps) {
     return (
       <p
         role="alert"
-        className="absolute top-28 right-4 portrait:top-40 rounded-lg bg-panel px-4 py-2 text-sm"
+        className="pointer-events-auto rounded-lg bg-panel px-4 py-2 text-sm"
       >
         地図を読み込めませんでした
       </p>
@@ -65,10 +65,9 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   });
 
   return (
-    // 縦長の画面では、左上のボタンと、左下の歩く操作に重ならない所に収める
     <section
       aria-label="家の地図"
-      className="absolute top-28 right-4 portrait:top-40 grid max-h-[calc(100%-8rem)] portrait:max-h-[calc(100%-19rem)] gap-2 overflow-y-auto overflow-x-hidden rounded-lg bg-panel p-2 text-sm"
+      className="pointer-events-auto grid max-h-full gap-2 overflow-y-auto overflow-x-hidden rounded-lg bg-panel p-2 text-sm"
     >
       <div className="flex items-center gap-2">
         <p aria-live="polite" className="max-w-48 flex-1 truncate font-bold">

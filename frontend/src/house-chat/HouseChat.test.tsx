@@ -290,6 +290,32 @@ test("チャットを閉じて開いても、会話が残る", async () => {
   await screen.findByText("約 2.00 m です。");
 });
 
+test("チャットが家を覆う狭い画面では、答えの物へ移ると、チャットを閉じる", async () => {
+  await ask("窓の幅は？");
+  receive(
+    {
+      type: "answer_basis",
+      paragraph: 0,
+      basis: {
+        type: "fact",
+        fact_id: 1,
+        name: "窓の幅",
+        source: "measured_3dgs",
+        objects: [{ object_id: 12, name: "窓 3" }],
+      },
+    },
+    { type: "answer_text", paragraph: 0, text: "約 2.00 m です。" },
+    { type: "answer_end", answer: "約 2.00 m です。" },
+  );
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  await user.click(
+    await screen.findByRole("button", { name: "窓 3 の場所へ移る" }),
+  );
+
+  expect(visited).toEqual([12]);
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
 test("選んでいたボタンが消えたら、答えの一覧を選び、続けてキーボードで操作できる", async () => {
   const log = screen.getByRole("log");
   screen.getByRole("button", { name: "窓の大きさは？" }).focus();
