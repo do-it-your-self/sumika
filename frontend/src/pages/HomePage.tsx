@@ -7,8 +7,6 @@ import {
 import type { LoggedInUser } from "../authentication/cognito";
 import { LoginCheckFailure } from "../authentication/LoginCheckFailure";
 import { loggedInUserOptions } from "../authentication/logged-in-user";
-import { HomeHeader } from "../home/HomeHeader";
-import { HomeMenu } from "../home/HomeMenu";
 import { PropertyCards } from "../home/PropertyCards";
 import { PropertyListFailure } from "../properties/PropertyListFailure";
 
@@ -16,19 +14,14 @@ import { PropertyListFailure } from "../properties/PropertyListFailure";
 export function HomePage() {
   const { data: user, isPending } = useQuery(loggedInUserOptions);
 
-  return (
-    // data-light は、明るい画面の印（index.css と index.html）
-    <div data-light className="flex min-h-dvh flex-col bg-paper text-ink">
-      <HomeHeader user={user} />
-      {user && <ListedProperties user={user} />}
-      {!user && !isPending && <LoginLinks />}
-    </div>
-  );
+  if (isPending) return null;
+  if (!user) return <LoginLinks />;
+  return <ListedProperties user={user} />;
 }
 
 function LoginLinks() {
   return (
-    <main className="flex items-center gap-6 px-4 py-8 sm:px-6">
+    <div className="flex items-center gap-6">
       <Link
         to="/login"
         className="rounded-lg bg-wood px-5 py-3 font-bold text-white"
@@ -38,7 +31,7 @@ function LoginLinks() {
       <Link to="/signup" className="leading-10 underline">
         アカウントを作る
       </Link>
-    </main>
+    </div>
   );
 }
 
@@ -52,13 +45,11 @@ function ListedProperties({ user }: { user: LoggedInUser }) {
   const properties = useQuery(listListedPropertiesOptions());
 
   return (
-    <div className="flex flex-1 flex-col lg:flex-row">
-      <HomeMenu isCompany={user.isCompany} />
-      <main className="grid min-w-0 flex-1 content-start gap-4 p-4 sm:p-6">
-        {currentUser.isError && <LoginCheckFailure />}
-        {properties.isError && <PropertyListFailure />}
-        {properties.isSuccess && <PropertyCards properties={properties.data} />}
-      </main>
+    <div className="grid gap-4">
+      <h1 className="sr-only">物件一覧</h1>
+      {currentUser.isError && <LoginCheckFailure />}
+      {properties.isError && <PropertyListFailure />}
+      {properties.isSuccess && <PropertyCards properties={properties.data} />}
     </div>
   );
 }

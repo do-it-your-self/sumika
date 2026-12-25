@@ -35,7 +35,7 @@ function ConversationRow({
 }) {
   if (!conversation.first_question) {
     return (
-      <div className="grid gap-1 rounded-lg px-4 py-3 text-sm text-white/70">
+      <div className="grid gap-1 rounded-lg px-4 py-3 text-sm text-foreground/70">
         <p>物件の掲載が終わったため、読めません</p>
         <p>{describeTime(conversation.started_at)}</p>
       </div>
@@ -44,10 +44,10 @@ function ConversationRow({
   return (
     <NavLink
       to={`/conversations/${conversation.id}`}
-      className="grid gap-1 rounded-lg bg-field px-4 py-3 aria-[current=page]:outline-2 aria-[current=page]:outline-accent"
+      className="grid gap-1 rounded-lg border border-line bg-panel px-4 py-3 hover:border-accent aria-[current=page]:outline-2 aria-[current=page]:outline-accent"
     >
       <span className="truncate">{conversation.first_question}</span>
-      <span className="text-sm text-white/70">
+      <span className="text-sm text-foreground/70">
         {describeTime(conversation.started_at)}
       </span>
     </NavLink>

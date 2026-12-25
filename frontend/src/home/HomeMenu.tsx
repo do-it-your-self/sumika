@@ -6,19 +6,19 @@ import {
   MessageSquareText,
   PenLine,
 } from "lucide-react";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 
 const ITEM_STYLE =
   "flex items-center gap-2 rounded-full px-3 leading-9 lg:rounded-2xl lg:px-2";
 
-/** ホーム画面のメニュー。広い画面では左に縦に、狭い画面では帯の下に並べる。 */
+/** ホーム画面のメニュー。今開いている画面に色を付ける。広い画面では左に縦に、狭い画面では帯の下に並べる。 */
 export function HomeMenu({ isCompany }: { isCompany: boolean }) {
   return (
     <nav
       aria-label="メニュー"
       className="flex flex-wrap gap-1 border-line bg-white px-3 py-2 font-bold text-sm max-lg:border-b lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:p-4"
     >
-      <MenuLink to="/" icon={LayoutGrid} name="物件一覧" isCurrent />
+      <MenuLink to="/" icon={LayoutGrid} name="物件一覧" />
       <button
         type="button"
         disabled
@@ -45,21 +45,16 @@ interface MenuLinkProps {
   to: string;
   icon: LucideIcon;
   name: string;
-  /** 今開いている画面か */
-  isCurrent?: boolean;
 }
 
-function MenuLink({ to, icon: Icon, name, isCurrent }: MenuLinkProps) {
-  let current: "page" | undefined;
-  if (isCurrent) current = "page";
+function MenuLink({ to, icon: Icon, name }: MenuLinkProps) {
   return (
-    <Link
+    <NavLink
       to={to}
-      aria-current={current}
       className={`${ITEM_STYLE} hover:bg-paper aria-[current=page]:bg-wood aria-[current=page]:text-white`}
     >
       <Icon aria-hidden="true" className="size-5" />
       {name}
-    </Link>
+    </NavLink>
   );
 }

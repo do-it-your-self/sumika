@@ -3,10 +3,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
+import { App } from "../../src/App";
 import type { PropertyDetail } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { loggedInUserOptions } from "../../src/authentication/logged-in-user";
-import { HomePage } from "../../src/pages/HomePage";
 import { createQueryClient } from "../../src/query-client";
 
 const property: PropertyDetail = {
@@ -35,7 +35,7 @@ test("カードを押すと内見へ行ける。検索とお気に入りは、�
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <HomePage />
+        <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
