@@ -2,7 +2,6 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { GroundMap } from "../ground/ground-map";
 import { Walker } from "../ground/walker";
 import type { KeepInside } from "../walk-area/keep-inside";
-import { ControlsHint } from "./ControlsHint";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import { lookByDrag } from "./drag-look";
@@ -55,10 +54,6 @@ export function WalkControls({
   eyeHeightRef.current = eyeHeight;
   const walkerRef = useRef<Walker>(null);
   const stickRef = useRef(STANDING_STILL);
-  const [hasWalked, setHasWalked] = useState(false);
-  const [hasLooked, setHasLooked] = useState(false);
-  const [isCaptured, setIsCaptured] = useState(false);
-  const [hasReleased, setHasReleased] = useState(false);
   const [hasVisited, setHasVisited] = useState(
     () => viewpointRef.current !== start,
   );
@@ -83,14 +78,12 @@ export function WalkControls({
           { movedX, movedY, pointerType },
           scene.radiansPerPixel,
         );
-        setHasLooked(true);
       }),
       scene.animate((seconds) => {
         if (isHeldRef.current) return scene.viewpoint;
         const input = combineInputs([keys, stickRef.current]);
         const from = viewpointRef.current;
         const walked = walker.step(from, input, seconds, eyeHeightRef.current);
-        if (walked.x !== from.x || walked.z !== from.z) setHasWalked(true);
         viewpointRef.current = walked;
         return walked;
       }),
@@ -103,24 +96,14 @@ export function WalkControls({
   useEffect(() => {
     // 書いたり囲んだりする間は、マウスを使えるようにする
     if (isHeld || !canCaptureMouse()) return;
-    const stop = listenToMouseLook(scene.canvas, {
-      onMove: (movedX, movedY) => {
-        // マウスを動かした方へ、顔を向ける
-        viewpointRef.current = look(
-          viewpointRef.current,
-          -movedX * MOUSE_LOOK_SPEED,
-          -movedY * MOUSE_LOOK_SPEED,
-        );
-      },
-      onCapturedChange: (isCaptured) => {
-        setIsCaptured(isCaptured);
-        if (!isCaptured) setHasReleased(true);
-      },
+    return listenToMouseLook(scene.canvas, (movedX, movedY) => {
+      // マウスを動かした方へ、顔を向ける
+      viewpointRef.current = look(
+        viewpointRef.current,
+        -movedX * MOUSE_LOOK_SPEED,
+        -movedY * MOUSE_LOOK_SPEED,
+      );
     });
-    return () => {
-      stop();
-      setIsCaptured(false);
-    };
   }, [scene, viewpointRef, isHeld]);
 
   useEffect(() => {
@@ -153,17 +136,11 @@ export function WalkControls({
           最初の場所へ戻る
         </button>
       )}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[1fr_auto_1fr] items-end gap-4 p-6">
+      <div className="absolute bottom-6 left-6">
         <WalkStick
           onTilt={(input) => {
             stickRef.current = input;
           }}
-        />
-        <ControlsHint
-          hasWalked={hasWalked}
-          hasLooked={hasLooked}
-          isCaptured={isCaptured}
-          hasReleased={hasReleased}
         />
       </div>
     </div>

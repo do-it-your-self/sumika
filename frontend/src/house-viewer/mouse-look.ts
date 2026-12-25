@@ -1,25 +1,19 @@
 import { isTextField } from "./walk-keys";
 
-interface MouseLookListener {
-  /** 捕まえている間に、マウスが動いた量（px） */
-  onMove: (movedX: number, movedY: number) => void;
-  onCapturedChange: (isCaptured: boolean) => void;
-}
-
 /** マウスを捕まえられるブラウザーか。iPhone と iPad では捕まえられない。 */
 export function canCaptureMouse(): boolean {
   return "requestPointerLock" in Element.prototype;
 }
 
 /**
- * element を押すとマウスを捕まえ、動いた量を知らせる。Esc か Alt で放す。
+ * element を押すとマウスを捕まえ、動いた量（px）を知らせる。Esc か Alt で放す。
  * Alt は押している間だけ放し、離すと捕まえ直す。ただし、放している間に
  * element の外を操作したら、次に element を押すまで放したままにする。
  * 返した関数で、マウスを放し、リスナーを外す。
  */
 export function listenToMouseLook(
   element: HTMLElement,
-  { onMove, onCapturedChange }: MouseLookListener,
+  onMove: (movedX: number, movedY: number) => void,
 ): () => void {
   const listening = new AbortController();
   const { signal } = listening;
@@ -51,11 +45,6 @@ export function listenToMouseLook(
     (event) => {
       if (isCaptured()) onMove(event.movementX, event.movementY);
     },
-    { signal },
-  );
-  document.addEventListener(
-    "pointerlockchange",
-    () => onCapturedChange(isCaptured()),
     { signal },
   );
 
