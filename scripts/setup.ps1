@@ -11,15 +11,6 @@ function Invoke-Step([string] $Name, [scriptblock] $Command) {
     if ($LASTEXITCODE -ne 0) { throw "失敗しました：$Name" }
 }
 
-# 名前が $Prefix で始まる項目のうち、どの設定のファイルにも値が無いもの。項目の一覧は、見本のファイルから取る
-function Get-MissingSetting([string] $Folder, [string[]] $Files, [string] $Prefix) {
-    $lines = $Files | ForEach-Object { "$Folder\$_" } | Where-Object { Test-Path $_ } |
-        ForEach-Object { Get-Content $_ -Encoding UTF8 }
-    Get-Content "$Folder\.env.example" -Encoding UTF8 | Where-Object { $_ -match "^$Prefix\w+=" } |
-        ForEach-Object { $_.Split("=")[0] } |
-        Where-Object { -not ($lines -match "^\s*(export\s+)?$_\s*=[\s'`"]*[^\s'`"#]") }
-}
-
 $tools = [ordered]@{
     git    = "Git             https://git-scm.com/"
     node   = "Node.js         https://nodejs.org/"
@@ -74,22 +65,24 @@ uv run alembic downgrade $head
     throw "失敗しました：DB のテーブルをそろえる"
 }
 
-# ログインの設定が無くても、ログインを飛ばして開発できるので、止めずに知らせる
-$places = @(
-    # 画面の設定は、Vite が開発のときに読むファイルのどれに書いてもよい
-    @{ Folder = "frontend"; File = ".env.development.local"; Prefix = "VITE_COGNITO_"
-       Files = ".env", ".env.local", ".env.development", ".env.development.local" }
-    @{ Folder = "backend"; File = ".env"; Prefix = "COGNITO_"; Files = @(".env") }
-)
-$notices = foreach ($place in $places) {
-    $names = Get-MissingSetting "$root\$($place.Folder)" $place.Files $place.Prefix
-    if ($names) {
-        "$($place.Folder)\$($place.File) に書く（書き方は $($place.Folder)\.env.example にあります）"
-        $names | ForEach-Object { "  $_" }
+# 画面のログインの設定。Vite と同じ順に読むので、あとのファイルに空の行があると、前のファイルの値が消える
+$login = [ordered]@{}
+foreach ($file in ".env", ".env.local", ".env.development", ".env.development.local") {
+    if (-not (Test-Path "$root\frontend\$file")) { continue }
+    foreach ($line in Get-Content "$root\frontend\$file" -Encoding UTF8) {
+        if ($line -match "^\s*(?:export\s+)?(VITE_COGNITO_\w+)\s*=[\s'`"]*([^\s'`"#]?)") {
+            $login[$Matches[1]] = @{ File = $file; IsEmpty = $Matches[2] -eq "" }
+        }
     }
 }
-if ($notices) {
-    Write-Host "準備ができました。ただし、次の設定が足りないので、ログインは使えません。`n$($notices -join "`n")" -ForegroundColor Yellow
+$empty = $login.Keys | Where-Object { $login[$_].IsEmpty } | ForEach-Object { "frontend\$($login[$_].File) の $_" }
+if ($empty) {
+    # ログインを飛ばして開発できるので、止めずに知らせる
+    Write-Host @"
+準備ができました。ただし、次の設定が空なので、ログインは使えません。
+$($empty -join "`n")
+値を書いてください。frontend\.env のほかのファイルなら、行を消すと、frontend\.env の値が使われます。
+"@ -ForegroundColor Yellow
 }
 else {
     Write-Host "準備ができました" -ForegroundColor Green
