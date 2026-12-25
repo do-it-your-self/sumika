@@ -56,7 +56,7 @@ beforeEach(() => {
         propertyId={7}
         viewpointRef={viewpointRef}
         circling={NOT_CIRCLING}
-        canCircle={true}
+        isHouseHeld={false}
         onVisitObject={(id) => visited.push(id)}
       />
     </QueryClientProvider>,

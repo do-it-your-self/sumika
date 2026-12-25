@@ -93,12 +93,18 @@ function House() {
       }) as unknown as SplatScene,
   );
   return (
-    <MemoLayer
-      propertyId={7}
-      scene={scene}
-      isWriting={isWriting}
-      onWritingChange={setIsWriting}
-    />
+    <>
+      <button type="button" onClick={() => setIsWriting(true)}>
+        メモを書く
+      </button>
+      <MemoLayer
+        propertyId={7}
+        scene={scene}
+        isWriting={isWriting}
+        onDraftChange={() => {}}
+        onWritingEnd={() => setIsWriting(false)}
+      />
+    </>
   );
 }
 
