@@ -3,6 +3,8 @@ import {
   getCurrentCompanyOptions,
   listCompanyPropertiesOptions,
 } from "../api/@tanstack/react-query.gen";
+import { skipsLogin } from "../authentication/development-login";
+import { PropertyRowFrames } from "../properties/PropertyFrames";
 import { PropertyList } from "../properties/PropertyList";
 import { PropertyListFailure } from "../properties/PropertyListFailure";
 
@@ -16,8 +18,12 @@ export function CompanyPage() {
     <div className="grid gap-6">
       <div className="grid gap-1">
         <h1 className="font-bold text-2xl">物件の管理</h1>
-        <p className="wrap-anywhere text-foreground/70">{company?.name}</p>
+        {/* ログインを飛ばしているときの会社は、開発用の仮のもの */}
+        {!skipsLogin() && (
+          <p className="wrap-anywhere text-foreground/70">{company?.name}</p>
+        )}
       </div>
+      {properties.isPending && <PropertyRowFrames isLoading />}
       {properties.isError && <PropertyListFailure />}
       {properties.isSuccess && <PropertyList properties={properties.data} />}
     </div>

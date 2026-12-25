@@ -20,15 +20,13 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
       className="flex flex-wrap gap-1 border-line bg-white px-3 py-2 font-bold text-sm max-lg:border-b lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:p-4"
     >
       {isCompany && (
-        <div className="rounded-2xl border-2 border-wood/50 border-dashed p-1 max-lg:w-full lg:mb-3 lg:p-3">
-          <NavLink
-            to="/properties/new"
-            className="flex items-center justify-center gap-2 rounded-xl bg-wood px-3 text-white leading-9"
-          >
-            <Plus aria-hidden="true" className="size-5" />
-            物件を登録する
-          </NavLink>
-        </div>
+        <NavLink
+          to="/properties/new"
+          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-wood/50 border-dashed px-3 py-1 text-wood leading-9 hover:border-wood hover:bg-paper aria-[current=page]:border-wood aria-[current=page]:bg-wood aria-[current=page]:text-white max-lg:w-full lg:mb-3 lg:py-3"
+        >
+          <Plus aria-hidden="true" className="size-5" />
+          物件を登録する
+        </NavLink>
       )}
       <MenuLink to="/" icon={LayoutGrid} name="物件一覧" />
       <button

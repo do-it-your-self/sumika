@@ -11,7 +11,7 @@ const ITEM_STYLE =
 export function MyPageButton({ user }: { user: LoggedInUser }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const close = () => dialogRef.current?.close();
-  // ログインを飛ばしているときは、ログアウトするものが無い
+  // ログインを飛ばしているときは、ログインした人も、ログアウトするものも無い
   const canLogOut = !skipsLogin();
 
   return (
@@ -42,9 +42,11 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
           <div className="flex items-start justify-between gap-4">
             <div className="grid min-w-0 gap-1">
               <h2 className="font-bold text-lg">マイページ</h2>
-              <p className="wrap-anywhere text-ink/70 text-sm">
-                ログイン：{user.email}
-              </p>
+              {canLogOut && (
+                <p className="wrap-anywhere text-ink/70 text-sm">
+                  ログイン：{user.email}
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -67,12 +69,6 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
             </button>
             {canLogOut && <LogOutButton />}
           </div>
-          {!canLogOut && (
-            <p className="text-sm">
-              ログインを飛ばして起動しているので、ログアウトはできません。アカウントでログインするときは、startup.bat
-              -RequireLogin で起動してください
-            </p>
-          )}
         </div>
       </dialog>
     </>

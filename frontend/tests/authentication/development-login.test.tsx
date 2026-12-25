@@ -69,11 +69,12 @@ test("ログインしなくても、会社の画面を開ける", async () => {
   ).toBeNull();
 });
 
-test("マイページには、ログアウトできない理由を出す", async () => {
+test("マイページに、仮の会社の名前と、ログアウトのボタンを出さない", async () => {
   open("/");
   await user.click(await screen.findByRole("button", { name: "マイページ" }));
 
-  await screen.findByText(/ログアウトはできません/);
+  expect(screen.getByRole("dialog", { name: "マイページ" })).toBeTruthy();
+  expect(screen.queryByText(/開発用|startup/)).toBeNull();
   expect(
     screen.queryByRole("button", { name: /ログアウト|切り替える/ }),
   ).toBeNull();
