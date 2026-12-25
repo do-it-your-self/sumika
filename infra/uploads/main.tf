@@ -46,3 +46,31 @@ resource "aws_s3_bucket_lifecycle_configuration" "uploads" {
     }
   }
 }
+
+# バックエンドが、資料のファイルを読み書きするときに使う利用者。
+# できるのは、資料用のバケット（名前が sumika-uploads- で始まるもの）の中の読み書きだけ。
+# アクセスキーは Terraform では作らない（state にシークレットを残さないため）。
+# aws iam create-access-key で作り、backend/.env に書く
+resource "aws_iam_user" "uploads" {
+  name = "sumika-uploads"
+}
+
+data "aws_iam_policy_document" "uploads" {
+  statement {
+    sid       = "ReadAndWriteFiles"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::sumika-uploads-*/*"]
+  }
+
+  statement {
+    sid       = "FindBuckets"
+    actions   = ["s3:ListBucket", "s3:GetBucketLocation"]
+    resources = ["arn:aws:s3:::sumika-uploads-*"]
+  }
+}
+
+resource "aws_iam_user_policy" "uploads" {
+  name   = "sumika-uploads-files"
+  user   = aws_iam_user.uploads.name
+  policy = data.aws_iam_policy_document.uploads.json
+}

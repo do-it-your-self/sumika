@@ -63,7 +63,11 @@ class S3Bucket:
 def get_upload_storage() -> LocalFolder | S3Bucket:
     if not settings.uploads_bucket:
         return LocalFolder(LOCAL_FOLDER)
-    session = boto3.Session(profile_name=settings.aws_profile or None)
+    session = boto3.Session(
+        aws_access_key_id=settings.uploads_access_key_id or None,
+        aws_secret_access_key=settings.uploads_secret_access_key.get_secret_value() or None,
+        region_name=settings.uploads_region or None,
+    )
     # つながらないときに、画面を何分も待たせない
     config = Config(connect_timeout=5, read_timeout=30, retries={"mode": "standard"})
     return S3Bucket(session.client("s3", config=config), settings.uploads_bucket)
