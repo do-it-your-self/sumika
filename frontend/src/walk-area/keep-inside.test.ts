@@ -56,13 +56,22 @@ function at(x: number, z: number, yaw = 0, y = 1.5): Viewpoint {
 }
 
 /** yaw を向いて、およそ 60 fps で meters だけ前へ歩く。 */
-function walkForward(from: Viewpoint, yaw: number, meters: number): Viewpoint {
+function walkForward(
+  from: Viewpoint,
+  yaw: number,
+  meters: number,
+  eyeHeight = 1.5,
+): Viewpoint {
   const keep = keepInside(HOUSE);
   const frames = Math.ceil((meters / WALK_SPEED) * 60);
   const seconds = meters / WALK_SPEED / frames;
   let now = { ...from, yaw };
   for (let step = 0; step < frames; step += 1) {
-    now = keep(now, walk(now, { ...STANDING_STILL, forward: 1 }, seconds));
+    now = keep(
+      now,
+      walk(now, { ...STANDING_STILL, forward: 1 }, seconds),
+      eyeHeight,
+    );
   }
   return now;
 }
@@ -109,8 +118,8 @@ test("範囲の外へ移っていても、見回すだけなら動かず、歩�
   const outside = at(-2, 3, 0, 4.4);
   const turned = { ...outside, yaw: 1 };
 
-  expect(keep(outside, turned)).toBe(turned);
-  expect(keep(outside, { ...outside, x: -2.1 })).toEqual({
+  expect(keep(outside, turned, 1.5)).toBe(turned);
+  expect(keep(outside, { ...outside, x: -2.1 }, 1.5)).toEqual({
     ...outside,
     x: 0,
     y: 4.5,
@@ -132,7 +141,7 @@ test("1 フレームが長くても、走って壁の向こうの部屋へ抜け
   const from = at(0.2, 3, TO_LEFT);
   const input = { ...STANDING_STILL, forward: 1, isRunning: true };
 
-  expect(keep(from, walk(from, input, 0.1)).x).toBeCloseTo(0);
+  expect(keep(from, walk(from, input, 0.1), 1.5).x).toBeCloseTo(0);
 });
 
 test("1 フレームが長くても、走って階段を上がれる", () => {
@@ -140,9 +149,28 @@ test("1 フレームが長くても、走って階段を上がれる", () => {
   const input = { ...STANDING_STILL, forward: 1, isRunning: true };
   let now = at(2, 1, TO_RIGHT);
   for (let step = 0; step < 10; step += 1) {
-    now = keep(now, walk(now, input, 0.1));
+    now = keep(now, walk(now, input, 0.1), 1.5);
   }
 
   expect(now.x).toBeGreaterThan(6);
   expect(now.y).toBeGreaterThan(2.5);
+});
+
+test("低い目の高さでも、階段を上がると、2 階の床から同じ高さになる", () => {
+  const eyeHeight = 0.6;
+  const corner = walkForward(at(2, 1, 0, 0.6), TO_RIGHT, 4, eyeHeight);
+  const turned = walkForward(corner, TO_BACK, 1, eyeHeight);
+  const upstairs = walkForward(turned, TO_LEFT, 4, eyeHeight);
+  expect(upstairs.y).toBeCloseTo(3.6);
+});
+
+test("選んだ高さと違う高さの所へ移っても、その場から歩き出し、選んだ高さに戻る", () => {
+  const keep = keepInside(HOUSE);
+  for (const y of [0.6, 1.5, 2]) {
+    const arrived = at(3.6, 1.6, 0, y);
+    const stepped = keep(arrived, { ...arrived, x: 3.5 }, 0.9);
+
+    expect(stepped.x).toBeCloseTo(3.5);
+    expect(stepped.y).toBeCloseTo(0.9);
+  }
 });

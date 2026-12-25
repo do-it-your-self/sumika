@@ -12,12 +12,14 @@ import { WalkControls } from "./WalkControls";
 interface HouseViewerProps {
   /** 家の Splat を受け取り始める。別の関数に替わると、家を読み直す */
   fetchSplat: FetchFile;
-  /** 家の最初の場所。別の所へ移ったあと、ここへ戻れる */
+  /** 家の最初の場所。目は DEFAULT_EYE_HEIGHT の高さ。別の所へ移ったあと、ここへ戻れる */
   start: Viewpoint;
   /** 今の視点。はじめの値から歩き始め、歩いたり見回したりすると替わる */
   viewpointRef: RefObject<Viewpoint>;
   /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
   keepInside?: KeepInside;
+  /** 床から目までの高さ（メートル） */
+  eyeHeight: number;
   /** 替わると、その視点へ移り、物を光らせる */
   destination?: Destination;
   /** 歩いたり見回したりせずに、今の視点で止める */
@@ -32,6 +34,7 @@ export default function HouseViewer({
   start,
   viewpointRef,
   keepInside,
+  eyeHeight,
   destination,
   isHeld = false,
   children,
@@ -50,6 +53,7 @@ export default function HouseViewer({
         start={start}
         viewpointRef={viewpointRef}
         keepInside={keepInside}
+        eyeHeight={eyeHeight}
         destination={destination}
         isHeld={isHeld}
       >
@@ -68,6 +72,7 @@ function Overlay({
   start,
   viewpointRef,
   keepInside,
+  eyeHeight,
   destination,
   isHeld = false,
   children,
@@ -83,6 +88,7 @@ function Overlay({
         start={start}
         viewpointRef={viewpointRef}
         keepInside={keepInside}
+        eyeHeight={eyeHeight}
         destination={destination}
         isHeld={isHeld}
       />
