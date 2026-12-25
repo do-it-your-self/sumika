@@ -179,7 +179,7 @@ function House({ propertyId, viewing }: HouseProps) {
       {isFailed && (
         <p
           role="alert"
-          className="absolute inset-x-4 top-40 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+          className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
         >
           この物の場所へ移れませんでした。
         </p>
