@@ -1,10 +1,21 @@
-import { ChevronRight } from "lucide-react";
-import { Link } from "react-router";
+import { useNavigate } from "react-router";
+import { DocumentFolders } from "../property-documents/DocumentFolders";
+import { FolderDropZone } from "../property-documents/FolderDropZone";
+import type { Chosen } from "../property-documents/read-folder";
+import { useFolderUploads } from "../property-documents/use-folder-uploads";
 import { usePropertyDocuments } from "../property-documents/use-property-documents";
 
-/** 不動産会社が、物件の資料を見て、新しく書くための画面。 */
+/** 不動産会社が、物件の資料を見て、新しくアップロードするための画面。 */
 export function PropertyDocumentsPage() {
-  const { documents, failure } = usePropertyDocuments();
+  const navigate = useNavigate();
+  const { propertyId, documents, failure } = usePropertyDocuments();
+  const { uploads, upload, dismiss } = useFolderUploads(propertyId);
+
+  function choose({ folders, files }: Chosen) {
+    for (const folder of folders) upload(folder);
+    // フォルダに入っていないファイルには名前が無いので、タイトルを入れる画面を開く
+    if (files.length > 0) navigate("new", { state: { files } });
+  }
 
   if (failure) {
     return (
@@ -16,26 +27,16 @@ export function PropertyDocumentsPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
       <h3 className="sr-only">物件の資料</h3>
-      <Link
-        to="new"
-        className="justify-self-end rounded-lg bg-accent px-5 py-3 font-bold text-background"
-      >
-        資料を書く
-      </Link>
-      {documents?.length === 0 && <p>書いた資料はまだありません</p>}
-      <ul className="grid gap-3">
-        {documents?.map((document) => (
-          <li key={document.id}>
-            <Link
-              to={String(document.id)}
-              className="flex items-center justify-between gap-4 rounded-lg border border-line bg-panel px-5 py-4 hover:border-accent"
-            >
-              <span className="wrap-anywhere min-w-0">{document.title}</span>
-              <ChevronRight className="size-5 shrink-0" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        {documents && (
+          <DocumentFolders
+            documents={documents}
+            uploads={uploads}
+            onDismiss={dismiss}
+          />
+        )}
+        <FolderDropZone onChoose={choose} />
+      </div>
     </div>
   );
 }

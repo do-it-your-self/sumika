@@ -35,6 +35,20 @@ const WRITTEN: DocumentDetail = {
     { id: 9, original_name: "居間.jpg", content_type: "image/jpeg", bytes: 9 },
   ],
 };
+// jsdom には、ダイアログを開け閉めする動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
+
+// jsdom には、画面を動かす仕組みが無い
+const scrollIntoView = vi.fn();
+Element.prototype.scrollIntoView = scrollIntoView;
+
+/** ファイルを受け取り終えるまで待つもの */
+let hold: Promise<void>;
 let documents: DocumentDetail[];
 /** API が受け取ったもの。例：POST /properties/1/documents */
 let received: string[];
@@ -89,6 +103,7 @@ async function answer(request: Request) {
     Object.assign(document, await request.json());
     return Response.json(document);
   }
+  await hold;
   const attached = {
     id: 10 + document.files.length,
     original_name: "添えたファイル",
@@ -101,6 +116,7 @@ async function answer(request: Request) {
 
 beforeEach(() => {
   documents = [];
+  hold = Promise.resolve();
   received = [];
   refusals = new Map();
   thumbnails = [];
@@ -160,31 +176,184 @@ const pictures = () =>
     .queryAllByRole("listitem")
     .map((tile) => tile.querySelector("img") !== null);
 
-test("資料を書いて、ファイルを添えると、一覧に出る", async () => {
+/** フォルダを選ぶ窓が返すファイル。path は、選んだフォルダからの道 */
+function inFolder(path: string, type = "application/pdf") {
+  const file = new File(["%PDF-"], path.split("/").at(-1) ?? "", { type });
+  return Object.defineProperty(file, "webkitRelativePath", { value: path });
+}
+
+/** ドラッグしたときに、ブラウザーが渡すもの */
+function fileEntry(name: string) {
+  const file = (done: (file: File) => void) => done(pdf(name));
+  return { name, isDirectory: false, file };
+}
+function folderEntry(name: string, ...batches: object[][]) {
+  const createReader = () => {
+    const left = [...batches, []];
+    return {
+      readEntries: (done: (entries?: object[]) => void) => done(left.shift()),
+    };
+  };
+  return { name, isDirectory: true, createReader };
+}
+function dropEntries(...entries: object[]) {
+  const items = entries.map((entry) => ({ webkitGetAsEntry: () => entry }));
+  fireEvent.drop(document.body, { dataTransfer: { types: ["Files"], items } });
+}
+
+function chooseFolder(...paths: string[]) {
+  fireEvent.change(screen.getByLabelText("フォルダをアップロードする"), {
+    target: {
+      files: paths.map((path) => {
+        if (path.endsWith(".mp4")) return inFolder(path, "video/mp4");
+        return inFolder(path);
+      }),
+    },
+  });
+}
+
+const CREATE = "POST /properties/1/documents";
+const ATTACH = "POST /property-documents/6/files";
+
+test("フォルダを選ぶと、左の一覧に出して送り、フォルダの名前の資料にする", async () => {
   open(DOCUMENTS);
-  expect(await screen.findByText("書いた資料はまだありません")).toBeTruthy();
-  await user.click(screen.getByRole("link", { name: "資料を書く" }));
-  await user.type(screen.getByLabelText("題名"), "設計の理由");
-  await user.type(screen.getByLabelText("本文"), "# 梁");
-  await user.upload(chooser(), [pdf("図面.pdf"), pdf("仕様書.pdf")]);
-  expect(fileNames()).toEqual(["図面.pdf", "仕様書.pdf"]);
-  expect(received).toEqual([]);
+  await screen.findByText("資料はまだありません");
+  let finish = () => {};
+  hold = new Promise((resolve) => {
+    finish = resolve;
+  });
+  chooseFolder("図面/1階.pdf", "図面/古いもの/2階.pdf", "図面/.DS_Store");
 
-  await user.click(save());
+  await screen.findByText("フォルダをアップロード中");
+  expect(screen.getByText("図面").closest("a")).toBeNull();
+  expect(scrollIntoView).toHaveBeenCalled();
+  expect(screen.queryByText("資料はまだありません")).toBeNull();
 
-  expect(await screen.findByRole("link", { name: "設計の理由" })).toBeTruthy();
-  expect(received).toEqual([
-    "POST /properties/1/documents",
-    "POST /property-documents/6/files",
-    "POST /property-documents/6/files",
-  ]);
-  expect(documents[0]).toMatchObject({ title: "設計の理由", body_md: "# 梁" });
+  finish();
+  await screen.findByRole("link", { name: "図面" });
+  expect(screen.queryByText("フォルダをアップロード中")).toBeNull();
+  expect(screen.getAllByText("図面")).toHaveLength(1);
+  expect(screen.queryByText(/送れなかったもの/)).toBeNull();
+  expect(received).toEqual([CREATE, ATTACH, ATTACH]);
+  expect(documents[0]).toMatchObject({ title: "図面", body_md: null });
 });
 
-test("本文が無ければ、無いものとして送る", async () => {
+test("送っている間に別の画面へ移って戻っても、送っていることが分かる", async () => {
+  documents = [structuredClone(WRITTEN)];
+  let finish = () => {};
+  open(DOCUMENTS);
+  await screen.findByRole("link", { name: "設計の理由" });
+  hold = new Promise((resolve) => {
+    finish = resolve;
+  });
+  chooseFolder("図面/1階.pdf");
+  await waitFor(() => expect(received).toContain(ATTACH));
+
+  await user.click(screen.getByRole("link", { name: "設計の理由" }));
+  await user.click(
+    await screen.findByRole("button", { name: "資料の一覧へ戻る" }),
+  );
+  await screen.findByText("フォルダをアップロード中");
+  // 作りかけの資料を、二重に出さない
+  expect(documents).toHaveLength(2);
+  expect(screen.getAllByText("図面")).toHaveLength(1);
+
+  finish();
+  await screen.findByRole("link", { name: "図面" });
+});
+
+test("送れなかったファイルがあれば、残りを送ってから知らせ、閉じるまで残す", async () => {
+  refusals.set(ATTACH, () => {
+    refusals.clear();
+    throw new TypeError("通信が切れた");
+  });
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+  chooseFolder("図面/1階.pdf", "図面/2階.pdf", "図面/内見.mp4");
+
+  await screen.findByText("「図面」に、送れなかったものがあります");
+  screen.getByText(/^「内見.mp4」は添えられません/);
+  screen.getByText(/^「1階.pdf」を送れませんでした。通信の状態/);
+  await screen.findByRole("link", { name: "図面" });
+  expect(received).toEqual([CREATE, ATTACH, ATTACH]);
+
+  await user.click(
+    screen.getByRole("button", { name: "「図面」の知らせを閉じる" }),
+  );
+  expect(screen.queryByText(/送れなかったもの/)).toBeNull();
+});
+
+test("送れるファイルの無いフォルダでは、資料を作らない", async () => {
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+  chooseFolder("動画/内見.mp4");
+
+  await screen.findByText("PDF か画像が無いので、資料を作りませんでした");
+  expect(received).toEqual([]);
+});
+
+test("資料を作れなければ、API の理由を出す", async () => {
+  refusals.set(CREATE, () =>
+    Response.json({ detail: "物件が見つかりません" }, { status: 404 }),
+  );
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+  chooseFolder("図面/1階.pdf");
+
+  await screen.findByText("資料を作れませんでした。物件が見つかりません");
+  expect(received).toEqual([CREATE]);
+});
+
+test("ドラッグしたフォルダを、下のフォルダの中まで読み、1 つずつ資料にする", async () => {
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+
+  dropEntries(
+    folderEntry(
+      "設備",
+      [fileEntry("1.pdf"), folderEntry("古いもの", [fileEntry("2.pdf")])],
+      [fileEntry("3.pdf")],
+    ),
+    folderEntry("図面", [fileEntry("4.pdf")]),
+  );
+
+  await screen.findByRole("link", { name: "設備" });
+  await screen.findByRole("link", { name: "図面" });
+  expect(received.filter((call) => call === CREATE)).toHaveLength(2);
+  expect(received.filter((call) => call.endsWith("/files"))).toHaveLength(4);
+});
+
+test.each([
+  [
+    "ドラッグした",
+    () => dropEntries(fileEntry("図面.pdf"), fileEntry("仕様書.pdf")),
+  ],
+  [
+    "フォルダを選べないブラウザーで選んだ",
+    () =>
+      fireEvent.change(screen.getByLabelText("フォルダをアップロードする"), {
+        target: { files: [pdf("図面.pdf"), pdf("仕様書.pdf")] },
+      }),
+  ],
+])("%sファイルなら、タイトルを入れる画面を開く", async (_, choose) => {
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+
+  choose();
+
+  await user.type(await screen.findByLabelText("タイトル"), "設計の理由");
+  expect(fileNames()).toEqual(["図面.pdf", "仕様書.pdf"]);
+  expect(received).toEqual([]);
+  await user.click(save());
+
+  await screen.findByRole("link", { name: "設計の理由" });
+  expect(received).toEqual([CREATE, ATTACH, ATTACH]);
+});
+
+test("特記事項が無ければ、無いものとして送る", async () => {
   open(`${DOCUMENTS}/new`);
-  await user.type(screen.getByLabelText("題名"), "図面");
-  await user.type(screen.getByLabelText("本文"), " ");
+  await user.type(screen.getByLabelText("タイトル"), "図面");
+  await user.type(screen.getByLabelText("特記事項"), " ");
 
   await user.click(save());
 
@@ -197,9 +366,9 @@ test("書いた資料を直して、ファイルを外す", async () => {
   open(DOCUMENTS);
   await user.click(await screen.findByRole("link", { name: "設計の理由" }));
   expect(fileNames()).toEqual(["図面.pdf", "居間.jpg"]);
-  expect(screen.getByLabelText("本文")).toHaveProperty("value", "# 梁");
-  await user.clear(screen.getByLabelText("題名"));
-  await user.type(screen.getByLabelText("題名"), "直した題名");
+  expect(screen.getByLabelText("特記事項")).toHaveProperty("value", "# 梁");
+  await user.clear(screen.getByLabelText("タイトル"));
+  await user.type(screen.getByLabelText("タイトル"), "直した題名");
   await user.click(screen.getByRole("button", { name: "図面.pdf を外す" }));
   expect(fileNames()).toEqual(["居間.jpg"]);
 
@@ -245,15 +414,38 @@ test("選んだ画像は、送る前から絵を出す", async () => {
   expect(thumbnails).toEqual([]);
 });
 
-test("やめると、何も変えない", async () => {
+const goBack = async () =>
+  user.click(await screen.findByRole("button", { name: "資料の一覧へ戻る" }));
+
+test("何も変えていなければ、確かめずに一覧へ戻る", async () => {
   documents = [structuredClone(WRITTEN)];
   open(`${DOCUMENTS}/5`);
-  await user.click(
-    await screen.findByRole("button", { name: "図面.pdf を外す" }),
-  );
-  await user.upload(chooser(), pdf("仕様書.pdf"));
+  await goBack();
 
-  await user.click(screen.getByRole("link", { name: "やめる" }));
+  await screen.findByRole("link", { name: "設計の理由" });
+});
+
+test.each([
+  ["タイトル", () => user.type(screen.getByLabelText("タイトル"), "。")],
+  ["選んだファイル", () => user.upload(chooser(), pdf("仕様書.pdf"))],
+  [
+    "外したファイル",
+    () => user.click(screen.getByRole("button", { name: "図面.pdf を外す" })),
+  ],
+])("%s が消えるときは、確かめてから一覧へ戻る", async (_, change) => {
+  documents = [structuredClone(WRITTEN)];
+  open(`${DOCUMENTS}/5`);
+  await screen.findByRole("button", { name: "図面.pdf を外す" });
+  await change();
+  await goBack();
+
+  screen.getByRole("dialog", {
+    name: "保存しないで、資料の一覧へ戻りますか？",
+  });
+  await user.click(screen.getByRole("button", { name: "入力を続ける" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await goBack();
+  await user.click(screen.getByRole("link", { name: "資料の一覧へ戻る" }));
 
   await user.click(await screen.findByRole("link", { name: "設計の理由" }));
   expect(fileNames()).toEqual(["図面.pdf", "居間.jpg"]);
@@ -262,7 +454,7 @@ test("やめると、何も変えない", async () => {
 
 test("途中で失敗したら、もう一度押すと、残りだけを送る", async () => {
   open(`${DOCUMENTS}/new`);
-  await user.type(screen.getByLabelText("題名"), "設計の理由");
+  await user.type(screen.getByLabelText("タイトル"), "設計の理由");
   await user.upload(chooser(), [pdf("1.pdf"), pdf("2.pdf"), pdf("3.pdf")]);
   const attach = "POST /property-documents/6/files";
   refusals.set(attach, () => {
@@ -310,19 +502,22 @@ test("保存できなければ、API の理由を出して、入力を残す", a
     Response.json({ detail: "物件が見つかりません" }, { status: 404 }),
   );
   open(`${DOCUMENTS}/new`);
-  await user.type(screen.getByLabelText("題名"), "設計の理由");
+  await user.type(screen.getByLabelText("タイトル"), "設計の理由");
 
   await user.click(save());
 
   expect(
     await screen.findByText("資料を保存できませんでした。物件が見つかりません"),
   ).toBeTruthy();
-  expect(screen.getByLabelText("題名")).toHaveProperty("value", "設計の理由");
+  expect(screen.getByLabelText("タイトル")).toHaveProperty(
+    "value",
+    "設計の理由",
+  );
 });
 
 test("続けて 2 回押しても、1 回だけ送る", async () => {
   open(`${DOCUMENTS}/new`);
-  await user.type(screen.getByLabelText("題名"), "設計の理由");
+  await user.type(screen.getByLabelText("タイトル"), "設計の理由");
 
   save().click();
   save().click();
@@ -357,7 +552,7 @@ test("確かめてから、資料を消す", async () => {
   confirm.mockReturnValue(true);
   await user.click(remove);
 
-  expect(await screen.findByText("書いた資料はまだありません")).toBeTruthy();
+  expect(await screen.findByText("資料はまだありません")).toBeTruthy();
   expect(received).toEqual(["DELETE /property-documents/5"]);
 });
 

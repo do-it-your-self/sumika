@@ -790,7 +790,7 @@ test("設定の URL を直接開くと、詳細画面の中で、その設定が
   open("/company/properties/7/documents");
 
   await screen.findByRole("heading", { name: "見本レジデンス 101" });
-  await screen.findByText("書いた資料はまだありません");
+  await screen.findByText("資料はまだありません");
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   for (const name of ["資料", "物件の管理"]) {
     expect(
