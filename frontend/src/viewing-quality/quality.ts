@@ -8,6 +8,13 @@ export const MAX_SPLATS: Record<ViewingQuality, number> = {
   high: 3_000_000,
 };
 
+/** 選べる品質と、画面での名前 */
+export const QUALITIES: { value: ViewingQuality; label: string }[] = [
+  { value: "low", label: "低" },
+  { value: "medium", label: "中" },
+  { value: "high", label: "高" },
+];
+
 /** 何も選んでいないときの品質 */
 export const DEFAULT_QUALITY: ViewingQuality = "medium";
 

@@ -1,12 +1,6 @@
 import { useId } from "react";
-import { MAX_SPLATS, type ViewingQuality } from "./quality";
+import { MAX_SPLATS, QUALITIES } from "./quality";
 import { useChooseQuality, useViewingQuality } from "./use-viewing-quality";
-
-const CHOICES: { value: ViewingQuality; label: string }[] = [
-  { value: "low", label: "低" },
-  { value: "medium", label: "中" },
-  { value: "high", label: "高" },
-];
 
 /** 内見の品質を選ぶ欄。選ぶと、すぐに保存する。 */
 export function ViewingQualityField() {
@@ -23,7 +17,7 @@ export function ViewingQualityField() {
         動きが重いときは、低くしてください。
       </p>
       <div className="mt-3 grid gap-2">
-        {CHOICES.map(({ value, label }) => (
+        {QUALITIES.map(({ value, label }) => (
           <label
             key={value}
             className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3 hover:bg-paper has-checked:border-wood has-checked:bg-paper has-disabled:cursor-default has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-ink"

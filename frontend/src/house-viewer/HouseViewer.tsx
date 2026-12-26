@@ -14,7 +14,7 @@ interface HouseViewerProps {
   fetchSplat: FetchFile;
   /** 家の最初の場所。目は DEFAULT_EYE_HEIGHT の高さ。別の所へ移ったあと、ここへ戻れる */
   start: Viewpoint;
-  /** 描く粒の数の上限。替わると、家を読み直す */
+  /** 描く粒の数の上限。替わると、読み込んだ家から粒を選び直す */
   maxSplats: number;
   /** 今の視点。はじめの値から歩き始め、歩いたり見回したりすると替わる */
   viewpointRef: RefObject<Viewpoint>;
@@ -26,8 +26,8 @@ interface HouseViewerProps {
   destination?: Destination;
   /** 歩いたり見回したりせずに、今の視点で止める */
   isHeld?: boolean;
-  /** 読み込んだ家に重ねるもの */
-  children?: (scene: SplatScene) => ReactNode;
+  /** 読み込んだ家に重ねるもの。isSwitching は、描く粒を選び直している間 */
+  children?: (scene: SplatScene, isSwitching: boolean) => ReactNode;
 }
 
 /** 家の Splat を枠いっぱいに表示し、その中を歩いて見回せるようにする。 */
@@ -96,7 +96,7 @@ function Overlay({
         destination={destination}
         isHeld={isHeld}
       />
-      {children?.(house.scene)}
+      {children?.(house.scene, house.isSwitching)}
     </>
   );
 }

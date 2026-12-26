@@ -33,7 +33,10 @@ import {
   MAX_SPLATS,
   type ViewingQuality,
 } from "../viewing-quality/quality";
-import { useViewingQuality } from "../viewing-quality/use-viewing-quality";
+import {
+  useChooseQuality,
+  useViewingQuality,
+} from "../viewing-quality/use-viewing-quality";
 import { keepInside } from "../walk-area/keep-inside";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
@@ -61,7 +64,7 @@ export function ViewingPage() {
           propertyId={propertyId}
           viewing={viewing.data}
           // 読めなくても、内見はできるようにする
-          quality={quality.data ?? DEFAULT_QUALITY}
+          savedQuality={quality.data ?? DEFAULT_QUALITY}
         />
       )}
       {!viewing.data && <PropertyBar />}
@@ -72,12 +75,13 @@ export function ViewingPage() {
 interface HouseProps {
   propertyId: number;
   viewing: ViewingDetail;
-  quality: ViewingQuality;
+  savedQuality: ViewingQuality;
 }
 
-function House({ propertyId, viewing, quality }: HouseProps) {
-  // 内見の途中で変わっても、家を読み直さない。次に開いたときから変わる
-  const [maxSplats] = useState(MAX_SPLATS[quality]);
+function House({ propertyId, viewing, savedQuality }: HouseProps) {
+  // 保存できなくても、この内見では、選んだ品質で描く
+  const [quality, setQuality] = useState(savedQuality);
+  const choose = useChooseQuality();
   // 開いている間は同じ関数を渡し続ける。作り直した関数を渡すと、家も読み直される
   const fetchHouse = useCallback(
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
@@ -136,14 +140,14 @@ function House({ propertyId, viewing, quality }: HouseProps) {
           <HouseViewer
             fetchSplat={fetchHouse}
             start={start}
-            maxSplats={maxSplats}
+            maxSplats={MAX_SPLATS[quality]}
             viewpointRef={viewpointRef}
             keepInside={keepInWalkArea}
             eyeHeight={eyeHeight}
             destination={destination}
             isHeld={isHeld}
           >
-            {(scene) => (
+            {(scene, isSwitching) => (
               <>
                 {circling.isActive && (
                   <CirclingLayer
@@ -187,6 +191,13 @@ function House({ propertyId, viewing, quality }: HouseProps) {
                   <ViewingMenu
                     eyeHeight={eyeHeight}
                     onEyeHeightChange={changeEyeHeight}
+                    quality={quality}
+                    onQualityChange={(next) => {
+                      setQuality(next);
+                      choose.mutate(next);
+                    }}
+                    isSwitching={isSwitching}
+                    isSaveFailed={choose.isError}
                   />
                 </div>
               </>

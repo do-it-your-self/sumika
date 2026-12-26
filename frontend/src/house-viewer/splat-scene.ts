@@ -78,6 +78,11 @@ export class SplatScene {
   /** 描く粒。数の上限より多い家では、減らしてある */
   private drawn?: ThinnedSplats;
   private allSplats?: PackedSplats;
+  /** 描く粒の数の上限。選び直している間は、これから描く方 */
+  private limit = 0;
+  private switching?: Promise<void>;
+  private highlighted: number[] = [];
+  private restoreColors?: () => void;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
   // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
@@ -129,42 +134,46 @@ export class SplatScene {
     });
     await allSplats.initialized;
     this.allSplats = allSplats;
-    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
-    this.drawn = thinSplats(allSplats, maxSplats);
-    const packedSplats = this.drawn.splats;
-    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
-    const house = new SplatMesh({ packedSplats });
-    this.house = house;
-    this.scene.add(house);
-    await house.initialized;
+    this.limit = maxSplats;
+    this.placeHouse(allSplats);
 
     // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
     this.placeCamera(start);
     await this.spark.update({ scene: this.scene, camera: this.camera });
-    if (USES_VIEW_CULLING) this.viewCulling.start(packedSplats);
+    if (USES_VIEW_CULLING) this.viewCulling.start();
     this.fitToDisplay();
     this.draw();
     this.shown = start;
   }
 
+  /** 描く粒の数の上限。 */
+  get maxSplats(): number {
+    return this.limit;
+  }
+
+  /**
+   * 描く粒を、多くても maxSplats 粒に選び直す。並べ終えるまでは前の姿を描き続け、
+   * 新しい姿を描いたら終わる。途中でまた呼ぶと、最後の値になったときに、どちらも終わる。
+   */
+  limitSplats(maxSplats: number): Promise<void> {
+    this.limit = maxSplats;
+    this.switching ??= this.switchHouse().finally(() => {
+      this.switching = undefined;
+    });
+    return this.switching;
+  }
+
   /** 家のファイルでの番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
   highlight(splats: number[]): () => void {
-    const { house, drawn } = this;
-    if (!house || !drawn) return () => {};
-    const restoreColors = tintSplats(
-      drawn.splats,
-      drawn.findKept(splats),
-      HIGHLIGHT_COLOR,
-    );
-    const redraw = () => {
-      house.updateVersion();
+    const change = (highlighted: number[]) => {
+      this.restoreColors?.();
+      this.highlighted = highlighted;
+      this.tint();
+      this.house?.updateVersion();
       this.spark.setDirty();
     };
-    redraw();
-    return () => {
-      restoreColors();
-      redraw();
-    };
+    change(splats);
+    return () => change([]);
   }
 
   /**
@@ -272,6 +281,57 @@ export class SplatScene {
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
     this.renderer.forceContextLoss();
     this.canvas.remove();
+  }
+
+  private async switchHouse(): Promise<void> {
+    const { allSplats } = this;
+    if (!allSplats) return;
+    let limit: number | undefined;
+    while (limit !== this.limit) {
+      limit = this.limit;
+      const { house: before } = this;
+      this.placeHouse(allSplats);
+      this.spark.setDirty();
+      await this.untilDrawn(this.house);
+      // 並べ終えるまでは、前の粒も使う
+      before?.dispose();
+    }
+  }
+
+  /** 描く粒を選び、前の家と置き換える。 */
+  private placeHouse(allSplats: PackedSplats): void {
+    // 光らせた色を、もとの色として写さないようにする
+    this.restoreColors?.();
+    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
+    this.drawn = thinSplats(allSplats, this.limit);
+    this.tint();
+    this.house?.removeFromParent();
+    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
+    this.house = new SplatMesh({ packedSplats: this.drawn.splats });
+    this.scene.add(this.house);
+  }
+
+  /** ライブラリが house の粒を並べ終え、描く粒を入れ替えて、画面に描くまで待つ。 */
+  private untilDrawn(house: SplatMesh | undefined): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        const { mapping } = this.spark.display;
+        if (!mapping.some(({ node }) => node === house)) return;
+        this.drawListeners.delete(check);
+        resolve();
+      };
+      this.drawListeners.add(check);
+    });
+  }
+
+  private tint(): void {
+    const { drawn, highlighted } = this;
+    if (!drawn) return;
+    this.restoreColors = tintSplats(
+      drawn.splats,
+      drawn.findKept(highlighted),
+      HIGHLIGHT_COLOR,
+    );
   }
 
   private draw(): void {
