@@ -10,11 +10,14 @@ import { removeFile, sendFile, sendText } from "./send-document";
 export function useDocumentDraft(
   propertyId: number,
   original?: DocumentDetail,
+  /** 初めから選んであるファイル */
+  initialFiles: File[] = [],
 ) {
   const [saved, setSaved] = useState(original);
+  const [initial] = useState(() => chooseFiles([], initialFiles));
   const [removedIds, setRemovedIds] = useState<number[]>([]);
-  const [chosen, setChosen] = useState<File[]>([]);
-  const [refusals, setRefusals] = useState<string[]>([]);
+  const [chosen, setChosen] = useState(initial.chosen);
+  const [refusals, setRefusals] = useState(initial.refusals);
 
   function choose(files: File[]) {
     const result = chooseFiles(chosen, files);

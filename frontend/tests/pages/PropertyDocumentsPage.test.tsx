@@ -160,16 +160,52 @@ const pictures = () =>
     .queryAllByRole("listitem")
     .map((tile) => tile.querySelector("img") !== null);
 
-test("資料を書いて、ファイルを添えると、一覧に出る", async () => {
+/** フォルダを選ぶ窓が返すファイル。path は、選んだフォルダからの道 */
+function inFolder(path: string, type = "application/pdf") {
+  const file = new File(["%PDF-"], path.split("/").at(-1) ?? "", { type });
+  return Object.defineProperty(file, "webkitRelativePath", { value: path });
+}
+
+/** ドラッグしたときに、ブラウザーが渡すもの */
+function fileEntry(name: string) {
+  const file = (done: (file: File) => void) => done(pdf(name));
+  return { name, isDirectory: false, file };
+}
+function folderEntry(name: string, ...batches: object[][]) {
+  const createReader = () => {
+    const left = [...batches, []];
+    return {
+      readEntries: (done: (entries?: object[]) => void) => done(left.shift()),
+    };
+  };
+  return { name, isDirectory: true, createReader };
+}
+function dropEntries(...entries: object[]) {
+  const items = entries.map((entry) => ({ webkitGetAsEntry: () => entry }));
+  fireEvent.drop(document.body, { dataTransfer: { types: ["Files"], items } });
+}
+
+test("フォルダを選ぶと、その名前とファイルで資料を作れて、一覧に出る", async () => {
   open(DOCUMENTS);
   expect(await screen.findByText("資料はまだありません")).toBeTruthy();
-  await user.click(
-    screen.getByRole("link", { name: "資料をアップロードする" }),
+  fireEvent.change(screen.getByLabelText("フォルダをアップロードする"), {
+    target: {
+      files: [
+        inFolder("設計の理由/図面.pdf"),
+        inFolder("設計の理由/古いもの/仕様書.pdf"),
+        inFolder("設計の理由/内見.mp4", "video/mp4"),
+        inFolder("設計の理由/.DS_Store", ""),
+      ],
+    },
+  });
+
+  expect(await screen.findByLabelText("タイトル")).toHaveProperty(
+    "value",
+    "設計の理由",
   );
-  await user.type(screen.getByLabelText("タイトル"), "設計の理由");
-  await user.type(screen.getByLabelText("特記事項"), "# 梁");
-  await user.upload(chooser(), [pdf("図面.pdf"), pdf("仕様書.pdf")]);
   expect(fileNames()).toEqual(["図面.pdf", "仕様書.pdf"]);
+  expect(screen.getAllByText(/は添えられません/)).toHaveLength(1);
+  await user.type(screen.getByLabelText("特記事項"), "# 梁");
   expect(received).toEqual([]);
 
   await user.click(save());
@@ -181,6 +217,37 @@ test("資料を書いて、ファイルを添えると、一覧に出る", async
     "POST /property-documents/6/files",
   ]);
   expect(documents[0]).toMatchObject({ title: "設計の理由", body_md: "# 梁" });
+});
+
+test("ドラッグしたフォルダを、下のフォルダの中まで読む", async () => {
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+
+  dropEntries(
+    folderEntry(
+      "設備",
+      [fileEntry("1.pdf"), folderEntry("古いもの", [fileEntry("2.pdf")])],
+      [fileEntry("3.pdf")],
+    ),
+  );
+
+  expect(await screen.findByLabelText("タイトル")).toHaveProperty(
+    "value",
+    "設備",
+  );
+  expect(fileNames()).toEqual(["1.pdf", "2.pdf", "3.pdf"]);
+});
+
+test.each([
+  ["ファイル", [fileEntry("図面.pdf")]],
+  ["2 つのフォルダ", [folderEntry("設備"), folderEntry("図面")]],
+])("%sをドラッグしたら、受け取らずに知らせる", async (_, entries) => {
+  open(DOCUMENTS);
+  await screen.findByText("資料はまだありません");
+
+  dropEntries(...entries);
+
+  await screen.findByText("フォルダを 1 つだけドラッグしてください");
 });
 
 test("特記事項が無ければ、無いものとして送る", async () => {

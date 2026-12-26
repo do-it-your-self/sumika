@@ -1,11 +1,19 @@
 import { Folder } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import type { DocumentDetail } from "../api";
+import { FolderDropZone } from "../property-documents/FolderDropZone";
+import type { ChosenFolder } from "../property-documents/read-folder";
 import { usePropertyDocuments } from "../property-documents/use-property-documents";
 
 /** 不動産会社が、物件の資料を見て、新しくアップロードするための画面。 */
 export function PropertyDocumentsPage() {
+  const navigate = useNavigate();
   const { documents, failure } = usePropertyDocuments();
+
+  /** フォルダの名前とファイルを入れた、入力の画面を開く。 */
+  function upload(folder: ChosenFolder) {
+    navigate("new", { state: { folder } });
+  }
 
   if (failure) {
     return (
@@ -17,14 +25,9 @@ export function PropertyDocumentsPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
       <h3 className="sr-only">物件の資料</h3>
-      <Link
-        to="new"
-        className="justify-self-end rounded-lg bg-accent px-5 py-3 font-bold text-background"
-      >
-        資料をアップロードする
-      </Link>
       <div className="grid items-start gap-6 md:grid-cols-2">
         <DocumentFolders documents={documents} />
+        <FolderDropZone onChoose={upload} />
       </div>
     </div>
   );

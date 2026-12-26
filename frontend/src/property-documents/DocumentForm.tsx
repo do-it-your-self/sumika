@@ -9,6 +9,7 @@ import { identify } from "./choose-files";
 import { FileDropZone } from "./FileDropZone";
 import { AttachedFilePicture, ChosenFilePicture } from "./FilePicture";
 import { FileTile } from "./FileTile";
+import type { ChosenFolder } from "./read-folder";
 import { useDocumentDraft } from "./use-document-draft";
 
 interface DocumentFormProps {
@@ -17,6 +18,8 @@ interface DocumentFormProps {
   propertyId: number;
   /** 直す資料。新しく書くときは無い */
   document?: DocumentDetail;
+  /** 新しく書く資料の、もとにするフォルダ */
+  folder?: ChosenFolder;
 }
 
 /** 資料のタイトルと特記事項を書き、ファイルを添える画面。 */
@@ -24,10 +27,11 @@ export function DocumentForm({
   title,
   propertyId,
   document,
+  folder,
 }: DocumentFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const draft = useDocumentDraft(propertyId, document);
+  const draft = useDocumentDraft(propertyId, document, folder?.files);
   const listPath = `/company/properties/${propertyId}/documents`;
   const saving = useMutation({
     mutationFn: draft.save,
@@ -62,7 +66,7 @@ export function DocumentForm({
           <TextField
             label="タイトル"
             name="title"
-            defaultValue={document?.title}
+            defaultValue={document?.title ?? folder?.name}
             pattern=".*\S.*"
             title="タイトルを入れてください"
           />
