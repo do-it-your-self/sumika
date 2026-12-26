@@ -24,7 +24,7 @@ export function AskedPlaces({ scene, viewpoint, places }: AskedPlacesProps) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
       <div role="img" aria-label="質問したときの囲み">
-        <FlowingLight scene={scene} circles={places.map(({ line }) => line)} />
+        <FlowingLight scene={scene} places={places} />
       </div>
       <PlaceTags places={places} />
     </div>

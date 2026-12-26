@@ -1,5 +1,5 @@
 /**
- * 囲んだ所に流す光の、色と動き。囲みのどの部分も、この 2 つの関数で光らせて、色合いと動きをそろえる。
+ * 囲んだ所に流す光の、色と動き。囲みのどの部分も、この 3 つの関数で光らせて、色合いと動きをそろえる。
  * at は、画面の上の位置（ScreenPoint と同じ）。seconds は、流れ始めてからの秒数。
  */
 export const LIGHT_FLOW = `
@@ -27,5 +27,13 @@ export const LIGHT_FLOW = `
   float lightPeak(float phase) {
     float wave = 0.5 + 0.5 * cos(6.2831853 * (phase - seconds * 0.45));
     return wave * wave * wave;
+  }
+
+  // 面の上を、色と同じ向きと速さで通る、幅の広い鈍い光沢。0 から 1
+  float lightSheen(vec2 at) {
+    float bend = 0.05 * sin(at.y * 7.0 + seconds * 0.5);
+    float place = at.x * 0.9 + at.y * 0.6 + bend - seconds * 0.16;
+    float wave = 0.5 + 0.5 * cos(6.2831853 * place * 2.0);
+    return wave * wave;
   }
 `;
