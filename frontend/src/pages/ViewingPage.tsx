@@ -28,6 +28,12 @@ import { useListToReturn } from "../viewing/list-to-return";
 import { ViewingMenu } from "../viewing/ViewingMenu";
 import { type PenTool, ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
+import {
+  DEFAULT_QUALITY,
+  MAX_SPLATS,
+  type ViewingQuality,
+} from "../viewing-quality/quality";
+import { useViewingQuality } from "../viewing-quality/use-viewing-quality";
 import { keepInside } from "../walk-area/keep-inside";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
@@ -40,15 +46,24 @@ export function ViewingPage() {
     ...getViewingOptions({ path: { property_id: propertyId } }),
     retry: retryUnlessAnswered,
   });
+  const quality = useViewingQuality();
+  const isLoading = viewing.isPending || quality.isPending;
 
   return (
     // data-light は、明るい画面の印（index.css と index.html）
     <main data-light className="relative h-dvh overflow-hidden text-foreground">
-      {viewing.isPending && <LoadProgress />}
+      {isLoading && !viewing.isLoadingError && <LoadProgress />}
       {viewing.isLoadingError && (
         <ViewingFailure reason={viewing.error.detail} />
       )}
-      {viewing.data && <House propertyId={propertyId} viewing={viewing.data} />}
+      {viewing.data && !quality.isPending && (
+        <House
+          propertyId={propertyId}
+          viewing={viewing.data}
+          // 読めなくても、内見はできるようにする
+          quality={quality.data ?? DEFAULT_QUALITY}
+        />
+      )}
       {!viewing.data && <PropertyBar />}
     </main>
   );
@@ -57,9 +72,12 @@ export function ViewingPage() {
 interface HouseProps {
   propertyId: number;
   viewing: ViewingDetail;
+  quality: ViewingQuality;
 }
 
-function House({ propertyId, viewing }: HouseProps) {
+function House({ propertyId, viewing, quality }: HouseProps) {
+  // 内見の途中で変わっても、家を読み直さない。次に開いたときから変わる
+  const [maxSplats] = useState(MAX_SPLATS[quality]);
   // 開いている間は同じ関数を渡し続ける。作り直した関数を渡すと、家も読み直される
   const fetchHouse = useCallback(
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
@@ -118,6 +136,7 @@ function House({ propertyId, viewing }: HouseProps) {
           <HouseViewer
             fetchSplat={fetchHouse}
             start={start}
+            maxSplats={maxSplats}
             viewpointRef={viewpointRef}
             keepInside={keepInWalkArea}
             eyeHeight={eyeHeight}

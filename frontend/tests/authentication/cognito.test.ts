@@ -5,6 +5,8 @@ import {
   getAccessToken,
   getLoggedInUser,
   onLoginChangedInAnotherTab,
+  readViewingQuality,
+  writeViewingQuality,
 } from "../../src/authentication/cognito";
 
 afterEach(() => {
@@ -96,4 +98,27 @@ test("会社かどうかを、Cognito のグループで見分ける", async () 
 
   saveLogin({ "cognito:groups": ["another-group"] });
   expect(await getLoggedInUser()).toMatchObject({ isCompany: false });
+});
+
+test("内見の品質を、アカウントの属性に書き、そこから読む", async () => {
+  saveLogin();
+  const attributes = [{ Name: "email", Value: "person@example.com" }];
+  const fetch = vi.fn(async (_url: URL, { headers, body }: RequestInit) => {
+    const operation = new Headers(headers).get("x-amz-target");
+    if (operation?.endsWith(".UpdateUserAttributes")) {
+      attributes.push(...JSON.parse(String(body)).UserAttributes);
+      return Response.json({});
+    }
+    return Response.json({ Username: "person", UserAttributes: attributes });
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  expect(await readViewingQuality()).toBeUndefined();
+  await writeViewingQuality("low");
+
+  expect(attributes.at(-1)).toEqual({
+    Name: "custom:viewing_quality",
+    Value: "low",
+  });
+  expect(await readViewingQuality()).toBe("low");
 });
