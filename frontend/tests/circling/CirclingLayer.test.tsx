@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,9 +12,10 @@ import {
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { ChatQuestion, ObjectSummary } from "../../src/api";
+import type { ChatQuestion, CircledPlace, ObjectSummary } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { CirclingLayer } from "../../src/circling/CirclingLayer";
+import { PlaceDragging } from "../../src/circling/PlaceDragging";
 import { useCircling } from "../../src/circling/use-circling";
 import { HouseChat } from "../../src/house-chat/HouseChat";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
@@ -36,10 +38,12 @@ const SHELF: ObjectSummary = {
 
 let house: { viewpoint: typeof START; canvas: { height: number } };
 let sent: ChatQuestion[];
+const writeMemo = vi.fn<(place?: CircledPlace) => void>();
 
 beforeEach(() => {
   house = { viewpoint: START, canvas: { height: 1080 } };
   sent = [];
+  writeMemo.mockClear();
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   // jsdom は、大きさも、指を追うことも、canvas も持たない
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
@@ -84,12 +88,17 @@ function House() {
       }) as unknown as SplatScene,
   );
   return (
-    <>
+    <PlaceDragging onDrop={circling.quote}>
       <button type="button" onClick={circling.start}>
-        囲んで聞く
+        ペン
       </button>
       {circling.isActive && (
-        <CirclingLayer scanKey="sample" scene={scene} circling={circling} />
+        <CirclingLayer
+          scanKey="sample"
+          scene={scene}
+          circling={circling}
+          onWriteMemo={writeMemo}
+        />
       )}
       <HouseChat
         propertyId={7}
@@ -98,7 +107,7 @@ function House() {
         isHouseHeld={circling.isActive}
         onVisitObject={() => {}}
       />
-    </>
+    </PlaceDragging>
   );
 }
 
@@ -107,7 +116,7 @@ const click = (name: string) =>
 
 /** 画面は、幅が 200、高さが 100。 */
 function draw(from: [number, number], to: [number, number]) {
-  const paper = screen.getByRole("img", { name: "聞きたい物を囲む所" });
+  const paper = screen.getByRole("img", { name: "物を囲む所" });
   const pointer = { pointerId: 1 };
   fireEvent.pointerDown(paper, {
     ...pointer,
@@ -124,6 +133,19 @@ function ask(question: string) {
   click("送信");
 }
 
+/** 囲んだ所の名前。引用していないものも含む。 */
+function circled() {
+  return screen
+    .queryAllByRole("button", { name: /の囲みを消す$/ })
+    .map((button) => button.getAttribute("aria-label"));
+}
+
+/** 札を押して、質問に引用する。 */
+function quote(name: string) {
+  click(name);
+  click("AI に質問");
+}
+
 /** 次の質問に付ける囲みの名前。質問済みのものは含まない。 */
 function attached() {
   return screen
@@ -132,18 +154,23 @@ function attached() {
 }
 
 async function circleShelf() {
-  click("囲んで聞く");
+  click("ペン");
   // 物の一覧が届くまでは、名前が分からない
   await waitFor(() => {
     draw([75, 25], [125, 75]);
-    if (attached()[0] !== "棚を外す") click("囲んだ所を外す");
-    expect(attached()).toEqual(["棚を外す"]);
+    if (circled()[0] !== "棚の囲みを消す") click("囲んだ所の囲みを消す");
+    expect(circled()).toEqual(["棚の囲みを消す"]);
   });
 }
 
-test("囲んだ所を、外すまで、質問に付けて送る", async () => {
+test("引用した囲みを、外すまで、質問に付けて送る", async () => {
   await circleShelf();
   draw([10, 10], [20, 20]);
+  expect(attached()).toEqual([]);
+  quote("棚");
+  quote("囲んだ所");
+  // もう一度選んでも、1 つしか付かない
+  quote("棚");
   expect(attached()).toEqual(["棚を外す", "囲んだ所を外す"]);
 
   ask("これは何？");
@@ -189,19 +216,25 @@ test("囲んだ所を、外すまで、質問に付けて送る", async () => {
 
 test("歩いてから囲み直すと、前の囲みは残らない", async () => {
   await circleShelf();
+  quote("棚");
   click("囲み終える");
-  expect(attached()).toContain("棚を外す");
 
   house.viewpoint = ELSEWHERE;
-  click("囲んで聞く");
+  click("ペン");
   draw([10, 10], [20, 20]);
 
+  expect(circled()).toEqual(["囲んだ所の囲みを消す"]);
+  // 引用は、別の視点の囲みを引用するまで残る
+  expect(attached()).toEqual(["棚を外す"]);
+  quote("囲んだ所");
   expect(attached()).toEqual(["囲んだ所を外す"]);
 });
 
 test("札の ✕ を押すと、その囲みだけを消す", async () => {
   await circleShelf();
   draw([10, 10], [20, 20]);
+  quote("棚");
+  quote("囲んだ所");
 
   click("棚の囲みを消す");
 
@@ -210,18 +243,64 @@ test("札の ✕ を押すと、その囲みだけを消す", async () => {
 });
 
 test("触れただけの点は、囲みにしない", () => {
-  click("囲んで聞く");
+  click("ペン");
   draw([50, 50], [50, 50]);
 
-  expect(attached()).toEqual([]);
+  expect(circled()).toEqual([]);
 });
 
-test("チャットをたたんでいても、囲み終えると開き、続けて質問できる", async () => {
+test("チャットをたたんでいても、AI に質問を選ぶと開き、続けて書ける", async () => {
   click("チャットをたたむ");
-  click("囲んで聞く");
-  draw([75, 25], [125, 75]);
-  click("囲み終える");
+  await circleShelf();
+  quote("棚");
 
-  expect(attached()).toHaveLength(1);
-  expect(screen.getByRole("textbox")).toBeTruthy();
+  expect(attached()).toEqual(["棚を外す"]);
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+  expect(screen.queryByRole("button", { name: "AI に質問" })).toBeNull();
+});
+
+test("メモを残すを選ぶと、その囲みからメモを書き始める", async () => {
+  await circleShelf();
+  click("棚");
+  click("メモを残す");
+  expect(writeMemo.mock.calls[0][0]?.object?.name).toBe("棚");
+
+  click("囲まずにメモを書く");
+  expect(writeMemo.mock.calls[1][0]).toBeUndefined();
+});
+
+test("引用から外しても、囲みは残る", async () => {
+  await circleShelf();
+  quote("棚");
+  click("棚を外す");
+
+  expect(attached()).toEqual([]);
+  expect(circled()).toEqual(["棚の囲みを消す"]);
+});
+
+/** 札をつかんで動かし、チャットの上で放す。どの要素も、左上から 200 × 100 にある。 */
+async function dragTag(name: string, to: [number, number]) {
+  const pointer = { pointerId: 1, isPrimary: true, button: 0 };
+  const tag = screen.getByRole("button", { name });
+  fireEvent.pointerDown(tag, { ...pointer, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(document, { ...pointer, clientX: 30, clientY: 10 });
+  await screen.findByText(`${name}をつかみました`);
+  fireEvent.pointerMove(document, {
+    ...pointer,
+    clientX: to[0],
+    clientY: to[1],
+  });
+  // 置く所を調べ終えるのを待つ
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  fireEvent.pointerUp(document, pointer);
+}
+
+test("札をチャットへ運ぶと、質問に引用する。外に置くと、何もしない", async () => {
+  await circleShelf();
+
+  await dragTag("棚", [500, 500]);
+  expect(attached()).toEqual([]);
+
+  await dragTag("棚", [50, 50]);
+  await waitFor(() => expect(attached()).toEqual(["棚を外す"]));
 });

@@ -6,7 +6,7 @@ import { boundsOf, type Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { findCircledObject } from "./find-circled-object";
-import { PlaceTags } from "./PlaceTags";
+import { PlaceActions } from "./PlaceActions";
 import type { Circling } from "./use-circling";
 
 /** これより小さい線は、触れただけとみなす。画面の高さが 1 */
@@ -16,18 +16,22 @@ interface CirclingLayerProps {
   scanKey: string;
   scene: SplatScene;
   circling: Circling;
+  /** place は、メモにする囲み。囲まずに書き始めるときは無い */
+  onWriteMemo: (place?: CircledPlace) => void;
 }
 
-/** 止めた画面に重ね、聞きたい物をペンで囲む所。囲んだ所には、物の名前の札を出す。 */
+/** 止めた画面に重ね、物をペンで囲む所。囲んだ所を押すと、質問かメモかを選べる。 */
 export function CirclingLayer({
   scanKey,
   scene,
   circling,
+  onWriteMemo,
 }: CirclingLayerProps) {
   const { data: objects = [] } = useQuery(
     listScanObjectsOptions({ path: { key: scanKey } }),
   );
   const [drawing, setDrawing] = useState<Stroke[]>([]);
+  const [chosen, setChosen] = useState<CircledPlace | null>(null);
   let places: CircledPlace[] = [];
   // 前に違う視点で囲んだ線は、今の画面とずれる
   if (circling.view?.viewpoint === scene.viewpoint) {
@@ -44,17 +48,37 @@ export function CirclingLayer({
     circling.add(scene, { line, object });
   }
 
+  let hint: string | undefined;
+  if (places.length === 0) {
+    hint = "質問したい物や、メモを残したい物を、ペンで囲んでください";
+  } else if (!chosen && !circling.quoted) {
+    hint = "囲んだ所を押すか、チャットへ運んでください";
+  }
+
   return (
     <>
       <WritingSurface
-        label="聞きたい物を囲む所"
+        label="物を囲む所"
         strokes={[...places.map(({ line }) => line), ...drawing]}
-        onChange={(strokes) => setDrawing(strokes.slice(places.length))}
+        onChange={(strokes) => {
+          setChosen(null);
+          setDrawing(strokes.slice(places.length));
+        }}
         onStrokeEnd={addCircle}
       />
-      <PlaceTags places={places} onRemove={circling.remove} />
-      <div className="absolute top-40 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
-        <div className="rounded-full bg-panel p-1 shadow-md">
+      <PlaceActions
+        places={places}
+        chosen={chosen}
+        onChoose={setChosen}
+        onAsk={(place) => {
+          setChosen(null);
+          circling.quote(place);
+        }}
+        onWriteMemo={onWriteMemo}
+        onRemove={circling.remove}
+      />
+      <div className="absolute top-28 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
+        <div className="flex rounded-full bg-panel p-1 shadow-md">
           <button
             type="button"
             onClick={circling.finish}
@@ -62,11 +86,16 @@ export function CirclingLayer({
           >
             囲み終える
           </button>
+          <button
+            type="button"
+            onClick={() => onWriteMemo()}
+            className="rounded-full px-3 hover:bg-foreground/10"
+          >
+            囲まずにメモを書く
+          </button>
         </div>
-        {places.length === 0 && (
-          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
-            聞きたい物を、ペンで囲んでください
-          </p>
+        {hint && (
+          <p className="rounded-lg bg-panel shadow-md px-4 py-2">{hint}</p>
         )}
       </div>
     </>

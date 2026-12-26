@@ -9,21 +9,24 @@ import { CREATION_KEY, type useMemos } from "./use-memos";
 interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
+  /** 書き始めから引いてある線。囲みをメモにするときの、囲んだ線 */
+  firstStrokes: Stroke[];
   creation: ReturnType<typeof useMemos>["creation"];
   onDraftChange: (hasDraft: boolean) => void;
-  onClose: () => void;
+  onClose: (isSaved: boolean) => void;
 }
 
 /** 止めた画面に手書きし、残すか、やめるかを選ぶ。 */
 export function MemoWriter({
   propertyId,
   scene,
+  firstStrokes,
   creation,
   onDraftChange,
   onClose,
 }: MemoWriterProps) {
   const queryClient = useQueryClient();
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [strokes, setStrokes] = useState(firstStrokes);
   const [isOutsideHouse, setIsOutsideHouse] = useState(false);
 
   // 前に残せなかったことを、書き始めに出さない
@@ -46,7 +49,7 @@ export function MemoWriter({
     if (!memo) return;
     creation.mutate(
       { path: { property_id: propertyId }, body: memo },
-      { onSuccess: onClose },
+      { onSuccess: () => onClose(true) },
     );
   }
 
@@ -58,6 +61,7 @@ export function MemoWriter({
       "メモを残せませんでした。通信の状態を確かめて、もう一度試してください";
   }
   const isEmpty = strokes.length === 0;
+  const isUntouchedCircle = !isEmpty && strokes === firstStrokes;
 
   return (
     <>
@@ -66,7 +70,7 @@ export function MemoWriter({
         strokes={strokes}
         onChange={change}
       />
-      <div className="absolute top-40 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
+      <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
         <div className="flex gap-1 rounded-full bg-panel shadow-md p-1">
           <button
             type="button"
@@ -87,12 +91,17 @@ export function MemoWriter({
           <button
             type="button"
             disabled={creation.isPending}
-            onClick={onClose}
+            onClick={() => onClose(false)}
             className="px-3 disabled:opacity-60"
           >
             やめる
           </button>
         </div>
+        {isUntouchedCircle && !failure && (
+          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
+            このまま残すことも、書き足すこともできます
+          </p>
+        )}
         {failure && (
           <p role="alert" className="rounded-lg bg-panel shadow-md px-4 py-2">
             {failure}

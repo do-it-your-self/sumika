@@ -1,12 +1,22 @@
-import { type KeyboardEvent, type SubmitEvent, useState } from "react";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  type SubmitEvent,
+  useState,
+} from "react";
 
 interface QuestionFormProps {
   /** 前の質問に答えている間は送れない */
   isAnswering: boolean;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   onAsk: (question: string) => void;
 }
 
-export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
+export function QuestionForm({
+  isAnswering,
+  inputRef,
+  onAsk,
+}: QuestionFormProps) {
   const [question, setQuestion] = useState("");
   const canSend = !isAnswering && question.trim() !== "";
 
@@ -20,6 +30,7 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
   return (
     <form onSubmit={send} className="flex items-end gap-2">
       <textarea
+        ref={inputRef}
         aria-label="この家についての質問"
         placeholder="この家について質問する"
         rows={1}

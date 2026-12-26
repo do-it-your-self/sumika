@@ -6,56 +6,37 @@ import {
   Sofa,
 } from "lucide-react";
 
-/** ペンでできること */
-export type PenTool = "circle" | "memo";
-
 interface ViewingToolbarProps {
-  /** 使っているペン。歩いている間は無い */
-  pen?: PenTool;
-  /** 無いときは、歩ける状態に戻す */
-  onPenChange: (pen?: PenTool) => void;
+  /** ペンを使っている間は true。歩いている間は false */
+  isPenChosen: boolean;
+  onPenChange: (isPenChosen: boolean) => void;
 }
 
-/** 内見で使う道具を切り替える。ペンを選ぶと、下に、ペンでできることを出す。 */
-export function ViewingToolbar({ pen, onPenChange }: ViewingToolbarProps) {
+/** 内見で使う道具を切り替える。 */
+export function ViewingToolbar({
+  isPenChosen,
+  onPenChange,
+}: ViewingToolbarProps) {
   return (
-    <div className="absolute top-16 left-4 grid justify-items-start gap-2 text-sm">
-      <div
-        role="toolbar"
-        aria-label="道具"
-        className="flex rounded-full bg-panel shadow-md p-1"
-      >
-        <ToolButton
-          icon={Rotate3d}
-          name="内見ビュー"
-          isChosen={!pen}
-          onClick={() => onPenChange()}
-        />
-        <ToolButton
-          icon={PenLine}
-          name="ペン質問・メモ"
-          isChosen={pen !== undefined}
-          onClick={() => {
-            if (!pen) onPenChange("circle");
-          }}
-        />
-        <ToolButton icon={Sofa} name="壁紙・家具・カメラ" />
-        <ToolButton icon={ShieldCheck} name="防犯評価" />
-      </div>
-      {pen && (
-        <div className="flex rounded-full bg-panel shadow-md p-1">
-          <PenButton
-            name="囲んで聞く"
-            isChosen={pen === "circle"}
-            onClick={() => onPenChange("circle")}
-          />
-          <PenButton
-            name="メモを書く"
-            isChosen={pen === "memo"}
-            onClick={() => onPenChange("memo")}
-          />
-        </div>
-      )}
+    <div
+      role="toolbar"
+      aria-label="道具"
+      className="absolute top-16 left-4 flex text-sm rounded-full bg-panel shadow-md p-1"
+    >
+      <ToolButton
+        icon={Rotate3d}
+        name="内見ビュー"
+        isChosen={!isPenChosen}
+        onClick={() => onPenChange(false)}
+      />
+      <ToolButton
+        icon={PenLine}
+        name="ペン質問・メモ"
+        isChosen={isPenChosen}
+        onClick={() => onPenChange(true)}
+      />
+      <ToolButton icon={Sofa} name="壁紙・家具・カメラ" />
+      <ToolButton icon={ShieldCheck} name="防犯評価" />
     </div>
   );
 }
@@ -87,25 +68,6 @@ function ToolButton({ icon: Icon, name, isChosen, onClick }: ToolButtonProps) {
     >
       <Icon aria-hidden="true" className="size-4" />
       <span className={nameStyle}>{name}</span>
-    </button>
-  );
-}
-
-interface PenButtonProps {
-  name: string;
-  isChosen: boolean;
-  onClick: () => void;
-}
-
-function PenButton({ name, isChosen, onClick }: PenButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isChosen}
-      onClick={onClick}
-      className="rounded-full px-3 leading-8 hover:bg-foreground/10 aria-pressed:bg-foreground/20"
-    >
-      {name}
     </button>
   );
 }

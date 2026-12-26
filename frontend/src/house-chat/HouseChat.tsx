@@ -1,5 +1,6 @@
+import { useDroppable } from "@dnd-kit/core";
 import { MessageCircle, Minus } from "lucide-react";
-import { type RefObject, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
@@ -29,17 +30,38 @@ export function HouseChat({
   isHouseHeld,
   onVisitObject,
 }: HouseChatProps) {
-  const conversation = useConversation(propertyId, viewpointRef, circling.view);
+  const conversation = useConversation(
+    propertyId,
+    viewpointRef,
+    circling.quoted,
+  );
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
   const [openPage, setOpenPage] = useState<DocumentPage>();
-  // 書いたり囲んだりする間は、家の下半分を覆わない
-  // 囲み終えたら、続けて質問できるように開く
-  const [wasCircling, setWasCircling] = useState(circling.isActive);
-  if (circling.isActive !== wasCircling) {
-    setWasCircling(circling.isActive);
-    if (!isHouseHeld && circling.view) setIsOpen(true);
+  // 書いたり囲んだりする間は、たたんで、家の下半分を覆わない。終えたら、元に戻す
+  const [wasHeld, setWasHeld] = useState(isHouseHeld);
+  const [reopens, setReopens] = useState(false);
+  if (isHouseHeld !== wasHeld) {
+    setWasHeld(isHouseHeld);
+    const isSetAside = isHouseHeld && isOpen && coversHouse();
+    setReopens(isSetAside);
+    if (isSetAside) setIsOpen(false);
+    if (reopens) setIsOpen(true);
   }
-  const isSetAside = isHouseHeld && coversHouse();
+
+  // 囲みを引用したら、続けて質問を書けるようにする
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { quoteCount } = circling;
+  const [lastQuoteCount, setLastQuoteCount] = useState(quoteCount);
+  if (quoteCount !== lastQuoteCount) {
+    setLastQuoteCount(quoteCount);
+    setIsOpen(true);
+  }
+  useEffect(() => {
+    if (quoteCount > 0) inputRef.current?.focus({ preventScroll: true });
+  }, [quoteCount]);
+
+  // 囲みを置く所。たたんでいる間は、開くボタンに置く
+  const { setNodeRef, active, isOver } = useDroppable({ id: "house-chat" });
 
   function visitObject(objectId: number) {
     if (coversHouse()) setIsOpen(false);
@@ -56,17 +78,24 @@ export function HouseChat({
   return (
     <>
       <section
+        ref={setNodeRef}
         id="house-chat"
         aria-label="チャット"
         data-open={isOpen || undefined}
-        hidden={isSetAside}
-        className={`pointer-events-auto flex flex-col rounded-2xl bg-panel shadow-md text-sm portrait:mt-auto [&[hidden]]:hidden ${size}`}
+        data-droppable={active !== null || undefined}
+        data-over={isOver || undefined}
+        className={`pointer-events-auto flex flex-col rounded-2xl bg-panel shadow-md text-sm outline-accent data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid portrait:mt-auto ${size}`}
       >
-        <ToggleButton isOpen={isOpen} onClick={() => setIsOpen(!isOpen)} />
+        <ToggleButton
+          isOpen={isOpen}
+          isDropTarget={active !== null}
+          onClick={() => setIsOpen(!isOpen)}
+        />
         <div hidden={!isOpen} className="min-h-0 flex-1">
           <ChatPanel
             conversation={conversation}
             circling={circling}
+            inputRef={inputRef}
             onVisitObject={visitObject}
             onOpenPage={setOpenPage}
           />
@@ -92,11 +121,15 @@ function coversHouse() {
 
 interface ToggleButtonProps {
   isOpen: boolean;
+  /** 囲みを運んでいる間は true */
+  isDropTarget: boolean;
   onClick: () => void;
 }
 
 /** 開いている間は、右上の横棒。たたむと、開くボタンだけが残る。 */
-function ToggleButton({ isOpen, onClick }: ToggleButtonProps) {
+function ToggleButton({ isOpen, isDropTarget, onClick }: ToggleButtonProps) {
+  let name = "チャット";
+  if (isDropTarget) name = "ここに置いて質問";
   let action = "チャットを開く";
   if (isOpen) action = "チャットをたたむ";
   return (
@@ -112,7 +145,7 @@ function ToggleButton({ isOpen, onClick }: ToggleButtonProps) {
       {!isOpen && (
         <>
           <MessageCircle aria-hidden="true" className="size-5" />
-          チャット
+          {name}
         </>
       )}
     </button>
