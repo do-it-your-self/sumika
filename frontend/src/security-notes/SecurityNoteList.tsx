@@ -2,6 +2,7 @@ import { MapPin } from "lucide-react";
 import { Link } from "react-router";
 import type { SecurityNote } from "../api";
 import { linkToObject } from "../object-visit/object-in-link";
+import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
 
 const SEVERITIES = [
   { severity: "high", label: "重さ 高", color: "text-alert" },
@@ -54,6 +55,7 @@ function NoteRow({ note, to, isWriting }: NoteRowProps) {
   return (
     <Link
       to={to}
+      state={RETURN_TO_COMPANY}
       className="grid gap-2 rounded-lg border border-line bg-panel px-5 py-4 hover:border-accent"
     >
       <div className="flex items-center justify-between gap-4">

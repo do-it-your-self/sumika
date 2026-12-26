@@ -2,7 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { BrowserRouter, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PropertyDetail, ViewingDetail } from "../../src/api";
 import { client } from "../../src/api/client.gen";
@@ -113,19 +113,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const PAGES = (
+  <Routes>
+    <Route path="/" element={<HomePage />} />
+    <Route path="/company" element={<CompanyPage />} />
+    <Route path="/properties/:propertyId/viewing" element={<ViewingPage />} />
+  </Routes>
+);
+
 function open(path: string) {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/company" element={<CompanyPage />} />
-          <Route
-            path="/properties/:propertyId/viewing"
-            element={<ViewingPage />}
-          />
-        </Routes>
-      </MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{PAGES}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+/** ブラウザーの履歴を使って開く。もう一度呼ぶと、読み込み直したのと同じになる。 */
+function openInBrowser() {
+  cleanup();
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <BrowserRouter>{PAGES}</BrowserRouter>
     </QueryClientProvider>,
   );
 }
@@ -156,6 +165,38 @@ test("会社は、公開していない自分の物件の家に入り、物件�
   expect(
     await screen.findByRole("heading", { name: "物件の管理" }),
   ).toBeTruthy();
+});
+
+test("会社も、物件一覧から入ったときは、物件一覧に戻れる", async () => {
+  viewer.isCompany = true;
+  open("/");
+  await clickLink(/見本レジデンス 101/);
+  await screen.findByText("選んだ物件の家 x=1");
+
+  await clickLink(/一覧へ戻る/);
+  await screen.findByRole("heading", { name: "物件一覧" });
+});
+
+test("会社が内見の URL を直接開いたときは、物件一覧に戻れる", async () => {
+  viewer.isCompany = true;
+  open("/properties/7/viewing");
+  await screen.findByText("選んだ物件の家 x=1");
+
+  await clickLink(/一覧へ戻る/);
+  await screen.findByRole("heading", { name: "物件一覧" });
+});
+
+test("物件の管理から入り、内見を読み込み直しても、物件の管理に戻れる", async () => {
+  viewer.isCompany = true;
+  window.history.replaceState(null, "", "/company");
+  openInBrowser();
+  await clickLink(/見本レジデンス 101.*非公開/);
+  await screen.findByText("選んだ物件の家 x=1");
+
+  openInBrowser();
+  await screen.findByText("選んだ物件の家 x=1");
+  await clickLink(/一覧へ戻る/);
+  await screen.findByRole("heading", { name: "物件の管理" });
 });
 
 test("見られない物件なら、すぐに理由を出し、一覧に戻れる", async () => {

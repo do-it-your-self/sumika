@@ -1,5 +1,6 @@
 import type { UnmeasuredOpening } from "../api";
 import { ObjectLinks } from "../conversation-history/ObjectLinks";
+import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
 
 interface UnmeasuredOpeningsProps {
   propertyId: number;
@@ -18,7 +19,11 @@ export function UnmeasuredOpenings({
       <p className="text-foreground/70">
         外の地面からの高さを測れていません。室内のドアも入ります。
       </p>
-      <ObjectLinks propertyId={propertyId} objects={openings} />
+      <ObjectLinks
+        propertyId={propertyId}
+        objects={openings}
+        state={RETURN_TO_COMPANY}
+      />
     </section>
   );
 }

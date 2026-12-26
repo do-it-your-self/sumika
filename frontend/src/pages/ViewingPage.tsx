@@ -5,8 +5,6 @@ import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
-import { firstPageOf } from "../authentication/first-page";
-import { loggedInUserOptions } from "../authentication/logged-in-user";
 import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
 import { usePlacesInLink } from "../circling/question-in-link";
@@ -26,6 +24,7 @@ import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
 import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
+import { useListToReturn } from "../viewing/list-to-return";
 import { ViewingMenu } from "../viewing/ViewingMenu";
 import { type PenTool, ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
@@ -221,12 +220,11 @@ function ViewingFailure({ reason }: { reason: unknown }) {
 
 /** 見ている物件の名前と、一覧に戻るボタン。 */
 function PropertyBar({ name }: { name?: string }) {
-  const { data: user } = useQuery(loggedInUserOptions);
-  if (!user) return null;
+  const listPath = useListToReturn();
   return (
     <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
       <Link
-        to={firstPageOf(user)}
+        to={listPath}
         className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />

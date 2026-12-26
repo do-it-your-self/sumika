@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { SETTINGS } from "../property-settings/settings";
+import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
 import { describeHidden, describePrice } from "./describe-property";
 import { PropertyRowFrames } from "./PropertyFrames";
 
@@ -35,6 +36,7 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
     <li className="wrap-anywhere overflow-hidden rounded-3xl border border-line bg-panel text-sm">
       <Link
         to={`/properties/${property.id}/viewing`}
+        state={RETURN_TO_COMPANY}
         className="grid gap-1 px-5 pt-4 pb-2 hover:bg-background"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
