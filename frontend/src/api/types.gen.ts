@@ -1682,6 +1682,18 @@ export type PropertyScanDetail = {
 };
 
 /**
+ * Publication
+ *
+ * 物件を公開するか。
+ */
+export type Publication = {
+    /**
+     * Published
+     */
+    published: boolean;
+};
+
+/**
  * QuestionMessage
  *
  * 質問。
@@ -3055,6 +3067,48 @@ export type CreatePropertyResponses = {
 };
 
 export type CreatePropertyResponse = CreatePropertyResponses[keyof CreatePropertyResponses];
+
+export type SavePublicationData = {
+    body: Publication;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/publication';
+};
+
+export type SavePublicationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePublicationError = SavePublicationErrors[keyof SavePublicationErrors];
+
+export type SavePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PropertyDetail;
+};
+
+export type SavePublicationResponse = SavePublicationResponses[keyof SavePublicationResponses];
 
 export type ListShowableScansData = {
     body?: never;

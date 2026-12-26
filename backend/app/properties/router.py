@@ -6,9 +6,11 @@ from app.companies.current_company import CurrentCompany
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
 from app.properties.models import Property
+from app.properties.publication import switch_publication
 from app.properties.registration import register_property
-from app.properties.schemas import NewProperty, PropertyDetail, ShowableScan
+from app.properties.schemas import NewProperty, PropertyDetail, Publication, ShowableScan
 from app.properties.showable_scans import find_showable_scans
+from app.property_documents.ownership import OwnProperty
 
 # 不動産会社が、自分の物件を扱うためのもの
 router = APIRouter(prefix="/companies/me", responses=UNAUTHORIZED | FORBIDDEN)
@@ -34,6 +36,17 @@ def create_property(
 ) -> PropertyDetail:
     """ログイン中の会社の物件を登録する。"""
     return PropertyDetail.model_validate(register_property(session, company, new))
+
+
+@router.put(
+    "/properties/{property_id}/publication", operation_id="savePublication", responses=NOT_FOUND
+)
+def save_publication(
+    publication: Publication, own_property: OwnProperty, session: DatabaseSession
+) -> PropertyDetail:
+    """公開と非公開を切り替える。公開にすると、掲載を始める日時がまだ先でも、すぐに一覧に出る。"""
+    switch_publication(session, own_property, publication.published)
+    return PropertyDetail.model_validate(own_property)
 
 
 @router.get("/showable-scans", operation_id="listShowableScans")

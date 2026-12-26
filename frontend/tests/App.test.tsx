@@ -751,7 +751,11 @@ test("物件の管理に、公開していない物件も、内見と設定へ�
   open("/company");
 
   const viewing = await screen.findByRole("link", { name: /内見する/ });
-  expect(viewing.textContent).toContain("非公開");
+  expect(
+    screen
+      .getByRole("switch", { name: "見本レジデンス 101 の公開" })
+      .getAttribute("aria-checked"),
+  ).toBe("false");
   expect(viewing.getAttribute("href")).toBe("/properties/7/viewing");
   const settings = within(
     screen.getByRole("navigation", { name: "見本レジデンス 101 の設定" }),
