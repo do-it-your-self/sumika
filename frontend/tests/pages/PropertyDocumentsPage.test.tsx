@@ -166,7 +166,7 @@ test("資料を書いて、ファイルを添えると、一覧に出る", async
   expect(await screen.findByText("見本レジデンス 101")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "資料を書く" }));
   await user.type(screen.getByLabelText("題名"), "設計の理由");
-  await user.type(screen.getByLabelText("本文（Markdown）"), "# 梁");
+  await user.type(screen.getByLabelText("本文"), "# 梁");
   await user.upload(chooser(), [pdf("図面.pdf"), pdf("仕様書.pdf")]);
   expect(fileNames()).toEqual(["図面.pdf", "仕様書.pdf"]);
   expect(received).toEqual([]);
@@ -185,7 +185,7 @@ test("資料を書いて、ファイルを添えると、一覧に出る", async
 test("本文が無ければ、無いものとして送る", async () => {
   open(`${DOCUMENTS}/new`);
   await user.type(screen.getByLabelText("題名"), "図面");
-  await user.type(screen.getByLabelText("本文（Markdown）"), " ");
+  await user.type(screen.getByLabelText("本文"), " ");
 
   await user.click(save());
 
@@ -198,10 +198,7 @@ test("書いた資料を直して、ファイルを外す", async () => {
   open(DOCUMENTS);
   await user.click(await screen.findByRole("link", { name: "設計の理由" }));
   expect(fileNames()).toEqual(["図面.pdf", "居間.jpg"]);
-  expect(screen.getByLabelText("本文（Markdown）")).toHaveProperty(
-    "value",
-    "# 梁",
-  );
+  expect(screen.getByLabelText("本文")).toHaveProperty("value", "# 梁");
   await user.clear(screen.getByLabelText("題名"));
   await user.type(screen.getByLabelText("題名"), "直した題名");
   await user.click(screen.getByRole("button", { name: "図面.pdf を外す" }));

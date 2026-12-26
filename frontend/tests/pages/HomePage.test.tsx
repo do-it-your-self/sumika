@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { App } from "../../src/App";
 import type { PropertyDetail } from "../../src/api";
 import { client } from "../../src/api/client.gen";
@@ -22,11 +22,11 @@ const property: PropertyDetail = {
   scans: [],
 };
 
-test("カードを押すと内見へ行ける。検索とお気に入りは、まだ使えない", async () => {
-  client.setConfig({
-    baseUrl: "http://localhost",
-    fetch: async () => Response.json([property]),
-  });
+afterEach(cleanup);
+
+/** fetch は、掲載中の物件などを返す API の代わり。 */
+function openHome(fetch: () => Promise<Response>) {
+  client.setConfig({ baseUrl: "http://localhost", fetch });
   const queryClient = createQueryClient();
   queryClient.setQueryData(loggedInUserOptions.queryKey, {
     email: "person@example.com",
@@ -39,9 +39,43 @@ test("カードを押すと内見へ行ける。検索とお気に入りは、�
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/** 中身の無い枠組み。点滅しているか、止まっているかも返す。 */
+function findFrames() {
+  const frames = document.querySelector("main ul[aria-hidden=true]");
+  if (!frames) return null;
+  return { isLoading: frames.hasAttribute("data-loading") };
+}
+
+test("読み込む間は点滅する枠組みを、物件が無ければ動かない枠組みを出す", async () => {
+  let answer = (_: Response) => {};
+  openHome(
+    () =>
+      new Promise((resolve) => {
+        const earlier = answer;
+        answer = (response) => {
+          earlier(response.clone());
+          resolve(response);
+        };
+      }),
+  );
+  await screen.findByRole("heading", { name: "物件一覧" });
+  expect(findFrames()).toEqual({ isLoading: true });
+
+  answer(Response.json([]));
+  // 目に見える文は出さないが、読み上げでは伝える
+  const message = await screen.findByText("掲載中の物件はまだありません");
+  expect(message.className).toBe("sr-only");
+  expect(findFrames()).toEqual({ isLoading: false });
+});
+
+test("カードを押すと内見へ行ける。検索とお気に入りは、まだ使えない", async () => {
+  openHome(async () => Response.json([property]));
 
   const card = await screen.findByRole("link", { name: /見本レジデンス 101/ });
   expect(card.getAttribute("href")).toBe("/properties/7/viewing");
+  expect(findFrames()).toBeNull();
   expect(card.textContent).toContain("画像はありません");
   expect(card.textContent).toContain("賃貸 月 285,000 円");
 

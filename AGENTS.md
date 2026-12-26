@@ -74,7 +74,8 @@ Windows と PowerShell を使う。
 - API は、Cognito の確認より先にこの値を受け付ける（`access_token.py` の `verify_access_token` から、`development_login.py` の `find_development_claims` を呼ぶ）
 - 会社の役は、最初に登録した会社になる。会社が無ければ「開発用の会社」を作る
 - いつも会社の役になる。一般ユーザーとして見るときは、`.\startup.bat -RequireLogin` で起動して、一般ユーザーのアカウントでログインする
-- ログアウトはできない。マイページには、ログアウトのボタンの代わりに、その理由が出る（`MyPageButton.tsx`）
+- ログアウトはできない。マイページに、ログアウトのボタンは出ない（`MyPageButton.tsx`）
+- 会社の名前は、仮のものなので、画面に出さない（`MyPageButton.tsx`、`CompanyPage.tsx`）
 
 ## スキャンの読み込み
 

@@ -8,6 +8,7 @@ import type { LoggedInUser } from "../authentication/cognito";
 import { LoginCheckFailure } from "../authentication/LoginCheckFailure";
 import { loggedInUserOptions } from "../authentication/logged-in-user";
 import { PropertyCards } from "../home/PropertyCards";
+import { PropertyCardFrames } from "../properties/PropertyFrames";
 import { PropertyListFailure } from "../properties/PropertyListFailure";
 
 /** ホーム画面。ログインしていなければ、ログインするための画面へのリンクを出す。 */
@@ -48,6 +49,7 @@ function ListedProperties({ user }: { user: LoggedInUser }) {
     <div className="grid gap-4">
       <h1 className="sr-only">物件一覧</h1>
       {currentUser.isError && <LoginCheckFailure />}
+      {properties.isPending && <PropertyCardFrames isLoading />}
       {properties.isError && <PropertyListFailure />}
       {properties.isSuccess && <PropertyCards properties={properties.data} />}
     </div>

@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { SETTINGS } from "../property-settings/settings";
 import { describeHidden, describePrice } from "./describe-property";
+import { PropertyRowFrames } from "./PropertyFrames";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
@@ -9,7 +10,15 @@ interface PropertyListProps {
 
 /** 会社の物件の一覧。物件ごとに、内見と設定を開くリンクを並べる。 */
 export function PropertyList({ properties }: PropertyListProps) {
-  if (properties.length === 0) return <p>登録した物件はまだありません</p>;
+  if (properties.length === 0) {
+    return (
+      <>
+        {/* 見た目は枠組みだけにして、読み上げでは、物件が無いことを伝える */}
+        <p className="sr-only">登録した物件はまだありません</p>
+        <PropertyRowFrames />
+      </>
+    );
+  }
   return (
     <ul className="grid gap-4">
       {properties.map((property) => (

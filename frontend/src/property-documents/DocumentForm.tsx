@@ -70,7 +70,7 @@ export function DocumentForm({
             title="題名を入れてください"
           />
           <TextAreaField
-            label="本文（Markdown）"
+            label="本文"
             name="body"
             rows={12}
             defaultValue={document?.body_md ?? ""}
