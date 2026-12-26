@@ -1,4 +1,4 @@
-import type { PackedSplats, SparkRenderer } from "@sparkjsdev/spark";
+import type { SparkRenderer, SplatMesh } from "@sparkjsdev/spark";
 import {
   DataTexture,
   type InstancedBufferGeometry,
@@ -34,6 +34,8 @@ export class ViewCulling {
     { type: "module" },
   );
   private texture?: DataTexture;
+  /** 粒の場所を worker に渡してある家 */
+  private house?: SplatMesh;
   private sortCount = 0;
   private picking?: Selection;
   private picked?: Selection & { splatCount: number };
@@ -44,34 +46,27 @@ export class ViewCulling {
   ) {}
 
   /** 粒を選び始める。粒の並べ替えを 1 度終えてから呼ぶ。 */
-  start({ packedArray, numSplats }: PackedSplats): void {
+  start(): void {
     const { spark, worker } = this;
     const { sortWorker, orderingTexture } = spark;
-    if (!packedArray || !sortWorker || !orderingTexture) return;
-
-    const rows = Math.ceil(numSplats / SPLATS_PER_ROW);
-    this.texture = new DataTexture(
-      new Uint32Array(rows * SPLATS_PER_ROW),
-      TEXTURE_WIDTH,
-      rows,
-      RGBAIntegerFormat,
-      UnsignedIntType,
-    );
-    this.texture.internalFormat = "RGBA32UI";
+    if (!sortWorker || !orderingTexture) return;
 
     worker.onmessage = ({ data }) => this.receive(data);
-    this.send({ kind: "house", packedArray, splatCount: numSplats });
+    this.sendSortedHouse();
     const firstOrder = orderingTexture.image.data as Uint32Array;
     this.send({
       kind: "order",
       order: firstOrder.slice(0, spark.activeSplats),
     });
 
-    // ライブラリが先に受け取り、新しい順番を GPU へ送り終えている。写さずにもらう
+    // ライブラリが先に受け取り、新しい順番を GPU へ送り終えているので、写さずにもらう
     sortWorker.worker.addEventListener("message", ({ data }) => {
       const { ordering, activeSplats } = data.result;
-      const order = ordering.subarray(0, activeSplats);
+      let order = ordering.subarray(0, activeSplats);
+      // 粒が増えると、ライブラリはテクスチャを作り直し、次に描くときに送る
+      if (spark.orderingTexture?.image.data === ordering) order = order.slice();
       this.sortCount += 1;
+      this.sendSortedHouse();
       this.send({ kind: "order", order }, [order.buffer]);
       this.pick();
     });
@@ -87,6 +82,29 @@ export class ViewCulling {
   dispose(): void {
     this.worker.terminate();
     this.texture?.dispose();
+  }
+
+  /** 並べ替えた粒が、前と別の家のものなら、その粒の場所を worker に渡す。 */
+  private sendSortedHouse(): void {
+    // 並べ替えている間は、ライブラリは家を入れ替えない
+    const house = this.spark.current.mapping[0].node as SplatMesh;
+    const { packedArray, numSplats } = house.packedSplats ?? {};
+    if (house === this.house || !packedArray || !numSplats) return;
+    this.house = house;
+    this.send({ kind: "house", packedArray, splatCount: numSplats });
+
+    const rows = Math.ceil(numSplats / SPLATS_PER_ROW);
+    // 前の家から選んだ粒が、あとから届くことがあるので、小さくはしない
+    if (this.texture && this.texture.image.height >= rows) return;
+    this.texture?.dispose();
+    this.texture = new DataTexture(
+      new Uint32Array(rows * SPLATS_PER_ROW),
+      TEXTURE_WIDTH,
+      rows,
+      RGBAIntegerFormat,
+      UnsignedIntType,
+    );
+    this.texture.internalFormat = "RGBA32UI";
   }
 
   /** 今の視界に足りる粒を選んであれば、これから描く粒を、それだけにする。 */

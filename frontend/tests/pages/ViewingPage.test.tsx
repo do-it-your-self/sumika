@@ -2,6 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { BrowserRouter, MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { PropertyDetail, ViewingDetail } from "../../src/api";
@@ -20,10 +21,14 @@ const viewer = vi.hoisted(() => ({ isCompany: false }));
 const readViewingQuality = vi.hoisted(() =>
   vi.fn<() => Promise<string | undefined>>(),
 );
+const writeViewingQuality = vi.hoisted(() =>
+  vi.fn<(quality: string) => Promise<void>>(),
+);
 vi.mock("../../src/authentication/cognito", () => ({
   getLoggedInUser: async () => ({ email: "person@example.com", ...viewer }),
   logOut: async () => {},
   readViewingQuality,
+  writeViewingQuality,
 }));
 // 3D は描けないので、渡された家と、立つ位置を、文字で出す
 vi.mock("../../src/house-viewer/HouseViewer", async () => {
@@ -34,6 +39,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
       maxSplats: number;
       viewpointRef: { current: Viewpoint };
       destination?: Destination;
+      children: (scene: object, isSwitching: boolean) => ReactNode;
     }) => {
       const [splat, setSplat] = useState("");
       useEffect(() => {
@@ -45,16 +51,21 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
       const { x } = props.destination?.viewpoint ?? props.viewpointRef.current;
       const { splats } = props.destination ?? {};
       return (
-        <p>
-          {`${splat} x=${x}`}
-          <span>{props.maxSplats} 粒まで</span>
-          {splats && ` 光る粒=${splats}`}
-        </p>
+        <>
+          <p>
+            {`${splat} x=${x}`}
+            <span>{props.maxSplats} 粒まで</span>
+            {splats && ` 光る粒=${splats}`}
+          </p>
+          {props.children({}, false)}
+        </>
       );
     },
   };
 });
 
+vi.mock("../../src/memos/MemoLayer", () => ({ MemoLayer: () => null }));
+vi.mock("../../src/rooms/HouseMap", () => ({ HouseMap: () => null }));
 vi.mock("../../src/house-chat/HouseChat", () => ({
   HouseChat: (props: {
     propertyId: number;
@@ -98,6 +109,7 @@ let answers: Record<string, () => Response>;
 beforeEach(() => {
   viewer.isCompany = false;
   readViewingQuality.mockResolvedValue(undefined);
+  writeViewingQuality.mockResolvedValue();
   window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
   answers = {
@@ -270,4 +282,30 @@ test.each([
   open("/properties/7/viewing");
 
   expect(await screen.findByText(shown)).toBeTruthy();
+});
+
+async function chooseLowInMenu() {
+  open("/properties/7/viewing");
+  const press = async (name: string) =>
+    userEvent.click(await screen.findByRole("button", { name }));
+  await press("メニューを開く");
+  await press("低");
+}
+
+test("内見のメニューで品質を選ぶと、その場で粒の数を変え、アカウントに保存する", async () => {
+  await chooseLowInMenu();
+
+  expect(await screen.findByText("300000 粒まで")).toBeTruthy();
+  expect(writeViewingQuality.mock.calls[0][0]).toBe("low");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("品質を保存できなければ、知らせて、その内見では選んだ品質で描く", async () => {
+  writeViewingQuality.mockRejectedValue(new Error("つながらない"));
+  await chooseLowInMenu();
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "保存できませんでした",
+  );
+  expect(screen.getByText("300000 粒まで")).toBeTruthy();
 });

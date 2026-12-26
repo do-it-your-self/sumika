@@ -10,13 +10,14 @@ const DIRECTIONAL_COLORS = [
 ] as const;
 
 export interface ThinnedSplats {
+  /** もとの粒とは別に、片付けられる */
   splats: PackedSplats;
   /** もとの番号で選んだ粒のうち、残したものの、splats の中での番号 */
   findKept: (originals: number[]) => number[];
 }
 
 /**
- * 粒を maxSplats 個まで減らす。それより少ない家は、そのまま返す。
+ * 粒を maxSplats 個まで減らす。それより少ない家は、全部を残す。
  * 濃くて広い粒ほど残しやすくし、残した粒を、捨てた粒の分だけ広げて穴を埋める。
  */
 export function thinSplats(
@@ -24,8 +25,19 @@ export function thinSplats(
   maxSplats: number,
 ): ThinnedSplats {
   const { packedArray, numSplats, splatEncoding, extra } = all;
-  if (!packedArray || numSplats <= maxSplats) {
-    return { splats: all, findKept: (originals) => originals };
+  if (!packedArray) throw new Error("家をまだ読み込んでいません");
+  if (numSplats <= maxSplats) {
+    const { sh1, sh2, sh3 } = extra;
+    return {
+      // 粒の中身は写さずに、同じものを使う
+      splats: new PackedSplats({
+        packedArray,
+        numSplats,
+        splatEncoding,
+        extra: { sh1, sh2, sh3 },
+      }),
+      findKept: (originals) => originals,
+    };
   }
 
   // 1 粒は 4 つの数で、4 つ目の下 3 バイトが、3 方向の長さの対数

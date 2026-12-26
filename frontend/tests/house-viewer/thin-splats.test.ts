@@ -37,13 +37,19 @@ function read(splats: PackedSplats, index: number) {
 const keptSplats = (splats: PackedSplats) =>
   Array.from({ length: splats.numSplats }, (_, i) => read(splats, i).x);
 
-test("上限を超えない家は、そのまま描く", () => {
+test("上限を超えない家は、全部を残す。片付けても、もとの粒は残る", () => {
   const all = lineUp(Array(100).fill({}));
+  all.ensureSplatsSh(1, 100);
 
   const { splats, findKept } = thinSplats(all, 100);
 
-  expect(splats).toBe(all);
+  expect(keptSplats(splats)).toEqual(keptSplats(all));
+  expect(splats.getNumSh()).toBe(1);
   expect(findKept([3, 98])).toEqual([3, 98]);
+
+  splats.dispose();
+  expect(read(all, 3).x).toBe(3);
+  expect(all.getNumSh()).toBe(1);
 });
 
 test("同じような粒なら、どの場所からも同じ割合で残し、面積を捨てた分だけ広げる", () => {
