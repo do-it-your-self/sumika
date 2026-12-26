@@ -1,5 +1,4 @@
 import { useParams } from "react-router";
-import { PropertyName } from "../property-documents/PropertyName";
 import { SecurityNoteList } from "../security-notes/SecurityNoteList";
 import { UnmeasuredOpenings } from "../security-notes/UnmeasuredOpenings";
 import { useSecurityNotes } from "../security-notes/use-security-notes";
@@ -13,9 +12,8 @@ export function SecurityNotesPage() {
   if (error && !data) return <Failure reason={error.detail} />;
   return (
     <div className="mx-auto grid max-w-5xl gap-8">
-      <div className="grid gap-1">
-        <h1 className="font-bold text-2xl">窓とドアの防犯</h1>
-        <PropertyName propertyId={propertyId} />
+      <div>
+        <h3 className="sr-only">窓とドアの防犯</h3>
         <p className="text-foreground/70">
           重さは、外の地面か、下にある足場からの高さで決めています。上の階の足場、鍵、雨戸や面格子は見ていないので、「低」でも安全とは限りません。
         </p>

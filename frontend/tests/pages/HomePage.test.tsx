@@ -20,7 +20,7 @@ const property: PropertyDetail = {
   published: true,
   listed_at: "2026-12-01T00:00:00Z",
   scans: [],
-  thumbnail_id: null,
+  image_ids: [],
 };
 
 afterEach(cleanup);
@@ -71,11 +71,11 @@ test("読み込む間は点滅する枠組みを、物件が無ければ動か�
   expect(findFrames()).toEqual({ isLoading: false });
 });
 
-test("カードを押すと内見へ行ける。検索とお気に入りは、まだ使えない", async () => {
+test("カードを押すと詳細画面へ行ける。検索とお気に入りは、まだ使えない", async () => {
   openHome(async () => Response.json([property]));
 
   const card = await screen.findByRole("link", { name: /見本レジデンス 101/ });
-  expect(card.getAttribute("href")).toBe("/properties/7/viewing");
+  expect(card.getAttribute("href")).toBe("/properties/7");
   expect(findFrames()).toBeNull();
   expect(card.textContent).toContain("画像はありません");
   expect(card.textContent).toContain("賃貸 月 285,000 円");

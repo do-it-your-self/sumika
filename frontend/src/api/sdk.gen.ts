@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetFloorPlanDrawingData, GetFloorPlanDrawingErrors, GetFloorPlanDrawingResponses, GetFloorPlanImageData, GetFloorPlanImageErrors, GetFloorPlanImageResponses, GetHealthData, GetHealthResponses, GetHouseMapData, GetHouseMapErrors, GetHouseMapResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPlanCandidateImageData, GetPlanCandidateImageErrors, GetPlanCandidateImageResponses, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailErrors, GetPropertyDocumentFileThumbnailResponses, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageErrors, GetPropertyDocumentPageImageResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetPropertyThumbnailData, GetPropertyThumbnailErrors, GetPropertyThumbnailResponses, GetRoomDrawingData, GetRoomDrawingErrors, GetRoomDrawingResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, GetWalkAreaDrawingData, GetWalkAreaDrawingErrors, GetWalkAreaDrawingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListSecurityNotesData, ListSecurityNotesErrors, ListSecurityNotesResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, RemovePropertyThumbnailData, RemovePropertyThumbnailErrors, RemovePropertyThumbnailResponses, ReplacePropertyThumbnailData, ReplacePropertyThumbnailErrors, ReplacePropertyThumbnailResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveFloorPlansData, SaveFloorPlansErrors, SaveFloorPlansResponses, SavePublicationData, SavePublicationErrors, SavePublicationResponses, SaveWalkAreaData, SaveWalkAreaErrors, SaveWalkAreaResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses, WriteSecurityNoteTextsData, WriteSecurityNoteTextsErrors, WriteSecurityNoteTextsResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AddPropertyImageData, AddPropertyImageErrors, AddPropertyImageResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, DeletePropertyImageData, DeletePropertyImageErrors, DeletePropertyImageResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetFloorPlanDrawingData, GetFloorPlanDrawingErrors, GetFloorPlanDrawingResponses, GetFloorPlanImageData, GetFloorPlanImageErrors, GetFloorPlanImageResponses, GetHealthData, GetHealthResponses, GetHouseMapData, GetHouseMapErrors, GetHouseMapResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPlanCandidateImageData, GetPlanCandidateImageErrors, GetPlanCandidateImageResponses, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailErrors, GetPropertyDocumentFileThumbnailResponses, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageErrors, GetPropertyDocumentPageImageResponses, GetPropertyImageData, GetPropertyImageErrors, GetPropertyImageResponses, GetPropertyImageThumbnailData, GetPropertyImageThumbnailErrors, GetPropertyImageThumbnailResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetRoomDrawingData, GetRoomDrawingErrors, GetRoomDrawingResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, GetWalkAreaDrawingData, GetWalkAreaDrawingErrors, GetWalkAreaDrawingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListSecurityNotesData, ListSecurityNotesErrors, ListSecurityNotesResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveFloorPlansData, SaveFloorPlansErrors, SaveFloorPlansResponses, SavePublicationData, SavePublicationErrors, SavePublicationResponses, SaveWalkAreaData, SaveWalkAreaErrors, SaveWalkAreaResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses, WriteSecurityNoteTextsData, WriteSecurityNoteTextsErrors, WriteSecurityNoteTextsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -422,39 +422,50 @@ export const getPropertyDocumentPageImage = <ThrowOnError extends boolean = fals
 });
 
 /**
- * Get Property Thumbnail
+ * Get Property Image
  *
- * 物件のサムネイル。公開していない物件のものは、持ち主の会社だけが見られる。
+ * 物件の画像。画面いっぱいに出すためのもの。
  */
-export const getPropertyThumbnail = <ThrowOnError extends boolean = false>(options: Options<GetPropertyThumbnailData, ThrowOnError>): RequestResult<GetPropertyThumbnailResponses, GetPropertyThumbnailErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyThumbnailResponses, GetPropertyThumbnailErrors, ThrowOnError>({
+export const getPropertyImage = <ThrowOnError extends boolean = false>(options: Options<GetPropertyImageData, ThrowOnError>): RequestResult<GetPropertyImageResponses, GetPropertyImageErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyImageResponses, GetPropertyImageErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/property-thumbnails/{thumbnail_id}',
+    url: '/api/property-images/{image_id}',
     ...options
 });
 
 /**
- * Remove Property Thumbnail
+ * Get Property Image Thumbnail
+ *
+ * 一覧に並べる、小さい画像。
  */
-export const removePropertyThumbnail = <ThrowOnError extends boolean = false>(options: Options<RemovePropertyThumbnailData, ThrowOnError>): RequestResult<RemovePropertyThumbnailResponses, RemovePropertyThumbnailErrors, ThrowOnError> => (options.client ?? client).delete<RemovePropertyThumbnailResponses, RemovePropertyThumbnailErrors, ThrowOnError>({
+export const getPropertyImageThumbnail = <ThrowOnError extends boolean = false>(options: Options<GetPropertyImageThumbnailData, ThrowOnError>): RequestResult<GetPropertyImageThumbnailResponses, GetPropertyImageThumbnailErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyImageThumbnailResponses, GetPropertyImageThumbnailErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/companies/me/properties/{property_id}/thumbnail',
+    url: '/api/property-images/{image_id}/thumbnail',
     ...options
 });
 
 /**
- * Replace Property Thumbnail
+ * Add Property Image
  *
- * サムネイルを選ぶ。もうあれば、差し替える。
+ * 物件の画像を、最後に 1 枚足す。
  */
-export const replacePropertyThumbnail = <ThrowOnError extends boolean = false>(options: Options<ReplacePropertyThumbnailData, ThrowOnError>): RequestResult<ReplacePropertyThumbnailResponses, ReplacePropertyThumbnailErrors, ThrowOnError> => (options.client ?? client).put<ReplacePropertyThumbnailResponses, ReplacePropertyThumbnailErrors, ThrowOnError>({
+export const addPropertyImage = <ThrowOnError extends boolean = false>(options: Options<AddPropertyImageData, ThrowOnError>): RequestResult<AddPropertyImageResponses, AddPropertyImageErrors, ThrowOnError> => (options.client ?? client).post<AddPropertyImageResponses, AddPropertyImageErrors, ThrowOnError>({
     ...formDataBodySerializer,
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/companies/me/properties/{property_id}/thumbnail',
+    url: '/api/companies/me/properties/{property_id}/images',
     ...options,
     headers: {
         'Content-Type': null,
         ...options.headers
     }
+});
+
+/**
+ * Delete Property Image
+ */
+export const deletePropertyImage = <ThrowOnError extends boolean = false>(options: Options<DeletePropertyImageData, ThrowOnError>): RequestResult<DeletePropertyImageResponses, DeletePropertyImageErrors, ThrowOnError> => (options.client ?? client).delete<DeletePropertyImageResponses, DeletePropertyImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-images/{image_id}',
+    ...options
 });
 
 /**

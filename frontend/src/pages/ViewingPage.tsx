@@ -24,7 +24,7 @@ import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
 import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
-import { useListToReturn } from "../viewing/list-to-return";
+import { usePlaceToReturn } from "../viewing/place-to-return";
 import { ViewingMenu } from "../viewing/ViewingMenu";
 import { type PenTool, ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
@@ -218,17 +218,17 @@ function ViewingFailure({ reason }: { reason: unknown }) {
   );
 }
 
-/** 見ている物件の名前と、一覧に戻るボタン。 */
+/** 見ている物件の名前と、開いた画面に戻るボタン。 */
 function PropertyBar({ name }: { name?: string }) {
-  const listPath = useListToReturn();
+  const placeToReturn = usePlaceToReturn();
   return (
     <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
       <Link
-        to={listPath}
+        to={placeToReturn.path}
         className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        一覧へ戻る
+        {placeToReturn.name}
       </Link>
       {name && <h1 className="truncate pr-4 font-bold">{name}</h1>}
     </div>

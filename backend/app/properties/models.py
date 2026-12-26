@@ -25,13 +25,11 @@ class Property(Base):
     listed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
-    thumbnail: Mapped["PropertyThumbnail | None"] = relationship()
+    images: Mapped[list["PropertyImage"]] = relationship(order_by="PropertyImage.id")
 
     @property
-    def thumbnail_id(self) -> int | None:
-        if self.thumbnail is None:
-            return None
-        return self.thumbnail.id
+    def image_ids(self) -> list[int]:
+        return [image.id for image in self.images]
 
 
 class PropertyScan(Base):
@@ -49,15 +47,15 @@ class PropertyScan(Base):
     walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 
-class PropertyThumbnail(Base):
-    """物件のサムネイル：物件に 1 つまで。中身は保存先にあり、ここには場所だけを持つ。
+class PropertyImage(Base):
+    """物件の画像：足した順に並び、1 枚目を一覧のサムネイルに使う。
 
-    差し替えるときは、行を作り直す。番号が変わるので、画面が古い画像を使い続けない。
+    中身は保存先にあり、ここには場所だけを持つ。
     """
 
-    __tablename__ = "property_thumbnails"
+    __tablename__ = "property_images"
 
     id: Mapped[AutoId]
-    property_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("properties.id"), unique=True)
+    property_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("properties.id"))
     path: Mapped[str] = mapped_column(Text)
     root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))

@@ -140,9 +140,9 @@ export type Basis = ({
 } & GeneralKnowledgeBasis);
 
 /**
- * Body_attachPropertyDocumentFile
+ * Body_addPropertyImage
  */
-export type BodyAttachPropertyDocumentFile = {
+export type BodyAddPropertyImage = {
     /**
      * File
      */
@@ -150,9 +150,9 @@ export type BodyAttachPropertyDocumentFile = {
 };
 
 /**
- * Body_replacePropertyThumbnail
+ * Body_attachPropertyDocumentFile
  */
-export type BodyReplacePropertyThumbnail = {
+export type BodyAttachPropertyDocumentFile = {
     /**
      * File
      */
@@ -1662,11 +1662,11 @@ export type PropertyDetail = {
      */
     scans: Array<PropertyScanDetail>;
     /**
-     * Thumbnail Id
+     * Image Ids
      *
-     * サムネイル。差し替えると変わる。無ければ null
+     * 物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う
      */
-    thumbnail_id: number | null;
+    image_ids: Array<number>;
 };
 
 /**
@@ -3746,19 +3746,19 @@ export type GetPropertyDocumentPageImageResponses = {
 
 export type GetPropertyDocumentPageImageResponse = GetPropertyDocumentPageImageResponses[keyof GetPropertyDocumentPageImageResponses];
 
-export type GetPropertyThumbnailData = {
+export type GetPropertyImageData = {
     body?: never;
     path: {
         /**
-         * Thumbnail Id
+         * Image Id
          */
-        thumbnail_id: number;
+        image_id: number;
     };
     query?: never;
-    url: '/api/property-thumbnails/{thumbnail_id}';
+    url: '/api/property-images/{image_id}';
 };
 
-export type GetPropertyThumbnailErrors = {
+export type GetPropertyImageErrors = {
     /**
      * ログインしていない
      */
@@ -3773,38 +3773,34 @@ export type GetPropertyThumbnailErrors = {
     422: HttpValidationError;
 };
 
-export type GetPropertyThumbnailError = GetPropertyThumbnailErrors[keyof GetPropertyThumbnailErrors];
+export type GetPropertyImageError = GetPropertyImageErrors[keyof GetPropertyImageErrors];
 
-export type GetPropertyThumbnailResponses = {
+export type GetPropertyImageResponses = {
     /**
      * Successful Response
      */
     200: Blob | File;
 };
 
-export type GetPropertyThumbnailResponse = GetPropertyThumbnailResponses[keyof GetPropertyThumbnailResponses];
+export type GetPropertyImageResponse = GetPropertyImageResponses[keyof GetPropertyImageResponses];
 
-export type RemovePropertyThumbnailData = {
+export type GetPropertyImageThumbnailData = {
     body?: never;
     path: {
         /**
-         * Property Id
+         * Image Id
          */
-        property_id: number;
+        image_id: number;
     };
     query?: never;
-    url: '/api/companies/me/properties/{property_id}/thumbnail';
+    url: '/api/property-images/{image_id}/thumbnail';
 };
 
-export type RemovePropertyThumbnailErrors = {
+export type GetPropertyImageThumbnailErrors = {
     /**
      * ログインしていない
      */
     401: ErrorMessage;
-    /**
-     * ログインしていても、この役では使えない
-     */
-    403: ErrorMessage;
     /**
      * 指定したものが無い
      */
@@ -3815,19 +3811,19 @@ export type RemovePropertyThumbnailErrors = {
     422: HttpValidationError;
 };
 
-export type RemovePropertyThumbnailError = RemovePropertyThumbnailErrors[keyof RemovePropertyThumbnailErrors];
+export type GetPropertyImageThumbnailError = GetPropertyImageThumbnailErrors[keyof GetPropertyImageThumbnailErrors];
 
-export type RemovePropertyThumbnailResponses = {
+export type GetPropertyImageThumbnailResponses = {
     /**
      * Successful Response
      */
-    204: void;
+    200: Blob | File;
 };
 
-export type RemovePropertyThumbnailResponse = RemovePropertyThumbnailResponses[keyof RemovePropertyThumbnailResponses];
+export type GetPropertyImageThumbnailResponse = GetPropertyImageThumbnailResponses[keyof GetPropertyImageThumbnailResponses];
 
-export type ReplacePropertyThumbnailData = {
-    body: BodyReplacePropertyThumbnail;
+export type AddPropertyImageData = {
+    body: BodyAddPropertyImage;
     path: {
         /**
          * Property Id
@@ -3835,10 +3831,10 @@ export type ReplacePropertyThumbnailData = {
         property_id: number;
     };
     query?: never;
-    url: '/api/companies/me/properties/{property_id}/thumbnail';
+    url: '/api/companies/me/properties/{property_id}/images';
 };
 
-export type ReplacePropertyThumbnailErrors = {
+export type AddPropertyImageErrors = {
     /**
      * ログインしていない
      */
@@ -3851,6 +3847,10 @@ export type ReplacePropertyThumbnailErrors = {
      * 指定したものが無い
      */
     404: ErrorMessage;
+    /**
+     * 画像の数が上限に届いている
+     */
+    409: ErrorMessage;
     /**
      * 画像が大きすぎる
      */
@@ -3865,16 +3865,58 @@ export type ReplacePropertyThumbnailErrors = {
     422: HttpValidationError;
 };
 
-export type ReplacePropertyThumbnailError = ReplacePropertyThumbnailErrors[keyof ReplacePropertyThumbnailErrors];
+export type AddPropertyImageError = AddPropertyImageErrors[keyof AddPropertyImageErrors];
 
-export type ReplacePropertyThumbnailResponses = {
+export type AddPropertyImageResponses = {
     /**
      * Successful Response
      */
     204: void;
 };
 
-export type ReplacePropertyThumbnailResponse = ReplacePropertyThumbnailResponses[keyof ReplacePropertyThumbnailResponses];
+export type AddPropertyImageResponse = AddPropertyImageResponses[keyof AddPropertyImageResponses];
+
+export type DeletePropertyImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-images/{image_id}';
+};
+
+export type DeletePropertyImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePropertyImageError = DeletePropertyImageErrors[keyof DeletePropertyImageErrors];
+
+export type DeletePropertyImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePropertyImageResponse = DeletePropertyImageResponses[keyof DeletePropertyImageResponses];
 
 export type ListMemosData = {
     body?: never;

@@ -39,7 +39,7 @@ async function answer(request: Request) {
   const property: NewProperty = await request.json();
   received(property);
   if (refusal) return refusal;
-  const registered = { ...property, id: 1, scans: [], thumbnail_id: null };
+  const registered = { ...property, id: 1, scans: [], image_ids: [] };
   saved = [registered];
   return Response.json(registered, { status: 201 });
 }

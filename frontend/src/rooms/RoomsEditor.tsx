@@ -215,7 +215,7 @@ export default function RoomsEditor({
       </div>
       <div
         data-house-picture
-        className="relative h-[calc(100dvh-27rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
+        className="relative h-[calc(100dvh-18rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
       >
         {map.status === "loading" && <LoadProgress percent={map.percent} />}
         {map.status === "failed" && <LoadFailure />}

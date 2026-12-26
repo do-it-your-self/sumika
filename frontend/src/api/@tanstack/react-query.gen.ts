@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, getConversation, getCurrentCompany, getCurrentUser, getFloorPlanDrawing, getFloorPlanImage, getHealth, getHouseMap, getMemoThumbnail, getObject, getPhoto, getPhotoImage, getPlanCandidateImage, getPropertyDocumentFileThumbnail, getPropertyDocumentPageImage, getPropertySplat, getPropertyThumbnail, getRoomDrawing, getScan, getSceneFacts, getViewing, getWalkAreaDrawing, listCompanyProperties, listConversations, listEntityFacts, listFactKeys, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, type Options, removePropertyThumbnail, replacePropertyThumbnail, saveDrawnRooms, saveFloorPlans, savePublication, saveWalkArea, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetFloorPlanDrawingData, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, GetFloorPlanImageData, GetFloorPlanImageError, GetFloorPlanImageResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPlanCandidateImageData, GetPlanCandidateImageError, GetPlanCandidateImageResponse, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetPropertyThumbnailData, GetPropertyThumbnailError, GetPropertyThumbnailResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, GetWalkAreaDrawingData, GetWalkAreaDrawingError, GetWalkAreaDrawingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, RemovePropertyThumbnailData, RemovePropertyThumbnailError, RemovePropertyThumbnailResponse, ReplacePropertyThumbnailData, ReplacePropertyThumbnailError, ReplacePropertyThumbnailResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveFloorPlansData, SaveFloorPlansError, SaveFloorPlansResponse, SavePublicationData, SavePublicationError, SavePublicationResponse, SaveWalkAreaData, SaveWalkAreaError, SaveWalkAreaResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
+import { addEntityFact, addPropertyImage, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, deletePropertyImage, getConversation, getCurrentCompany, getCurrentUser, getFloorPlanDrawing, getFloorPlanImage, getHealth, getHouseMap, getMemoThumbnail, getObject, getPhoto, getPhotoImage, getPlanCandidateImage, getPropertyDocumentFileThumbnail, getPropertyDocumentPageImage, getPropertyImage, getPropertyImageThumbnail, getPropertySplat, getRoomDrawing, getScan, getSceneFacts, getViewing, getWalkAreaDrawing, listCompanyProperties, listConversations, listEntityFacts, listFactKeys, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, type Options, saveDrawnRooms, saveFloorPlans, savePublication, saveWalkArea, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AddPropertyImageData, AddPropertyImageError, AddPropertyImageResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, DeletePropertyImageData, DeletePropertyImageError, DeletePropertyImageResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetFloorPlanDrawingData, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, GetFloorPlanImageData, GetFloorPlanImageError, GetFloorPlanImageResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPlanCandidateImageData, GetPlanCandidateImageError, GetPlanCandidateImageResponse, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertyImageData, GetPropertyImageError, GetPropertyImageResponse, GetPropertyImageThumbnailData, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, GetWalkAreaDrawingData, GetWalkAreaDrawingError, GetWalkAreaDrawingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveFloorPlansData, SaveFloorPlansError, SaveFloorPlansResponse, SavePublicationData, SavePublicationError, SavePublicationResponse, SaveWalkAreaData, SaveWalkAreaError, SaveWalkAreaResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -686,16 +686,16 @@ export const getPropertyDocumentPageImageOptions = (options: Options<GetProperty
     queryKey: getPropertyDocumentPageImageQueryKey(options)
 });
 
-export const getPropertyThumbnailQueryKey = (options: Options<GetPropertyThumbnailData>) => createQueryKey('getPropertyThumbnail', options);
+export const getPropertyImageQueryKey = (options: Options<GetPropertyImageData>) => createQueryKey('getPropertyImage', options);
 
 /**
- * Get Property Thumbnail
+ * Get Property Image
  *
- * 物件のサムネイル。公開していない物件のものは、持ち主の会社だけが見られる。
+ * 物件の画像。画面いっぱいに出すためのもの。
  */
-export const getPropertyThumbnailOptions = (options: Options<GetPropertyThumbnailData>) => queryOptions<GetPropertyThumbnailResponse, GetPropertyThumbnailError, GetPropertyThumbnailResponse, ReturnType<typeof getPropertyThumbnailQueryKey>>({
+export const getPropertyImageOptions = (options: Options<GetPropertyImageData>) => queryOptions<GetPropertyImageResponse, GetPropertyImageError, GetPropertyImageResponse, ReturnType<typeof getPropertyImageQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getPropertyThumbnail({
+        const { data } = await getPropertyImage({
             ...options,
             ...queryKey[0],
             signal,
@@ -703,16 +703,38 @@ export const getPropertyThumbnailOptions = (options: Options<GetPropertyThumbnai
         });
         return data;
     },
-    queryKey: getPropertyThumbnailQueryKey(options)
+    queryKey: getPropertyImageQueryKey(options)
+});
+
+export const getPropertyImageThumbnailQueryKey = (options: Options<GetPropertyImageThumbnailData>) => createQueryKey('getPropertyImageThumbnail', options);
+
+/**
+ * Get Property Image Thumbnail
+ *
+ * 一覧に並べる、小さい画像。
+ */
+export const getPropertyImageThumbnailOptions = (options: Options<GetPropertyImageThumbnailData>) => queryOptions<GetPropertyImageThumbnailResponse, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, ReturnType<typeof getPropertyImageThumbnailQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertyImageThumbnail({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertyImageThumbnailQueryKey(options)
 });
 
 /**
- * Remove Property Thumbnail
+ * Add Property Image
+ *
+ * 物件の画像を、最後に 1 枚足す。
  */
-export const removePropertyThumbnailMutation = (options?: Partial<Options<RemovePropertyThumbnailData>>): UseMutationOptions<RemovePropertyThumbnailResponse, RemovePropertyThumbnailError, Options<RemovePropertyThumbnailData>> => {
-    const mutationOptions: UseMutationOptions<RemovePropertyThumbnailResponse, RemovePropertyThumbnailError, Options<RemovePropertyThumbnailData>> = {
+export const addPropertyImageMutation = (options?: Partial<Options<AddPropertyImageData>>): UseMutationOptions<AddPropertyImageResponse, AddPropertyImageError, Options<AddPropertyImageData>> => {
+    const mutationOptions: UseMutationOptions<AddPropertyImageResponse, AddPropertyImageError, Options<AddPropertyImageData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await removePropertyThumbnail({
+            const { data } = await addPropertyImage({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -724,14 +746,12 @@ export const removePropertyThumbnailMutation = (options?: Partial<Options<Remove
 };
 
 /**
- * Replace Property Thumbnail
- *
- * サムネイルを選ぶ。もうあれば、差し替える。
+ * Delete Property Image
  */
-export const replacePropertyThumbnailMutation = (options?: Partial<Options<ReplacePropertyThumbnailData>>): UseMutationOptions<ReplacePropertyThumbnailResponse, ReplacePropertyThumbnailError, Options<ReplacePropertyThumbnailData>> => {
-    const mutationOptions: UseMutationOptions<ReplacePropertyThumbnailResponse, ReplacePropertyThumbnailError, Options<ReplacePropertyThumbnailData>> = {
+export const deletePropertyImageMutation = (options?: Partial<Options<DeletePropertyImageData>>): UseMutationOptions<DeletePropertyImageResponse, DeletePropertyImageError, Options<DeletePropertyImageData>> => {
+    const mutationOptions: UseMutationOptions<DeletePropertyImageResponse, DeletePropertyImageError, Options<DeletePropertyImageData>> = {
         mutationFn: async (fnOptions) => {
-            const { data } = await replacePropertyThumbnail({
+            const { data } = await deletePropertyImage({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
