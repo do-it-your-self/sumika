@@ -7,6 +7,8 @@ interface WritingSurfaceProps {
   /** 何を書く所か */
   label: string;
   strokes: Stroke[];
+  /** 線を、手書きの色で出さない。別の姿で重ねるときに使う */
+  hidesStrokes?: boolean;
   onChange: (strokes: Stroke[]) => void;
   /** 線を 1 本書き終えたとき */
   onStrokeEnd?: (stroke: Stroke) => void;
@@ -16,6 +18,7 @@ interface WritingSurfaceProps {
 export function WritingSurface({
   label,
   strokes,
+  hidesStrokes = false,
   onChange,
   onStrokeEnd,
 }: WritingSurfaceProps) {
@@ -67,13 +70,15 @@ export function WritingSurface({
         if (written) onStrokeEnd?.(written);
       }}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="-0.5 -0.5 1 1"
-        className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
-      >
-        <Handwriting strokes={strokes} />
-      </svg>
+      {!hidesStrokes && (
+        <svg
+          aria-hidden="true"
+          viewBox="-0.5 -0.5 1 1"
+          className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
+        >
+          <Handwriting strokes={strokes} />
+        </svg>
+      )}
     </div>
   );
 }

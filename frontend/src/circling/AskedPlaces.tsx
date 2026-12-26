@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { CircledPlace } from "../api";
-import { Handwriting } from "../handwriting/Handwriting";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import { FlowingLight } from "./FlowingLight";
 import { PlaceTags } from "./PlaceTags";
 
 interface AskedPlacesProps {
@@ -23,14 +23,9 @@ export function AskedPlaces({ scene, viewpoint, places }: AskedPlacesProps) {
   if (!isThere) return null;
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <svg
-        role="img"
-        aria-label="質問したときの囲み"
-        viewBox="-0.5 -0.5 1 1"
-        className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
-      >
-        <Handwriting strokes={places.map(({ line }) => line)} />
-      </svg>
+      <div role="img" aria-label="質問したときの囲み">
+        <FlowingLight scene={scene} circles={places.map(({ line }) => line)} />
+      </div>
       <PlaceTags places={places} />
     </div>
   );

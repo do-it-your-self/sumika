@@ -5,6 +5,7 @@ import { listScanObjectsOptions } from "../api/@tanstack/react-query.gen";
 import { boundsOf, type Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
+import { FlowingLight } from "./FlowingLight";
 import { findCircledObject } from "./find-circled-object";
 import { PlaceActions } from "./PlaceActions";
 import type { Circling } from "./use-circling";
@@ -38,6 +39,8 @@ export function CirclingLayer({
     places = circling.view.places;
   }
 
+  const circles = places.map(({ line }) => line);
+
   function addCircle(line: Stroke) {
     setDrawing([]);
     const { width, height } = boundsOf([line]);
@@ -59,13 +62,15 @@ export function CirclingLayer({
     <>
       <WritingSurface
         label="物を囲む所"
-        strokes={[...places.map(({ line }) => line), ...drawing]}
+        strokes={[...circles, ...drawing]}
+        hidesStrokes
         onChange={(strokes) => {
           setChosen(null);
           setDrawing(strokes.slice(places.length));
         }}
         onStrokeEnd={addCircle}
       />
+      <FlowingLight scene={scene} circles={circles} writing={drawing} />
       <PlaceActions
         places={places}
         chosen={chosen}
