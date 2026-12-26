@@ -1,37 +1,31 @@
 import { Plus } from "lucide-react";
 import { type ChangeEvent, useState } from "react";
-import {
-  type ChosenFolder,
-  readChosenFolder,
-  readDroppedFolder,
-} from "./read-folder";
+import { type Chosen, readChosen, readDropped } from "./read-folder";
 import { useWindowDrop } from "./use-window-drop";
 
-/** フォルダを選ぶ所。押して選ぶほかに、画面のどこにドラッグしても受け取る。 */
+/** フォルダを選ぶ所。押して選ぶほかに、画面のどこにドラッグしても受け取る。ドラッグでは、ファイルも受け取る。 */
 export function FolderDropZone({
   onChoose,
 }: {
-  onChoose: (folder: ChosenFolder) => void;
+  onChoose: (chosen: Chosen) => void;
 }) {
   const [problem, setProblem] = useState<string>();
 
   useWindowDrop(async (dropped) => {
     setProblem(undefined);
     try {
-      const folder = await readDroppedFolder(dropped);
-      if (folder) onChoose(folder);
-      else setProblem("フォルダを 1 つだけドラッグしてください");
+      onChoose(await readDropped(dropped));
     } catch {
       setProblem("フォルダを読めませんでした。もう一度選んでください");
     }
   });
 
   function chooseFromDialog({ currentTarget }: ChangeEvent<HTMLInputElement>) {
-    const folder = readChosenFolder([...(currentTarget.files ?? [])]);
+    const chosen = readChosen([...(currentTarget.files ?? [])]);
     // 同じフォルダを、もう一度選べるようにする
     currentTarget.value = "";
     setProblem(undefined);
-    if (folder) onChoose(folder);
+    onChoose(chosen);
   }
 
   return (
@@ -42,6 +36,8 @@ export function FolderDropZone({
         <input
           type="file"
           webkitdirectory=""
+          // フォルダを選べないブラウザーでは、ファイルをいくつでも選べるようにする
+          multiple
           onChange={chooseFromDialog}
           className="sr-only"
         />

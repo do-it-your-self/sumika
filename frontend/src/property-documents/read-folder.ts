@@ -4,25 +4,40 @@ export interface ChosenFolder {
   files: File[];
 }
 
-/** フォルダを選ぶ窓で選んだもの。何も入っていないフォルダを選ぶと、undefined になる。 */
-export function readChosenFolder(files: File[]): ChosenFolder | undefined {
-  if (files.length === 0) return undefined;
-  const [name] = files[0].webkitRelativePath.split("/");
-  return { name, files: files.filter(isVisible) };
+/** 選んだか、ドラッグして落としたもの。 */
+export interface Chosen {
+  folders: ChosenFolder[];
+  /** フォルダに入っていないファイル */
+  files: File[];
 }
 
-/** ドラッグして落としたフォルダ。フォルダが 1 つだけでなければ、undefined になる。 */
-export async function readDroppedFolder(
-  dropped: DataTransfer,
-): Promise<ChosenFolder | undefined> {
-  // 落とした直後にしか読めないので、待つ前に取り出しておく
-  const entries = [...dropped.items].map((item) => item.webkitGetAsEntry());
-  const [entry] = entries;
-  if (entries.length !== 1 || !entry || !isDirectory(entry)) return undefined;
-  return {
-    name: entry.name,
-    files: (await readFiles(entry)).filter(isVisible),
-  };
+/**
+ * 選ぶ窓で選んだもの。
+ * フォルダを選べないブラウザーでは、ファイルを選ぶ窓が開くので、フォルダに入っていないファイルになる。
+ */
+export function readChosen(files: File[]): Chosen {
+  const [first] = files;
+  if (!first?.webkitRelativePath) return { folders: [], files };
+  const [name] = first.webkitRelativePath.split("/");
+  return { folders: [{ name, files: files.filter(isVisible) }], files: [] };
+}
+
+/** ドラッグして落としたもの。 */
+export async function readDropped(dropped: DataTransfer): Promise<Chosen> {
+  // 落とした直後にしか読めないので、待つ前にすべて取り出しておく
+  const entries = [...dropped.items]
+    .map((item) => item.webkitGetAsEntry())
+    .filter((entry) => entry !== null);
+  const chosen: Chosen = { folders: [], files: [] };
+  for (const entry of entries) {
+    const files = await readFiles(entry);
+    if (isDirectory(entry)) {
+      chosen.folders.push({ name: entry.name, files: files.filter(isVisible) });
+    } else {
+      chosen.files.push(...files);
+    }
+  }
+  return chosen;
 }
 
 async function readFiles(entry: FileSystemEntry): Promise<File[]> {

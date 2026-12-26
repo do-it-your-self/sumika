@@ -1,12 +1,17 @@
 import type { RefObject } from "react";
 import { Link } from "react-router";
 
-/** 入力の途中で登録をやめるときに、入力が消えてよいかを確かめるダイアログ。 */
-export function LeaveDialog({
-  ref,
-}: {
+interface LeaveDialogProps {
   ref: RefObject<HTMLDialogElement | null>;
-}) {
+  question: string;
+  /** 戻る先の URL */
+  to: string;
+  /** 戻る先が分かる名前。「ホームへ戻る」など */
+  name: string;
+}
+
+/** 入力の途中で前の画面へ戻るときに、入力が消えてよいかを確かめるダイアログ。 */
+export function LeaveDialog({ ref, question, to, name }: LeaveDialogProps) {
   return (
     <dialog
       ref={ref}
@@ -16,7 +21,7 @@ export function LeaveDialog({
     >
       <div className="grid gap-4 p-6">
         <h2 id="leave-question" className="font-bold text-lg">
-          登録をやめて、ホームへ戻りますか？
+          {question}
         </h2>
         <p id="leave-effect">入力した内容は消えます。</p>
         <div className="flex flex-wrap justify-end gap-3">
@@ -28,10 +33,10 @@ export function LeaveDialog({
             入力を続ける
           </button>
           <Link
-            to="/"
+            to={to}
             className="rounded-lg bg-accent px-5 font-bold text-background leading-10"
           >
-            ホームへ戻る
+            {name}
           </Link>
         </div>
       </div>

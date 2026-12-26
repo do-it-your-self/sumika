@@ -9,8 +9,8 @@ import {
 import { useNavigate } from "react-router";
 import { createProperty, type NewProperty } from "../api";
 import { BackButton } from "../back-arrow/BackArrow";
+import { LeaveDialog } from "../back-arrow/LeaveDialog";
 import { focusOnShow } from "../property-registration/focus-on-show";
-import { LeaveDialog } from "../property-registration/LeaveDialog";
 import { ListingFields } from "../property-registration/ListingFields";
 import { PropertyConfirmation } from "../property-registration/PropertyConfirmation";
 import { PropertyFields } from "../property-registration/PropertyFields";
@@ -91,7 +91,12 @@ export function NewPropertyPage() {
           <BackButton name={`${placeToReturn}へ戻る`} onBack={goBack} />
         )}
       </div>
-      <LeaveDialog ref={leaveDialogRef} />
+      <LeaveDialog
+        ref={leaveDialogRef}
+        question="登録をやめて、ホームへ戻りますか？"
+        to="/"
+        name="ホームへ戻る"
+      />
       <div className="mx-auto w-full max-w-2xl">
         {registration.isPending && <RegistrationProgress />}
         {/* 失敗したときに入力が残るように、送っている間も消さずに隠す */}

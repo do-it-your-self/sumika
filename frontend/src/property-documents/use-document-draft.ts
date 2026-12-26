@@ -42,6 +42,8 @@ export function useDocumentDraft(
   }
 
   return {
+    /** 保存していないファイルの変更があるか */
+    hasFileChange: chosen.length > 0 || removedIds.length > 0,
     /** もう添えてあるファイル。外したものは入れない */
     attached: (saved?.files ?? []).filter(({ id }) => !removedIds.includes(id)),
     /** 選んだだけで、まだ送っていないファイル */
