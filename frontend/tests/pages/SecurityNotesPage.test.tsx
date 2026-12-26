@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { SecurityNotes } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { SecurityNotesPage } from "../../src/pages/SecurityNotesPage";
 import { createQueryClient } from "../../src/query-client";
+import { useListToReturn } from "../../src/viewing/list-to-return";
 
 const NOTES = "/api/companies/me/properties/1/security-notes";
 let notes: SecurityNotes;
@@ -50,6 +52,11 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** 内見の代わりに、「一覧へ戻る」の行き先だけを出す。 */
+function ReturnTarget() {
+  return <p>戻る先 {useListToReturn()}</p>;
+}
+
 function open() {
   render(
     <QueryClientProvider client={createQueryClient()}>
@@ -58,6 +65,10 @@ function open() {
           <Route
             path="/company/properties/:propertyId/security"
             element={<SecurityNotesPage />}
+          />
+          <Route
+            path="/properties/:propertyId/viewing"
+            element={<ReturnTarget />}
           />
         </Routes>
       </MemoryRouter>
@@ -83,6 +94,16 @@ test("重さごとに並べ、窓やドアの見える所へ移れる", async ()
     "/properties/1/viewing?object=3",
   ]);
 });
+
+test.each([/窓 1/, /ドア 1/])(
+  "%s から内見を始めると、物件の管理に戻れる",
+  async (name) => {
+    open();
+    await userEvent.click(await screen.findByRole("link", { name }));
+
+    await screen.findByText("戻る先 /company");
+  },
+);
 
 test("文がそろっていれば、書いてもらわない", async () => {
   notes.notes = [{ ...noteOf("high", 1), text: "前に書いた文" }];
