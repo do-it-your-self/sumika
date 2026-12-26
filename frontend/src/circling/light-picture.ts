@@ -14,13 +14,22 @@ import {
   WebGLRenderer,
 } from "three";
 import { STROKE_WIDTH, type Stroke } from "../handwriting/strokes";
+import type { VisibleShape } from "../house-viewer/visible-shape";
+import {
+  APPEARING_SECONDS,
+  type AreaLook,
+  createLightArea,
+  INSIDE_LOOK,
+  OBJECT_LOOK,
+  shapeInside,
+} from "./light-area";
 import { LIGHT_FLOW } from "./light-flow";
 import { toLightSegments } from "./light-segments";
 
 /** 線の周りに光がにじむ幅。画面の高さが 1 */
 const GLOW_REACH = 0.03;
 
-/** 囲んだ線の光を、container いっぱいの透明な絵に描く。 */
+/** 囲んだ所の光を、container いっぱいの透明な絵に描く。光らせるものがある間だけ、描き続ける。 */
 export class LightPicture {
   private readonly renderer = new WebGLRenderer({
     alpha: true,
@@ -31,12 +40,14 @@ export class LightPicture {
   private readonly camera = new OrthographicCamera();
   private readonly seconds = { value: 0 };
   private readonly aspect = { value: 1 };
+  private isDisposed = false;
   private readonly lines: Mesh<InstancedBufferGeometry, RawShaderMaterial>;
 
-  /** house は、家の絵。同じ細かさで描く */
+  /** house は、家の絵。同じ細かさで描く。isStill なら、流れを止めた姿を描く */
   constructor(
     container: HTMLElement,
     private readonly house: HTMLCanvasElement,
+    private readonly isStill: boolean,
   ) {
     const { domElement } = this.renderer;
     domElement.className = "size-full";
@@ -50,7 +61,7 @@ export class LightPicture {
   }
 
   /** 光らせる線を替える。writing は、書いている途中の線。 */
-  show(circles: Stroke[], writing: Stroke[]): void {
+  showLines(circles: Stroke[], writing: Stroke[]): void {
     const segments = [
       ...circles.flatMap((stroke) => toLightSegments(stroke, false)),
       ...writing.flatMap((stroke) => toLightSegments(stroke, true)),
@@ -72,10 +83,54 @@ export class LightPicture {
     geometry.instanceCount = segments.length;
     this.lines.geometry.dispose();
     this.lines.geometry = geometry;
+    this.refresh();
   }
 
-  /** 流れ始めてから seconds 秒の姿を描く。 */
-  draw(seconds: number): void {
+  /** 囲みの内側を光らせる。返した関数で消す。 */
+  lightInside(line: Stroke): () => void {
+    return this.addArea(shapeInside(line), INSIDE_LOOK, 0);
+  }
+
+  /** 囲んだ物の見えている面を、delay 秒たってから光らせる。返した関数で消す。 */
+  lightObject(shape: VisibleShape, delay: number): () => void {
+    return this.addArea(shape, OBJECT_LOOK, delay);
+  }
+
+  /** 光らせるものか、画面の大きさが変わったあとに呼ぶ。 */
+  refresh(): void {
+    if (this.isDisposed) return;
+    const isLit =
+      this.scene.children.length > 1 || this.lines.geometry.instanceCount > 0;
+    if (isLit && !this.isStill) {
+      this.renderer.setAnimationLoop((now) => this.draw(now / 1000));
+      return;
+    }
+    this.renderer.setAnimationLoop(null);
+    this.draw(0);
+  }
+
+  private addArea(
+    shape: VisibleShape,
+    look: AreaLook,
+    delay: number,
+  ): () => void {
+    let startsAt = performance.now() / 1000 + delay;
+    // 流れを止めるときは、0 秒の姿を描くので、その前に現れ終えておく
+    if (this.isStill) startsAt = -APPEARING_SECONDS;
+    const { seconds, aspect } = this;
+    const area = createLightArea(shape, look, startsAt, { seconds, aspect });
+    this.scene.add(area);
+    this.refresh();
+    return () => {
+      this.scene.remove(area);
+      area.geometry.dispose();
+      area.material.uniforms.shape.value.dispose();
+      area.material.dispose();
+      this.refresh();
+    };
+  }
+
+  private draw(seconds: number): void {
     const { width, height } = this.house;
     const { domElement } = this.renderer;
     if (domElement.width !== width || domElement.height !== height) {
@@ -87,6 +142,8 @@ export class LightPicture {
   }
 
   dispose(): void {
+    this.isDisposed = true;
+    this.renderer.setAnimationLoop(null);
     this.lines.geometry.dispose();
     this.lines.material.dispose();
     this.renderer.dispose();

@@ -21,6 +21,7 @@ import { type ThinnedSplats, thinSplats } from "./thin-splats";
 import { tintSplats } from "./tint-splats";
 import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
+import { ShapeCapture, type VisibleShape } from "./visible-shape";
 import { findVisibleSurface } from "./visible-surface";
 
 /** false にすると、視界の外の粒も GPU に渡す。描き方に問題が出たときに切る */
@@ -74,6 +75,7 @@ export class SplatScene {
   );
   private readonly viewCulling: ViewCulling;
   private readonly occlusionCulling: OcclusionCulling;
+  private readonly shapeCapture: ShapeCapture;
   private house?: SplatMesh;
   /** 描く粒。数の上限より多い家では、減らしてある */
   private drawn?: ThinnedSplats;
@@ -117,6 +119,7 @@ export class SplatScene {
       this.spark,
       this.scene.background,
     );
+    this.shapeCapture = new ShapeCapture(this.renderer, this.spark);
     // 左右の向きを決めてから、上下に傾ける
     this.camera.rotation.order = "YXZ";
     this.canvas.addEventListener("webglcontextrestored", this.restore);
@@ -271,11 +274,27 @@ export class SplatScene {
     return picture;
   }
 
+  /** 家のファイルでの番号で選んだ粒が、今の画面で見えている形。1 つも見えなければ null。 */
+  async captureShape(splats: number[]): Promise<VisibleShape | null> {
+    // 粒を選び直している間は、番号と、描いている粒が合わない
+    await this.switching;
+    const { drawn, scene, camera } = this;
+    const shown = this.spark.display.mapping.find(
+      ({ node }) => node === this.house,
+    );
+    if (!drawn || !shown) return null;
+    const chosen = drawn.findKept(splats).map((splat) => splat + shown.base);
+    const shape = this.shapeCapture.capture(scene, camera, chosen);
+    this.draw();
+    return shape;
+  }
+
   dispose(): void {
     this.canvas.removeEventListener("webglcontextrestored", this.restore);
     this.sightTarget.dispose();
     this.viewCulling.dispose();
     this.occlusionCulling.dispose();
+    this.shapeCapture.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する

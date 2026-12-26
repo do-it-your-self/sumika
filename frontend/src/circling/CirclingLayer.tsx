@@ -39,8 +39,6 @@ export function CirclingLayer({
     places = circling.view.places;
   }
 
-  const circles = places.map(({ line }) => line);
-
   function addCircle(line: Stroke) {
     setDrawing([]);
     const { width, height } = boundsOf([line]);
@@ -62,7 +60,7 @@ export function CirclingLayer({
     <>
       <WritingSurface
         label="物を囲む所"
-        strokes={[...circles, ...drawing]}
+        strokes={[...places.map(({ line }) => line), ...drawing]}
         hidesStrokes
         onChange={(strokes) => {
           setChosen(null);
@@ -70,7 +68,7 @@ export function CirclingLayer({
         }}
         onStrokeEnd={addCircle}
       />
-      <FlowingLight scene={scene} circles={circles} writing={drawing} />
+      <FlowingLight scene={scene} places={places} writing={drawing} />
       <PlaceActions
         places={places}
         chosen={chosen}
