@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -78,6 +84,14 @@ function open(path = "/", isCompany = true) {
   );
 }
 
+// jsdom には、ダイアログを開け閉めする動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
+
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -87,7 +101,7 @@ afterEach(() => {
 const SLOW = { timeout: 3000 };
 
 const next = () => user.click(screen.getByRole("button", { name: "次へ" }));
-const back = () => user.click(screen.getByRole("button", { name: "戻る" }));
+const back = () => user.click(screen.getByRole("button", { name: /へ戻る$/ }));
 const register = () => screen.getByRole("button", { name: "登録する" });
 const seesStep = (name: string) => screen.findByRole("heading", { name });
 
@@ -280,4 +294,42 @@ test("入力の途中で、別のタブから戻ったときの読み直しに�
     "value",
     "家の中",
   );
+});
+
+test("何も入力していなければ、最初の歩から、そのままホームへ戻る", async () => {
+  open("/properties/new");
+  await seesStep("物件の情報");
+
+  await back();
+
+  await screen.findByRole("heading", { name: "物件一覧" });
+});
+
+test("入力があれば、最初の歩から戻る前に確かめ、続けると入力が残る", async () => {
+  open();
+  await fillProperty();
+
+  await back();
+  const dialog = await screen.findByRole("dialog");
+  await user.click(
+    within(dialog).getByRole("button", { name: "入力を続ける" }),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByLabelText("物件名")).toHaveProperty(
+    "value",
+    "見本レジデンス 101",
+  );
+
+  await back();
+  await user.click(await screen.findByRole("link", { name: "ホームへ戻る" }));
+  await screen.findByRole("heading", { name: "物件一覧" });
+});
+
+test("戻る矢印を 2 回続けて押しても、1 歩だけ戻る", async () => {
+  open();
+  await openScans();
+
+  await user.dblClick(screen.getByRole("button", { name: "価格と公開へ戻る" }));
+
+  await seesStep("価格と公開");
 });

@@ -1,5 +1,6 @@
 import { type UseMutationResult, useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
+import { BackButton } from "../back-arrow/BackArrow";
 import { TextField } from "../form-fields/TextField";
 import { FormPanel } from "./FormPanel";
 
@@ -54,6 +55,9 @@ export function CodeForm({
         const code = String(form.get("code")).normalize("NFKC").trim();
         onSubmit(code, form);
       }}
+      backButton={
+        <BackButton name="メールアドレスの入力へ戻る" onBack={onBack} />
+      }
       footer={
         <button
           type="button"
@@ -71,17 +75,7 @@ export function CodeForm({
       {/* アカウントを作る画面と並びをそろえて、ボタンの位置を変えない。続けて 2 回押しても、別のボタンに当たらない */}
       <div className="grid gap-2 text-sm text-white/70">
         メールアドレス
-        <div className="flex items-center gap-4 py-3 text-base text-white">
-          <span className="wrap-anywhere grow">{email}</span>
-          <button
-            type="button"
-            aria-label="メールアドレスを入れ直す"
-            className="-my-2 shrink-0 text-sm/10 underline"
-            onClick={onBack}
-          >
-            入れ直す
-          </button>
-        </div>
+        <span className="wrap-anywhere py-3 text-base text-white">{email}</span>
       </div>
       <TextField
         ref={codeInput}

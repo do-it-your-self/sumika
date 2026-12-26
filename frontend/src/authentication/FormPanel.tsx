@@ -14,6 +14,8 @@ interface FormPanelProps {
   onSubmit: (form: FormData) => void;
   /** 送信するほかに、できること */
   footer: ReactNode;
+  /** 画面の左上に置く、前の画面へ戻るボタン */
+  backButton?: ReactNode;
 }
 
 /** ログインするための画面の枠。見出し、入力欄、エラー、送信のボタンを並べる。 */
@@ -25,6 +27,7 @@ export function FormPanel({
   notice,
   onSubmit,
   footer,
+  backButton,
 }: FormPanelProps) {
   const queryClient = useQueryClient();
   // ログインが同時に 2 つ動くと、ログアウトしても、使えるトークンが残る。
@@ -44,7 +47,10 @@ export function FormPanel({
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center p-4">
+    // 低い画面でも左上のボタンが枠に重ならないように、上下を空ける。
+    // ボタンの無い画面も同じだけ空けて、画面が替わっても枠を動かさない
+    <main className="relative grid min-h-dvh place-items-center px-4 py-18">
+      {backButton && <div className="absolute top-4 left-4">{backButton}</div>}
       <form
         onSubmit={submit}
         className="grid w-full max-w-md gap-5 rounded-2xl bg-panel p-8"
