@@ -52,7 +52,7 @@ export function CirclingLayer({
         onChange={(strokes) => setDrawing(strokes.slice(places.length))}
         onStrokeEnd={addCircle}
       />
-      <PlaceTags places={places} />
+      <PlaceTags places={places} onRemove={circling.remove} />
       <div className="absolute top-40 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
         <div className="rounded-full bg-panel p-1 shadow-md">
           <button

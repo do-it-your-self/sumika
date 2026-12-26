@@ -199,6 +199,16 @@ test("歩いてから囲み直すと、前の囲みは残らない", async () =>
   expect(attached()).toEqual(["囲んだ所を外す"]);
 });
 
+test("札の ✕ を押すと、その囲みだけを消す", async () => {
+  await circleShelf();
+  draw([10, 10], [20, 20]);
+
+  click("棚の囲みを消す");
+
+  expect(attached()).toEqual(["囲んだ所を外す"]);
+  expect(screen.queryByRole("button", { name: "棚の囲みを消す" })).toBeNull();
+});
+
 test("触れただけの点は、囲みにしない", () => {
   click("囲んで聞く");
   draw([50, 50], [50, 50]);
