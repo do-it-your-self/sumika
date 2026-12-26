@@ -158,7 +158,7 @@ test("トップページで選んだ物件の家に入り、一覧に戻れる",
 test("会社は、公開していない自分の物件の家に入り、物件の管理に戻れる", async () => {
   viewer.isCompany = true;
   open("/company");
-  await clickLink(/見本レジデンス 101.*非公開/);
+  await clickLink(/見本レジデンス 101 を内見する/);
   await screen.findByText("選んだ物件の家 x=1");
 
   await clickLink(/一覧へ戻る/);
@@ -190,7 +190,7 @@ test("物件の管理から入り、内見を読み込み直しても、物件�
   viewer.isCompany = true;
   window.history.replaceState(null, "", "/company");
   openInBrowser();
-  await clickLink(/見本レジデンス 101.*非公開/);
+  await clickLink(/見本レジデンス 101 を内見する/);
   await screen.findByText("選んだ物件の家 x=1");
 
   openInBrowser();

@@ -2,8 +2,9 @@ import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { SETTINGS } from "../property-settings/settings";
 import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
-import { describeHidden, describePrice } from "./describe-property";
+import { describePrice } from "./describe-property";
 import { PropertyRowFrames } from "./PropertyFrames";
+import { PublicationSwitch } from "./PublicationSwitch";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
@@ -30,24 +31,17 @@ export function PropertyList({ properties }: PropertyListProps) {
 }
 
 function PropertyRow({ property }: { property: PropertyDetail }) {
-  const hidden = describeHidden(property);
-
   return (
     <li className="wrap-anywhere overflow-hidden rounded-3xl border border-line bg-panel text-sm">
-      <Link
-        to={`/properties/${property.id}/viewing`}
-        state={RETURN_TO_COMPANY}
-        className="grid gap-1 px-5 pt-4 pb-2 hover:bg-background"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 className="font-bold text-base">
-            {property.name}
-            {hidden && (
-              <span className="ml-3 inline-block rounded-full bg-foreground px-3 font-normal text-background text-xs leading-6">
-                {hidden}
-              </span>
-            )}
-          </h2>
+      {/* 内見へのリンクを、スイッチを除いた、この枠の全体に広げる */}
+      <div className="relative grid gap-1 px-5 pt-4 pb-2 has-[a:hover]:bg-background">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            <h2 className="font-bold text-base">{property.name}</h2>
+            <div className="relative z-10">
+              <PublicationSwitch property={property} />
+            </div>
+          </div>
           <p className="font-bold text-accent text-base">
             {describePrice(property)}
           </p>
@@ -58,9 +52,16 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
             <span>{property.layout}</span>
             <span>{property.floor_area_m2} ㎡</span>
           </p>
-          <span className="leading-8 underline">内見する</span>
+          <Link
+            to={`/properties/${property.id}/viewing`}
+            state={RETURN_TO_COMPANY}
+            aria-label={`${property.name} を内見する`}
+            className="leading-8 underline after:absolute after:inset-0"
+          >
+            内見する
+          </Link>
         </div>
-      </Link>
+      </div>
       <nav
         aria-label={`${property.name} の設定`}
         className="flex flex-wrap gap-2 px-5 pt-2 pb-4"

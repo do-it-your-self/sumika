@@ -58,6 +58,12 @@ class NewProperty(BaseModel):
         return self
 
 
+class Publication(BaseModel):
+    """物件を公開するか。"""
+
+    published: bool
+
+
 class PropertyScanDetail(BaseModel):
     """物件に付いているスキャン。"""
 
