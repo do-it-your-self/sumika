@@ -52,12 +52,7 @@ export function PropertyRowFrames({ isLoading }: PropertyFramesProps) {
             <Bar className="h-4 w-2/5" />
             <Bar className="h-4 w-1/4" />
           </div>
-          <div className="bg-line/40 sm:row-span-2" />
-          <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4 max-sm:col-span-2">
-            <Bar className="h-9 w-24" />
-            <Bar className="h-9 w-16" />
-            <Bar className="h-9 w-20" />
-          </div>
+          <div className="min-h-28 bg-line/40" />
         </li>
       ))}
     </ul>

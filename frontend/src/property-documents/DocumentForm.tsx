@@ -9,7 +9,6 @@ import { identify } from "./choose-files";
 import { FileDropZone } from "./FileDropZone";
 import { AttachedFilePicture, ChosenFilePicture } from "./FilePicture";
 import { FileTile } from "./FileTile";
-import { PropertyName } from "./PropertyName";
 import { useDocumentDraft } from "./use-document-draft";
 
 interface DocumentFormProps {
@@ -58,10 +57,7 @@ export function DocumentForm({
         className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
       >
         <section className="grid gap-5 rounded-2xl bg-panel p-4 sm:p-6">
-          <div className="grid gap-1">
-            <h1 className="font-bold text-2xl">{title}</h1>
-            <PropertyName propertyId={propertyId} />
-          </div>
+          <h3 className="font-bold text-xl">{title}</h3>
           <TextField
             label="題名"
             name="title"
@@ -77,7 +73,7 @@ export function DocumentForm({
           />
         </section>
         <section className="grid gap-3 @container rounded-2xl bg-panel p-4 sm:p-6 lg:row-span-2">
-          <h2 className="mb-2 font-bold text-xl">PDF・画像</h2>
+          <h4 className="mb-2 font-bold text-xl">PDF・画像</h4>
           <FileDropZone onChoose={draft.choose} disabled={saving.isPending} />
           <ul className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:grid-cols-3">
             {draft.attached.map((file) => (

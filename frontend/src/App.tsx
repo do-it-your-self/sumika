@@ -5,11 +5,13 @@ import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
 import { HomeLayout } from "./home/HomeLayout";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
+import { CompanyPropertyPage } from "./pages/CompanyPropertyPage";
 import { ConversationPage } from "./pages/ConversationPage";
 import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
+import { ListedPropertyPage } from "./pages/ListedPropertyPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemosPage } from "./pages/MemosPage";
 import { NewDocumentPage } from "./pages/NewDocumentPage";
@@ -22,7 +24,6 @@ import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 import { WalkAreaPage } from "./pages/WalkAreaPage";
-import { SettingsLayout } from "./property-settings/SettingsLayout";
 
 /** 画面の一覧。 */
 export function App() {
@@ -37,12 +38,20 @@ export function App() {
             <Route path=":conversationId" element={<ConversationPage />} />
           </Route>
           <Route path="/memos" element={<MemosPage />} />
+          <Route
+            path="/properties/:propertyId"
+            element={<ListedPropertyPage />}
+          />
           <Route element={<RequireCompany />}>
             <Route path="/properties/new" element={<NewPropertyPage />} />
             {/* 物件の管理 */}
             <Route path="/company" element={<CompanyLayout />}>
               <Route index element={<CompanyPage />} />
-              <Route path="properties/:propertyId" element={<SettingsLayout />}>
+              <Route
+                path="properties/:propertyId"
+                element={<CompanyPropertyPage />}
+              >
+                <Route index element={null} />
                 <Route path="walk-area" element={<WalkAreaPage />} />
                 <Route path="rooms" element={<RoomsPage />} />
                 <Route path="floor-plans" element={<FloorPlansPage />} />

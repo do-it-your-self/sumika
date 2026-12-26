@@ -1,11 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
-import { PropertyName } from "../property-documents/PropertyName";
 import { usePropertyDocuments } from "../property-documents/use-property-documents";
 
 /** 不動産会社が、物件の資料を見て、新しく書くための画面。 */
 export function PropertyDocumentsPage() {
-  const { propertyId, documents, failure } = usePropertyDocuments();
+  const { documents, failure } = usePropertyDocuments();
 
   if (failure) {
     return (
@@ -16,18 +15,13 @@ export function PropertyDocumentsPage() {
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="grid gap-1">
-          <h1 className="font-bold text-2xl">物件の資料</h1>
-          <PropertyName propertyId={propertyId} />
-        </div>
-        <Link
-          to="new"
-          className="rounded-lg bg-accent px-5 py-3 font-bold text-background"
-        >
-          資料を書く
-        </Link>
-      </div>
+      <h3 className="sr-only">物件の資料</h3>
+      <Link
+        to="new"
+        className="justify-self-end rounded-lg bg-accent px-5 py-3 font-bold text-background"
+      >
+        資料を書く
+      </Link>
       {documents?.length === 0 && <p>書いた資料はまだありません</p>}
       <ul className="grid gap-3">
         {documents?.map((document) => (

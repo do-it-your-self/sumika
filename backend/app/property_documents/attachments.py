@@ -57,4 +57,4 @@ def delete_content(storage: LocalFolder | S3Bucket, file: PropertyDocumentFile) 
     """
     if file.storage_root.location == storage.location:
         storage.delete(file.path)
-        storage.delete(thumbnail_path(file))
+        storage.delete(thumbnail_path(file.path))

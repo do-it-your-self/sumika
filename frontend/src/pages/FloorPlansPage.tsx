@@ -12,7 +12,6 @@ import {
   readReason,
   retryUnlessExplained,
 } from "../property-documents/explain-failure";
-import { PropertyName } from "../property-documents/PropertyName";
 import { fetchSplat } from "../viewing/fetch-splat";
 
 // 3DGS を読む部品は大きいので、この画面を開くときに読み込む
@@ -30,10 +29,7 @@ export function FloorPlansPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="grid gap-1">
-        <h1 className="font-bold text-2xl">間取り図</h1>
-        <PropertyName propertyId={propertyId} />
-      </div>
+      <h3 className="sr-only">間取り図</h3>
       {drawing.isLoadingError && (
         <p role="alert" className="text-alert">
           {readReason(drawing.error) ??

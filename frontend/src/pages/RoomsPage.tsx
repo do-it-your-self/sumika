@@ -13,7 +13,6 @@ import {
   readReason,
   retryUnlessExplained,
 } from "../property-documents/explain-failure";
-import { PropertyName } from "../property-documents/PropertyName";
 import { fetchSplat } from "../viewing/fetch-splat";
 
 // 3DGS を読む部品は大きいので、この画面を開くときに読み込む
@@ -65,10 +64,7 @@ export function RoomsPage() {
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="grid gap-1">
-        <h1 className="font-bold text-2xl">部屋</h1>
-        <PropertyName propertyId={propertyId} />
-      </div>
+      <h3 className="sr-only">部屋</h3>
       {drawing.data?.floor_heights_m.length === 0 && (
         <p>この家は、床の高さがまだ測られていないので、部屋を描けません</p>
       )}

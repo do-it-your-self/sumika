@@ -1,8 +1,8 @@
 import { MapPin } from "lucide-react";
-import { Link } from "react-router";
+import { Link, type LinkProps } from "react-router";
 import type { SecurityNote } from "../api";
 import { linkToObject } from "../object-visit/object-in-link";
-import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
+import { returnTo } from "../viewing/place-to-return";
 
 const SEVERITIES = [
   { severity: "high", label: "重さ 高", color: "text-alert" },
@@ -28,13 +28,14 @@ export function SecurityNoteList({
     if (found.length === 0) return null;
     return (
       <section key={severity} className="grid gap-3">
-        <h2 className={`font-bold text-lg ${color}`}>{label}</h2>
+        <h4 className={`font-bold text-lg ${color}`}>{label}</h4>
         <ul className="grid gap-3">
           {found.map((note) => (
             <li key={note.object_id}>
               <NoteRow
                 note={note}
                 to={linkToObject(propertyId, note.object_id)}
+                state={returnTo(`/company/properties/${propertyId}/security`)}
                 isWriting={isWriting}
               />
             </li>
@@ -48,18 +49,19 @@ export function SecurityNoteList({
 interface NoteRowProps {
   note: SecurityNote;
   to: string;
+  state: LinkProps["state"];
   isWriting: boolean;
 }
 
-function NoteRow({ note, to, isWriting }: NoteRowProps) {
+function NoteRow({ note, to, state, isWriting }: NoteRowProps) {
   return (
     <Link
       to={to}
-      state={RETURN_TO_COMPANY}
+      state={state}
       className="grid gap-2 rounded-lg border border-line bg-panel px-5 py-4 hover:border-accent"
     >
       <div className="flex items-center justify-between gap-4">
-        <h3 className="font-bold">{note.name}</h3>
+        <h5 className="font-bold">{note.name}</h5>
         <span className="flex shrink-0 items-center gap-1 text-accent">
           <MapPin aria-hidden="true" className="size-4" />
           3D で見る

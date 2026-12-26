@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import selectinload
 
 from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
@@ -26,7 +26,7 @@ def list_listed_properties(session: DatabaseSession) -> list[PropertyDetail]:
     """掲載中の物件を、新しく掲載した順に返す。"""
     properties = session.scalars(
         select(Property)
-        .options(selectinload(Property.scans), joinedload(Property.thumbnail))
+        .options(selectinload(Property.scans), selectinload(Property.images))
         .where(IS_LISTED)
         .order_by(Property.listed_at.desc(), Property.id.desc())
     )

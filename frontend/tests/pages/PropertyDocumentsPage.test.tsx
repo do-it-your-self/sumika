@@ -163,7 +163,6 @@ const pictures = () =>
 test("資料を書いて、ファイルを添えると、一覧に出る", async () => {
   open(DOCUMENTS);
   expect(await screen.findByText("書いた資料はまだありません")).toBeTruthy();
-  expect(await screen.findByText("見本レジデンス 101")).toBeTruthy();
   await user.click(screen.getByRole("link", { name: "資料を書く" }));
   await user.type(screen.getByLabelText("題名"), "設計の理由");
   await user.type(screen.getByLabelText("本文"), "# 梁");

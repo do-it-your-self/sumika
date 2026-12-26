@@ -91,8 +91,8 @@ class PropertyDetail(BaseModel):
     published: bool
     listed_at: datetime
     scans: list[PropertyScanDetail]
-    thumbnail_id: Annotated[
-        int | None, Field(description="サムネイル。差し替えると変わる。無ければ null")
+    image_ids: Annotated[
+        list[int], Field(description="物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う")
     ]
 
 

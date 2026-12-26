@@ -8,7 +8,7 @@ import type { SecurityNotes } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { SecurityNotesPage } from "../../src/pages/SecurityNotesPage";
 import { createQueryClient } from "../../src/query-client";
-import { useListToReturn } from "../../src/viewing/list-to-return";
+import { usePlaceToReturn } from "../../src/viewing/place-to-return";
 
 const NOTES = "/api/companies/me/properties/1/security-notes";
 let notes: SecurityNotes;
@@ -52,9 +52,9 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-/** 内見の代わりに、「一覧へ戻る」の行き先だけを出す。 */
+/** 内見の代わりに、左上のボタンの行き先だけを出す。 */
 function ReturnTarget() {
-  return <p>戻る先 {useListToReturn()}</p>;
+  return <p>戻る先 {usePlaceToReturn().path}</p>;
 }
 
 function open() {
@@ -82,7 +82,7 @@ test("重さごとに並べ、窓やドアの見える所へ移れる", async ()
   expect(await screen.findAllByText("書いた文")).toHaveLength(2);
   expect(
     screen
-      .getAllByRole("heading", { level: 2 })
+      .getAllByRole("heading", { level: 4 })
       .map((heading) => heading.textContent),
   ).toEqual(["重さ 高", "重さ 低", "重さを決められないもの"]);
   const targets = screen
@@ -96,12 +96,12 @@ test("重さごとに並べ、窓やドアの見える所へ移れる", async ()
 });
 
 test.each([/窓 1/, /ドア 1/])(
-  "%s から内見を始めると、物件の管理に戻れる",
+  "%s から内見を始めると、防犯の設定に戻れる",
   async (name) => {
     open();
     await userEvent.click(await screen.findByRole("link", { name }));
 
-    await screen.findByText("戻る先 /company");
+    await screen.findByText("戻る先 /company/properties/1/security");
   },
 );
 
