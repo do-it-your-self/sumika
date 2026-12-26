@@ -25,6 +25,19 @@ resource "aws_cognito_user_pool" "main" {
       priority = 1
     }
   }
+
+  # 内見の品質。値は画面（frontend/src/viewing-quality/）が決める。
+  # 一度足した属性は、消すことも、名前や条件を変えることもできない
+  schema {
+    name                = "viewing_quality"
+    attribute_data_type = "String"
+    mutable             = true
+
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 32
+    }
+  }
 }
 
 # 不動産会社。画面から登録した人は入らず、管理者だけが追加できる。
@@ -59,6 +72,11 @@ resource "aws_cognito_user_pool_client" "web" {
     id_token      = "hours"
     refresh_token = "days"
   }
+
+  # 足した属性は、ここに書かないと画面から読み書きできない。
+  # 書くと、ここに無い属性は使えなくなるので、画面が使うものをすべて並べる
+  read_attributes  = ["custom:viewing_quality", "email", "email_verified"]
+  write_attributes = ["custom:viewing_quality", "email"]
 
   # 登録済みのメールアドレスかどうかを、ログインのエラーからは分からないようにする。
   # アカウントを作るときは、登録済みだと分かる

@@ -11,11 +11,12 @@ export type SplatSceneState =
 
 const LOADING: SplatSceneState = { status: "loading" };
 
-/** container の中に家を読み込む。画面を離れると、ダウンロードを中断して片付ける。 */
+/** container の中に家を読み込み、多くても maxSplats 粒で描く。画面を離れると、ダウンロードを中断して片付ける。 */
 export function useSplatScene(
   containerRef: RefObject<HTMLElement | null>,
   fetchSplat: FetchFile,
   start: Viewpoint,
+  maxSplats: number,
 ): SplatSceneState {
   const [state, setState] = useState(LOADING);
 
@@ -39,7 +40,7 @@ export function useSplatScene(
         );
         // 展開と並べ替えにかかる時間は分からない
         show(LOADING);
-        await scene.load(fileBytes, start);
+        await scene.load(fileBytes, start, maxSplats);
         show({ status: "ready", scene });
       } catch (error) {
         if (signal.aborted) return;
@@ -54,7 +55,7 @@ export function useSplatScene(
       leaving.abort();
       scene?.dispose();
     };
-  }, [containerRef, fetchSplat, start]);
+  }, [containerRef, fetchSplat, start, maxSplats]);
 
   return state;
 }

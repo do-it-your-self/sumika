@@ -3,11 +3,13 @@ import {
   confirmResetPassword,
   confirmSignUp,
   fetchAuthSession,
+  fetchUserAttributes,
   resendSignUpCode,
   resetPassword,
   signIn,
   signOut,
   signUp,
+  updateUserAttributes,
 } from "aws-amplify/auth";
 import type { Credentials } from "./credentials";
 
@@ -131,6 +133,21 @@ export async function getLoggedInUser(): Promise<LoggedInUser | null> {
     email: String(email),
     isCompany: Array.isArray(groups) && groups.includes("company"),
   };
+}
+
+/** 内見の品質を入れる属性。infra/cognito の schema で足している */
+const VIEWING_QUALITY = "custom:viewing_quality";
+
+/** ログイン中の人が選んだ、内見の品質。選んでいなければ undefined。 */
+export async function readViewingQuality(): Promise<string | undefined> {
+  const attributes = await fetchUserAttributes();
+  return attributes[VIEWING_QUALITY];
+}
+
+export async function writeViewingQuality(quality: string) {
+  await updateUserAttributes({
+    userAttributes: { [VIEWING_QUALITY]: quality },
+  });
 }
 
 /** API に送るアクセストークン。期限が切れていれば、更新してから返す。 */

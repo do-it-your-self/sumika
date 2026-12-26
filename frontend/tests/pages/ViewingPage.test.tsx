@@ -17,9 +17,13 @@ import { ViewingPage } from "../../src/pages/ViewingPage";
 import { createQueryClient } from "../../src/query-client";
 
 const viewer = vi.hoisted(() => ({ isCompany: false }));
+const readViewingQuality = vi.hoisted(() =>
+  vi.fn<() => Promise<string | undefined>>(),
+);
 vi.mock("../../src/authentication/cognito", () => ({
   getLoggedInUser: async () => ({ email: "person@example.com", ...viewer }),
   logOut: async () => {},
+  readViewingQuality,
 }));
 // 3D は描けないので、渡された家と、立つ位置を、文字で出す
 vi.mock("../../src/house-viewer/HouseViewer", async () => {
@@ -27,6 +31,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
   return {
     default: (props: {
       fetchSplat: FetchFile;
+      maxSplats: number;
       viewpointRef: { current: Viewpoint };
       destination?: Destination;
     }) => {
@@ -42,6 +47,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
       return (
         <p>
           {`${splat} x=${x}`}
+          <span>{props.maxSplats} 粒まで</span>
           {splats && ` 光る粒=${splats}`}
         </p>
       );
@@ -91,6 +97,7 @@ let answers: Record<string, () => Response>;
 
 beforeEach(() => {
   viewer.isCompany = false;
+  readViewingQuality.mockResolvedValue(undefined);
   window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
   answers = {
@@ -245,4 +252,22 @@ test("視点を指すリンクで開くと、その視点から始まる", async
   open("/properties/7/viewing?viewpoint=3,1.5,2,0,0");
 
   await screen.findByText(/選んだ物件の家 x=3/);
+});
+
+test.each([
+  ["低を選んでいれば 30 万", async () => "low", "300000 粒まで"],
+  ["高を選んでいれば 300 万", async () => "high", "3000000 粒まで"],
+  ["選んでいなければ 100 万", async () => undefined, "1000000 粒まで"],
+  [
+    "読めなければ 100 万",
+    async () => {
+      throw new Error("つながらない");
+    },
+    "1000000 粒まで",
+  ],
+])("家を描く粒の数の上限は、%s", async (_name, read, shown) => {
+  readViewingQuality.mockImplementation(read);
+  open("/properties/7/viewing");
+
+  expect(await screen.findByText(shown)).toBeTruthy();
 });

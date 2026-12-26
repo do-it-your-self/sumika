@@ -17,6 +17,7 @@ import {
 } from "three";
 import { OcclusionCulling } from "./occlusion-culling";
 import { SightWatch } from "./sight-watch";
+import { type ThinnedSplats, thinSplats } from "./thin-splats";
 import { tintSplats } from "./tint-splats";
 import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
@@ -74,6 +75,9 @@ export class SplatScene {
   private readonly viewCulling: ViewCulling;
   private readonly occlusionCulling: OcclusionCulling;
   private house?: SplatMesh;
+  /** 描く粒。数の上限より多い家では、減らしてある */
+  private drawn?: ThinnedSplats;
+  private allSplats?: PackedSplats;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
   // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
@@ -113,13 +117,21 @@ export class SplatScene {
     this.canvas.addEventListener("webglcontextrestored", this.restore);
   }
 
-  /** 家のファイル（SOG 形式）を展開し、start から見た姿を描く。 */
-  async load(fileBytes: ArrayBuffer, start: Viewpoint): Promise<void> {
-    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
-    const packedSplats = new PackedSplats({
+  /** 家のファイル（SOG 形式）を展開し、多くても maxSplats 粒で、start から見た姿を描く。 */
+  async load(
+    fileBytes: ArrayBuffer,
+    start: Viewpoint,
+    maxSplats: number,
+  ): Promise<void> {
+    const allSplats = new PackedSplats({
       fileBytes,
       fileType: SplatFileType.PCSOGSZIP,
     });
+    await allSplats.initialized;
+    this.allSplats = allSplats;
+    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
+    this.drawn = thinSplats(allSplats, maxSplats);
+    const packedSplats = this.drawn.splats;
     // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
     const house = new SplatMesh({ packedSplats });
     this.house = house;
@@ -135,13 +147,13 @@ export class SplatScene {
     this.shown = start;
   }
 
-  /** 番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
+  /** 家のファイルでの番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
   highlight(splats: number[]): () => void {
-    const { house } = this;
-    if (!house?.packedSplats) return () => {};
+    const { house, drawn } = this;
+    if (!house || !drawn) return () => {};
     const restoreColors = tintSplats(
-      house.packedSplats,
-      splats,
+      drawn.splats,
+      drawn.findKept(splats),
       HIGHLIGHT_COLOR,
     );
     const redraw = () => {
@@ -190,11 +202,10 @@ export class SplatScene {
     return this.shown;
   }
 
-  /** 家の粒。 */
+  /** 家のすべての粒。描く数を減らしていても、床や表面を探す答えは変わらない。 */
   get splats(): PackedSplats {
-    const splats = this.house?.packedSplats;
-    if (!splats) throw new Error("家をまだ読み込んでいません");
-    return splats;
+    if (!this.allSplats) throw new Error("家をまだ読み込んでいません");
+    return this.allSplats;
   }
 
   /** listener を、すぐに 1 度と、描き直すたびに呼ぶ。返した関数で止める。 */
@@ -206,14 +217,13 @@ export class SplatScene {
 
   /** 画面の上の位置に見えている、家の表面。空のように、何も無ければ null。 */
   findSurface([x, y]: ScreenPoint): HousePoint | null {
-    const splats = this.house?.packedSplats;
-    if (!splats) return null;
+    if (!this.allSplats) return null;
     const raycaster = new Raycaster();
     raycaster.setFromCamera(
       new Vector2((x * 2) / this.camera.aspect, -y * 2),
       this.camera,
     );
-    const surface = findVisibleSurface(splats, raycaster.ray);
+    const surface = findVisibleSurface(this.allSplats, raycaster.ray);
     return surface?.toArray() ?? null;
   }
 

@@ -14,6 +14,8 @@ interface HouseViewerProps {
   fetchSplat: FetchFile;
   /** 家の最初の場所。目は DEFAULT_EYE_HEIGHT の高さ。別の所へ移ったあと、ここへ戻れる */
   start: Viewpoint;
+  /** 描く粒の数の上限。替わると、家を読み直す */
+  maxSplats: number;
   /** 今の視点。はじめの値から歩き始め、歩いたり見回したりすると替わる */
   viewpointRef: RefObject<Viewpoint>;
   /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
@@ -32,6 +34,7 @@ interface HouseViewerProps {
 export default function HouseViewer({
   fetchSplat,
   start,
+  maxSplats,
   viewpointRef,
   keepInside,
   eyeHeight,
@@ -40,7 +43,7 @@ export default function HouseViewer({
   children,
 }: HouseViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const house = useSplatScene(containerRef, fetchSplat, start);
+  const house = useSplatScene(containerRef, fetchSplat, start, maxSplats);
 
   return (
     <div className="relative size-full select-none">
@@ -63,7 +66,8 @@ export default function HouseViewer({
   );
 }
 
-interface OverlayProps extends Omit<HouseViewerProps, "fetchSplat"> {
+interface OverlayProps
+  extends Omit<HouseViewerProps, "fetchSplat" | "maxSplats"> {
   house: SplatSceneState;
 }
 

@@ -1,15 +1,27 @@
-import { ChevronDown, LogOut, UserRound, X } from "lucide-react";
-import { useRef } from "react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  LogOut,
+  Settings,
+  UserRound,
+  X,
+} from "lucide-react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { LoggedInUser } from "../authentication/cognito";
 import { skipsLogin } from "../authentication/development-login";
 import { useLogOut } from "../authentication/use-log-out";
+import { focusOnShow } from "../property-registration/focus-on-show";
+import { ViewingQualityField } from "../viewing-quality/ViewingQualityField";
 
 const ITEM_STYLE =
   "flex w-full items-center gap-3 rounded-xl border border-line px-4 py-3 font-bold";
 
-/** 押すと、だれがログインしているかと、プロフィールとログアウトのボタンを、ダイアログに出す。 */
+/** 押すと、だれがログインしているかと、プロフィール、設定、ログアウトのボタンを、ダイアログに出す。 */
 export function MyPageButton({ user }: { user: LoggedInUser }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  const [isSetting, setIsSetting] = useState(false);
   const close = () => dialogRef.current?.close();
   // ログインを飛ばしているときは、ログインした人も、ログアウトするものも無い
   const canLogOut = !skipsLogin();
@@ -19,7 +31,10 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() => {
+          setIsSetting(false);
+          dialogRef.current?.showModal();
+        }}
         className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-paper py-1 pr-3 pl-4 font-bold text-sm hover:border-wood"
       >
         <span className="grid size-7 place-items-center rounded-full bg-wood text-white">
@@ -40,14 +55,34 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
       >
         <div className="grid gap-4 p-6">
           <div className="flex items-start justify-between gap-4">
-            <div className="grid min-w-0 gap-1">
-              <h2 className="font-bold text-lg">マイページ</h2>
-              {canLogOut && (
-                <p className="wrap-anywhere text-ink/70 text-sm">
-                  ログイン：{user.email}
-                </p>
-              )}
-            </div>
+            {isSetting && (
+              <div className="-mt-2 -ml-2 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="マイページに戻る"
+                  // 押したボタンが消えるので、代わりにここを選んでおく
+                  ref={focusOnShow}
+                  onClick={() => {
+                    flushSync(() => setIsSetting(false));
+                    settingsRef.current?.focus();
+                  }}
+                  className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-paper"
+                >
+                  <ArrowLeft aria-hidden="true" className="size-5" />
+                </button>
+                <h2 className="font-bold text-lg">設定</h2>
+              </div>
+            )}
+            {!isSetting && (
+              <div className="grid min-w-0 gap-1">
+                <h2 className="font-bold text-lg">マイページ</h2>
+                {canLogOut && (
+                  <p className="wrap-anywhere text-ink/70 text-sm">
+                    ログイン：{user.email}
+                  </p>
+                )}
+              </div>
+            )}
             <button
               type="button"
               aria-label="閉じる"
@@ -57,18 +92,30 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
-          <div className="grid gap-2">
-            <button
-              type="button"
-              disabled
-              className={`${ITEM_STYLE} text-ink/60`}
-            >
-              <UserRound aria-hidden="true" className="size-5" />
-              プロフィール
-              <span className="ml-auto font-normal text-sm">準備中</span>
-            </button>
-            {canLogOut && <LogOutButton />}
-          </div>
+          {isSetting && <ViewingQualityField />}
+          {!isSetting && (
+            <div className="grid gap-2">
+              <button
+                type="button"
+                disabled
+                className={`${ITEM_STYLE} text-ink/60`}
+              >
+                <UserRound aria-hidden="true" className="size-5" />
+                プロフィール
+                <span className="ml-auto font-normal text-sm">準備中</span>
+              </button>
+              <button
+                ref={settingsRef}
+                type="button"
+                onClick={() => setIsSetting(true)}
+                className={`${ITEM_STYLE} hover:bg-paper`}
+              >
+                <Settings aria-hidden="true" className="size-5" />
+                設定
+              </button>
+              {canLogOut && <LogOutButton />}
+            </div>
+          )}
         </div>
       </dialog>
     </>
