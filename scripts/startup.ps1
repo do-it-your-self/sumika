@@ -82,6 +82,12 @@ Write-Host "$Branch ブランチを起動します（$folder）" -ForegroundColo
 $env:DEVELOPMENT_LOGIN = "$(-not $RequireLogin)".ToLower()
 $env:VITE_DEVELOPMENT_LOGIN = $env:DEVELOPMENT_LOGIN
 
+# Windows の環境変数に ANTHROPIC_API_KEY が残っていると、backend\.env の値より優先され、チャットが答えられなくなる。
+# .env にキーがあるときは、そちらを使う
+if ((Test-Path "$folder\backend\.env") -and (Select-String -Path "$folder\backend\.env" -Pattern '^ANTHROPIC_API_KEY=\S' -Quiet)) {
+    Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+}
+
 # uvicorn の --reload は使わない。Windows では、再起動のたびに Ctrl+C が画面のサーバーにも届いて止まる
 $backend = Start-Process uv -WorkingDirectory "$folder\backend" -NoNewWindow -PassThru -ArgumentList `
     "run", "watchfiles", "`"uvicorn app.main:app --port $BackendPort`"", "app"

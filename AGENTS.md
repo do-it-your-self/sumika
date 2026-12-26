@@ -59,6 +59,7 @@ Windows と PowerShell を使う。
 
 - 2 つはそろえる。画面だけ `true` だと API に断られ、API だけ `true` だと画面がログインを求める
 - `startup.bat` で起動するときは、`.env` に書いても、スクリプトが入れる値が優先される
+- `ANTHROPIC_API_KEY` は逆で、`backend\.env` にあれば、Windows の環境変数に同じ名前の値があっても、`.env` の値を使う
 
 飛ばすのは、次の条件がそろったときだけ。
 
