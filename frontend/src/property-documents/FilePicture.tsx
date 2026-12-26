@@ -4,8 +4,8 @@ import { type Ref, useState } from "react";
 import type { DocumentFileDetail } from "../api";
 import { getPropertyDocumentFileThumbnailOptions } from "../api/@tanstack/react-query.gen";
 import { BlobImage } from "../photos/BlobImage";
+import { useSeen } from "../photos/use-seen";
 import { retryUnlessExplained } from "./explain-failure";
-import { useSeen } from "./use-seen";
 
 /** もう添えてあるファイルの、小さい絵。画面に入ってから読み込む。 */
 export function AttachedFilePicture({ file }: { file: DocumentFileDetail }) {

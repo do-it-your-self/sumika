@@ -20,6 +20,7 @@ const property: PropertyDetail = {
   published: true,
   listed_at: "2026-12-01T00:00:00Z",
   scans: [],
+  thumbnail_id: null,
 };
 
 afterEach(cleanup);

@@ -150,6 +150,16 @@ export type BodyAttachPropertyDocumentFile = {
 };
 
 /**
+ * Body_replacePropertyThumbnail
+ */
+export type BodyReplacePropertyThumbnail = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * CameraDetail
  *
  * 撮ったカメラ。長さの単位は画素。
@@ -1651,6 +1661,12 @@ export type PropertyDetail = {
      * Scans
      */
     scans: Array<PropertyScanDetail>;
+    /**
+     * Thumbnail Id
+     *
+     * サムネイル。差し替えると変わる。無ければ null
+     */
+    thumbnail_id: number | null;
 };
 
 /**
@@ -3729,6 +3745,136 @@ export type GetPropertyDocumentPageImageResponses = {
 };
 
 export type GetPropertyDocumentPageImageResponse = GetPropertyDocumentPageImageResponses[keyof GetPropertyDocumentPageImageResponses];
+
+export type GetPropertyThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * Thumbnail Id
+         */
+        thumbnail_id: number;
+    };
+    query?: never;
+    url: '/api/property-thumbnails/{thumbnail_id}';
+};
+
+export type GetPropertyThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPropertyThumbnailError = GetPropertyThumbnailErrors[keyof GetPropertyThumbnailErrors];
+
+export type GetPropertyThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyThumbnailResponse = GetPropertyThumbnailResponses[keyof GetPropertyThumbnailResponses];
+
+export type RemovePropertyThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/thumbnail';
+};
+
+export type RemovePropertyThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemovePropertyThumbnailError = RemovePropertyThumbnailErrors[keyof RemovePropertyThumbnailErrors];
+
+export type RemovePropertyThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemovePropertyThumbnailResponse = RemovePropertyThumbnailResponses[keyof RemovePropertyThumbnailResponses];
+
+export type ReplacePropertyThumbnailData = {
+    body: BodyReplacePropertyThumbnail;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/thumbnail';
+};
+
+export type ReplacePropertyThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * 画像が大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * 画像ではないか、壊れている
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReplacePropertyThumbnailError = ReplacePropertyThumbnailErrors[keyof ReplacePropertyThumbnailErrors];
+
+export type ReplacePropertyThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ReplacePropertyThumbnailResponse = ReplacePropertyThumbnailResponses[keyof ReplacePropertyThumbnailResponses];
 
 export type ListMemosData = {
     body?: never;

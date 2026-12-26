@@ -25,6 +25,13 @@ class Property(Base):
     listed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
+    thumbnail: Mapped["PropertyThumbnail | None"] = relationship()
+
+    @property
+    def thumbnail_id(self) -> int | None:
+        if self.thumbnail is None:
+            return None
+        return self.thumbnail.id
 
 
 class PropertyScan(Base):
@@ -40,3 +47,17 @@ class PropertyScan(Base):
     is_default: Mapped[bool]
     # 形は walk_area/schemas.py の WalkArea。まだ描いていなければ、空
     walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class PropertyThumbnail(Base):
+    """物件のサムネイル：物件に 1 つまで。中身は保存先にあり、ここには場所だけを持つ。
+
+    差し替えるときは、行を作り直す。番号が変わるので、画面が古い画像を使い続けない。
+    """
+
+    __tablename__ = "property_thumbnails"
+
+    id: Mapped[AutoId]
+    property_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("properties.id"), unique=True)
+    path: Mapped[str] = mapped_column(Text)
+    root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))
