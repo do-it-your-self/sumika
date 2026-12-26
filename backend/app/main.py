@@ -29,6 +29,8 @@ from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.properties.router import router as properties_router
 from app.property_documents.router import router as property_documents_router
+from app.property_thumbnails.router import company_router as company_thumbnails_router
+from app.property_thumbnails.router import viewing_router as thumbnails_router
 from app.rooms.router import company_router as company_rooms_router
 from app.rooms.router import viewing_router as house_rooms_router
 from app.scans.router import router as scans_router
@@ -72,6 +74,8 @@ app.include_router(chat_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
+app.include_router(thumbnails_router, prefix="/api")
+app.include_router(company_thumbnails_router, prefix="/api")
 app.include_router(memos_router, prefix="/api")
 app.include_router(house_rooms_router, prefix="/api")
 app.include_router(company_rooms_router, prefix="/api")

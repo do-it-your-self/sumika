@@ -83,6 +83,7 @@ def test_registered_property_appears_in_the_list(
                 "is_default": True,
             }
         ],
+        "thumbnail_id": None,
     }
     assert client.get(PROPERTIES, headers=COMPANY).json() == [registered]
 

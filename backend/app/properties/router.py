@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.companies.current_company import CurrentCompany
 from app.database import DatabaseSession
@@ -23,7 +23,7 @@ def list_company_properties(
     """ログイン中の会社の物件を、新しく登録した順に返す。公開していないものも入る。"""
     properties = session.scalars(
         select(Property)
-        .options(selectinload(Property.scans))
+        .options(selectinload(Property.scans), joinedload(Property.thumbnail))
         .where(Property.company_id == company.id)
         .order_by(Property.id.desc())
     )

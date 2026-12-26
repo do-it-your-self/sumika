@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { describePrice } from "../properties/describe-property";
 import { PropertyCardFrames } from "../properties/PropertyFrames";
+import { PropertyThumbnail } from "../properties/PropertyThumbnail";
 
 /** 掲載中の物件のカード。押すと、その物件の内見を始める。 */
 export function PropertyCards({
@@ -44,9 +45,13 @@ function PropertyCard({ property }: { property: PropertyDetail }) {
       to={`/properties/${property.id}/viewing`}
       className="wrap-anywhere flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white hover:border-wood"
     >
-      <div className="grid h-44 shrink-0 place-content-center justify-items-center gap-2 bg-line/40 text-ink/70 text-sm">
-        <Info aria-hidden="true" className="size-8" />
-        画像はありません
+      <div className="relative grid h-44 shrink-0 place-content-center bg-line/40">
+        <PropertyThumbnail id={property.thumbnail_id}>
+          <p className="grid justify-items-center gap-2 text-ink/70 text-sm">
+            <Info aria-hidden="true" className="size-8" />
+            画像はありません
+          </p>
+        </PropertyThumbnail>
       </div>
       <div className="grid gap-1 p-4 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">

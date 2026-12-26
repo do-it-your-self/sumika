@@ -14,8 +14,10 @@ export function PublicationSwitch({ property }: { property: PropertyDetail }) {
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const mutationKey = ["savePublication", property.id];
   const saving = useMutation({
     ...savePublicationMutation(),
+    mutationKey,
     onSuccess: (saved) => {
       queryClient.setQueryData<PropertyDetail[]>(
         listCompanyPropertiesQueryKey(),
@@ -35,7 +37,7 @@ export function PublicationSwitch({ property }: { property: PropertyDetail }) {
 
   function save() {
     // ボタンが押せなくなる前に 2 回押されても、1 回だけ送る
-    if (queryClient.isMutating()) return;
+    if (queryClient.isMutating({ mutationKey })) return;
     saving.mutate({
       path: { property_id: property.id },
       body: { published: !property.published },

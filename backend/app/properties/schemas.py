@@ -91,6 +91,9 @@ class PropertyDetail(BaseModel):
     published: bool
     listed_at: datetime
     scans: list[PropertyScanDetail]
+    thumbnail_id: Annotated[
+        int | None, Field(description="サムネイル。差し替えると変わる。無ければ null")
+    ]
 
 
 class ShowableScan(BaseModel):

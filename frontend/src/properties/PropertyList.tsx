@@ -5,6 +5,7 @@ import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
 import { describePrice } from "./describe-property";
 import { PropertyRowFrames } from "./PropertyFrames";
 import { PublicationSwitch } from "./PublicationSwitch";
+import { ThumbnailPicker } from "./ThumbnailPicker";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
@@ -32,7 +33,7 @@ export function PropertyList({ properties }: PropertyListProps) {
 
 function PropertyRow({ property }: { property: PropertyDetail }) {
   return (
-    <li className="wrap-anywhere overflow-hidden rounded-3xl border border-line bg-panel text-sm">
+    <li className="wrap-anywhere grid grid-cols-[minmax(0,1fr)_7rem] overflow-hidden rounded-3xl border border-line bg-panel text-sm sm:grid-cols-[minmax(0,1fr)_11rem]">
       {/* 内見へのリンクを、スイッチを除いた、この枠の全体に広げる */}
       <div className="relative grid gap-1 px-5 pt-4 pb-2 has-[a:hover]:bg-background">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -62,9 +63,10 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
           </Link>
         </div>
       </div>
+      <ThumbnailPicker property={property} />
       <nav
         aria-label={`${property.name} の設定`}
-        className="flex flex-wrap gap-2 px-5 pt-2 pb-4"
+        className="col-span-2 flex flex-wrap gap-2 px-5 pt-2 pb-4 sm:col-span-1"
       >
         {SETTINGS.map(({ address, name }) => (
           <Link

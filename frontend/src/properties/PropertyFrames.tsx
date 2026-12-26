@@ -42,15 +42,18 @@ export function PropertyRowFrames({ isLoading }: PropertyFramesProps) {
       {["1", "2", "3"].map((key) => (
         <li
           key={key}
-          className="grid gap-3 rounded-3xl border border-line bg-panel px-5 py-4"
+          className="grid grid-cols-[minmax(0,1fr)_7rem] overflow-hidden rounded-3xl border border-line bg-panel sm:grid-cols-[minmax(0,1fr)_11rem]"
         >
-          <div className="flex justify-between gap-4">
-            <Bar className="h-5 w-1/3" />
-            <Bar className="h-5 w-1/5" />
+          <div className="grid gap-3 px-5 py-4">
+            <div className="flex justify-between gap-4">
+              <Bar className="h-5 w-1/3" />
+              <Bar className="h-5 w-1/5" />
+            </div>
+            <Bar className="h-4 w-2/5" />
+            <Bar className="h-4 w-1/4" />
           </div>
-          <Bar className="h-4 w-2/5" />
-          <Bar className="h-4 w-1/4" />
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="bg-line/40 sm:row-span-2" />
+          <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4 max-sm:col-span-2">
             <Bar className="h-9 w-24" />
             <Bar className="h-9 w-16" />
             <Bar className="h-9 w-20" />

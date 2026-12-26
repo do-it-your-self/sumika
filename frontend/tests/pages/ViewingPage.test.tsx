@@ -69,6 +69,7 @@ const PROPERTY: PropertyDetail = {
   published: true,
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
+  thumbnail_id: null,
 };
 const VIEWING: ViewingDetail = {
   property_name: PROPERTY.name,
