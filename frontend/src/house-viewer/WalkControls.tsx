@@ -30,6 +30,8 @@ interface WalkControlsProps {
   keepInside?: KeepInside;
   /** 床から目までの高さ（メートル） */
   eyeHeight: number;
+  /** 向きを変える操作の効き方。1 がふつう。歩く速さは変えない */
+  lookSensitivity: number;
   destination?: Destination;
   /** 今の視点で止める。止めている間に destination が替わったら、動けるようになってから移る */
   isHeld: boolean;
@@ -45,6 +47,7 @@ export function WalkControls({
   viewpointRef,
   keepInside,
   eyeHeight,
+  lookSensitivity,
   destination,
   isHeld,
 }: WalkControlsProps) {
@@ -52,6 +55,8 @@ export function WalkControls({
   isHeldRef.current = isHeld;
   const eyeHeightRef = useRef(eyeHeight);
   eyeHeightRef.current = eyeHeight;
+  const sensitivityRef = useRef(lookSensitivity);
+  sensitivityRef.current = lookSensitivity;
   const walkerRef = useRef<Walker>(null);
   const stickRef = useRef(STANDING_STILL);
   const [hasVisited, setHasVisited] = useState(
@@ -76,12 +81,13 @@ export function WalkControls({
         viewpointRef.current = lookByDrag(
           viewpointRef.current,
           { movedX, movedY, pointerType },
-          scene.radiansPerPixel,
+          scene.radiansPerPixel * sensitivityRef.current,
         );
       }),
       scene.animate((seconds) => {
         if (isHeldRef.current) return scene.viewpoint;
         const input = combineInputs([keys, stickRef.current]);
+        input.turn *= sensitivityRef.current;
         const from = viewpointRef.current;
         const walked = walker.step(from, input, seconds, eyeHeightRef.current);
         viewpointRef.current = walked;
@@ -98,10 +104,11 @@ export function WalkControls({
     if (isHeld || !canCaptureMouse()) return;
     return listenToMouseLook(scene.canvas, (movedX, movedY) => {
       // マウスを動かした方へ、顔を向ける
+      const speed = MOUSE_LOOK_SPEED * sensitivityRef.current;
       viewpointRef.current = look(
         viewpointRef.current,
-        -movedX * MOUSE_LOOK_SPEED,
-        -movedY * MOUSE_LOOK_SPEED,
+        -movedX * speed,
+        -movedY * speed,
       );
     });
   }, [scene, viewpointRef, isHeld]);

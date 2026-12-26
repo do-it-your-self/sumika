@@ -1,11 +1,21 @@
 import { Menu } from "lucide-react";
 import { useState } from "react";
+import {
+  MAX_SENSITIVITY,
+  MIN_SENSITIVITY,
+} from "../look-sensitivity/sensitivity";
 import { QUALITIES, type ViewingQuality } from "../viewing-quality/quality";
+
+const NAME_STYLE = "max-lg:w-20 max-lg:shrink-0";
+const SLIDER_STYLE =
+  "w-32 accent-accent max-lg:h-8 max-lg:min-w-0 max-lg:flex-1";
 
 interface ViewingMenuProps {
   /** 床から目までの高さ（メートル） */
   eyeHeight: number;
   onEyeHeightChange: (eyeHeight: number) => void;
+  lookSensitivity: number;
+  onLookSensitivityChange: (sensitivity: number) => void;
   quality: ViewingQuality;
   onQualityChange: (quality: ViewingQuality) => void;
   /** 選んだ品質の姿に替えている間 */
@@ -18,6 +28,8 @@ interface ViewingMenuProps {
 export function ViewingMenu({
   eyeHeight,
   onEyeHeightChange,
+  lookSensitivity,
+  onLookSensitivityChange,
   quality,
   onQualityChange,
   isSwitching,
@@ -41,9 +53,9 @@ export function ViewingMenu({
         <Menu className="size-5" aria-hidden />
       </button>
       {isOpen && (
-        <div className="relative flex h-10 items-center gap-6 rounded-full bg-panel shadow-md pr-1 pl-4 max-sm:h-auto max-sm:w-[calc(100vw-5rem)] max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:rounded-2xl max-sm:p-4">
+        <div className="relative flex h-10 items-center gap-6 rounded-full bg-panel shadow-md pr-1 pl-4 max-lg:h-auto max-lg:w-[min(22rem,calc(100vw-5rem))] max-lg:flex-col max-lg:items-stretch max-lg:gap-3 max-lg:rounded-2xl max-lg:p-4">
           <label className="flex items-center gap-3">
-            目の高さ
+            <span className={NAME_STYLE}>目の高さ</span>
             <input
               type="range"
               min={0.5}
@@ -53,13 +65,31 @@ export function ViewingMenu({
               onChange={({ target }) => onEyeHeightChange(target.valueAsNumber)}
               // 選ばれたままだと、続けて押した矢印キーで、歩かずに高さが変わる
               onPointerUp={({ currentTarget }) => currentTarget.blur()}
-              className="w-32 accent-accent max-sm:min-w-0 max-sm:flex-1"
+              className={SLIDER_STYLE}
             />
             <span className="tabular-nums">{eyeHeight.toFixed(1)} m</span>
           </label>
+          <label className="flex items-center gap-3">
+            <span className={NAME_STYLE}>視点の感度</span>
+            <input
+              type="range"
+              min={MIN_SENSITIVITY}
+              max={MAX_SENSITIVITY}
+              step={0.1}
+              value={lookSensitivity}
+              onChange={({ target }) =>
+                onLookSensitivityChange(target.valueAsNumber)
+              }
+              onPointerUp={({ currentTarget }) => currentTarget.blur()}
+              className={SLIDER_STYLE}
+            />
+            <span className="tabular-nums">
+              {lookSensitivity.toFixed(1)} 倍
+            </span>
+          </label>
           {/* ラジオボタンにすると、続けて押した矢印キーで、歩かずに品質が変わる */}
           <fieldset className="flex items-center gap-3">
-            <legend className="float-left">品質</legend>
+            <legend className={`float-left ${NAME_STYLE}`}>品質</legend>
             <div className="flex flex-1 rounded-full bg-field">
               {QUALITIES.map(({ value, label }) => (
                 <button
@@ -67,7 +97,7 @@ export function ViewingMenu({
                   type="button"
                   aria-pressed={value === quality}
                   onClick={() => onQualityChange(value)}
-                  className="flex-1 rounded-full px-4 leading-8 enabled:hover:bg-foreground/10 max-sm:leading-10 aria-pressed:bg-accent aria-pressed:text-background"
+                  className="flex-1 rounded-full px-4 leading-8 enabled:hover:bg-foreground/10 max-lg:leading-10 aria-pressed:bg-accent aria-pressed:text-background"
                 >
                   {label}
                 </button>

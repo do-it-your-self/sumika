@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { BrowserRouter, MemoryRouter, Route, Routes } from "react-router";
@@ -37,6 +37,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
     default: (props: {
       fetchSplat: FetchFile;
       maxSplats: number;
+      lookSensitivity: number;
       viewpointRef: { current: Viewpoint };
       destination?: Destination;
       children: (scene: object, isSwitching: boolean) => ReactNode;
@@ -55,6 +56,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
           <p>
             {`${splat} x=${x}`}
             <span>{props.maxSplats} 粒まで</span>
+            <span>感度 {props.lookSensitivity}</span>
             {splats && ` 光る粒=${splats}`}
           </p>
           {props.children({}, false)}
@@ -133,6 +135,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -308,4 +311,18 @@ test("品質を保存できなければ、知らせて、その内見では選�
     "保存できませんでした",
   );
   expect(screen.getByText("300000 粒まで")).toBeTruthy();
+});
+
+test("内見のメニューで視点の感度を変えると、すぐに効き、開き直しても残る", async () => {
+  open("/properties/7/viewing");
+  expect(await screen.findByText("感度 1")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "メニューを開く" }));
+  fireEvent.change(screen.getByRole("slider", { name: /視点の感度/ }), {
+    target: { value: "2.5" },
+  });
+  expect(screen.getByText("感度 2.5")).toBeTruthy();
+
+  cleanup();
+  open("/properties/7/viewing");
+  expect(await screen.findByText("感度 2.5")).toBeTruthy();
 });

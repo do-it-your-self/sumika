@@ -18,6 +18,7 @@ import {
 } from "../house-viewer/eye-height";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { useLookSensitivity } from "../look-sensitivity/use-look-sensitivity";
 import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
@@ -101,6 +102,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   );
   const viewpointRef = useRef(linked ?? start);
   const [eyeHeight, setEyeHeight] = useState(DEFAULT_EYE_HEIGHT);
+  const [lookSensitivity, chooseLookSensitivity] = useLookSensitivity();
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
   const [isWritingMemo, setIsWritingMemo] = useState(false);
@@ -144,6 +146,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
             viewpointRef={viewpointRef}
             keepInside={keepInWalkArea}
             eyeHeight={eyeHeight}
+            lookSensitivity={lookSensitivity}
             destination={destination}
             isHeld={isHeld}
           >
@@ -191,6 +194,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
                   <ViewingMenu
                     eyeHeight={eyeHeight}
                     onEyeHeightChange={changeEyeHeight}
+                    lookSensitivity={lookSensitivity}
+                    onLookSensitivityChange={chooseLookSensitivity}
                     quality={quality}
                     onQualityChange={(next) => {
                       setQuality(next);

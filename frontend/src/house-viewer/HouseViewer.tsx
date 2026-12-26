@@ -22,6 +22,8 @@ interface HouseViewerProps {
   keepInside?: KeepInside;
   /** 床から目までの高さ（メートル） */
   eyeHeight: number;
+  /** 視点の感度。1 がふつう */
+  lookSensitivity: number;
   /** 替わると、その視点へ移り、物を光らせる */
   destination?: Destination;
   /** 歩いたり見回したりせずに、今の視点で止める */
@@ -38,6 +40,7 @@ export default function HouseViewer({
   viewpointRef,
   keepInside,
   eyeHeight,
+  lookSensitivity,
   destination,
   isHeld = false,
   children,
@@ -57,6 +60,7 @@ export default function HouseViewer({
         viewpointRef={viewpointRef}
         keepInside={keepInside}
         eyeHeight={eyeHeight}
+        lookSensitivity={lookSensitivity}
         destination={destination}
         isHeld={isHeld}
       >
@@ -77,6 +81,7 @@ function Overlay({
   viewpointRef,
   keepInside,
   eyeHeight,
+  lookSensitivity,
   destination,
   isHeld = false,
   children,
@@ -93,6 +98,7 @@ function Overlay({
         viewpointRef={viewpointRef}
         keepInside={keepInside}
         eyeHeight={eyeHeight}
+        lookSensitivity={lookSensitivity}
         destination={destination}
         isHeld={isHeld}
       />
