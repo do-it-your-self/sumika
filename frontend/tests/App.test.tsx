@@ -240,7 +240,10 @@ test("アドレスを間違えて登録したら、入れ直せる", async () =>
   await fillInCredentials();
   await press("アカウントを作る");
 
-  await press("メールアドレスを入れ直す");
+  await press("メールアドレスの入力へ戻る");
+  const email = await screen.findByLabelText(/メールアドレス/);
+  expect(email).toHaveProperty("value", "person@example.com");
+  await user.clear(email);
   await fillInCredentials();
   await press("アカウントを作る");
 

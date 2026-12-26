@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { ConversationDetail } from "../api";
 import { getConversationOptions } from "../api/@tanstack/react-query.gen";
+import { BackLink } from "../back-arrow/BackArrow";
 import { ConversationMessages } from "../conversation-history/ConversationMessages";
 import { describeTime } from "../describe-time";
 import { retryUnlessAnswered } from "../query-client";
@@ -17,12 +18,12 @@ export function ConversationPage() {
 
   return (
     <div className="grid gap-4">
-      <Link
+      {/* 広い画面では、履歴の一覧が横に出ている */}
+      <BackLink
         to="/conversations"
-        className="justify-self-start leading-10 underline lg:hidden"
-      >
-        AIチャット履歴へ戻る
-      </Link>
+        name="AIチャット履歴へ戻る"
+        className="lg:hidden"
+      />
       {conversation.isError && (
         <p role="alert" className="text-alert">
           {explainFailure(conversation.error.detail)}

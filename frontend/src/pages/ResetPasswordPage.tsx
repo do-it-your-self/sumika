@@ -39,6 +39,8 @@ export function ResetPasswordPage() {
         name="email"
         type="email"
         autoComplete="username"
+        // 確認コードの画面から戻ったときに、直せるように残す
+        defaultValue={sending.variables}
       />
     </FormPanel>
   );

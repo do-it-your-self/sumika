@@ -44,6 +44,8 @@ export function SignUpPage() {
         name="email"
         type="email"
         autoComplete="username"
+        // 確認コードの画面から戻ったときに、直せるように残す
+        defaultValue={signUp.variables?.email}
       />
       <NewPasswordField label="パスワード" />
     </FormPanel>
