@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type RefObject, useRef } from "react";
 import { Link } from "react-router";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
@@ -15,6 +15,8 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 interface ChatPanelProps {
   conversation: Conversation;
   circling: Circling;
+  /** 質問の入力欄 */
+  inputRef: RefObject<HTMLTextAreaElement | null>;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -23,6 +25,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   conversation,
   circling,
+  inputRef,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -77,13 +80,17 @@ export function ChatPanel({
             <Examples onAsk={ask} />
           </>
         )}
-        {circling.view && (
+        {circling.quoted && (
           <CircledPlaces
-            places={circling.view.places}
-            onRemove={circling.remove}
+            places={circling.quoted.places}
+            onRemove={circling.unquote}
           />
         )}
-        <QuestionForm isAnswering={isAnswering} onAsk={ask} />
+        <QuestionForm
+          isAnswering={isAnswering}
+          inputRef={inputRef}
+          onAsk={ask}
+        />
         <p className="text-foreground/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>

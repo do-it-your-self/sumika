@@ -38,6 +38,19 @@ export function removePlace(
   return { ...view, places };
 }
 
+/** 囲んだ画面のうちの 1 か所を、引用に足す。1 つの質問に送れる画面は 1 枚なので、違う視点の引用は残さない。 */
+export function quotePlace(
+  quoted: CircledView | null,
+  view: CircledView,
+  place: CircledPlace,
+): CircledView {
+  if (quoted?.viewpoint !== view.viewpoint) {
+    return { ...view, places: [place] };
+  }
+  if (quoted.places.includes(place)) return quoted;
+  return { ...quoted, places: [...quoted.places, place] };
+}
+
 /** 質問と一緒に送る形にする。 */
 export function screenOf({ picture, places }: CircledView): CircledScreen {
   const drawn = document.createElement("canvas");

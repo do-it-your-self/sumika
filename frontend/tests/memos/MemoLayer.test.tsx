@@ -11,6 +11,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { MemoDetail, NewMemo } from "../../src/api";
 import { client } from "../../src/api/client.gen";
+import type { Stroke } from "../../src/handwriting/strokes";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
 import { MemoLayer } from "../../src/memos/MemoLayer";
 import { createQueryClient } from "../../src/query-client";
@@ -68,8 +69,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function House() {
-  const [isWriting, setIsWriting] = useState(false);
+function House({ circle = [] }: { circle?: Stroke[] }) {
+  const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
   const [scene] = useState(
     () =>
       ({
@@ -94,24 +95,24 @@ function House() {
   );
   return (
     <>
-      <button type="button" onClick={() => setIsWriting(true)}>
+      <button type="button" onClick={() => setFirstStrokes(circle)}>
         メモを書く
       </button>
       <MemoLayer
         propertyId={7}
         scene={scene}
-        isWriting={isWriting}
+        firstStrokes={firstStrokes}
         onDraftChange={() => {}}
-        onWritingEnd={() => setIsWriting(false)}
+        onWritingEnd={() => setFirstStrokes(undefined)}
       />
     </>
   );
 }
 
-function openHouse() {
+function openHouse(circle?: Stroke[]) {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <House />
+      <House circle={circle} />
     </QueryClientProvider>,
   );
 }
@@ -124,6 +125,19 @@ async function writeLine() {
   fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
   fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
 }
+
+test("囲んだ線から始めたメモは、何も書き足さなくても残せる", async () => {
+  const circle: Stroke = [
+    [0, 0],
+    [0.1, 0.1],
+  ];
+  openHouse([circle]);
+  fireEvent.click(await button("メモを書く"));
+  fireEvent.click(await button("残す"));
+
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0].strokes).toEqual([circle]);
+});
 
 test("書いたメモを残すと、札が立つ。続けて押しても、残るのは 1 つ", async () => {
   openHouse();

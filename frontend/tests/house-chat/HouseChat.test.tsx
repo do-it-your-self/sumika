@@ -26,10 +26,14 @@ const viewpointRef = { current: START };
 const NOT_CIRCLING: Circling = {
   isActive: false,
   view: null,
+  quoted: null,
+  quoteCount: 0,
   start: () => {},
   finish: () => {},
   add: () => {},
   remove: () => {},
+  quote: () => {},
+  unquote: () => {},
 };
 let answer: ReadableStreamDefaultController<Uint8Array>;
 

@@ -3,33 +3,29 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, test } from "vitest";
-import { type PenTool, ViewingToolbar } from "../../src/viewing/ViewingToolbar";
+import { ViewingToolbar } from "../../src/viewing/ViewingToolbar";
 
 function Toolbar() {
-  const [pen, setPen] = useState<PenTool>();
-  return <ViewingToolbar pen={pen} onPenChange={setPen} />;
+  const [isPenChosen, setIsPenChosen] = useState(false);
+  return (
+    <ViewingToolbar isPenChosen={isPenChosen} onPenChange={setIsPenChosen} />
+  );
 }
 
 const button = (name: string | RegExp) =>
   screen.getByRole<HTMLButtonElement>("button", { name });
 const isChosen = (name: string) => button(name).ariaPressed === "true";
 
-test("ペンを選ぶと、囲むかメモかを選べ、内見ビューで元に戻る", async () => {
+test("ペンと内見ビューを切り替えられ、まだ使えない道具は選べない", async () => {
   render(<Toolbar />);
   expect(isChosen("内見ビュー")).toBe(true);
-  expect(screen.queryByRole("button", { name: "メモを書く" })).toBeNull();
 
   await userEvent.click(button("ペン質問・メモ"));
   expect(isChosen("内見ビュー")).toBe(false);
-  expect(isChosen("囲んで聞く")).toBe(true);
-
-  await userEvent.click(button("メモを書く"));
-  // もう一度押しても、書きかけのメモを消さない
-  await userEvent.click(button("ペン質問・メモ"));
-  expect(isChosen("メモを書く")).toBe(true);
+  expect(isChosen("ペン質問・メモ")).toBe(true);
 
   await userEvent.click(button("内見ビュー"));
-  expect(screen.queryByRole("button", { name: "メモを書く" })).toBeNull();
+  expect(isChosen("内見ビュー")).toBe(true);
   expect(button(/壁紙・家具・カメラ/).disabled).toBe(true);
   expect(button(/防犯評価/).disabled).toBe(true);
 });

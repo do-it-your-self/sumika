@@ -7,9 +7,11 @@ import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
+import { PlaceDragging } from "../circling/PlaceDragging";
 import { usePlacesInLink } from "../circling/question-in-link";
 import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
+import type { Stroke } from "../handwriting/strokes";
 import { HouseChat } from "../house-chat/HouseChat";
 import {
   atEyeHeight,
@@ -27,7 +29,7 @@ import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { usePlaceToReturn } from "../viewing/place-to-return";
 import { ViewingMenu } from "../viewing/ViewingMenu";
-import { type PenTool, ViewingToolbar } from "../viewing/ViewingToolbar";
+import { ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 import {
   DEFAULT_QUALITY,
@@ -105,28 +107,37 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   const [lookSensitivity, chooseLookSensitivity] = useLookSensitivity();
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
-  const [isWritingMemo, setIsWritingMemo] = useState(false);
+  // 書いているメモの、最初の線。書いていない間は無い
+  const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
   const [hasMemoDraft, setHasMemoDraft] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
-  const isHeld = isWritingMemo || circling.isActive;
+  const isHeld = firstStrokes !== undefined || circling.isActive;
 
   function changeEyeHeight(next: number) {
     viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
     setEyeHeight(next);
   }
 
-  let pen: PenTool | undefined;
-  if (circling.isActive) pen = "circle";
-  if (isWritingMemo) pen = "memo";
-
-  function changePen(next?: PenTool) {
-    if (next === pen) return;
+  function changePen(isPenChosen: boolean) {
+    if (isPenChosen === isHeld) return;
     if (hasMemoDraft && !window.confirm("書きかけのメモを消します。")) return;
     setHasMemoDraft(false);
-    setIsWritingMemo(next === "memo");
-    if (next === "circle") circling.start();
+    setFirstStrokes(undefined);
+    if (isPenChosen) circling.start();
     else circling.finish();
+  }
+
+  function writeMemo(strokes: Stroke[]) {
+    circling.finish();
+    setFirstStrokes(strokes);
+  }
+
+  function endMemo(isSaved: boolean) {
+    setHasMemoDraft(false);
+    setFirstStrokes(undefined);
+    // やめたら、書き始める前の、囲む画面に戻す
+    if (!isSaved) circling.start();
   }
 
   function visitObject(objectId: number) {
@@ -136,107 +147,113 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   }
 
   return (
-    <div className="relative h-full portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+2rem)]">
-      <ErrorBoundary fallback={<LoadFailure />}>
-        <Suspense fallback={<LoadProgress />}>
-          <HouseViewer
-            fetchSplat={fetchHouse}
-            start={start}
-            maxSplats={MAX_SPLATS[quality]}
-            viewpointRef={viewpointRef}
-            keepInside={keepInWalkArea}
-            eyeHeight={eyeHeight}
-            lookSensitivity={lookSensitivity}
-            destination={destination}
-            isHeld={isHeld}
-          >
-            {(scene, isSwitching) => (
-              <>
-                {circling.isActive && (
-                  <CirclingLayer
-                    scanKey={viewing.scan_key}
-                    scene={scene}
-                    circling={circling}
-                  />
-                )}
-                {linked && askedPlaces && !isHeld && (
-                  <AskedPlaces
-                    scene={scene}
-                    viewpoint={linked}
-                    places={askedPlaces}
-                  />
-                )}
-                {!circling.isActive && (
-                  <MemoLayer
-                    propertyId={propertyId}
-                    scene={scene}
-                    isWriting={isWritingMemo}
-                    onDraftChange={setHasMemoDraft}
-                    onWritingEnd={() => {
-                      setHasMemoDraft(false);
-                      setIsWritingMemo(false);
-                    }}
-                  />
-                )}
-                <ViewingToolbar pen={pen} onPenChange={changePen} />
-                {mapPlace &&
-                  createPortal(
-                    <HouseMap
+    <PlaceDragging onDrop={circling.quote}>
+      <div className="relative h-full portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+2rem)]">
+        <ErrorBoundary fallback={<LoadFailure />}>
+          <Suspense fallback={<LoadProgress />}>
+            <HouseViewer
+              fetchSplat={fetchHouse}
+              start={start}
+              maxSplats={MAX_SPLATS[quality]}
+              viewpointRef={viewpointRef}
+              keepInside={keepInWalkArea}
+              eyeHeight={eyeHeight}
+              lookSensitivity={lookSensitivity}
+              destination={destination}
+              isHeld={isHeld}
+            >
+              {(scene, isSwitching) => (
+                <>
+                  {circling.isActive && (
+                    <CirclingLayer
+                      scanKey={viewing.scan_key}
+                      scene={scene}
+                      circling={circling}
+                      onWriteMemo={(place) => {
+                        if (place) writeMemo([place.line]);
+                        else writeMemo([]);
+                      }}
+                    />
+                  )}
+                  {linked && askedPlaces && !isHeld && (
+                    <AskedPlaces
+                      scene={scene}
+                      viewpoint={linked}
+                      places={askedPlaces}
+                    />
+                  )}
+                  {!circling.isActive && (
+                    <MemoLayer
                       propertyId={propertyId}
                       scene={scene}
-                      onEnterRoom={(viewpoint) =>
-                        goTo(atEyeHeight(viewpoint, eyeHeight))
-                      }
-                    />,
-                    mapPlace,
+                      firstStrokes={firstStrokes}
+                      onDraftChange={setHasMemoDraft}
+                      onWritingEnd={endMemo}
+                    />
                   )}
-                <div hidden={isHeld}>
-                  <ViewingMenu
-                    eyeHeight={eyeHeight}
-                    onEyeHeightChange={changeEyeHeight}
-                    lookSensitivity={lookSensitivity}
-                    onLookSensitivityChange={chooseLookSensitivity}
-                    quality={quality}
-                    onQualityChange={(next) => {
-                      setQuality(next);
-                      choose.mutate(next);
-                    }}
-                    isSwitching={isSwitching}
-                    isSaveFailed={choose.isError}
+                  <ViewingToolbar
+                    isPenChosen={isHeld}
+                    onPenChange={changePen}
                   />
-                </div>
-              </>
-            )}
-          </HouseViewer>
-        </Suspense>
-      </ErrorBoundary>
-      <PropertyBar name={viewing.property_name} />
-      {isFailed && (
-        <p
-          role="alert"
-          className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel shadow-md px-4 py-2 text-alert text-sm"
-        >
-          この物の場所へ移れませんでした。
-        </p>
-      )}
-      {/* 右上のメニューの下に、地図とチャットを並べる。
+                  {mapPlace &&
+                    createPortal(
+                      <HouseMap
+                        propertyId={propertyId}
+                        scene={scene}
+                        onEnterRoom={(viewpoint) =>
+                          goTo(atEyeHeight(viewpoint, eyeHeight))
+                        }
+                      />,
+                      mapPlace,
+                    )}
+                  <div hidden={isHeld}>
+                    <ViewingMenu
+                      eyeHeight={eyeHeight}
+                      onEyeHeightChange={changeEyeHeight}
+                      lookSensitivity={lookSensitivity}
+                      onLookSensitivityChange={chooseLookSensitivity}
+                      quality={quality}
+                      onQualityChange={(next) => {
+                        setQuality(next);
+                        choose.mutate(next);
+                      }}
+                      isSwitching={isSwitching}
+                      isSaveFailed={choose.isError}
+                    />
+                  </div>
+                </>
+              )}
+            </HouseViewer>
+          </Suspense>
+        </ErrorBoundary>
+        <PropertyBar name={viewing.property_name} />
+        {isFailed && (
+          <p
+            role="alert"
+            className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel shadow-md px-4 py-2 text-alert text-sm"
+          >
+            この物の場所へ移れませんでした。
+          </p>
+        )}
+        {/* 右上のメニューの下に、地図とチャットを並べる。
           資料のページは、メニューのボタンも覆う */}
-      <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
-        <div
-          ref={setMapPlace}
-          data-held={isHeld || undefined}
-          // 消すと、チャットの大きさが変わる
-          className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
-        />
-        <HouseChat
-          propertyId={propertyId}
-          viewpointRef={viewpointRef}
-          circling={circling}
-          isHouseHeld={isHeld}
-          onVisitObject={visitObject}
-        />
+        <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+          <div
+            ref={setMapPlace}
+            data-held={isHeld || undefined}
+            // 消すと、チャットの大きさが変わる
+            className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+          />
+          <HouseChat
+            propertyId={propertyId}
+            viewpointRef={viewpointRef}
+            circling={circling}
+            isHouseHeld={isHeld}
+            onVisitObject={visitObject}
+          />
+        </div>
       </div>
-    </div>
+    </PlaceDragging>
   );
 }
 

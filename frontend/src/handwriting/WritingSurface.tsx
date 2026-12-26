@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef } from "react";
+import { type PointerEvent, useEffect, useRef } from "react";
 import type { ScreenPoint } from "../house-viewer/splat-scene";
 import { Handwriting } from "./Handwriting";
 import type { Stroke } from "./strokes";
@@ -25,6 +25,16 @@ export function WritingSurface({
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
 
+  // 動かしながら指を離すと、ブラウザーが画面の流れを止める操作とみなし、次に押したボタンが効かない。
+  // React の onTouchStart では止められない
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const surface = surfaceRef.current;
+    const stop = (event: TouchEvent) => event.preventDefault();
+    surface?.addEventListener("touchstart", stop, { passive: false });
+    return () => surface?.removeEventListener("touchstart", stop);
+  }, []);
+
   function change(next: Stroke[]) {
     strokesRef.current = next;
     onChange(next);
@@ -32,6 +42,7 @@ export function WritingSurface({
 
   return (
     <div
+      ref={surfaceRef}
       role="img"
       aria-label={label}
       className="absolute inset-0 cursor-crosshair touch-none overflow-hidden"
