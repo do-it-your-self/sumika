@@ -12,6 +12,8 @@ async function openMenu(props: Partial<ComponentProps<typeof ViewingMenu>>) {
     <ViewingMenu
       eyeHeight={1.3}
       onEyeHeightChange={() => {}}
+      lookSensitivity={1}
+      onLookSensitivityChange={() => {}}
       quality="medium"
       onQualityChange={() => {}}
       isSwitching={false}
@@ -31,6 +33,18 @@ test("メニューを開くと、目の高さを変えられる", async () => {
   expect(change).toHaveBeenCalledWith(0.9);
 
   // 続けて矢印キーで歩けるように、離したら選ばれていない状態に戻す
+  slider.focus();
+  fireEvent.pointerUp(slider);
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("メニューで、視点の感度を変えられる", async () => {
+  const change = vi.fn();
+  await openMenu({ onLookSensitivityChange: change });
+  const slider = screen.getByRole("slider", { name: /視点の感度/ });
+  fireEvent.change(slider, { target: { value: "1.7" } });
+  expect(change).toHaveBeenCalledWith(1.7);
+
   slider.focus();
   fireEvent.pointerUp(slider);
   expect(document.activeElement).toBe(document.body);

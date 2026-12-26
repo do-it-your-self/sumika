@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import type { LoggedInUser } from "../authentication/cognito";
 import { skipsLogin } from "../authentication/development-login";
 import { useLogOut } from "../authentication/use-log-out";
+import { LookSensitivityField } from "../look-sensitivity/LookSensitivityField";
 import { focusOnShow } from "../property-registration/focus-on-show";
 import { ViewingQualityField } from "../viewing-quality/ViewingQualityField";
 
@@ -92,7 +93,12 @@ export function MyPageButton({ user }: { user: LoggedInUser }) {
               <X aria-hidden="true" className="size-5" />
             </button>
           </div>
-          {isSetting && <ViewingQualityField />}
+          {isSetting && (
+            <div className="grid gap-8">
+              <ViewingQualityField />
+              <LookSensitivityField />
+            </div>
+          )}
           {!isSetting && (
             <div className="grid gap-2">
               <button
