@@ -56,13 +56,7 @@ export function WalkAreaPage() {
   }
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
-      <div className="grid gap-1">
-        <h1 className="font-bold text-2xl">歩ける範囲</h1>
-        {/* 名前が出たときに下が動かないように、いつも 1 行分の場所を取る */}
-        <p className="wrap-anywhere min-h-6 text-foreground/70">
-          {drawing.data?.property_name}
-        </p>
-      </div>
+      <h3 className="sr-only">歩ける範囲</h3>
       {drawing.data?.floor_heights_m.length === 0 && (
         <p>この家は、床の高さがまだ測られていないので、範囲を描けません</p>
       )}

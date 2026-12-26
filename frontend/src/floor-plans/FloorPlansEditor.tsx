@@ -191,7 +191,7 @@ function Frame({ children }: { children: ReactNode }) {
     // 縦に並べる狭い画面では、2 つの図を見比べられる高さにする
     <div
       data-house-picture
-      className="relative h-72 overflow-hidden rounded-lg bg-panel text-foreground md:h-[calc(100dvh-27rem)] md:min-h-80"
+      className="relative h-72 overflow-hidden rounded-lg bg-panel text-foreground md:h-[calc(100dvh-18rem)] md:min-h-80"
     >
       {children}
     </div>

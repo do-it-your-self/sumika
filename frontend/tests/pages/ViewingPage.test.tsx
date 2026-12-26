@@ -10,7 +10,9 @@ import type { Destination } from "../../src/house-viewer/destination";
 import type { FetchFile } from "../../src/house-viewer/download";
 import type { Viewpoint } from "../../src/house-viewer/viewpoint";
 import { CompanyPage } from "../../src/pages/CompanyPage";
+import { CompanyPropertyPage } from "../../src/pages/CompanyPropertyPage";
 import { HomePage } from "../../src/pages/HomePage";
+import { ListedPropertyPage } from "../../src/pages/ListedPropertyPage";
 import { ViewingPage } from "../../src/pages/ViewingPage";
 import { createQueryClient } from "../../src/query-client";
 
@@ -69,7 +71,7 @@ const PROPERTY: PropertyDetail = {
   published: true,
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
-  thumbnail_id: null,
+  image_ids: [],
 };
 const VIEWING: ViewingDetail = {
   property_name: PROPERTY.name,
@@ -89,6 +91,7 @@ let answers: Record<string, () => Response>;
 
 beforeEach(() => {
   viewer.isCompany = false;
+  window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
   answers = {
     "/api/health": () => Response.json({ database: "ok" }),
@@ -118,6 +121,11 @@ const PAGES = (
   <Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/company" element={<CompanyPage />} />
+    <Route
+      path="/company/properties/:propertyId"
+      element={<CompanyPropertyPage />}
+    />
+    <Route path="/properties/:propertyId" element={<ListedPropertyPage />} />
     <Route path="/properties/:propertyId/viewing" element={<ViewingPage />} />
   </Routes>
 );
@@ -144,60 +152,52 @@ async function clickLink(name: RegExp) {
   await userEvent.click(await screen.findByRole("link", { name }));
 }
 
-test("トップページで選んだ物件の家に入り、一覧に戻れる", async () => {
-  open("/");
+/** カードから詳細画面を開き、内見を始める。 */
+async function enterFromCard() {
   await clickLink(/見本レジデンス 101/);
+  await clickLink(/内見する/);
+  await screen.findByText("選んだ物件の家 x=1");
+}
 
-  expect(await screen.findByText("選んだ物件の家 x=1")).toBeTruthy();
+test("物件一覧で選んだ物件の家に入り、詳細画面に戻れる", async () => {
+  open("/");
+  await enterFromCard();
   expect(screen.getByRole("heading").textContent).toBe("見本レジデンス 101");
   expect(screen.getByText("チャット 7")).toBeTruthy();
 
-  await clickLink(/一覧へ戻る/);
+  await clickLink(/物件へ戻る/);
   expect(await screen.findByText("見本県見本市 1-2-3")).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: "物件の設定" })).toBeNull();
 });
 
-test("会社は、公開していない自分の物件の家に入り、物件の管理に戻れる", async () => {
+test("会社は、公開していない自分の物件の家に入り、読み込み直しても、設定のある詳細画面に戻れる", async () => {
   viewer.isCompany = true;
-  open("/company");
-  await clickLink(/見本レジデンス 101 を内見する/);
-  await screen.findByText("選んだ物件の家 x=1");
+  window.history.replaceState(null, "", "/company");
+  openInBrowser();
+  await enterFromCard();
 
-  await clickLink(/一覧へ戻る/);
-  expect(
-    await screen.findByRole("heading", { name: "物件の管理" }),
-  ).toBeTruthy();
+  openInBrowser();
+  await screen.findByText("選んだ物件の家 x=1");
+  await clickLink(/物件へ戻る/);
+  await screen.findByRole("navigation", { name: "物件の設定" });
 });
 
-test("会社も、物件一覧から入ったときは、物件一覧に戻れる", async () => {
+test("会社も、物件一覧から入ったときは、設定の無い詳細画面に戻る", async () => {
   viewer.isCompany = true;
   open("/");
-  await clickLink(/見本レジデンス 101/);
-  await screen.findByText("選んだ物件の家 x=1");
+  await enterFromCard();
 
-  await clickLink(/一覧へ戻る/);
-  await screen.findByRole("heading", { name: "物件一覧" });
+  await clickLink(/物件へ戻る/);
+  await screen.findByText("見本県見本市 1-2-3");
+  expect(screen.queryByRole("navigation", { name: "物件の設定" })).toBeNull();
 });
 
-test("会社が内見の URL を直接開いたときは、物件一覧に戻れる", async () => {
-  viewer.isCompany = true;
+test("内見の URL を直接開いたときは、物件一覧に戻れる", async () => {
   open("/properties/7/viewing");
   await screen.findByText("選んだ物件の家 x=1");
 
   await clickLink(/一覧へ戻る/);
   await screen.findByRole("heading", { name: "物件一覧" });
-});
-
-test("物件の管理から入り、内見を読み込み直しても、物件の管理に戻れる", async () => {
-  viewer.isCompany = true;
-  window.history.replaceState(null, "", "/company");
-  openInBrowser();
-  await clickLink(/見本レジデンス 101 を内見する/);
-  await screen.findByText("選んだ物件の家 x=1");
-
-  openInBrowser();
-  await screen.findByText("選んだ物件の家 x=1");
-  await clickLink(/一覧へ戻る/);
-  await screen.findByRole("heading", { name: "物件の管理" });
 });
 
 test("見られない物件なら、すぐに理由を出し、一覧に戻れる", async () => {

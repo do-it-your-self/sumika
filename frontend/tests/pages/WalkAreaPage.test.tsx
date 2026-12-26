@@ -89,7 +89,7 @@ async function openPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByText("見本レジデンス 101");
+  await screen.findByRole("heading");
 }
 
 function press(name: string) {
@@ -216,7 +216,7 @@ test("床の高さが無い家では、描けないことを知らせる", async
   drawing.floor_heights_m = [];
   await openPage();
 
-  screen.getByText(
+  await screen.findByText(
     "この家は、床の高さがまだ測られていないので、範囲を描けません",
   );
   expect(screen.queryByRole("button")).toBeNull();

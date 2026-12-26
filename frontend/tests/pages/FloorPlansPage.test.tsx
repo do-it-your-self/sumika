@@ -103,7 +103,7 @@ async function openPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByText("見本レジデンス 101");
+  await screen.findByRole("heading");
 }
 
 function press(name: string) {

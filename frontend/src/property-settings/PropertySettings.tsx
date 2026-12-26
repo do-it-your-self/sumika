@@ -1,0 +1,51 @@
+import { useEffect, useRef } from "react";
+import { NavLink, Outlet, useLocation } from "react-router";
+import { SETTINGS } from "./settings";
+
+/** 物件の 5 つの設定。セグメントコントロールで選んだものを、その下に出す。 */
+export function PropertySettings({ address }: { address: string }) {
+  const { pathname } = useLocation();
+  const isOpen = pathname.replace(/\/$/, "") !== address;
+  const switchRef = useRef<HTMLDivElement>(null);
+
+  // 図に描く場所を広く取れるように、設定を開いたら、切り替える所を画面の一番上まで送る
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 別の設定に切り替えたときも送る
+  useEffect(() => {
+    if (isOpen) switchRef.current?.scrollIntoView();
+  }, [isOpen, pathname]);
+
+  return (
+    <section aria-labelledby="settings-heading">
+      <h2
+        id="settings-heading"
+        className="mx-auto mb-3 max-w-5xl font-bold text-xl"
+      >
+        設定
+      </h2>
+      <div
+        ref={switchRef}
+        data-open={isOpen}
+        // 中身が短くても、一番上まで送れる高さを空ける
+        className="scroll-mt-4 data-[open=true]:min-h-dvh"
+      >
+        <nav
+          aria-label="物件の設定"
+          className="mx-auto flex max-w-5xl rounded-full bg-field p-1 text-center text-sm"
+        >
+          {SETTINGS.map(({ address: child, name }) => (
+            <NavLink
+              key={child}
+              to={`${address}/${child}`}
+              className="flex-auto rounded-full px-1 leading-9 hover:bg-line/40 aria-[current=page]:bg-panel aria-[current=page]:text-accent aria-[current=page]:shadow-sm"
+            >
+              {name}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="min-w-0 pt-6">
+          <Outlet />
+        </div>
+      </div>
+    </section>
+  );
+}

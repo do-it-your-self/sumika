@@ -28,7 +28,7 @@ def respond_with_image(
 
 
 def respond_with_thumbnail(storage: LocalFolder | S3Bucket, file: PropertyDocumentFile) -> Response:
-    return _respond(storage, file, lambda: read_thumbnail(storage, file))
+    return _respond(storage, file, lambda: read_thumbnail(storage, file.path, file.content_type))
 
 
 def _respond(

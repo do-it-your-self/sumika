@@ -1,6 +1,6 @@
 import type { UnmeasuredOpening } from "../api";
 import { ObjectLinks } from "../conversation-history/ObjectLinks";
-import { RETURN_TO_COMPANY } from "../viewing/list-to-return";
+import { returnTo } from "../viewing/place-to-return";
 
 interface UnmeasuredOpeningsProps {
   propertyId: number;
@@ -15,14 +15,14 @@ export function UnmeasuredOpenings({
   if (openings.length === 0) return null;
   return (
     <section className="grid gap-3">
-      <h2 className="font-bold text-lg">重さを決められないもの</h2>
+      <h4 className="font-bold text-lg">重さを決められないもの</h4>
       <p className="text-foreground/70">
         外の地面からの高さを測れていません。室内のドアも入ります。
       </p>
       <ObjectLinks
         propertyId={propertyId}
         objects={openings}
-        state={RETURN_TO_COMPANY}
+        state={returnTo(`/company/properties/${propertyId}/security`)}
       />
     </section>
   );

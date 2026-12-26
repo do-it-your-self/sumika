@@ -36,6 +36,11 @@ HTMLDialogElement.prototype.showModal = function showModal() {
   this.open = true;
 };
 
+// jsdom には、画面を送る動きも無い
+window.scrollTo = async () => {};
+const scrollIntoView = vi.fn();
+Element.prototype.scrollIntoView = scrollIntoView;
+
 const reload = vi.fn();
 vi.stubGlobal("location", { ...window.location, reload });
 
@@ -102,7 +107,7 @@ const PROPERTY: PropertyDetail = {
   published: false,
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
-  thumbnail_id: null,
+  image_ids: [],
 };
 
 interface Company {
@@ -746,20 +751,23 @@ test("マイページは、閉じるボタンか、外を押すと閉じる", as
   expect(dialog).toHaveProperty("open", false);
 });
 
-test("物件の管理に、公開していない物件も、内見と設定への入り口を付けて出す", async () => {
+test("物件の管理のカードを押すと、公開していない物件も、詳細画面が開く", async () => {
   answerCompany({ name: "見本不動産", properties: [PROPERTY] });
   loggedInEmail = COMPANY;
   open("/company");
 
-  const viewing = await screen.findByRole("link", { name: /内見する/ });
+  const card = await screen.findByRole("link", { name: "見本レジデンス 101" });
   expect(
     screen
       .getByRole("switch", { name: "見本レジデンス 101 の公開" })
       .getAttribute("aria-checked"),
   ).toBe("false");
+  await user.click(card);
+
+  const viewing = await screen.findByRole("link", { name: "内見する" });
   expect(viewing.getAttribute("href")).toBe("/properties/7/viewing");
   const settings = within(
-    screen.getByRole("navigation", { name: "見本レジデンス 101 の設定" }),
+    screen.getByRole("navigation", { name: "物件の設定" }),
   ).getAllByRole("link");
   expect(
     settings.map((link) => [link.textContent, link.getAttribute("href")]),
@@ -770,22 +778,31 @@ test("物件の管理に、公開していない物件も、内見と設定へ�
     ["資料", "/company/properties/7/documents"],
     ["防犯", "/company/properties/7/security"],
   ]);
+  expect(scrollIntoView).not.toHaveBeenCalled();
 });
 
-test("物件の設定を開いている間も、メニューの「物件の管理」に色が付く", async () => {
+test("設定の URL を直接開くと、詳細画面の中で、その設定が開く", async () => {
   answerCompany({ name: "見本不動産", properties: [PROPERTY] });
   loggedInEmail = COMPANY;
   open("/company/properties/7/documents");
 
-  const tabs = await screen.findByRole("navigation", { name: "物件の設定" });
-  expect(
-    within(tabs)
-      .getByRole("link", { name: "資料" })
-      .getAttribute("aria-current"),
-  ).toBe("page");
-  expect(
-    screen
-      .getByRole("link", { name: "物件の管理" })
-      .getAttribute("aria-current"),
-  ).toBe("page");
+  await screen.findByRole("heading", { name: "見本レジデンス 101" });
+  await screen.findByText("書いた資料はまだありません");
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  for (const name of ["資料", "物件の管理"]) {
+    expect(
+      screen.getByRole("link", { name }).getAttribute("aria-current"),
+    ).toBe("page");
+  }
+});
+
+test.each([
+  ["/company/properties/8", "物件が見つかりません"],
+  ["/properties/8", "この物件は、掲載が終わったか、まだ公開されていません"],
+])("見られない物件の詳細画面 %s を開いたら、知らせる", async (path, text) => {
+  answerCompany({ name: "見本不動産", properties: [PROPERTY] });
+  loggedInEmail = COMPANY;
+  open(path);
+
+  expect((await screen.findByText(text)).role).toBe("alert");
 });
