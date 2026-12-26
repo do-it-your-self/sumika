@@ -12,13 +12,14 @@ import { FileTile } from "./FileTile";
 import { useDocumentDraft } from "./use-document-draft";
 
 interface DocumentFormProps {
+  /** 画面には出さず、読み上げで伝える見出し */
   title: string;
   propertyId: number;
   /** 直す資料。新しく書くときは無い */
   document?: DocumentDetail;
 }
 
-/** 資料の題名と本文を書き、ファイルを添える画面。 */
+/** 資料のタイトルと特記事項を書き、ファイルを添える画面。 */
 export function DocumentForm({
   title,
   propertyId,
@@ -54,25 +55,52 @@ export function DocumentForm({
     <form onSubmit={submit} className="mx-auto max-w-5xl">
       <fieldset
         disabled={saving.isPending}
-        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+        className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2"
       >
         <section className="grid gap-5 rounded-2xl bg-panel p-4 sm:p-6">
-          <h3 className="font-bold text-xl">{title}</h3>
+          <h3 className="sr-only">{title}</h3>
           <TextField
-            label="題名"
+            label="タイトル"
             name="title"
             defaultValue={document?.title}
             pattern=".*\S.*"
-            title="題名を入れてください"
+            title="タイトルを入れてください"
           />
           <TextAreaField
-            label="本文"
+            label="特記事項"
             name="body"
             rows={12}
             defaultValue={document?.body_md ?? ""}
           />
+          <div className="grid gap-2">
+            {/* 文が出てもボタンが動かないように、場所を空けておく */}
+            <div className="wrap-anywhere min-h-10 text-sm">
+              <p role="alert" className="text-alert">
+                {saving.error?.message}
+              </p>
+              <p role="status">
+                {saving.isPending &&
+                  draft.chosen.length > 0 &&
+                  `ファイルを送っています（残り ${draft.chosen.length}）`}
+              </p>
+            </div>
+            <div className="flex items-center gap-6">
+              <button
+                type="submit"
+                className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-60"
+              >
+                保存する
+              </button>
+              {/* 送り始めたら、離れても止まらないので、「やめる」とは出さない */}
+              {!saving.isPending && (
+                <Link to={listPath} className="leading-10 underline">
+                  やめる
+                </Link>
+              )}
+            </div>
+          </div>
         </section>
-        <section className="grid gap-3 @container rounded-2xl bg-panel p-4 sm:p-6 lg:row-span-2">
+        <section className="grid gap-3 @container rounded-2xl bg-panel p-4 sm:p-6">
           <h4 className="mb-2 font-bold text-xl">PDF・画像</h4>
           <FileDropZone onChoose={draft.choose} disabled={saving.isPending} />
           <ul className="grid grid-cols-2 gap-x-3 gap-y-4 @sm:grid-cols-3">
@@ -103,33 +131,6 @@ export function DocumentForm({
             ))}
           </div>
         </section>
-        <div className="grid gap-2">
-          {/* 文が出てもボタンが動かないように、場所を空けておく */}
-          <div className="wrap-anywhere min-h-10 text-sm">
-            <p role="alert" className="text-alert">
-              {saving.error?.message}
-            </p>
-            <p role="status">
-              {saving.isPending &&
-                draft.chosen.length > 0 &&
-                `ファイルを送っています（残り ${draft.chosen.length}）`}
-            </p>
-          </div>
-          <div className="flex items-center gap-6">
-            <button
-              type="submit"
-              className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-60"
-            >
-              保存する
-            </button>
-            {/* 送り始めたら、離れても止まらないので、「やめる」とは出さない */}
-            {!saving.isPending && (
-              <Link to={listPath} className="leading-10 underline">
-                やめる
-              </Link>
-            )}
-          </div>
-        </div>
       </fieldset>
     </form>
   );

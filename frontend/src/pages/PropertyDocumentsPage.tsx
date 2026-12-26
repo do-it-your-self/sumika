@@ -1,8 +1,9 @@
-import { ChevronRight } from "lucide-react";
+import { Folder } from "lucide-react";
 import { Link } from "react-router";
+import type { DocumentDetail } from "../api";
 import { usePropertyDocuments } from "../property-documents/use-property-documents";
 
-/** 不動産会社が、物件の資料を見て、新しく書くための画面。 */
+/** 不動産会社が、物件の資料を見て、新しくアップロードするための画面。 */
 export function PropertyDocumentsPage() {
   const { documents, failure } = usePropertyDocuments();
 
@@ -20,22 +21,35 @@ export function PropertyDocumentsPage() {
         to="new"
         className="justify-self-end rounded-lg bg-accent px-5 py-3 font-bold text-background"
       >
-        資料を書く
+        資料をアップロードする
       </Link>
-      {documents?.length === 0 && <p>書いた資料はまだありません</p>}
-      <ul className="grid gap-3">
-        {documents?.map((document) => (
-          <li key={document.id}>
-            <Link
-              to={String(document.id)}
-              className="flex items-center justify-between gap-4 rounded-lg border border-line bg-panel px-5 py-4 hover:border-accent"
-            >
-              <span className="wrap-anywhere min-w-0">{document.title}</span>
-              <ChevronRight className="size-5 shrink-0" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="grid items-start gap-6 md:grid-cols-2">
+        <DocumentFolders documents={documents} />
+      </div>
     </div>
+  );
+}
+
+/** 資料 1 件を 1 つのフォルダとして並べる。押すと、その資料を開く。 */
+function DocumentFolders({ documents }: { documents?: DocumentDetail[] }) {
+  if (documents?.length === 0) return <p>資料はまだありません</p>;
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {documents?.map((document) => (
+        <li key={document.id}>
+          <Link
+            to={String(document.id)}
+            className="grid h-full content-start justify-items-center gap-1 rounded-2xl p-3 text-center text-sm hover:bg-panel"
+          >
+            <Folder
+              aria-hidden="true"
+              strokeWidth={1}
+              className="size-16 fill-accent/20 text-accent"
+            />
+            <span className="wrap-anywhere">{document.title}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
