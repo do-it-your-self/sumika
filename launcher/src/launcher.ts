@@ -37,6 +37,11 @@ export function startOnMainPort(branch: string) {
   return invoke<void>("start_on_main_port", { branch });
 }
 
+/** 動いているものを止めて、同じポートで起動し直す */
+export function restart(branch: string) {
+  return invoke<void>("restart", { branch });
+}
+
 export function stop(branch: string) {
   return invoke<void>("stop", { branch });
 }

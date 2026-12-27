@@ -61,6 +61,20 @@ pub fn start_on_main_port(branch: &str, processes: State<Processes>) -> Result<(
     start(branch, ports::MAIN, &mut system)
 }
 
+/// 動いているものを止めて、同じポートで起動し直す
+#[tauri::command(async)]
+pub fn restart(branch: &str, processes: State<Processes>) -> Result<(), String> {
+    // 起動できないブランチのために、動いているものを止めない
+    branches::check_can_start(branch)?;
+    let mut system = processes.lock().unwrap();
+    let running = servers::list(&mut system)?;
+    let Some(server) = running.iter().find(|server| server.branch == branch) else {
+        return Ok(());
+    };
+    servers::stop(server);
+    start(branch, server.ports, &mut system)
+}
+
 #[tauri::command(async)]
 pub fn stop(branch: &str, processes: State<Processes>) -> Result<(), String> {
     for server in servers::list(&mut processes.lock().unwrap())? {
