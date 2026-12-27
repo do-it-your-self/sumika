@@ -27,7 +27,7 @@ export function FeeField({ label, name, fee, onlyYen = false }: FeeFieldProps) {
           onChange={({ target }) => setUnit(target.value)}
           className="h-12 min-w-0 rounded-lg bg-field px-4"
         >
-          <option value="">未入力</option>
+          <option value="">-</option>
           <option value="none">なし</option>
           {!onlyYen && <option value="months">か月分</option>}
           <option value="yen">円</option>

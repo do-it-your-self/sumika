@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 
 interface SelectFieldProps extends ComponentProps<"select"> {
   label: string;
-  /** 選べるもの。先頭に「未入力」が付く */
+  /** 選べるもの。先頭に、選んでいないことを表す「-」が付く */
   choices: { value: string; label: string }[];
 }
 
@@ -15,7 +15,7 @@ export function SelectField({ label, choices, ...select }: SelectFieldProps) {
         {...select}
         className="h-12 w-full min-w-0 rounded-lg bg-field px-4 text-base text-foreground"
       >
-        <option value="">未入力</option>
+        <option value="">-</option>
         {choices.map((choice) => (
           <option key={choice.value} value={choice.value}>
             {choice.label}

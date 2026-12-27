@@ -145,7 +145,7 @@ test("ホームから順に入力して登録すると、完了を知らせ、�
   open();
   await openConfirmation();
   expect(screen.getByText("見本県見本市 1-2-3")).toBeTruthy();
-  expect(screen.getByText("賃貸 価格未定")).toBeTruthy();
+  expect(screen.getByText("賃貸 -")).toBeTruthy();
   expect(screen.getByText("見本の家 1", { selector: "dd p" })).toBeTruthy();
 
   await user.click(register());
