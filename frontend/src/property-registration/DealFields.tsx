@@ -30,7 +30,7 @@ export function DealFields({ property }: { property?: PropertyDetail }) {
         name="price"
         required={false}
         defaultValue={property?.price_yen?.toLocaleString("ja-JP")}
-        placeholder="未定"
+        placeholder="-"
         inputMode="numeric"
         pattern={WHOLE_NUMBER}
         title="数字で入れてください"

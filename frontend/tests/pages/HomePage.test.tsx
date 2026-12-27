@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test } from "vitest";
 import { App } from "../../src/App";
@@ -80,7 +80,7 @@ test("カードを押すと詳細画面へ行ける。検索とお気に入り�
   const card = await screen.findByRole("link", { name: /見本レジデンス 101/ });
   expect(card.getAttribute("href")).toBe("/properties/7");
   expect(findFrames()).toBeNull();
-  expect(card.textContent).toContain("画像はありません");
+  expect(within(card).getByText("-")).toBeTruthy();
   expect(card.textContent).toContain("賃貸 月 285,000 円");
 
   const search = screen.getByRole("searchbox", { name: /準備中/ });

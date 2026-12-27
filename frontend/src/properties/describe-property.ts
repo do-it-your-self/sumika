@@ -6,7 +6,7 @@ export function describePrice({
   price_yen,
 }: Pick<PropertyDetail, "deal_type" | "price_yen">): string {
   const deal = { rent: "賃貸", sale: "売却" }[deal_type];
-  if (price_yen === null) return `${deal} 価格未定`;
+  if (price_yen === null) return `${deal} -`;
 
   const price = formatYen(price_yen);
   if (deal_type === "rent") return `${deal} 月 ${price}`;

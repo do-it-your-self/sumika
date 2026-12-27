@@ -123,7 +123,7 @@ const shown = () => screen.getByText(/^\d+ \/ \d+$/).textContent;
 
 test("何枚か選ぶと、選んだ順に送り、先頭の画像を出す", async () => {
   open(<CompanyPropertyPage />);
-  expect(await screen.findByText("画像はありません")).toBeTruthy();
+  expect(await screen.findByText("-")).toBeTruthy();
 
   await user.upload(await findChooser(), [
     photo("外観.jpg"),
@@ -232,7 +232,7 @@ test("API が断った理由を出し、選び直すと消える", async () => {
 
 test("物件一覧のカードは、画面に入ってから、1 枚目の画像を読み込む", async () => {
   open(<PropertyCards properties={[{ ...property, image_ids: [3, 4] }]} />);
-  expect(screen.queryByText("画像はありません")).toBeNull();
+  expect(screen.queryByText("-")).toBeNull();
   expect(received).toEqual([]);
 
   showAll();
@@ -246,6 +246,6 @@ test("読み込めないサムネイルは、無いときと同じに見せる",
   open(<PropertyCards properties={[{ ...property, image_ids: [3, 4] }]} />);
   showAll();
 
-  expect(await screen.findByText("画像はありません")).toBeTruthy();
+  expect(await screen.findByText("-")).toBeTruthy();
   expect(received).toHaveLength(1);
 });
