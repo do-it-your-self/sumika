@@ -24,7 +24,6 @@ import { RoomsPage } from "./pages/RoomsPage";
 import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
-import { WalkAreaPage } from "./pages/WalkAreaPage";
 import { OPENED_BY_DEFAULT, SETTINGS } from "./property-settings/settings";
 
 /** 画面の一覧。 */
@@ -68,7 +67,6 @@ export function App() {
                   path="information"
                   element={<PropertyInformationPage />}
                 />
-                <Route path="walk-area" element={<WalkAreaPage />} />
                 <Route path="rooms" element={<RoomsPage />} />
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />

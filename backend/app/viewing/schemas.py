@@ -2,8 +2,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.walk_area.schemas import WalkArea
-
 IndoorFloorHeights = Annotated[
     list[float], Field(description="家の中の床の高さ。低い順。まだ測っていなければ空")
 ]
@@ -27,7 +25,3 @@ class ViewingDetail(BaseModel):
     property_name: str
     scan_key: Annotated[str, Field(description="見せる家のスキャン。物の一覧を読むときに使う")]
     start: Annotated[Viewpoint, Field(description="最初に立つ位置と向き")]
-    walk_area: Annotated[
-        WalkArea | None,
-        Field(description="歩ける範囲。会社がまだ描いていなければ null で、どこでも歩ける"),
-    ]

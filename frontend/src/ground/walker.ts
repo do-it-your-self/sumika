@@ -3,7 +3,6 @@ import {
   type WalkInput,
   walk,
 } from "../house-viewer/viewpoint";
-import type { KeepInside } from "../walk-area/keep-inside";
 import type { GroundMap } from "./ground-map";
 
 /** 足をそのまま踏み出せる段の高さ（メートル） */
@@ -19,8 +18,6 @@ const FAR_DOWN = 4;
 const MIN_EYE_HEIGHT = 0.5;
 /** 足もとの面を確かめる間隔（メートル） */
 const CHECK_INTERVAL = 0.05;
-/** 会社が決めた床や階段の高さと、面の高さの違いを、段とみなす大きさ（メートル） */
-const MAX_OFF_FLOOR = 0.5;
 /** 目の高さが、足もとの面に追いつく速さ。1 秒に、残りの何倍進むか */
 const FOLLOW_RATE = 12;
 /** 追いつく速さの上限（メートル毎秒） */
@@ -30,8 +27,6 @@ const ARRIVED = 0.001;
 
 interface WalkerOptions {
   ground: Pick<GroundMap, "findGround">;
-  /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
-  keepInside?: KeepInside;
 }
 
 /**
@@ -41,8 +36,6 @@ interface WalkerOptions {
 export class Walker {
   /** 前に返した視点 */
   private shown?: Viewpoint;
-  /** 歩ける範囲だけで決めた視点。段や家具の高さを含まない */
-  private path?: Viewpoint;
   /** 足もとの面の高さ。まだ歩いていなければ無い */
   private feet?: number;
   /** 面の無い所を進んだ長さ */
@@ -66,31 +59,20 @@ export class Walker {
     if (!this.shown || !isSamePlace(from, this.shown)) {
       this.arrive(from);
     }
-    const { yaw, pitch } = from;
-    const path = { ...(this.path ?? from), yaw, pitch };
     const turned = walk(from, input, seconds);
-    let walked = path;
     if (turned.x !== from.x || turned.z !== from.z) {
-      walked = { ...turned, y: path.y };
-      const { keepInside } = this.options;
-      if (keepInside) walked = keepInside(path, walked, eyeHeight);
-      this.feet = this.follow(path, walked, eyeHeight);
+      this.feet = this.follow(from, turned, eyeHeight);
     }
-    this.path = walked;
 
-    const { x, z } = walked;
     const y = this.settle(from.y, seconds, eyeHeight);
     let next = turned;
-    if (x !== turned.x || y !== turned.y || z !== turned.z) {
-      next = { ...turned, x, y, z };
-    }
+    if (y !== turned.y) next = { ...turned, y };
     this.shown = next;
     return next;
   }
 
   private arrive(at: Viewpoint): void {
     this.shown = at;
-    this.path = at;
     this.feet = undefined;
     this.gap = 0;
   }
@@ -102,34 +84,18 @@ export class Walker {
     return found ?? y - eyeHeight;
   }
 
-  /** from から to まで進んだときの、足もとの面の高さ。 */
+  /** from から to まで水平に進んだときの、足もとの面の高さ。 */
   private follow(from: Viewpoint, to: Viewpoint, eyeHeight: number): number {
     const dx = to.x - from.x;
     const dz = to.z - from.z;
-    const dy = to.y - from.y;
     const count = Math.ceil(Math.hypot(dx, dz) / CHECK_INTERVAL);
     let feet = this.feet ?? this.findBelow(from, eyeHeight);
     for (let i = 1; i <= count; i += 1) {
       const x = from.x + (dx * i) / count;
       const z = from.z + (dz * i) / count;
-      if (this.options.keepInside) {
-        feet = this.findOnFloor(x, z, from.y + (dy * i) / count - eyeHeight);
-      } else {
-        feet = this.findNext(x, z, feet, Math.hypot(dx, dz) / count);
-      }
+      feet = this.findNext(x, z, feet, Math.hypot(dx, dz) / count);
     }
     return feet;
-  }
-
-  /** 会社が決めた床や階段の上での、足もとの面。面が見つからなければ、決めた高さに立つ。 */
-  private findOnFloor(x: number, z: number, floor: number): number {
-    const found = this.options.ground.findGround(
-      x,
-      z,
-      floor - MAX_OFF_FLOOR,
-      floor + MAX_STEP,
-    );
-    return found ?? floor;
   }
 
   /** feet の高さから踏み出した先の、足もとの面。 */

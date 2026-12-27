@@ -99,7 +99,6 @@ const VIEWING: ViewingDetail = {
   property_name: PROPERTY.name,
   scan_key: "sample",
   start: { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 },
-  walk_area: null,
 };
 
 const answerObject = () =>

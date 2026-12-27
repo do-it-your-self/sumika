@@ -18,25 +18,12 @@ EYE_HEIGHT = 1.5
 
 
 def find_start_viewpoint(session: Session, shown: PropertyScan) -> Viewpoint:
-    """会社が決めた位置。決めていなければ、最初に写真を撮った所。"""
-    if shown.walk_area is None:
-        return _stand_at_first_photo(session, shown.scan_id)
-    start = shown.walk_area["start"]
-    return Viewpoint(
-        x=start["x"],
-        y=start["floor_height_m"] + EYE_HEIGHT,
-        z=start["z"],
-        yaw=start["yaw"],
-        pitch=0,
-    )
-
-
-def _stand_at_first_photo(session: Session, scan_id: int) -> Viewpoint:
     """最初に写真を撮った所に、同じ向きで立つ。写真を撮った所からなら、3DGS が崩れずに見える。
 
     カメラは下を向いていることがあるので、水平に見る。歩いても目の高さは変わらないので、
     外から始まるスキャンでも、家に入ったときにちょうどよい高さにする。
     """
+    scan_id = shown.scan_id
     photo = session.scalars(select(Photo).where(Photo.id == first_photo_id_of(scan_id))).one()
     camera = viewer_camera_of(photo)
     x, y, z = camera.position

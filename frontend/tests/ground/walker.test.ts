@@ -117,26 +117,3 @@ test("移った先では、歩き始めるまで、その高さのまま見せ�
   expect(rest(walker, turned, 0.6)).toBe(turned);
   expect(walkTo(walker, turned, -0.5, 0.6).y).toBeCloseTo(0.6);
 });
-
-test("歩ける範囲があれば、その床に近い面にだけ立つ", () => {
-  const ground = groundOf((z) => {
-    // 床が 15 cm 低い所と、床の粒が抜けて、下の階が見える所
-    if (z < -1 && z > -2) return [-0.15];
-    if (z < -3) return [-2.9];
-    return [0];
-  });
-  const walker = new Walker({
-    ground,
-    keepInside: (_from, walked) => ({
-      ...walked,
-      y: EYE,
-      z: Math.max(-5, walked.z),
-    }),
-  });
-
-  const low = walkTo(walker, START, -1.5);
-  expect(low.y).toBeCloseTo(EYE - 0.15);
-  const missing = walkTo(walker, low, -4.99);
-  expect(missing.y).toBeCloseTo(EYE);
-  expect(walker.step(missing, FORWARD, 1, EYE).z).toBe(-5);
-});

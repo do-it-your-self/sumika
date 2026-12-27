@@ -1,7 +1,6 @@
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { GroundMap } from "../ground/ground-map";
 import { Walker } from "../ground/walker";
-import type { KeepInside } from "../walk-area/keep-inside";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import { lookByDrag } from "./drag-look";
@@ -26,8 +25,6 @@ interface WalkControlsProps {
   scene: SplatScene;
   start: Viewpoint;
   viewpointRef: RefObject<Viewpoint>;
-  /** 歩ける範囲にとどめる。無ければ、どこでも歩ける */
-  keepInside?: KeepInside;
   /** 床から目までの高さ（メートル） */
   eyeHeight: number;
   /** 向きを変える操作の効き方。1 がふつう。歩く速さは変えない */
@@ -45,7 +42,6 @@ export function WalkControls({
   scene,
   start,
   viewpointRef,
-  keepInside,
   eyeHeight,
   lookSensitivity,
   destination,
@@ -67,7 +63,7 @@ export function WalkControls({
 
   useEffect(() => {
     let keys = STANDING_STILL;
-    const walker = new Walker({ ground, keepInside });
+    const walker = new Walker({ ground });
     walkerRef.current = walker;
     if (viewpointRef.current === start) {
       walker.stand(start, eyeHeightRef.current);
@@ -97,7 +93,7 @@ export function WalkControls({
     return () => {
       for (const stop of stops) stop();
     };
-  }, [scene, viewpointRef, keepInside, ground, start]);
+  }, [scene, viewpointRef, ground, start]);
 
   useEffect(() => {
     // 書いたり囲んだりする間は、マウスを使えるようにする
