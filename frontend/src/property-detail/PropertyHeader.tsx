@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
+import { DealTypeBadge } from "../properties/DealTypeBadge";
 import { describePrice } from "../properties/describe-property";
 import { AddImagesButton } from "../property-images/AddImagesButton";
 import { DeleteImageButton } from "../property-images/DeleteImageButton";
@@ -35,8 +36,9 @@ export function PropertyHeader({
       <div className="wrap-anywhere mx-auto grid w-full max-w-5xl gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6">
           <h1 className="font-bold text-2xl">{property.name}</h1>
-          <p className="font-bold text-accent text-xl">
-            {describePrice(property)}
+          <p className="flex flex-wrap items-baseline gap-x-2 font-bold text-accent text-xl">
+            <DealTypeBadge dealType={property.deal_type} />
+            <span>{describePrice(property)}</span>
           </p>
         </div>
         <p className="text-foreground/70">{property.address}</p>

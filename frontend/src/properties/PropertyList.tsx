@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { PropertyThumbnail } from "../property-images/PropertyThumbnail";
+import { DealTypeBadge } from "./DealTypeBadge";
 import { describePrice } from "./describe-property";
 import { PropertyRowFrames } from "./PropertyFrames";
 import { PublicationSwitch } from "./PublicationSwitch";
@@ -48,8 +49,9 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
               <PublicationSwitch property={property} />
             </div>
           </div>
-          <p className="font-bold text-accent text-base">
-            {describePrice(property)}
+          <p className="flex flex-wrap items-baseline gap-x-2 font-bold text-accent text-base">
+            <DealTypeBadge dealType={property.deal_type} />
+            <span>{describePrice(property)}</span>
           </p>
         </div>
         <p className="text-foreground/70">{property.address}</p>

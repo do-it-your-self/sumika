@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { NewProperty } from "../api";
 import { listShowableScansOptions } from "../api/@tanstack/react-query.gen";
 import { describeTime } from "../describe-time";
+import { DealTypeBadge } from "../properties/DealTypeBadge";
 import { describePrice } from "../properties/describe-property";
 
 /** 登録する前に、入力の全体を見せる。 */
@@ -20,7 +21,10 @@ export function PropertyConfirmation({ property }: { property: NewProperty }) {
       <dt>広さ</dt>
       <dd>{property.floor_area_m2} ㎡</dd>
       <dt>価格</dt>
-      <dd>{describePrice(property)}</dd>
+      <dd className="flex flex-wrap items-baseline gap-x-2">
+        <DealTypeBadge dealType={property.deal_type} />
+        <span>{describePrice(property)}</span>
+      </dd>
       <dt>公開</dt>
       <dd>{published}</dd>
       <dt>掲載開始日時</dt>
