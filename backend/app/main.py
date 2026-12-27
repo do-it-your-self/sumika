@@ -38,7 +38,6 @@ from app.scene.router import router as scene_router
 from app.security_notes.router import router as security_notes_router
 from app.users.router import router as users_router
 from app.viewing.router import router as viewing_router
-from app.walk_area.router import router as walk_area_router
 
 
 @asynccontextmanager
@@ -81,7 +80,6 @@ app.include_router(house_rooms_router, prefix="/api")
 app.include_router(company_rooms_router, prefix="/api")
 app.include_router(house_floor_plans_router, prefix="/api")
 app.include_router(company_floor_plans_router, prefix="/api")
-app.include_router(walk_area_router, prefix="/api")
 app.include_router(security_notes_router, prefix="/api")
 
 

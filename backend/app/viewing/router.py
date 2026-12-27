@@ -41,7 +41,6 @@ def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDe
         property_name=chosen.name,
         scan_key=session.get_one(Scan, shown.scan_id).key,
         start=find_start_viewpoint(session, shown),
-        walk_area=shown.walk_area,
     )
 
 

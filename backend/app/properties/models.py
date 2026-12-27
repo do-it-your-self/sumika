@@ -49,7 +49,7 @@ class PropertyScan(Base):
     splat_file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("file_refs.id"))
     label: Mapped[str] = mapped_column(Text)
     is_default: Mapped[bool]
-    # 形は walk_area/schemas.py の WalkArea。まだ描いていなければ、空
+    # 歩ける範囲を描く機能は、仕様を決め直すまで外している。描いたものが消えないように、カラムは残す
     walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
 

@@ -40,7 +40,6 @@ import {
   useChooseQuality,
   useViewingQuality,
 } from "../viewing-quality/use-viewing-quality";
-import { keepInside } from "../walk-area/keep-inside";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
 const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
@@ -90,10 +89,6 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
     [propertyId],
   );
-  const walkArea = viewing.walk_area;
-  const keepInWalkArea = useMemo(() => {
-    if (walkArea) return keepInside(walkArea);
-  }, [walkArea]);
   const [query] = useSearchParams();
   const [linked] = useState(() => viewpointInLink(query));
   const askedPlaces = usePlacesInLink(query);
@@ -156,7 +151,6 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
               start={start}
               maxSplats={MAX_SPLATS[quality]}
               viewpointRef={viewpointRef}
-              keepInside={keepInWalkArea}
               eyeHeight={eyeHeight}
               lookSensitivity={lookSensitivity}
               destination={destination}
