@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
 import { PropertyThumbnail } from "../property-images/PropertyThumbnail";
+import { CategoryBadges } from "./CategoryBadges";
 import { DealTypeBadge } from "./DealTypeBadge";
 import { describePrice } from "./describe-property";
 import { PropertyRowFrames } from "./PropertyFrames";
@@ -59,6 +60,7 @@ function PropertyRow({ property }: { property: PropertyDetail }) {
           <span>{property.layout}</span>
           <span>{property.floor_area_m2} ㎡</span>
         </p>
+        <CategoryBadges categories={property.categories} />
       </div>
       <div className="relative grid min-h-28 place-content-center bg-line/40">
         <PropertyThumbnail property={property} />

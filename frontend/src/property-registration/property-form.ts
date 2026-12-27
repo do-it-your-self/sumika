@@ -10,7 +10,7 @@ export const POSITIVE_NUMBER =
 /** PropertyFields と DealFields に入力されたもの。 */
 export function readBasics(
   form: FormData,
-): Omit<PropertyInformation, "overview"> {
+): Omit<PropertyInformation, "overview" | "category_ids"> {
   const read = (name: string) => String(form.get(name));
 
   return {

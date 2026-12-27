@@ -204,6 +204,22 @@ export type CameraDetail = {
 };
 
 /**
+ * CategoryDetail
+ *
+ * 会社が作ったカテゴリー。
+ */
+export type CategoryDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ChatQuestion
  *
  * 家についての質問。続けて質問するときは、それまでのやり取りも送る。
@@ -1095,6 +1111,18 @@ export type MemoSummary = {
 };
 
 /**
+ * NewCategory
+ *
+ * 作るカテゴリー。
+ */
+export type NewCategory = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * NewFact
  *
  * 足す値。3DGS から測った値は、スキャンの読み込みで入るので受け取らない。
@@ -1712,6 +1740,12 @@ export type PropertyDetail = {
      */
     image_ids: Array<number>;
     overview: PropertyOverview;
+    /**
+     * Categories
+     *
+     * 付いているカテゴリー。作った順
+     */
+    categories: Array<CategoryDetail>;
 };
 
 /**
@@ -1753,6 +1787,12 @@ export type PropertyInformation = {
      */
     floor_area_m2: number;
     overview: PropertyOverview;
+    /**
+     * Category Ids
+     *
+     * 物件に付けるカテゴリー
+     */
+    category_ids: Array<number>;
 };
 
 /**
@@ -3366,6 +3406,74 @@ export type ListShowableScansResponses = {
 };
 
 export type ListShowableScansResponse = ListShowableScansResponses[keyof ListShowableScansResponses];
+
+export type ListCategoriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me/categories';
+};
+
+export type ListCategoriesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+};
+
+export type ListCategoriesError = ListCategoriesErrors[keyof ListCategoriesErrors];
+
+export type ListCategoriesResponses = {
+    /**
+     * Response Listcategories
+     *
+     * Successful Response
+     */
+    200: Array<CategoryDetail>;
+};
+
+export type ListCategoriesResponse = ListCategoriesResponses[keyof ListCategoriesResponses];
+
+export type CreateCategoryData = {
+    body: NewCategory;
+    path?: never;
+    query?: never;
+    url: '/api/companies/me/categories';
+};
+
+export type CreateCategoryErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 同じ名前のカテゴリーがある
+     */
+    409: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateCategoryError = CreateCategoryErrors[keyof CreateCategoryErrors];
+
+export type CreateCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    201: CategoryDetail;
+};
+
+export type CreateCategoryResponse = CreateCategoryResponses[keyof CreateCategoryResponses];
 
 export type AskAboutHouseData = {
     body: ChatQuestion;

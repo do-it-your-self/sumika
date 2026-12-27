@@ -89,6 +89,7 @@ def test_registered_property_appears_in_the_list(
         ],
         "image_ids": [],
         "overview": PropertyOverview().model_dump(),
+        "categories": [],
     }
     assert client.get(PROPERTIES, headers=COMPANY).json() == [registered]
 

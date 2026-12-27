@@ -1,6 +1,7 @@
 import { Heart } from "lucide-react";
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
+import { CategoryBadges } from "../properties/CategoryBadges";
 import { DealTypeBadge } from "../properties/DealTypeBadge";
 import { describePrice } from "../properties/describe-property";
 import { PropertyCardFrames } from "../properties/PropertyFrames";
@@ -62,6 +63,7 @@ function PropertyCard({ property }: { property: PropertyDetail }) {
           <span>{property.layout}</span>
           <span>{property.floor_area_m2} ㎡</span>
         </p>
+        <CategoryBadges categories={property.categories} />
       </div>
     </Link>
   );
