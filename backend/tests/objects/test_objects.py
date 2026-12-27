@@ -1,9 +1,13 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.main import app
+from app.scans.stored_files import get_scan_storage
+from app.uploads.storage import S3Bucket
 from tests.sample_scan import SampleScan, save_sample_scan
 
 pytestmark = pytest.mark.usefixtures("logged_in", "listed_sample")
@@ -96,3 +100,16 @@ def test_splats_of_the_object_are_listed(client: TestClient, sample: SampleScan,
     splats = client.get(f"/api/objects/{sample.door.id}/splats")
 
     assert splats.json() == [0, 4, 5]
+
+
+def test_splat_numbers_are_read_from_the_bucket_by_the_browser(
+    client: TestClient, sample: SampleScan, bucket: S3Bucket
+):
+    path = f"/api/objects/{sample.door.id}/splat-numbers-location"
+    assert client.get(path).json() == {"url": None, "object_number": 2}
+
+    app.dependency_overrides[get_scan_storage] = lambda: bucket
+    location = client.get(path).json()
+
+    assert location["object_number"] == 2
+    assert urlsplit(location["url"]).path.endswith("/splat_objects")

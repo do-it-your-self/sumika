@@ -768,6 +768,20 @@ export type Fee = {
 };
 
 /**
+ * FileLocation
+ *
+ * スキャンのファイルの場所。
+ */
+export type FileLocation = {
+    /**
+     * Url
+     *
+     * S3 から直接読むための URL。ログインなしで、短い間だけ使える。スキャンを API の PC のフォルダーから読むときは null で、API から受け取る
+     */
+    url: string | null;
+};
+
+/**
  * FloorPlanDrawing
  *
  * 間取り図を重ねるときに要るもの。
@@ -2333,6 +2347,26 @@ export type ShowableScan = {
 };
 
 /**
+ * SplatNumbersLocation
+ *
+ * 粒ごとの物の番号のファイル。家の Splat の粒の順に、1 粒に 2 バイト（リトルエンディアン）。
+ */
+export type SplatNumbersLocation = {
+    /**
+     * Url
+     *
+     * S3 から直接読むための URL。ログインなしで、短い間だけ使える。スキャンを API の PC のフォルダーから読むときは null で、API から受け取る
+     */
+    url: string | null;
+    /**
+     * Object Number
+     *
+     * ファイルの中での、この物の番号
+     */
+    object_number: number;
+};
+
+/**
  * StandingPlace
  *
  * 立つ位置と向き。
@@ -2816,10 +2850,6 @@ export type ListObjectSplatsErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type ListObjectSplatsError = ListObjectSplatsErrors[keyof ListObjectSplatsErrors];
@@ -2834,6 +2864,44 @@ export type ListObjectSplatsResponses = {
 };
 
 export type ListObjectSplatsResponse = ListObjectSplatsResponses[keyof ListObjectSplatsResponses];
+
+export type GetObjectSplatNumbersLocationData = {
+    body?: never;
+    path: {
+        /**
+         * Object Id
+         */
+        object_id: number;
+    };
+    query?: never;
+    url: '/api/objects/{object_id}/splat-numbers-location';
+};
+
+export type GetObjectSplatNumbersLocationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetObjectSplatNumbersLocationError = GetObjectSplatNumbersLocationErrors[keyof GetObjectSplatNumbersLocationErrors];
+
+export type GetObjectSplatNumbersLocationResponses = {
+    /**
+     * Successful Response
+     */
+    200: SplatNumbersLocation;
+};
+
+export type GetObjectSplatNumbersLocationResponse = GetObjectSplatNumbersLocationResponses[keyof GetObjectSplatNumbersLocationResponses];
 
 export type ListObjectPhotosData = {
     body?: never;
@@ -2938,10 +3006,6 @@ export type GetPhotoImageErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type GetPhotoImageError = GetPhotoImageErrors[keyof GetPhotoImageErrors];
@@ -3633,10 +3697,6 @@ export type GetPropertySplatErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type GetPropertySplatError = GetPropertySplatErrors[keyof GetPropertySplatErrors];
@@ -3649,6 +3709,44 @@ export type GetPropertySplatResponses = {
 };
 
 export type GetPropertySplatResponse = GetPropertySplatResponses[keyof GetPropertySplatResponses];
+
+export type GetPropertySplatLocationData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/splat-location';
+};
+
+export type GetPropertySplatLocationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPropertySplatLocationError = GetPropertySplatLocationErrors[keyof GetPropertySplatLocationErrors];
+
+export type GetPropertySplatLocationResponses = {
+    /**
+     * Successful Response
+     */
+    200: FileLocation;
+};
+
+export type GetPropertySplatLocationResponse = GetPropertySplatLocationResponses[keyof GetPropertySplatLocationResponses];
 
 export type ListPropertyDocumentsData = {
     body?: never;

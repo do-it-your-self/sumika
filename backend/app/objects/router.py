@@ -3,13 +3,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import contains_eager, joinedload
 
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND, ErrorMessage
+from app.errors import NOT_FOUND
 from app.objects.details import describe_object
 from app.objects.models import Label, ObjectPhoto, SceneObject
-from app.objects.schemas import ObjectDetail, ObjectPhotoDetail, ObjectSummary
-from app.objects.splats import find_splats_of
+from app.objects.schemas import (
+    ObjectDetail,
+    ObjectPhotoDetail,
+    ObjectSummary,
+    SplatNumbersLocation,
+)
+from app.objects.splats import find_splats_of, get_objects_file
 from app.photos.models import Photo
 from app.photos.viewer_camera import viewer_camera_of
+from app.scans.stored_files import ScanStorage, find_scan_file_url
 from app.viewing.viewable_scans import ViewableObject, ViewableScan
 
 router = APIRouter()
@@ -41,14 +47,28 @@ def get_object(chosen: ViewableObject, session: DatabaseSession) -> ObjectDetail
 @router.get(
     "/objects/{object_id}/splats",
     operation_id="listObjectSplats",
-    responses={
-        **NOT_FOUND,
-        501: {"model": ErrorMessage, "description": "保存先がこのパソコンの外にある"},
-    },
+    responses=NOT_FOUND,
 )
-def list_object_splats(chosen: ViewableObject, session: DatabaseSession) -> list[int]:
+def list_object_splats(
+    chosen: ViewableObject, session: DatabaseSession, storage: ScanStorage
+) -> list[int]:
     """物を作っている粒の番号。家の Splat の中での並び順で、0 から数える。"""
-    return find_splats_of(session, chosen)
+    return find_splats_of(session, storage, chosen)
+
+
+@router.get(
+    "/objects/{object_id}/splat-numbers-location",
+    operation_id="getObjectSplatNumbersLocation",
+    responses=NOT_FOUND,
+)
+def get_object_splat_numbers_location(
+    chosen: ViewableObject, session: DatabaseSession, storage: ScanStorage
+) -> SplatNumbersLocation:
+    """物を作っている粒を、画面が自分で探すときに読むファイル。"""
+    return SplatNumbersLocation(
+        url=find_scan_file_url(storage, get_objects_file(session, chosen)),
+        object_number=chosen.local_id,
+    )
 
 
 @router.get("/objects/{object_id}/photos", operation_id="listObjectPhotos", responses=NOT_FOUND)

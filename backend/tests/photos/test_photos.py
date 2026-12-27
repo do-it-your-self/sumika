@@ -1,9 +1,12 @@
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
 
+from app.main import app
+from app.scans.stored_files import get_scan_storage
+from app.uploads.storage import S3Bucket
 from tests.sample_scan import SampleScan
 
 pytestmark = pytest.mark.usefixtures("logged_in", "listed_sample")
@@ -64,16 +67,23 @@ def test_missing_image_file_is_not_found(client: TestClient, sample: SampleScan,
     assert response.json() == {"detail": "front.jpg が保存先にありません"}
 
 
-def test_image_outside_local_storage_is_not_served_yet(
-    client: TestClient, session: Session, sample: SampleScan
+def test_photo_image_in_the_bucket_is_served(
+    client: TestClient, sample: SampleScan, bucket: S3Bucket
 ):
-    sample.storage.storage = "s3"
-    session.commit()
+    app.dependency_overrides[get_scan_storage] = lambda: bucket
+    path = f"/api/photos/{sample.front_photo.id}/image"
+    missing = client.get(path)
+    bucket.save("front.jpg", BytesIO(b"in the bucket"), "image/jpeg")
 
-    response = client.get(f"/api/photos/{sample.front_photo.id}/image")
+    response = client.get(path)
 
-    assert response.status_code == 501
-    assert response.json() == {"detail": "保存先が s3 のファイルは、まだ返せません"}
+    assert (missing.status_code, missing.json()) == (
+        404,
+        {"detail": "front.jpg が保存先にありません"},
+    )
+    assert (response.status_code, response.content) == (200, b"in the bucket")
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.headers["cache-control"] == "no-store"
 
 
 @pytest.mark.parametrize("path", ["/api/photos/0", "/api/photos/0/image"])

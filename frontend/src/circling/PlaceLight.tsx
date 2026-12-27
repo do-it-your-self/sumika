@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { CircledPlace } from "../api";
-import { listObjectSplatsOptions } from "../api/@tanstack/react-query.gen";
 import type { SplatScene } from "../house-viewer/splat-scene";
+import { fetchObjectSplats } from "../object-splats/fetch-object-splats";
 import type { LightPicture } from "./light-picture";
 
 /** 囲みの内側が光り始めてから、囲んだ物が光り始めるまでの秒数 */
@@ -19,9 +19,8 @@ export function PlaceLight({ scene, picture, place }: PlaceLightProps) {
   const [startedAt] = useState(() => performance.now());
   const { line, object } = place;
   const { data: splats } = useQuery({
-    ...listObjectSplatsOptions({
-      path: { object_id: object?.object_id ?? 0 },
-    }),
+    queryKey: ["object-splats", object?.object_id],
+    queryFn: () => fetchObjectSplats(object?.object_id ?? 0),
     enabled: object !== null,
   });
 

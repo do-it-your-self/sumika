@@ -1,28 +1,11 @@
-"""成果物のファイルの場所を、保存先（storage_roots）とその下のパス（file_refs）で入れる。"""
+"""成果物のファイルを、data/ の下のパス（scans/ から始まる）で入れる。"""
 
 import hashlib
 from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.scans.models import FileRef, Scan, StorageRoot
-
-DATA_ROOT = "data"
-
-
-def ensure_storage_root(session: Session, data_dir: Path) -> None:
-    """data/ を指す保存先が無ければ足す。
-
-    もうある行は書き換えない。S3 に移したあとで、ローカルの data/ に戻してしまわないようにする。
-    """
-    root = session.get(StorageRoot, DATA_ROOT)
-    if root is None:
-        session.add(StorageRoot(name=DATA_ROOT, storage="local", location=data_dir.as_posix()))
-        session.flush()
-    elif root.storage == "local" and Path(root.location) != data_dir:
-        raise ValueError(
-            f"保存先 {DATA_ROOT} は {root.location} を指しています。{data_dir} からは読み込めません"
-        )
+from app.scans.models import FileRef, Scan
 
 
 class ScanFiles:
@@ -48,7 +31,6 @@ class ScanFiles:
         file = FileRef(
             scan_id=self._scan.id,
             role=role,
-            root=DATA_ROOT,
             path=path,
             bytes=self.locate(path).stat().st_size,
         )

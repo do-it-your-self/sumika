@@ -1,8 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { getObject, listObjectSplats } from "../api";
+import { getObject } from "../api";
 import type { Destination } from "../house-viewer/destination";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import { fetchObjectSplats } from "../object-splats/fetch-object-splats";
 import { viewpointOfObject } from "./viewpoint-of-object";
 
 export interface ObjectVisit {
@@ -38,15 +39,11 @@ export function useObjectVisit(): ObjectVisit {
 }
 
 async function findDestination(objectId: number): Promise<Destination> {
-  const request = {
-    path: { object_id: objectId },
-    throwOnError: true,
-  } as const;
   const [object, splats] = await Promise.all([
-    getObject(request),
-    listObjectSplats(request),
+    getObject({ path: { object_id: objectId }, throwOnError: true }),
+    fetchObjectSplats(objectId),
   ]);
   const viewpoint = viewpointOfObject(object.data);
   if (!viewpoint) throw new Error(`物 ${objectId} の写真がありません`);
-  return { viewpoint, splats: splats.data };
+  return { viewpoint, splats };
 }

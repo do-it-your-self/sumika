@@ -18,10 +18,13 @@ from app.facts.models import Fact
 from app.facts.validation import MAX_DEPTH, InvalidFact
 from app.kinds.models import FactKey, RelationKind
 from app.kinds.sync import sync_kinds
+from app.main import app
 from app.objects.models import SplatFlagSet
 from app.scan_loading.__main__ import main
 from app.scan_loading.load import ScanAlreadyLoaded, load_scan
-from app.scans.models import FileRef, Scan, StorageRoot
+from app.scans.models import FileRef, Scan
+from app.scans.stored_files import get_scan_storage
+from app.uploads.storage import LocalFolder
 from tests.nested_values import in_list, in_object, nest
 from tests.sample_artifacts import (
     PHOTOS,
@@ -32,7 +35,6 @@ from tests.sample_artifacts import (
     part_fact,
     write_sample_artifacts,
 )
-from tests.sample_scan import save
 
 BACKEND_DIR = Path(__file__).parent.parent.parent
 
@@ -101,6 +103,7 @@ def test_objects_are_served_with_their_photos(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
     load(session, artifacts)
+    app.dependency_overrides[get_scan_storage] = lambda: LocalFolder(artifacts.data_dir)
 
     window, door, tree = client.get(f"/api/scans/{SCAN_KEY}/objects").json()
     assert [row["label"]["name"] for row in (window, door, tree)] == ["window", "door", "tree"]
@@ -143,6 +146,7 @@ def test_thumbnail_is_the_chosen_photo_or_the_one_showing_the_object_best(
     session: Session, client: TestClient, artifacts: SampleArtifacts
 ):
     load(session, artifacts)
+    app.dependency_overrides[get_scan_storage] = lambda: LocalFolder(artifacts.data_dir)
 
     window, door, tree = client.get(f"/api/scans/{SCAN_KEY}/objects").json()
     names = [
@@ -224,7 +228,6 @@ def test_scan_with_a_new_key_is_added(session: Session, artifacts: SampleArtifac
     load(session, artifacts)
 
     assert list(session.scalars(select(Scan.key).order_by(Scan.id))) == [SCAN_KEY, "another-scan"]
-    assert session.scalars(select(StorageRoot.name)).all() == ["data"]
 
 
 def test_files_are_kept_by_their_path_under_the_data_dir(
@@ -232,8 +235,6 @@ def test_files_are_kept_by_their_path_under_the_data_dir(
 ):
     load(session, artifacts)
 
-    root = session.get_one(StorageRoot, "data")
-    assert (root.storage, Path(root.location)) == ("local", artifacts.data_dir)
     files = {file.path: file for file in session.scalars(select(FileRef))}
     assert {(path, file.role) for path, file in files.items()} == {
         (f"{VERSION}/splat/sample.sog", "splat"),
@@ -270,24 +271,6 @@ def test_splat_is_tied_to_its_labels(session: Session, artifacts: SampleArtifact
     ]
     assert flags.splat_count == 6
     assert flags.splat_sha256 == hashlib.sha256(artifacts.splat.read_bytes()).hexdigest()
-
-
-def test_storage_moved_out_of_this_computer_is_not_moved_back(
-    session: Session, artifacts: SampleArtifacts
-):
-    save(session, StorageRoot(name="data", storage="s3", location="s3://sample"))
-
-    load(session, artifacts)
-
-    root = session.get_one(StorageRoot, "data")
-    assert (root.storage, root.location) == ("s3", "s3://sample")
-
-
-def test_storage_in_another_folder_is_refused(session: Session, artifacts: SampleArtifacts):
-    save(session, StorageRoot(name="data", storage="local", location="/another/data"))
-
-    with pytest.raises(ValueError, match="/another/data を指しています"):
-        load(session, artifacts)
 
 
 def test_labels_made_for_another_splat_are_refused(session: Session, artifacts: SampleArtifacts):
@@ -384,7 +367,7 @@ def new_database() -> Iterator[None]:
         session.execute(delete(RelationKind))
     yield
     with Session(engine) as session, session.begin():
-        session.execute(text("TRUNCATE entities, storage_roots CASCADE"))
+        session.execute(text("TRUNCATE entities CASCADE"))
         sync_kinds(session)
 
 

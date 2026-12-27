@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.companies.models import Company
 from app.database import AutoId, Base
@@ -27,7 +27,7 @@ class Scan(Base):
 
 
 class StorageRoot(Base):
-    """保存先：ファイルを置く場所の根。置き場所を移すときは、この行だけを書き換える。"""
+    """保存先：アップロードされたファイルを置く場所の根。"""
 
     __tablename__ = "storage_roots"
 
@@ -37,16 +37,13 @@ class StorageRoot(Base):
 
 
 class FileRef(Base):
-    """ファイル：スキャンのファイル 1 つ。場所は、保存先とその下のパスで持つ。"""
+    """ファイル：スキャンのファイル 1 つ。path は、保存先によらず scans/ から始まる。"""
 
     __tablename__ = "file_refs"
 
     id: Mapped[AutoId]
     scan_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("scans.id"))
     role: Mapped[str]
-    root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))
     path: Mapped[str] = mapped_column(Text)
     bytes: Mapped[int | None] = mapped_column(BigInteger)
     sha256: Mapped[str | None]
-
-    storage_root: Mapped[StorageRoot] = relationship()
