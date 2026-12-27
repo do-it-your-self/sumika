@@ -16,8 +16,6 @@ from fastapi import Depends
 
 from app.settings import settings
 
-# 物件の資料などを置く所。DB のパスには付けない
-DOCUMENTS_PREFIX = "documents/"
 # この間は、同じファイルに同じ URL を返す（秒）。
 # URL が変わると、ブラウザーは前に受け取った中身を使えない
 SAME_URL_SECONDS = 15 * 60
@@ -105,35 +103,11 @@ def _sign_url(client: Any, bucket: str, path: str, _period: int) -> str:
     )
 
 
-class DocumentsInBucket(S3Bucket):
-    """バケットの documents/ の下。
-
-    前は、バケットの直下に置いていた。documents/ に移す前のファイルも、読んだり消したりできる。
-    """
-
-    def save(self, path: str, content: BinaryIO, content_type: str) -> None:
-        super().save(DOCUMENTS_PREFIX + path, content, content_type)
-
-    def read(self, path: str) -> bytes:
-        try:
-            return super().read(DOCUMENTS_PREFIX + path)
-        except self._client.exceptions.NoSuchKey:
-            return super().read(path)
-
-    def exists(self, path: str) -> bool:
-        return super().exists(DOCUMENTS_PREFIX + path) or super().exists(path)
-
-    def delete(self, path: str) -> None:
-        super().delete(DOCUMENTS_PREFIX + path)
-        # 直下に残すと、あとから documents/ に移したときに、消したものが戻る
-        super().delete(path)
-
-
 @lru_cache
 def get_upload_storage() -> LocalFolder | S3Bucket:
     if not settings.uploads_bucket:
         return LocalFolder(LOCAL_FOLDER)
-    return DocumentsInBucket(get_s3_client(), settings.uploads_bucket)
+    return S3Bucket(get_s3_client(), settings.uploads_bucket)
 
 
 @lru_cache

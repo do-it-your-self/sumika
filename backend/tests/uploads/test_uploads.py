@@ -6,45 +6,20 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from app.uploads import storage
-from app.uploads.storage import DocumentsInBucket, S3Bucket
+from app.uploads.storage import S3Bucket
 from tests.conftest import BUCKET
 
-PATH = "properties/1/abc"
+PATH = "documents/1/2/abc"
 
 
-@pytest.fixture
-def documents(bucket: S3Bucket) -> DocumentsInBucket:
-    return DocumentsInBucket(bucket._client, BUCKET)
+def test_bucket_saves_reads_and_deletes_by_path(bucket: S3Bucket):
+    bucket.save(PATH, BytesIO(b"%PDF-1.7"), "application/pdf")
 
-
-def test_documents_are_kept_under_their_own_prefix(bucket: S3Bucket, documents: DocumentsInBucket):
-    documents.save(PATH, BytesIO(b"%PDF-1.7"), "application/pdf")
-
-    assert bucket.read(f"documents/{PATH}") == b"%PDF-1.7"
+    assert bucket.exists(PATH)
+    assert bucket.read(PATH) == b"%PDF-1.7"
+    bucket.delete(PATH)
     assert not bucket.exists(PATH)
-    assert documents.exists(PATH)
-    assert documents.read(PATH) == b"%PDF-1.7"
-    documents.delete(PATH)
-    assert not documents.exists(PATH)
-    assert (documents.kind, documents.location) == ("s3", f"s3://{BUCKET}")
-
-
-def test_document_not_moved_yet_is_still_found(bucket: S3Bucket, documents: DocumentsInBucket):
-    bucket.save(PATH, BytesIO(b"old place"), "application/pdf")
-
-    assert documents.exists(PATH)
-    assert documents.read(PATH) == b"old place"
-
-
-def test_deleted_document_does_not_come_back_from_the_old_place(
-    bucket: S3Bucket, documents: DocumentsInBucket
-):
-    for path in (PATH, f"documents/{PATH}"):
-        bucket.save(path, BytesIO(b"same"), "application/pdf")
-
-    documents.delete(PATH)
-
-    assert not documents.exists(PATH)
+    assert (bucket.kind, bucket.location) == ("s3", f"s3://{BUCKET}")
 
 
 def test_url_stays_the_same_for_a_while_and_never_runs_out_soon(
