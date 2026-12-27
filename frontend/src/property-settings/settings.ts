@@ -7,3 +7,6 @@ export const SETTINGS = [
   { address: "documents", name: "資料" },
   { address: "security", name: "防犯" },
 ];
+
+/** 物件を開いて、自動で最初の設定に移ったしるし。このときは、画面を下へ送らない。 */
+export const OPENED_BY_DEFAULT = { openedByDefault: true };

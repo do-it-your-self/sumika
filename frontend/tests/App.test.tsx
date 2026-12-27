@@ -108,6 +108,8 @@ const PROPERTY: PropertyDetail = {
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
   image_ids: [],
+  created_at: null,
+  updated_at: null,
   overview: {},
 };
 
@@ -810,4 +812,22 @@ test.each([
   open(path);
 
   expect((await screen.findByText(text)).role).toBe("alert");
+});
+
+test("会社が物件を開くと、画面を送らずに、物件情報を選んで出す", async () => {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  loggedInEmail = COMPANY;
+  answerCompany({ name: "見本不動産", properties: [PROPERTY] });
+
+  open("/company/properties/7");
+
+  await screen.findByRole("button", { name: "Edit" });
+  const tab = screen.getByRole("link", { name: "物件情報" });
+  expect(tab.getAttribute("aria-current")).toBe("page");
+  expect(scrolled).not.toHaveBeenCalled();
+
+  // 自分で選んだ設定は、これまでどおり、画面の一番上まで送る
+  await user.click(screen.getByRole("link", { name: "資料" }));
+  await waitFor(() => expect(scrolled).toHaveBeenCalled());
 });

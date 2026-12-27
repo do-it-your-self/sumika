@@ -13,6 +13,7 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import type { PropertyDetail, PropertyInformation } from "../../src/api";
 import { client } from "../../src/api/client.gen";
+import { describeTime } from "../../src/describe-time";
 import { PropertyInformationPage } from "../../src/pages/PropertyInformationPage";
 import { createQueryClient } from "../../src/query-client";
 
@@ -102,6 +103,8 @@ beforeEach(() => {
     listed_at: "2026-01-01T00:00:00Z",
     scans: [],
     image_ids: [],
+    created_at: "2026-01-02T03:04:00+09:00",
+    updated_at: "2026-02-03T04:05:00+09:00",
     overview: EMPTY,
   };
   sent = [];
@@ -122,7 +125,8 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-async function open() {
+/** 読むだけの形で開く。 */
+async function view() {
   const router = createMemoryRouter(
     [
       { path: "/before", element: <p>前の画面</p> },
@@ -141,12 +145,87 @@ async function open() {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("form", { name: "物件の情報" });
+  await screen.findByRole("button", { name: "Edit" });
+  return router;
+}
+
+/** 「Edit」を押して、フォームを開く。 */
+async function open() {
+  const router = await view();
+  await press("Edit");
   return router;
 }
 
 const press = (name: string) =>
   user.click(screen.getByRole("button", { name }));
+
+const form = () => screen.queryByRole("form", { name: "物件の情報" });
+const recorded = (label: string) =>
+  screen.getByText(label).nextElementSibling?.textContent;
+
+test("開くと、入力欄は出さずに、情報と日時を出す", async () => {
+  property.overview = FILLED;
+  await view();
+
+  expect(form()).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.getByRole("region", { name: "物件の情報" })).toBeTruthy();
+  expect(recorded("登録日時")).toBe(describeTime("2026-01-02T03:04:00+09:00"));
+  expect(recorded("最終変更日時")).toBe(
+    describeTime("2026-02-03T04:05:00+09:00"),
+  );
+});
+
+test("日時の記録も、詳しい情報も無い物件は、そう出す", async () => {
+  property.created_at = null;
+  property.updated_at = null;
+  await view();
+
+  expect(recorded("登録日時")).toBe("記録がありません");
+  expect(recorded("最終変更日時")).toBe("記録がありません");
+  expect(screen.getByText("詳しい情報は、まだ入力していません")).toBeTruthy();
+});
+
+test("何も入れていなければ、確かめずにやめる", async () => {
+  await open();
+  expect(form()).toBeTruthy();
+
+  await press("やめる");
+
+  expect(form()).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("入力の途中でやめるときは確かめ、やめたら、入力は残さない", async () => {
+  await open();
+  await user.type(screen.getByLabelText("駐車場"), "空きあり");
+
+  await press("やめる");
+  await screen.findByRole("dialog", {
+    name: "保存しないで、編集をやめますか？",
+  });
+  await press("入力を続ける");
+  expect(screen.getByDisplayValue("空きあり")).toBeTruthy();
+
+  await press("やめる");
+  await press("保存しないでやめる");
+  expect(form()).toBeNull();
+  await press("Edit");
+  expect(screen.getByLabelText<HTMLInputElement>("駐車場").value).toBe("");
+  expect(sent).toEqual([]);
+});
+
+test("保存すると、読むだけの形に戻り、直した内容を出す", async () => {
+  await open();
+  await user.type(screen.getByLabelText("駐車場"), "空きあり");
+
+  await press("保存する");
+
+  await screen.findByText("保存しました");
+  expect(form()).toBeNull();
+  await user.click(screen.getByRole("link", { name: "交通と建物" }));
+  expect(screen.getByText("空きあり")).toBeTruthy();
+});
 
 test("入っている情報を、変えずに保存すると、同じものを送る", async () => {
   property.overview = FILLED;

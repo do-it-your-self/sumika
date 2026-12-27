@@ -50,6 +50,8 @@ async function answer(request: Request) {
     id: 1,
     scans: [],
     image_ids: [],
+    created_at: null,
+    updated_at: null,
     overview: {},
   };
   saved = [registered];

@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, type SubmitEvent, useState } from "react";
+import { type ReactNode, type SubmitEvent, useRef, useState } from "react";
 import type { PropertyDetail } from "../api";
 import { savePropertyInformationMutation } from "../api/@tanstack/react-query.gen";
+import { BackButton } from "../back-arrow/BackArrow";
 import { LeaveDialog } from "../back-arrow/LeaveDialog";
 import { useLeaveCheck } from "../back-arrow/use-leave-check";
 import { CheckListField } from "../form-fields/CheckListField";
@@ -13,22 +14,35 @@ import { PropertyFields } from "../property-registration/PropertyFields";
 import { BuildingFields } from "./BuildingFields";
 import { ContractFields } from "./ContractFields";
 import { CostFields } from "./CostFields";
+import { InformationHeader } from "./InformationHeader";
 import { findConflict, readInformation } from "./read-information";
 import { StationFields } from "./StationFields";
 
+interface InformationFormProps {
+  property: PropertyDetail;
+  /** 保存しないで、読むだけの形に戻る */
+  onCancel: () => void;
+  onSaved: () => void;
+}
+
 /** 登録が済んだ物件の情報を直すフォーム。 */
-export function InformationForm({ property }: { property: PropertyDetail }) {
+export function InformationForm({
+  property,
+  onCancel,
+  onSaved,
+}: InformationFormProps) {
   const queryClient = useQueryClient();
   const [hasInput, setHasInput] = useState(false);
   const [conflict, setConflict] = useState<string>();
   const leaveCheck = useLeaveCheck(hasInput);
+  const cancelRef = useRef<HTMLDialogElement>(null);
   const mutationKey = ["savePropertyInformation", property.id];
   const saving = useMutation({
     ...savePropertyInformationMutation(),
     mutationKey,
     onSuccess: (saved) => {
       showSavedProperty(queryClient, saved);
-      setHasInput(false);
+      onSaved();
     },
   });
   const { overview } = property;
@@ -50,6 +64,13 @@ export function InformationForm({ property }: { property: PropertyDetail }) {
     if (!saving.isPending) saving.reset();
   }
 
+  function cancel() {
+    // 送ったあとは、やめられない
+    if (queryClient.isMutating({ mutationKey })) return;
+    if (hasInput) cancelRef.current?.showModal();
+    else onCancel();
+  }
+
   let failure = conflict;
   if (saving.isError) {
     failure =
@@ -64,6 +85,17 @@ export function InformationForm({ property }: { property: PropertyDetail }) {
         question="保存しないで、ほかの画面へ移りますか？"
         name="保存しないで移る"
       />
+      <LeaveDialog
+        ref={cancelRef}
+        question="保存しないで、編集をやめますか？"
+        name="保存しないでやめる"
+        onLeave={onCancel}
+      />
+      <div className="mb-6">
+        <InformationHeader property={property}>
+          <BackButton name="やめる" onBack={cancel} />
+        </InformationHeader>
+      </div>
       <form
         aria-label="物件の情報"
         onSubmit={submit}
@@ -109,7 +141,6 @@ export function InformationForm({ property }: { property: PropertyDetail }) {
           </p>
           <p role="status" className="text-sm">
             {saving.isPending && "保存しています"}
-            {saving.isSuccess && "保存しました"}
           </p>
           <button
             type="submit"

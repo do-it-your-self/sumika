@@ -87,7 +87,11 @@ def test_saved_information_is_shown_to_people(client: TestClient, house: Propert
 
     assert response.status_code == 200
     # 公開、掲載を始める日時、スキャン、画像は変わらない
-    assert response.json() == before | BASICS | {"overview": OVERVIEW}
+    saved = response.json()
+    assert saved == before | BASICS | {"overview": OVERVIEW, "updated_at": saved["updated_at"]}
+    # 日時を記録し始める前の物件は、直しても、登録した日時が空のまま
+    assert saved["created_at"] is None
+    assert saved["updated_at"] is not None
     assert read_listed(client) == [response.json()]
 
 
