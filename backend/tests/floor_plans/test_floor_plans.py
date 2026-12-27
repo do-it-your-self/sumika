@@ -55,8 +55,21 @@ def attach(client: TestClient, house: Property, name: str, content: bytes) -> di
     return {"document_id": document["id"], "file_id": file["id"]}
 
 
-def place(file_id: int, floor_height_m: float = 0) -> dict[str, Any]:
-    return {"floor_height_m": floor_height_m, "file_id": file_id, "pins": PINS}
+def draw_pdf(*colors: str) -> bytes:
+    """1 色で塗ったページを、色の数だけ並べた PDF。"""
+    first, *others = (Image.new("RGB", (40, 20), color) for color in colors)
+    encoded = BytesIO()
+    first.save(encoded, "PDF", save_all=True, append_images=others)
+    return encoded.getvalue()
+
+
+def place(file_id: int, floor_height_m: float = 0, page_number: int = 1) -> dict[str, Any]:
+    return {
+        "floor_height_m": floor_height_m,
+        "file_id": file_id,
+        "page_number": page_number,
+        "pins": PINS,
+    }
 
 
 def shown_plans(client: TestClient, house: Property) -> list[dict[str, Any]]:
@@ -65,17 +78,15 @@ def shown_plans(client: TestClient, house: Property) -> list[dict[str, Any]]:
 
 def test_image_in_the_documents_is_shown_on_the_map(client: TestClient, house: Property):
     file_id = attach(client, house, "間取り図.png", draw_image("red"))["file_id"]
-    attach(client, house, "設備.pdf", b"%PDF-1.7\n...")
 
     saved = client.put(plans_url(house), json=[place(file_id), place(file_id, 3)], headers=OWNER)
 
     assert saved.json() == [place(file_id), place(file_id, 3)]
     drawing = client.get(plans_url(house), headers=OWNER).json()
-    assert drawing["candidates"] == [{"file_id": file_id, "original_name": "間取り図.png"}]
+    assert drawing["candidates"] == [
+        {"file_id": file_id, "original_name": "間取り図.png", "content_type": "image/png"}
+    ]
     assert drawing["floor_plans"] == saved.json()
-    rooms = client.get(f"/api/companies/me/properties/{house.id}/rooms", headers=OWNER).json()
-    assert rooms["floor_plans"] == saved.json()
-
     ground, _ = shown_plans(client, house)
     assert ground == {"id": ground["id"], "floor_height_m": 0, "pins": PINS}
     for url, login in (
@@ -133,12 +144,43 @@ def test_only_images_of_the_property_can_be_placed(
 ):
     neighbor = save_property(session, owner, [property_scan(session, sample.scan)])
     elsewhere = attach(client, neighbor, "隣の家.png", draw_image("red"))["file_id"]
-    pdf = attach(client, house, "設備.pdf", b"%PDF-1.7\n...")["file_id"]
 
-    for file_id in (elsewhere, pdf):
-        saved = client.put(plans_url(house), json=[place(file_id)], headers=OWNER)
-        image = client.get(f"{plans_url(house)}/candidates/{file_id}/image", headers=OWNER)
-        assert (saved.status_code, image.status_code) == (404, 404)
+    url = f"{plans_url(house)}/candidates/{elsewhere}"
+    answers = [
+        client.put(plans_url(house), json=[place(elsewhere)], headers=OWNER),
+        client.get(f"{url}/image", headers=OWNER),
+        client.get(f"{url}/pages", headers=OWNER),
+    ]
+    assert [answer.status_code for answer in answers] == [404] * 3
+
+
+def test_one_page_of_a_pdf_is_shown_on_the_map(client: TestClient, house: Property):
+    file_id = attach(client, house, "図面.pdf", draw_pdf("red", "blue"))["file_id"]
+    url = f"{plans_url(house)}/candidates/{file_id}"
+
+    pages = client.get(f"{url}/pages", headers=OWNER)
+    saved = client.put(plans_url(house), json=[place(file_id, page_number=2)], headers=OWNER)
+
+    assert pages.json() == {"page_count": 2}
+    assert saved.status_code == 200
+    [plan] = shown_plans(client, house)
+    for image_url, login in (
+        (f"/api/properties/{house.id}/map/floor-plans/{plan['id']}/image", PERSON),
+        (f"{url}/image?page=2", OWNER),
+    ):
+        with Image.open(BytesIO(client.get(image_url, headers=login).content)) as image:
+            red, _, blue = image.getpixel((image.width // 2, image.height // 2))
+            assert blue > 200 > red
+
+
+@pytest.mark.parametrize("name", ["間取り図.png", "図面.pdf"])
+def test_a_page_that_does_not_exist_is_refused(client: TestClient, house: Property, name: str):
+    contents = {"間取り図.png": draw_image("red"), "図面.pdf": draw_pdf("red")}
+    file_id = attach(client, house, name, contents[name])["file_id"]
+
+    saved = client.put(plans_url(house), json=[place(file_id, page_number=2)], headers=OWNER)
+
+    assert saved.status_code == 404
 
 
 def test_the_plan_is_shown_to_those_who_can_view_the_house(

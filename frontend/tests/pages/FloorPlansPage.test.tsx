@@ -29,6 +29,7 @@ vi.mock("../../src/floor-plans/use-plan-image", () => ({
 const GROUND: PlacedFloorPlan = {
   floor_height_m: 0,
   file_id: 7,
+  page_number: 1,
   pins: [
     { on_image: [10, 10], on_floor: [40, 20] },
     { on_image: [110, 60], on_floor: [140, 70] },
@@ -37,17 +38,19 @@ const GROUND: PlacedFloorPlan = {
 
 let drawing: FloorPlanDrawing;
 let sent: PlacedFloorPlan[][];
+let imageUrls: string[];
 
 beforeEach(() => {
   drawing = {
     floor_heights_m: [0, 3],
     candidates: [
-      { file_id: 7, original_name: "1 階.png" },
-      { file_id: 8, original_name: "2 階.png" },
+      { file_id: 7, original_name: "1 階.png", content_type: "image/png" },
+      { file_id: 8, original_name: "2 階.png", content_type: "image/png" },
     ],
     floor_plans: [],
   };
   sent = [];
+  imageUrls = [];
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (input) => {
@@ -55,7 +58,12 @@ beforeEach(() => {
       if (request.url.endsWith("/companies/me/properties")) {
         return Response.json([{ id: 1, name: "見本レジデンス 101" }]);
       }
-      if (request.url.endsWith("/image")) {
+      if (request.url.endsWith("/pages")) {
+        return Response.json({ page_count: 3 });
+      }
+      if (request.url.endsWith("/rooms")) return Response.json({ rooms: [] });
+      if (request.url.includes("/image")) {
+        imageUrls.push(request.url);
         return new Response(new Blob(["image"], { type: "image/jpeg" }));
       }
       if (request.method === "GET") return Response.json(drawing);
@@ -118,31 +126,37 @@ async function chooseImage(name: string) {
   fireEvent.change(choice, { target: { value } });
 }
 
-/** 図の上を、順に押していく。 */
-async function tap(picture: string, ...points: [number, number][]) {
+/** 図の上を、角から反対の角へドラッグする。 */
+async function drag(
+  picture: string,
+  [fromX, fromY]: [number, number],
+  [toX, toY]: [number, number],
+) {
   const map = await screen.findByRole("img", { name: picture });
-  for (const [clientX, clientY] of points) {
-    fireEvent.pointerDown(map, { clientX, clientY, button: 0 });
-    fireEvent.pointerUp(map);
-  }
+  fireEvent.pointerDown(map, { clientX: fromX, clientY: fromY, button: 0 });
+  fireEvent.pointerMove(map, { clientX: toX, clientY: toY });
+  fireEvent.pointerUp(map, { clientX: toX, clientY: toY });
 }
 
-test("階ごとに画像を選び、同じ角を 2 か所ずつ押して重ねる", async () => {
+test("階ごとに画像を選び、角から反対の角へドラッグして重ねる", async () => {
   await openPage();
   await chooseImage("1 階.png");
-  // 3 か所目を押しても、印は増えない
-  await tap("間取り図", [10, 10], [110, 60], [300, 300]);
-  await tap("上から見た 1 階", [40, 20], [140, 70]);
+  screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
+  await drag("間取り図", [10, 10], [110, 60]);
+  screen.getByText(
+    "2. 上から見た家の図で、同じ角から反対の角へドラッグしてください",
+  );
+  await drag("上から見た 1 階", [40, 20], [140, 70]);
 
   press("2 階");
   await chooseImage("2 階.png");
-  await tap("間取り図", [10, 10], [110, 60]);
-  await tap("上から見た 2 階", [40, 20], [140, 70]);
+  await drag("間取り図", [10, 10], [110, 60]);
+  await drag("上から見た 2 階", [40, 20], [140, 70]);
 
   // 1 回目の返事を待たずに、2 回押す
-  press("間取り図を保存する");
-  press("間取り図を保存する");
-  await screen.findByText("保存しました");
+  press("保存して区画へ進む");
+  press("保存して区画へ進む");
+  await screen.findByRole("button", { name: "部屋を保存する" });
 
   expect(sent).toEqual([
     [GROUND, { ...GROUND, floor_height_m: 3, file_id: 8 }],
@@ -155,11 +169,13 @@ test("印が足りない階があれば、送らずに、その階を出して�
   await screen.findByRole("img", { name: "上から見た 1 階" });
   press("2 階");
   await chooseImage("2 階.png");
-  await tap("間取り図", [10, 10]);
+  await drag("間取り図", [10, 10], [110, 60]);
   press("1 階");
-  press("間取り図を保存する");
+  press("保存して区画へ進む");
 
-  screen.getByText("印が足りません。同じ角を 2 か所ずつ押してください");
+  screen.getByText(
+    "間取り図と家の図の両方で、角から反対の角へドラッグしてください",
+  );
   await screen.findByRole("img", { name: "上から見た 2 階" });
   expect(sent).toEqual([]);
 });
@@ -172,17 +188,57 @@ test("重ねてある間取り図の印を動かし、使わないことにも�
   fireEvent.pointerMove(map, { clientX: 60, clientY: 30 });
   fireEvent.pointerUp(map);
   fireEvent.pointerMove(map, { clientX: 150, clientY: 150 });
-  press("間取り図を保存する");
-  await screen.findByText("保存しました");
+  press("保存して区画へ進む");
+  await screen.findByRole("button", { name: "部屋を保存する" });
   expect(sent[0][0].pins.map((pin) => pin.on_floor)).toEqual([
     [60, 30],
     [140, 70],
   ]);
 
+  press("1. 図を重ねる");
   await chooseImage("使わない");
-  press("間取り図を保存する");
-  await screen.findByText("保存しました");
+  press("保存して区画へ進む");
+  await screen.findByRole("button", { name: "部屋を保存する" });
   expect(sent[1]).toEqual([]);
+});
+
+test("PDF は、選んだページを重ねる。ページを替えると、印はやり直し", async () => {
+  drawing.candidates = [
+    { file_id: 9, original_name: "図面.pdf", content_type: "application/pdf" },
+  ];
+  await openPage();
+  await chooseImage("図面.pdf");
+  await screen.findByText("1 / 3 ページ");
+  await drag("間取り図", [10, 10], [110, 60]);
+  press("次のページ");
+  screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
+  await drag("間取り図", [10, 10], [110, 60]);
+  await drag("上から見た 1 階", [40, 20], [140, 70]);
+  press("保存して区画へ進む");
+  await screen.findByRole("button", { name: "部屋を保存する" });
+
+  expect(sent[0]).toEqual([{ ...GROUND, file_id: 9, page_number: 2 }]);
+  expect(imageUrls.some((url) => url.endsWith("?page=2"))).toBe(true);
+});
+
+test("押しただけでは印を置かない。保存していない重ね方があると知らせる", async () => {
+  await openPage();
+  await chooseImage("1 階.png");
+  await drag("間取り図", [10, 10], [11, 11]);
+  screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
+
+  press("2. 区画を決める");
+  screen.getByText("間取り図の重ね方は、保存していません");
+});
+
+test("床の高さが無い家では、できないことを知らせる", async () => {
+  drawing.floor_heights_m = [];
+  await openPage();
+
+  await screen.findByText(
+    "この家は、床の高さがまだ測られていないので、間取り図を重ねたり、区画を決めたりできません",
+  );
+  expect(screen.queryByRole("button")).toBeNull();
 });
 
 test("資料に画像が無ければ、足せる画面を案内する", async () => {
@@ -190,7 +246,7 @@ test("資料に画像が無ければ、足せる画面を案内する", async ()
   await openPage();
 
   const link = await screen.findByRole("link", {
-    name: "資料に間取り図の画像を足す",
+    name: "資料に間取り図を足す",
   });
   expect(link.getAttribute("href")).toBe("/company/properties/1/documents");
 });

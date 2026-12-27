@@ -1624,15 +1624,21 @@ export type PlacedFloorPlan = {
     /**
      * File Id
      *
-     * 資料に添えた画像
+     * 資料に添えた画像か PDF
      */
     file_id: number;
+    /**
+     * Page Number
+     *
+     * PDF の何ページ目か。画像は 1
+     */
+    page_number: number;
 };
 
 /**
  * PlanCandidate
  *
- * 資料に添えてある、間取り図に選べる画像。
+ * 資料に添えてある、間取り図に選べる画像と PDF。
  */
 export type PlanCandidate = {
     /**
@@ -1643,6 +1649,22 @@ export type PlanCandidate = {
      * Original Name
      */
     original_name: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+};
+
+/**
+ * PlanPages
+ *
+ * 間取り図に選ぶファイルの、ページの数。画像は 1。
+ */
+export type PlanPages = {
+    /**
+     * Page Count
+     */
+    page_count: number;
 };
 
 /**
@@ -2063,18 +2085,6 @@ export type RoomBasis = {
  * 部屋を描くときに要るもの。
  */
 export type RoomDrawing = {
-    /**
-     * Floor Heights M
-     *
-     * 家の中の床の高さ。低い順。まだ測っていなければ空
-     */
-    floor_heights_m: Array<number>;
-    /**
-     * Floor Plans
-     *
-     * 重ねてある間取り図
-     */
-    floor_plans: Array<PlacedFloorPlan>;
     /**
      * Rooms
      *
@@ -4621,7 +4631,7 @@ export type SaveFloorPlansResponses = {
 
 export type SaveFloorPlansResponse = SaveFloorPlansResponses[keyof SaveFloorPlansResponses];
 
-export type GetPlanCandidateImageData = {
+export type GetPlanCandidatePagesData = {
     body?: never;
     path: {
         /**
@@ -4634,6 +4644,65 @@ export type GetPlanCandidateImageData = {
         property_id: number;
     };
     query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/pages';
+};
+
+export type GetPlanCandidatePagesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPlanCandidatePagesError = GetPlanCandidatePagesErrors[keyof GetPlanCandidatePagesErrors];
+
+export type GetPlanCandidatePagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanPages;
+};
+
+export type GetPlanCandidatePagesResponse = GetPlanCandidatePagesResponses[keyof GetPlanCandidatePagesResponses];
+
+export type GetPlanCandidateImageData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+    };
     url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/image';
 };
 

@@ -7,6 +7,32 @@ interface PinsProps {
   area: MapArea;
 }
 
+/** ドラッグしている間の、選んでいる範囲。 */
+export function SelectionBox({
+  box,
+}: {
+  box: [FloorPoint, FloorPoint] | null;
+}) {
+  if (!box) return null;
+  const [[x1, y1], [x2, y2]] = box;
+  return (
+    <rect
+      data-selection
+      x={Math.min(x1, x2)}
+      y={Math.min(y1, y2)}
+      width={Math.abs(x2 - x1)}
+      height={Math.abs(y2 - y1)}
+      fill="currentColor"
+      fillOpacity={0.15}
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeDasharray="6 4"
+      vectorEffect="non-scaling-stroke"
+      className="pointer-events-none text-accent"
+    />
+  );
+}
+
 /** 間取り図と家の図で、同じ所を指す印。どれとどれが組かを、番号で示す。 */
 export function Pins({ points, area }: PinsProps) {
   const radius = Math.max(area.width, area.height) * 0.02;
