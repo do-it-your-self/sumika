@@ -4,14 +4,18 @@ import math
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
+from app.main import app
 from app.scans.models import FileRef
+from app.scans.stored_files import get_scan_storage
 from app.scene.models import Level
+from app.uploads.storage import S3Bucket
 from tests.cognito_tokens import login_as
 from tests.sample_property import (
     LISTED,
@@ -110,7 +114,7 @@ def test_viewing_shows_the_default_scan(
     assert splat.headers["cache-control"] == "no-store"
 
 
-@pytest.mark.parametrize("path", ["viewing", "splat"])
+@pytest.mark.parametrize("path", ["viewing", "splat", "splat-location"])
 @pytest.mark.parametrize(
     ("changes", "viewer", "status"),
     [
@@ -159,3 +163,17 @@ def test_unlisted_and_unknown_properties_look_the_same(
 
 def test_login_is_required_to_see_the_list(client: TestClient):
     assert client.get("/api/properties").status_code == 401
+
+
+def test_splat_is_read_from_the_bucket_by_the_browser(
+    client: TestClient, session: Session, sample: SampleScan, owner: Company, bucket: S3Bucket
+):
+    house = save_property(session, owner, [property_scan(session, sample.scan)], **LISTED)
+    path = f"/api/properties/{house.id}/splat-location"
+    assert client.get(path, headers=PERSON).json() == {"url": None}
+
+    app.dependency_overrides[get_scan_storage] = lambda: bucket
+    url = client.get(path, headers=PERSON).json()["url"]
+
+    assert urlsplit(url).path.endswith("/splat")
+    assert "X-Amz-Signature" in parse_qs(urlsplit(url).query)

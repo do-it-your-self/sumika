@@ -90,21 +90,55 @@ Windows と PowerShell を使う。
 uv run python -m app.scan_loading ..\data\scans\<家>\<撮影日>\<バージョン>\scene\manifest.json
 ```
 
-- 読み込みは main のフォルダーで行う。DB は `data` の場所を絶対パスで覚えるので、読み込んだあとは `data` を移動しない
+- 読み込みは main のフォルダーで行う。別のフォルダーの `data` を読み込むときは、`--data-dir` で場所を渡す
+- DB には、`scans/` から始まるパスだけが入る。どこから読むかは、起動のしかたで決まる（次の表）
 - `data` の中のファイルは書き換えない。DB に入った値やハッシュと合わなくなる
 - 同じスキャンは 2 回読み込めない
 - ブランチの DB は、作る時点の main の DB のコピーになる。スキャンは先に main で読み込んでおく
+
+### スキャンをどこから読むか
+
+API が環境変数 `SCAN_DATA_FOLDER` を見て決める（`backend/app/scans/stored_files.py`）。`startup.bat` が、ログインを飛ばすかどうかに合わせて入れる。
+
+| 起動のしかた | `SCAN_DATA_FOLDER` | 読む所 |
+| --- | --- | --- |
+| `.\startup.bat` | main のフォルダーの `data` | この PC のフォルダー |
+| `.\startup.bat -RequireLogin`、本番 | 無し | S3 のバケットの `scans/` |
+
+- S3 から読むとき、画面は、API が見てよい人かを確かめて返した URL で、Splat と粒ごとのラベルを S3 から直接読む。URL は、長くても 30 分で使えなくなる。写真は API が読んで返す
+- S3 から直接読めるのは、`http://localhost:5173` か `http://127.0.0.1:5173` で開いた画面だけ（`infra\uploads` の CORS の設定）
+- `backend\.env` に `SCAN_DATA_FOLDER` を書くと、`-RequireLogin` でも、そのフォルダーから読む
+
+### スキャンを S3 に置く
+
+読み込んだスキャンを S3 からも読めるようにするには、`backend` フォルダーで次を動かす。`--dry-run` を付けると、置くファイルの数と大きさだけを出す。
+
+```powershell
+uv run python scripts/upload_scan.py ..\data\scans\<家>\<撮影日>\<バージョン>\scene\manifest.json
+```
+
+- 置くのは、Splat、粒ごとのラベル、写真、成果物の一覧と値のファイルだけ
+- 途中で止まったら、もう一度動かす。同じ大きさで置いてあるものは飛ばす
 
 ## 資料のファイルの置き場所
 
 物件の資料に添えた PDF と画像、物件の画像、メモの画像は、開発でも S3 のバケットに置く。
 バケットの名前とリージョンは、Git に入る `backend\uploads.env` にある。
+中は、`scans/`（スキャン）と `documents/`（ほかのファイル）に分け、`documents/` の下は物件の ID で分ける。DB には、バケットの中のキーをそのまま入れる。
 
-- 読み書きには、このバケット専用のキーが要る。持っている人から受け取り、`backend\.env` の `UPLOADS_ACCESS_KEY_ID` と `UPLOADS_SECRET_ACCESS_KEY` に書く。秘密なので、Git に入れない。無いと、資料にファイルを添える所、物件の画像を追加する所、メモを残す所が失敗する
+| ファイル | キー |
+| --- | --- |
+| 資料のファイル | `documents/<物件 ID>/<資料 ID>/<ランダムな名前>` |
+| 物件の画像 | `documents/<物件 ID>/images/<ランダムな名前>` |
+| メモの画像 | `documents/<物件 ID>/memos/<ランダムな名前>` |
+
+資料と物件の画像を小さくした絵は、元のファイルの隣に、名前の後ろへ `-thumbnail` を付けて置く。
+
+- 読み書きには、このバケット専用のキーが要る。持っている人から受け取り、`backend\.env` の `UPLOADS_ACCESS_KEY_ID` と `UPLOADS_SECRET_ACCESS_KEY` に書く。秘密なので、Git に入れない。無いと、資料にファイルを添える所、物件の画像を追加する所、メモを残す所が失敗し、スキャンを S3 から読めない
 - AWS CLI のプロファイルは要らない
 - キーでできるのは、資料用のバケット（名前が `sumika-uploads-` で始まるもの）の中の読み書きだけ
-- キーを持つのは、API だけ。画面には渡さない。だれが何を読み書きできるかは、API がログインと物件の持ち主、公開かどうかを見て決める
-- バケットと、キーの持ち主の利用者（`sumika-uploads`）は、`infra\uploads` の Terraform で作ってある。外からは見えない設定で、消したファイルは 30 日で完全に消える
+- キーを持つのは、API だけ。画面には渡さない（スキャンだけは、短い間使える URL を渡す）。だれが何を読み書きできるかは、API がログインと物件の持ち主、公開かどうかを見て決める
+- バケットと、キーの持ち主の利用者（`sumika-uploads`）は、`infra\uploads` の Terraform で作ってある。外からは見えない設定で、消したファイルは 30 日で完全に消える。`scans/` は作り直しに時間がかかるので、消しても残す
 - この PC だけ別の置き場所にするときは、`backend\.env` に `UPLOADS_BUCKET` を書く
 - 1 つのファイルは 100 MB まで。物件の画像は、1 枚 20 MB、1 物件 20 枚までで、縮めた画像だけを置く
 

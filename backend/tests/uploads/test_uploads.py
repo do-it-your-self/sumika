@@ -1,36 +1,41 @@
-"""ファイルを S3 に置く。本物の S3 にはつながず、送るはずのリクエストを確かめる。"""
+"""ファイルを S3 に置く。本物の S3 にはつながない。"""
 
 from io import BytesIO
+from urllib.parse import parse_qs, urlsplit
 
-import boto3
-from botocore.stub import ANY, Stubber
+import pytest
 
+from app.uploads import storage
 from app.uploads.storage import S3Bucket
+from tests.conftest import BUCKET
+
+PATH = "documents/1/2/abc"
 
 
-def test_s3_bucket_saves_reads_and_deletes_by_path():
-    client = boto3.client(
-        "s3", region_name="ap-northeast-1", aws_access_key_id="test", aws_secret_access_key="test"
-    )
-    bucket = S3Bucket(client, "sample-uploads")
-    place = {"Bucket": "sample-uploads", "Key": "properties/1/abc"}
-    with Stubber(client) as stubber:
-        stubber.add_response(
-            "put_object",
-            {},
-            {**place, "Body": ANY, "ContentType": "application/pdf", "ChecksumAlgorithm": ANY},
-        )
-        stubber.add_response("get_object", {"Body": BytesIO(b"%PDF-1.7")}, place)
-        stubber.add_response("delete_object", {}, place)
+def test_bucket_saves_reads_and_deletes_by_path(bucket: S3Bucket):
+    bucket.save(PATH, BytesIO(b"%PDF-1.7"), "application/pdf")
 
-        bucket.save("properties/1/abc", BytesIO(b"%PDF-1.7"), "application/pdf")
-        assert bucket.read("properties/1/abc") == b"%PDF-1.7"
-        bucket.delete("properties/1/abc")
+    assert bucket.exists(PATH)
+    assert bucket.read(PATH) == b"%PDF-1.7"
+    bucket.delete(PATH)
+    assert not bucket.exists(PATH)
+    assert (bucket.kind, bucket.location) == ("s3", f"s3://{BUCKET}")
 
-        stubber.add_response("head_object", {}, place)
-        assert bucket.exists("properties/1/abc")
-        stubber.add_client_error("head_object", "404", http_status_code=404, expected_params=place)
-        assert not bucket.exists("properties/1/abc")
 
-        stubber.assert_no_pending_responses()
-    assert (bucket.kind, bucket.location) == ("s3", "s3://sample-uploads")
+def test_url_stays_the_same_for_a_while_and_never_runs_out_soon(
+    bucket: S3Bucket, monkeypatch: pytest.MonkeyPatch
+):
+    now = 1_800_000_000 // storage.SAME_URL_SECONDS * storage.SAME_URL_SECONDS
+    monkeypatch.setattr(storage.time, "time", lambda: now)
+    first = bucket.make_url("scans/a.sog")
+    monkeypatch.setattr(storage.time, "time", lambda: now + storage.SAME_URL_SECONDS - 1)
+    assert bucket.make_url("scans/a.sog") == first
+    monkeypatch.setattr(storage.time, "time", lambda: now + storage.SAME_URL_SECONDS)
+    # 作り直しても、同じ秒のうちは同じ署名になるので、覚えておいた数で確かめる
+    before = storage._sign_url.cache_info().misses
+    bucket.make_url("scans/a.sog")
+    assert storage._sign_url.cache_info().misses == before + 1
+
+    query = parse_qs(urlsplit(first).query)
+    assert query["X-Amz-Algorithm"] == ["AWS4-HMAC-SHA256"]
+    assert int(query["X-Amz-Expires"][0]) == 2 * storage.SAME_URL_SECONDS

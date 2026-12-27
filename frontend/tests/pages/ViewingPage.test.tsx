@@ -122,6 +122,9 @@ beforeEach(() => {
     "/api/companies/me/properties": () =>
       Response.json([{ ...PROPERTY, published: false }]),
     "/api/properties/7/viewing": () => Response.json(VIEWING),
+    "/api/properties/7/splat-location": () => Response.json({ url: null }),
+    "/api/objects/12/splat-numbers-location": () =>
+      Response.json({ url: null, object_number: 1 }),
     "/api/properties/7/splat": () => new Response("選んだ物件の家"),
   };
   client.setConfig({

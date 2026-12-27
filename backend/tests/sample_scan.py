@@ -11,7 +11,7 @@ from app.database import Base
 from app.facts.models import Entity, Fact
 from app.objects.models import Label, LabelSet, ObjectPhoto, Opening, SceneObject, SplatFlagSet
 from app.photos.models import Camera, Photo
-from app.scans.models import FileRef, Scan, StorageRoot
+from app.scans.models import FileRef, Scan
 from app.scene.models import Level, Relation
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -20,7 +20,6 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 @dataclass
 class SampleScan:
     scan: Scan
-    storage: StorageRoot
     front_photo: Photo
     side_photo: Photo
     window: SceneObject
@@ -75,9 +74,8 @@ def save_sample_scan(session: Session, key: str, image_dir: Path) -> SampleScan:
     scan_entity.scan_id = scan.id
     save_fact(session, scan_entity.id, "frame.meters_per_unit", 1.0, unit="m")
 
-    storage = save(session, StorageRoot(name=key, storage="local", location=str(image_dir)))
-    front_photo, side_photo = _save_photos(session, scan, storage)
-    window, door, tree = _save_objects(session, scan, storage)
+    front_photo, side_photo = _save_photos(session, scan, image_dir)
+    window, door, tree = _save_objects(session, scan, image_dir)
     _save_window_photos(session, window, front_photo, side_photo)
     save_fact(session, window.entity_id, "object.thumbnail_photo", side_photo.name)
 
@@ -105,7 +103,6 @@ def save_sample_scan(session: Session, key: str, image_dir: Path) -> SampleScan:
 
     return SampleScan(
         scan=scan,
-        storage=storage,
         front_photo=front_photo,
         side_photo=side_photo,
         window=window,
@@ -118,11 +115,11 @@ def save_sample_scan(session: Session, key: str, image_dir: Path) -> SampleScan:
     )
 
 
-def _save_file(session: Session, scan: Scan, storage: StorageRoot, role: str, path: str) -> FileRef:
-    return save(session, FileRef(scan_id=scan.id, role=role, root=storage.name, path=path))
+def _save_file(session: Session, scan: Scan, role: str, path: str) -> FileRef:
+    return save(session, FileRef(scan_id=scan.id, role=role, path=path))
 
 
-def _save_photos(session: Session, scan: Scan, storage: StorageRoot) -> list[Photo]:
+def _save_photos(session: Session, scan: Scan, image_dir: Path) -> list[Photo]:
     """正面の写真と、そこから COLMAP の z の向きに 1 進んだ所の写真。"""
     camera = save(
         session,
@@ -141,8 +138,8 @@ def _save_photos(session: Session, scan: Scan, storage: StorageRoot) -> list[Pho
     )
     photos = []
     for name, tz in (("front.jpg", 0.0), ("side.jpg", -1.0)):
-        (Path(storage.location) / name).write_bytes(name.encode())
-        image_file = _save_file(session, scan, storage, "photo", name)
+        (image_dir / name).write_bytes(name.encode())
+        image_file = _save_file(session, scan, "photo", name)
         entity = save_entity(session, scan.id, "photo", f"photo:{name}")
         photo = Photo(
             scan_id=scan.id,
@@ -164,14 +161,14 @@ def _save_photos(session: Session, scan: Scan, storage: StorageRoot) -> list[Pho
     return photos
 
 
-def _save_objects(session: Session, scan: Scan, storage: StorageRoot) -> list[SceneObject]:
+def _save_objects(session: Session, scan: Scan, image_dir: Path) -> list[SceneObject]:
     label_set = save(session, LabelSet(scan_id=scan.id, name="sample", method={}))
     flag_files = [
-        _save_file(session, scan, storage, role, role)
+        _save_file(session, scan, role, role)
         for role in ("splat", "splat_labels", "splat_objects", "splat_labels_meta")
     ]
     # 粒ごとの物の番号。1 粒に 2 バイト
-    (Path(storage.location) / "splat_objects").write_bytes(bytes([1, 0, 2, 0, 3, 0]))
+    (image_dir / "splat_objects").write_bytes(bytes([1, 0, 2, 0, 3, 0]))
     flag_set = save(
         session,
         SplatFlagSet(

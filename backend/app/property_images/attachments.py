@@ -11,6 +11,7 @@ from app.document_reading.page_images import PDF, UnreadableFileError, render_pa
 from app.properties.models import Property, PropertyImage
 from app.property_documents.thumbnails import thumbnail_path
 from app.uploads.content_types import detect_content_type
+from app.uploads.document_paths import property_image_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
 
@@ -28,7 +29,7 @@ def add_image(
     """縮めた画像だけを残す。元の画像には、撮った場所などの情報が入っていることがある。"""
     jpeg = _shrink(file)
     property_id = chosen.id
-    path = f"property-images/{property_id}/{uuid4().hex}"
+    path = property_image_path(property_id, uuid4().hex)
     # 送るのに時間がかかることがある。その間、DB の接続をほかのリクエストに返しておく
     session.commit()
     storage.save(path, BytesIO(jpeg), IMAGE_TYPE)

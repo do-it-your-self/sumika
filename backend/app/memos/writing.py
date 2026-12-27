@@ -12,6 +12,7 @@ from app.memos.pointed_object import find_pointed_object
 from app.memos.schemas import NewMemo
 from app.properties.models import PropertyScan
 from app.uploads.content_types import detect_content_type
+from app.uploads.document_paths import memo_thumbnail_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
 from app.users.models import User
@@ -32,7 +33,7 @@ def save_memo(
 
     seen_from = (content.viewpoint.x, content.viewpoint.y, content.viewpoint.z)
     scene_object, anchor = find_pointed_object(session, seen.scan_id, seen_from, content.anchor)
-    path = f"memos/{seen.property_id}/{uuid4().hex}"
+    path = memo_thumbnail_path(seen.property_id, uuid4().hex)
     memo = Memo(
         user_id=author.id,
         property_scan_id=seen.id,

@@ -21,6 +21,21 @@ class ScanSummary(BaseModel):
     created_at: datetime
 
 
+FileUrl = Annotated[
+    str | None,
+    Field(
+        description="S3 から直接読むための URL。ログインなしで、短い間だけ使える。"
+        "スキャンを API の PC のフォルダーから読むときは null で、API から受け取る"
+    ),
+]
+
+
+class FileLocation(BaseModel):
+    """スキャンのファイルの場所。"""
+
+    url: FileUrl
+
+
 class ScanDetail(ScanSummary):
     """スキャンと、その座標の値。"""
 

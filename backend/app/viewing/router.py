@@ -1,15 +1,15 @@
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
-from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
+from app.errors import NOT_FOUND, UNAUTHORIZED
 from app.properties.models import Property
 from app.properties.schemas import PropertyDetail
 from app.scans.models import FileRef, Scan
-from app.scans.stored_files import find_local_file
+from app.scans.schemas import FileLocation
+from app.scans.stored_files import ScanStorage, find_scan_file_url, respond_with_scan_file
 from app.viewing.default_scan import default_scan_of
 from app.viewing.schemas import ViewingDetail
 from app.viewing.start_viewpoint import find_start_viewpoint
@@ -48,7 +48,7 @@ def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDe
 @router.get(
     "/{property_id}/splat",
     operation_id="getPropertySplat",
-    response_class=FileResponse,
+    response_class=Response,
     responses={
         **NOT_FOUND,
         200: {
@@ -56,15 +56,22 @@ def get_viewing(chosen: ViewableProperty, session: DatabaseSession) -> ViewingDe
                 "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
             }
         },
-        501: {"model": ErrorMessage, "description": "保存先がこのパソコンの外にある"},
     },
 )
-def get_property_splat(chosen: ViewableProperty, session: DatabaseSession) -> FileResponse:
+def get_property_splat(
+    chosen: ViewableProperty, session: DatabaseSession, storage: ScanStorage
+) -> Response:
     """選んだ物件で、最初に見せる家の Splat。"""
     splat = session.get_one(FileRef, default_scan_of(chosen).splat_file_id)
-    return FileResponse(
-        find_local_file(splat),
-        media_type="application/octet-stream",
-        # 見てよい人かを、開くたびに確かめる。ブラウザーに残すと、次に使う人も取り出せる
-        headers={"Cache-Control": "no-store"},
-    )
+    return respond_with_scan_file(storage, splat)
+
+
+@router.get(
+    "/{property_id}/splat-location", operation_id="getPropertySplatLocation", responses=NOT_FOUND
+)
+def get_property_splat_location(
+    chosen: ViewableProperty, session: DatabaseSession, storage: ScanStorage
+) -> FileLocation:
+    """選んだ物件で、最初に見せる家の Splat の場所。"""
+    splat = session.get_one(FileRef, default_scan_of(chosen).splat_file_id)
+    return FileLocation(url=find_scan_file_url(storage, splat))

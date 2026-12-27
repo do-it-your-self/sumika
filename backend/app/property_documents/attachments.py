@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.property_documents.thumbnails import thumbnail_path
 from app.uploads.content_types import detect_content_type
+from app.uploads.document_paths import document_file_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
 
@@ -26,7 +27,7 @@ def attach_file(
         raise HTTPException(415, "添えられるのは、PDF と画像（JPEG、PNG、WebP）だけです")
 
     # 元の名前には、パスに使えない文字や、同じ名前のものがある
-    path = f"properties/{document.property_id}/{uuid4().hex}"
+    path = document_file_path(document.property_id, document.id, uuid4().hex)
     # 大きいファイルは送るのに時間がかかる。その間、DB の接続をほかのリクエストに返しておく
     session.commit()
     storage.save(path, file.file, content_type)

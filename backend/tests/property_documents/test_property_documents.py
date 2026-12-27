@@ -1,5 +1,6 @@
 """会社が、自分の物件の資料を書き、PDF や画像を添える。"""
 
+import re
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -136,6 +137,8 @@ def test_attached_files_are_listed_in_order(
         root = session.get(StorageRoot, file.root)
         assert (root.storage, Path(root.location)) == ("local", uploads)
         assert (uploads / file.path).read_bytes() == content
+        # 物件と資料ごとに分けて置く
+        assert re.fullmatch(rf"documents/\d+/{file.document_id}/\w{{32}}", file.path)
 
 
 def test_file_added_after_a_removal_goes_last(client: TestClient, documents: str, document: str):

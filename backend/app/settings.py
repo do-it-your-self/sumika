@@ -35,9 +35,13 @@ class Settings(BaseSettings):
     # 防犯の指摘の重さを分ける高さ。地面か足場の上から、窓やドアの下端まで
     security_high_max_height_m: float = 1.0
     security_medium_max_height_m: float = 2.0
+    # スキャンのファイルを、この PC のフォルダーから読むときの、data/ の場所。
+    # 空なら、資料と同じバケットの scans/ から読む。startup.bat が、ログインを飛ばすときだけ入れる
+    scan_data_folder: Path | None = None
     # 資料に添えた PDF と画像を、文章にするモデル
     document_reader_model: str = "claude-opus-5-6"
-    # 資料のファイルを置く S3 のバケット。uploads.env にある。空なら、この PC の uploads/ に置く
+    # 資料とスキャンのファイルを置く S3 のバケット。uploads.env にある。
+    # 空なら、この PC の uploads/ に置く
     uploads_bucket: str = ""
     # バケットのあるリージョン。uploads.env にある
     uploads_region: str = ""
