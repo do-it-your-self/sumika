@@ -32,6 +32,6 @@ export function InformationHeader({
 
 function describeRecorded(time: string | null) {
   // 日時を記録し始める前に登録した物件
-  if (!time) return "記録がありません";
+  if (!time) return "-";
   return describeTime(time);
 }
