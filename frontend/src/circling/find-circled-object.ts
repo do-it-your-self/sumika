@@ -27,10 +27,11 @@ export function findCircledObject(
   if (candidates.length === 0) return null;
 
   // 表面を探すには時間がかかるので、候補があるときだけ、1 度探す
-  const surface = scene.findSurface([
+  const center: ScreenPoint = [
     circle.left + circle.width / 2,
     circle.top + circle.height / 2,
-  ]);
+  ];
+  const surface = scene.findSurface([center]);
   const seen = candidates.find(({ object }) =>
     isInSight(scene, object, surface),
   );

@@ -1,16 +1,15 @@
 import type { PropertyDetail } from "../api";
 
-/** 価格を、賃貸か売却かと合わせて書く。 */
+/** 価格。賃貸は、1 か月の価格と分かるように書く。 */
 export function describePrice({
   deal_type,
   price_yen,
 }: Pick<PropertyDetail, "deal_type" | "price_yen">): string {
-  const deal = { rent: "賃貸", sale: "売却" }[deal_type];
-  if (price_yen === null) return `${deal} -`;
+  if (price_yen === null) return "-";
 
   const price = formatYen(price_yen);
-  if (deal_type === "rent") return `${deal} 月 ${price}`;
-  return `${deal} ${price}`;
+  if (deal_type === "rent") return `月 ${price}`;
+  return price;
 }
 
 export function formatYen(amount: number): string {

@@ -13,6 +13,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from app.property_categories.schemas import CategoryDetail
 from app.property_overview.schemas import PropertyOverview
 
 DealType = Annotated[Literal["rent", "sale"], Field(description="rent：賃貸。sale：売却")]
@@ -70,6 +71,7 @@ class PropertyInformation(PropertyBasics):
     """物件の情報。直すときは、変えないものも含めて、全部を送る。"""
 
     overview: PropertyOverview
+    category_ids: Annotated[list[int], Field(description="物件に付けるカテゴリー")]
 
 
 class Publication(BaseModel):
@@ -114,6 +116,7 @@ class PropertyDetail(BaseModel):
         list[int], Field(description="物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う")
     ]
     overview: PropertyOverview
+    categories: Annotated[list[CategoryDetail], Field(description="付いているカテゴリー。作った順")]
 
     @field_validator("overview", mode="before")
     @classmethod

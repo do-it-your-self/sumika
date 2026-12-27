@@ -21,6 +21,7 @@ const property: PropertyDetail = {
   listed_at: "2026-12-01T00:00:00Z",
   scans: [],
   image_ids: [],
+  categories: [],
   created_at: null,
   updated_at: null,
   overview: {},
@@ -81,7 +82,8 @@ test("カードを押すと詳細画面へ行ける。検索とお気に入り�
   expect(card.getAttribute("href")).toBe("/properties/7");
   expect(findFrames()).toBeNull();
   expect(within(card).getByText("-")).toBeTruthy();
-  expect(card.textContent).toContain("賃貸 月 285,000 円");
+  expect(within(card).getByText("賃貸")).toBeTruthy();
+  expect(within(card).getByText("月 285,000 円")).toBeTruthy();
 
   const search = screen.getByRole("searchbox", { name: /準備中/ });
   expect(search).toHaveProperty("disabled", true);

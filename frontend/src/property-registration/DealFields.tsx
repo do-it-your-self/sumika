@@ -4,10 +4,10 @@ import { ChoiceField } from "../form-fields/ChoiceField";
 import { TextField } from "../form-fields/TextField";
 import { WHOLE_NUMBER } from "./property-form";
 
-/** 賃貸か売却かと、価格の入力欄。直すときは、今の物件を渡す。 */
+/** 賃貸か売却かと、価格の入力欄。直すときは、今の物件を渡す。渡さなければ、賃貸か売却かは選ばれていない。 */
 export function DealFields({ property }: { property?: PropertyDetail }) {
-  const [dealType, setDealType] = useState<string>(
-    property?.deal_type ?? "rent",
+  const [dealType, setDealType] = useState<string | undefined>(
+    property?.deal_type,
   );
 
   let priceLabel = "価格（円）";

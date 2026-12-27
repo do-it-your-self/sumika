@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { startOnFreePort, startOnMainPort, stop } from "./launcher";
+import { restart, startOnFreePort, startOnMainPort, stop } from "./launcher";
 import { ServerItem } from "./ServerItem";
 import { useBranches } from "./use-branches";
 import { useServers } from "./use-servers";
@@ -67,6 +67,7 @@ export function App() {
             key={server.process}
             server={server}
             isOperating={isOperating}
+            onRestart={() => operate(() => restart(server.branch))}
             onStop={() => operate(() => stop(server.branch))}
           />
         ))}

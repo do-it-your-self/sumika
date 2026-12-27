@@ -1,7 +1,7 @@
 """間取り図に、PDF の何ページ目かの列を足す。
 
 Revision ID: f2a86c13d9e4
-Revises: a3f9c41d7b26
+Revises: c58e2d7f10b4
 Create Date: 2026-12-27 22:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f2a86c13d9e4"
-down_revision: str | Sequence[str] | None = "a3f9c41d7b26"
+down_revision: str | Sequence[str] | None = "c58e2d7f10b4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -3,12 +3,12 @@ interface ChoiceFieldProps {
   name: string;
   /** 選べるもの。左から順に並べる */
   choices: { value: string; label: string }[];
-  /** 選ばれている値 */
-  value: string;
+  /** 選ばれている値。まだ選ばれていなければ undefined */
+  value: string | undefined;
   onChange: (value: string) => void;
 }
 
-/** どれか 1 つを選ぶ、横並びのボタン。 */
+/** どれか 1 つを必ず選ぶ、横並びのボタン。 */
 export function ChoiceField({
   label,
   name,
@@ -29,6 +29,7 @@ export function ChoiceField({
               type="radio"
               name={name}
               value={choice.value}
+              required
               checked={choice.value === value}
               onChange={() => onChange(choice.value)}
               className="sr-only"

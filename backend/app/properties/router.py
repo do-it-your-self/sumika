@@ -30,7 +30,11 @@ def list_company_properties(
     """ログイン中の会社の物件を、新しく登録した順に返す。公開していないものも入る。"""
     properties = session.scalars(
         select(Property)
-        .options(selectinload(Property.scans), selectinload(Property.images))
+        .options(
+            selectinload(Property.scans),
+            selectinload(Property.images),
+            selectinload(Property.categories),
+        )
         .where(Property.company_id == company.id)
         .order_by(Property.id.desc())
     )

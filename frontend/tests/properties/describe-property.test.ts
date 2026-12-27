@@ -6,15 +6,15 @@ import {
 
 test("賃貸は 1 か月の価格と分かるように書く", () => {
   expect(describePrice({ deal_type: "rent", price_yen: 98000 })).toBe(
-    "賃貸 月 98,000 円",
+    "月 98,000 円",
   );
   expect(describePrice({ deal_type: "sale", price_yen: 34800000 })).toBe(
-    "売却 34,800,000 円",
+    "34,800,000 円",
   );
 });
 
 test("価格が決まっていなければ、ハイフンを書く", () => {
-  expect(describePrice({ deal_type: "rent", price_yen: null })).toBe("賃貸 -");
+  expect(describePrice({ deal_type: "rent", price_yen: null })).toBe("-");
 });
 
 test("一般ユーザーに見えない物件だけ、理由を出す", () => {

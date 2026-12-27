@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type SubmitEvent, useRef, useState } from "react";
-import type { PropertyDetail } from "../api";
+import type { CategoryDetail, PropertyDetail } from "../api";
 import { savePropertyInformationMutation } from "../api/@tanstack/react-query.gen";
 import { BackButton } from "../back-arrow/BackArrow";
 import { LeaveDialog } from "../back-arrow/LeaveDialog";
@@ -12,6 +12,8 @@ import { EQUIPMENT_GROUPS } from "../property-overview/equipment";
 import { DealFields } from "../property-registration/DealFields";
 import { PropertyFields } from "../property-registration/PropertyFields";
 import { BuildingFields } from "./BuildingFields";
+import { CategoryDialog } from "./CategoryDialog";
+import { CategoryField } from "./CategoryField";
 import { ContractFields } from "./ContractFields";
 import { CostFields } from "./CostFields";
 import { InformationHeader } from "./InformationHeader";
@@ -34,6 +36,8 @@ export function InformationForm({
   const queryClient = useQueryClient();
   const [hasInput, setHasInput] = useState(false);
   const [conflict, setConflict] = useState<string>();
+  const [categories, setCategories] = useState(property.categories);
+  const [isChoosing, setIsChoosing] = useState(false);
   const leaveCheck = useLeaveCheck(hasInput);
   const cancelRef = useRef<HTMLDialogElement>(null);
   const mutationKey = ["savePropertyInformation", property.id];
@@ -51,7 +55,7 @@ export function InformationForm({
     event.preventDefault();
     // ボタンが押せなくなる前に 2 回押されても、1 回だけ送る
     if (queryClient.isMutating({ mutationKey })) return;
-    const body = readInformation(new FormData(event.currentTarget));
+    const body = readInformation(new FormData(event.currentTarget), categories);
     const found = findConflict(body.overview);
     setConflict(found);
     if (!found) saving.mutate({ path: { property_id: property.id }, body });
@@ -62,6 +66,11 @@ export function InformationForm({
     setConflict(undefined);
     // 前に保存したときの知らせを消す
     if (!saving.isPending) saving.reset();
+  }
+
+  function toggleCategory(category: CategoryDetail) {
+    setCategories((chosen) => toggle(chosen, category));
+    noteInput();
   }
 
   function cancel() {
@@ -91,6 +100,14 @@ export function InformationForm({
         name="保存しないでやめる"
         onLeave={onCancel}
       />
+      {/* 検索欄の入力が、物件の情報の入力に混ざらないように、フォームの外に置く */}
+      {isChoosing && (
+        <CategoryDialog
+          chosen={categories}
+          onToggle={toggleCategory}
+          onClose={() => setIsChoosing(false)}
+        />
+      )}
       <div className="mb-6">
         <InformationHeader property={property}>
           <BackButton name="やめる" onBack={cancel} />
@@ -106,6 +123,10 @@ export function InformationForm({
           <Part title="基本">
             <PropertyFields property={property} />
             <DealFields property={property} />
+            <CategoryField
+              chosen={categories}
+              onOpen={() => setIsChoosing(true)}
+            />
           </Part>
           <Part title="交通">
             <StationFields
@@ -153,6 +174,13 @@ export function InformationForm({
       </form>
     </>
   );
+}
+
+/** 付けたり外したりしても、作った順に並べる。 */
+function toggle(chosen: CategoryDetail[], category: CategoryDetail) {
+  const others = chosen.filter(({ id }) => id !== category.id);
+  if (others.length < chosen.length) return others;
+  return [...chosen, category].sort((a, b) => a.id - b.id);
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {

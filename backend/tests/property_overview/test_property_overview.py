@@ -71,7 +71,7 @@ def save(
 ):
     return client.put(
         f"/api/companies/me/properties/{property_id}",
-        json=BASICS | changes | {"overview": overview},
+        json=BASICS | {"category_ids": []} | changes | {"overview": overview},
         headers=headers,
     )
 

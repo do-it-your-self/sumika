@@ -26,7 +26,11 @@ def list_listed_properties(session: DatabaseSession) -> list[PropertyDetail]:
     """掲載中の物件を、新しく掲載した順に返す。"""
     properties = session.scalars(
         select(Property)
-        .options(selectinload(Property.scans), selectinload(Property.images))
+        .options(
+            selectinload(Property.scans),
+            selectinload(Property.images),
+            selectinload(Property.categories),
+        )
         .where(IS_LISTED)
         .order_by(Property.listed_at.desc(), Property.id.desc())
     )

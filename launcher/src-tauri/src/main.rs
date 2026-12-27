@@ -21,6 +21,7 @@ fn main() {
             commands::list_servers,
             commands::start_on_free_port,
             commands::start_on_main_port,
+            commands::restart,
             commands::stop,
         ])
         .run(tauri::generate_context!())

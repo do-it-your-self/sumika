@@ -50,6 +50,7 @@ async function answer(request: Request) {
     id: 1,
     scans: [],
     image_ids: [],
+    categories: [],
     created_at: null,
     updated_at: null,
     overview: {},
@@ -147,7 +148,8 @@ test("ホームから順に入力して登録すると、完了を知らせ、�
   open();
   await openConfirmation();
   expect(screen.getByText("見本県見本市 1-2-3")).toBeTruthy();
-  expect(screen.getByText("賃貸 -")).toBeTruthy();
+  expect(screen.getByText("賃貸", { selector: "dd span" })).toBeTruthy();
+  expect(screen.getByText("-", { selector: "dd span" })).toBeTruthy();
   expect(screen.getByText("見本の家 1", { selector: "dd p" })).toBeTruthy();
 
   await user.click(register());
@@ -184,6 +186,7 @@ test("誤りのある歩からは進めず、戻っても入力が残る", async
   await user.type(area, "70");
   await next();
   await seesStep("価格と公開");
+  await user.click(screen.getByRole("radio", { name: "賃貸" }));
   // 後の歩に誤りを残して戻っても、前の歩からは進める
   await user.type(screen.getByLabelText("価格（1 か月、円）"), "十万");
   await back();
@@ -196,10 +199,30 @@ test("誤りのある歩からは進めず、戻っても入力が残る", async
   expect(screen.getByRole("heading", { name: "価格と公開" })).toBeTruthy();
 });
 
+test("賃貸か売却かは、自分で選ぶまで先へ進めない", async () => {
+  open();
+  await fillProperty();
+  await next();
+  await seesStep("価格と公開");
+  const rent = screen.getByRole("radio", { name: "賃貸" });
+  const sale = screen.getByRole("radio", { name: "売却" });
+  expect(rent).toHaveProperty("checked", false);
+  expect(sale).toHaveProperty("checked", false);
+  expect(screen.getByLabelText("価格（円）")).toBeTruthy();
+
+  await next();
+  expect(screen.getByRole("heading", { name: "価格と公開" })).toBeTruthy();
+
+  await user.click(sale);
+  await next();
+  await seesStep("スキャン");
+});
+
 test("非公開で登録したら、ホームの一覧に出ないことを知らせる", async () => {
   open();
   await fillProperty();
   await next();
+  await user.click(screen.getByRole("radio", { name: "売却" }));
   await user.click(screen.getByRole("radio", { name: "非公開" }));
   await next();
   await choose(/見本の家 1/, "家の中");
