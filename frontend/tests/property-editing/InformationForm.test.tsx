@@ -181,9 +181,10 @@ test("日時の記録も、詳しい情報も無い物件は、そう出す", as
   property.updated_at = null;
   await view();
 
-  expect(recorded("登録日時")).toBe("記録がありません");
-  expect(recorded("最終変更日時")).toBe("記録がありません");
-  expect(screen.getByText("詳しい情報は、まだ入力していません")).toBeTruthy();
+  expect(recorded("登録日時")).toBe("-");
+  expect(recorded("最終変更日時")).toBe("-");
+  // 日時の 2 つと、詳しい情報の代わり
+  expect(screen.getAllByText("-", { selector: "dd, p" })).toHaveLength(3);
 });
 
 test("何も入れていなければ、確かめずにやめる", async () => {
