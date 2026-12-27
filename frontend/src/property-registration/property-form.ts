@@ -1,4 +1,4 @@
-import type { NewProperty } from "../api";
+import type { NewProperty, PropertyInformation } from "../api";
 
 /** 空白のほかに、1 文字はある */
 export const NOT_BLANK = ".*\\S.*";
@@ -7,17 +7,29 @@ export const WHOLE_NUMBER = "[0-9０-９][0-9０-９,，]{0,14}";
 export const POSITIVE_NUMBER =
   "(?=.*[1-9１-９])[0-9０-９]{1,7}([.．][0-9０-９]{1,2})?";
 
-/** フォームに入力された物件。 */
-export function readNewProperty(form: FormData): NewProperty {
+/** PropertyFields と DealFields に入力されたもの。 */
+export function readBasics(
+  form: FormData,
+): Omit<PropertyInformation, "overview"> {
   const read = (name: string) => String(form.get(name));
 
   return {
     name: read("name"),
     address: read("address"),
     deal_type: read("dealType") as NewProperty["deal_type"],
-    price_yen: readPrice(read("price")),
+    // 空なら、価格はまだ決まっていない
+    price_yen: readOptionalNumber(read("price")),
     layout: read("layout"),
     floor_area_m2: readNumber(read("floorArea")),
+  };
+}
+
+/** フォームに入力された物件。 */
+export function readNewProperty(form: FormData): NewProperty {
+  const read = (name: string) => String(form.get(name));
+
+  return {
+    ...readBasics(form),
     published: read("published") === "yes",
     listed_at: new Date(read("listedAt")).toISOString(),
     scans: form.getAll("splat").map((id) => ({
@@ -28,13 +40,12 @@ export function readNewProperty(form: FormData): NewProperty {
   };
 }
 
-/** 空なら、価格はまだ決まっていない。 */
-function readPrice(text: string): number | null {
+export function readOptionalNumber(text: string): number | null {
   if (text === "") return null;
   return readNumber(text);
 }
 
-function readNumber(text: string): number {
+export function readNumber(text: string): number {
   return Number(text.normalize("NFKC").replaceAll(",", ""));
 }
 

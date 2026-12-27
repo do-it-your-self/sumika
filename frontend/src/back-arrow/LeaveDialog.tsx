@@ -4,17 +4,31 @@ import { Link } from "react-router";
 interface LeaveDialogProps {
   ref: RefObject<HTMLDialogElement | null>;
   question: string;
-  /** 戻る先の URL */
-  to: string;
-  /** 戻る先が分かる名前。「ホームへ戻る」など */
+  /** 移る先の URL。押したときに自分で移るなら、代わりに onLeave を渡す */
+  to?: string;
+  /** 移るボタンの名前。「ホームへ戻る」など */
   name: string;
+  onLeave?: () => void;
+  /** 入力を続けることにして、閉じたとき */
+  onClose?: () => void;
 }
 
-/** 入力の途中で前の画面へ戻るときに、入力が消えてよいかを確かめるダイアログ。 */
-export function LeaveDialog({ ref, question, to, name }: LeaveDialogProps) {
+/** 入力の途中でほかの画面へ移るときに、入力が消えてよいかを確かめるダイアログ。 */
+export function LeaveDialog({
+  ref,
+  question,
+  to,
+  name,
+  onLeave,
+  onClose,
+}: LeaveDialogProps) {
+  const leaveStyle =
+    "rounded-lg bg-accent px-5 font-bold text-background leading-10";
+
   return (
     <dialog
       ref={ref}
+      onClose={onClose}
       aria-labelledby="leave-question"
       aria-describedby="leave-effect"
       className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-panel text-foreground backdrop:bg-black/40"
@@ -32,12 +46,16 @@ export function LeaveDialog({ ref, question, to, name }: LeaveDialogProps) {
           >
             入力を続ける
           </button>
-          <Link
-            to={to}
-            className="rounded-lg bg-accent px-5 font-bold text-background leading-10"
-          >
-            {name}
-          </Link>
+          {to && (
+            <Link to={to} className={leaveStyle}>
+              {name}
+            </Link>
+          )}
+          {onLeave && (
+            <button type="button" onClick={onLeave} className={leaveStyle}>
+              {name}
+            </button>
+          )}
         </div>
       </div>
     </dialog>

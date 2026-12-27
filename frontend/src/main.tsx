@@ -1,7 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { createBrowserRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import "./index.css";
 import { App } from "./App";
 import {
@@ -20,12 +21,13 @@ configureCognito();
 sendAccessToken(queryClient);
 onLoginChangedInAnotherTab(() => void updateLoggedInUser(queryClient));
 
+// 画面の一覧は App に置く。ここでは、移る前に確かめる仕組み（useBlocker）が使える形で包む
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );

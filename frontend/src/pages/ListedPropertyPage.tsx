@@ -4,6 +4,7 @@ import { listListedPropertiesOptions } from "../api/@tanstack/react-query.gen";
 import { PropertyListFailure } from "../properties/PropertyListFailure";
 import { PropertyDetailFrame } from "../property-detail/PropertyDetailFrame";
 import { PropertyHeader } from "../property-detail/PropertyHeader";
+import { PropertyOverviewSection } from "../property-overview/PropertyOverviewSection";
 
 /** 物件一覧から開く、掲載中の物件の詳細画面。 */
 export function ListedPropertyPage() {
@@ -24,6 +25,7 @@ export function ListedPropertyPage() {
         property={property}
         address={`/properties/${propertyId}`}
       />
+      <PropertyOverviewSection property={property} />
     </div>
   );
 }

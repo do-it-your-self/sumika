@@ -5,10 +5,17 @@ from sqlalchemy.orm import selectinload
 from app.companies.current_company import CurrentCompany
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
+from app.properties.editing import save_information
 from app.properties.models import Property
 from app.properties.publication import switch_publication
 from app.properties.registration import register_property
-from app.properties.schemas import NewProperty, PropertyDetail, Publication, ShowableScan
+from app.properties.schemas import (
+    NewProperty,
+    PropertyDetail,
+    PropertyInformation,
+    Publication,
+    ShowableScan,
+)
 from app.properties.showable_scans import find_showable_scans
 from app.property_documents.ownership import OwnProperty
 
@@ -36,6 +43,17 @@ def create_property(
 ) -> PropertyDetail:
     """ログイン中の会社の物件を登録する。"""
     return PropertyDetail.model_validate(register_property(session, company, new))
+
+
+@router.put(
+    "/properties/{property_id}", operation_id="savePropertyInformation", responses=NOT_FOUND
+)
+def save_property_information(
+    information: PropertyInformation, own_property: OwnProperty, session: DatabaseSession
+) -> PropertyDetail:
+    """登録が済んだ物件の情報を直す。公開と掲載を始める日時、スキャンは変えない。"""
+    save_information(session, own_property, information)
+    return PropertyDetail.model_validate(own_property)
 
 
 @router.put(

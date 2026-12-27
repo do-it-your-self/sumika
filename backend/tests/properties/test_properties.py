@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.companies.models import Company
 from app.photos.models import Photo
 from app.properties.models import Property
+from app.property_overview.schemas import PropertyOverview
 from app.scans.models import FileRef, Scan
 from tests.cognito_tokens import login_as
 from tests.sample_scan import SampleScan, save, save_sample_scan
@@ -84,6 +85,7 @@ def test_registered_property_appears_in_the_list(
             }
         ],
         "image_ids": [],
+        "overview": PropertyOverview().model_dump(),
     }
     assert client.get(PROPERTIES, headers=COMPANY).json() == [registered]
 

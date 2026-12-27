@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { SETTINGS } from "./settings";
 
-/** 物件の 5 つの設定。セグメントコントロールで選んだものを、その下に出す。 */
+/** 物件の 6 つの設定。セグメントコントロールで選んだものを、その下に出す。 */
 export function PropertySettings({ address }: { address: string }) {
   const { pathname } = useLocation();
   const isOpen = pathname.replace(/\/$/, "") !== address;
@@ -30,7 +30,7 @@ export function PropertySettings({ address }: { address: string }) {
       >
         <nav
           aria-label="物件の設定"
-          className="mx-auto flex max-w-5xl rounded-full bg-field p-1 text-center text-sm"
+          className="mx-auto flex max-w-5xl flex-wrap rounded-3xl bg-field p-1 text-center text-sm"
         >
           {SETTINGS.map(({ address: child, name }) => (
             <NavLink

@@ -1,0 +1,134 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, type SubmitEvent, useState } from "react";
+import type { PropertyDetail } from "../api";
+import { savePropertyInformationMutation } from "../api/@tanstack/react-query.gen";
+import { LeaveDialog } from "../back-arrow/LeaveDialog";
+import { useLeaveCheck } from "../back-arrow/use-leave-check";
+import { CheckListField } from "../form-fields/CheckListField";
+import { showSavedProperty } from "../properties/show-saved-property";
+import { readReason } from "../property-documents/explain-failure";
+import { EQUIPMENT_GROUPS } from "../property-overview/equipment";
+import { DealFields } from "../property-registration/DealFields";
+import { PropertyFields } from "../property-registration/PropertyFields";
+import { BuildingFields } from "./BuildingFields";
+import { ContractFields } from "./ContractFields";
+import { CostFields } from "./CostFields";
+import { findConflict, readInformation } from "./read-information";
+import { StationFields } from "./StationFields";
+
+/** 登録が済んだ物件の情報を直すフォーム。 */
+export function InformationForm({ property }: { property: PropertyDetail }) {
+  const queryClient = useQueryClient();
+  const [hasInput, setHasInput] = useState(false);
+  const [conflict, setConflict] = useState<string>();
+  const leaveCheck = useLeaveCheck(hasInput);
+  const mutationKey = ["savePropertyInformation", property.id];
+  const saving = useMutation({
+    ...savePropertyInformationMutation(),
+    mutationKey,
+    onSuccess: (saved) => {
+      showSavedProperty(queryClient, saved);
+      setHasInput(false);
+    },
+  });
+  const { overview } = property;
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // ボタンが押せなくなる前に 2 回押されても、1 回だけ送る
+    if (queryClient.isMutating({ mutationKey })) return;
+    const body = readInformation(new FormData(event.currentTarget));
+    const found = findConflict(body.overview);
+    setConflict(found);
+    if (!found) saving.mutate({ path: { property_id: property.id }, body });
+  }
+
+  function noteInput() {
+    setHasInput(true);
+    setConflict(undefined);
+    // 前に保存したときの知らせを消す
+    if (!saving.isPending) saving.reset();
+  }
+
+  let failure = conflict;
+  if (saving.isError) {
+    failure =
+      readReason(saving.error) ??
+      "保存できませんでした。入力と通信の状態を確かめて、もう一度試してください";
+  }
+
+  return (
+    <>
+      <LeaveDialog
+        {...leaveCheck}
+        question="保存しないで、ほかの画面へ移りますか？"
+        name="保存しないで移る"
+      />
+      <form
+        aria-label="物件の情報"
+        onSubmit={submit}
+        onChange={noteInput}
+        className="mx-auto max-w-5xl"
+      >
+        <fieldset disabled={saving.isPending} className="grid min-w-0 gap-6">
+          <Part title="基本">
+            <PropertyFields property={property} />
+            <DealFields property={property} />
+          </Part>
+          <Part title="交通">
+            <StationFields
+              stations={overview.stations ?? []}
+              onChange={noteInput}
+            />
+          </Part>
+          <Part title="費用">
+            <CostFields overview={overview} />
+          </Part>
+          <Part title="建物">
+            <BuildingFields overview={overview} />
+          </Part>
+          <Part title="契約">
+            <ContractFields overview={overview} />
+          </Part>
+          <Part title="設備">
+            {EQUIPMENT_GROUPS.map(({ name, choices }) => (
+              <CheckListField
+                key={name}
+                label={name}
+                name="equipment"
+                choices={choices}
+                defaultValues={overview.equipment}
+              />
+            ))}
+          </Part>
+        </fieldset>
+        {/* 長いフォームのどこを直していても、すぐに保存できるようにする */}
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-6 gap-y-2 bg-background py-4">
+          <p role="alert" className="wrap-anywhere text-alert text-sm">
+            {failure}
+          </p>
+          <p role="status" className="text-sm">
+            {saving.isPending && "保存しています"}
+            {saving.isSuccess && "保存しました"}
+          </p>
+          <button
+            type="submit"
+            disabled={saving.isPending}
+            className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-60"
+          >
+            保存する
+          </button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid min-w-0 gap-5 rounded-2xl bg-panel p-4 sm:p-6">
+      <h3 className="font-bold text-xl">{title}</h3>
+      {children}
+    </section>
+  );
+}
