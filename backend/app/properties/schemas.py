@@ -104,6 +104,11 @@ class PropertyDetail(BaseModel):
     floor_area_m2: float
     published: bool
     listed_at: datetime
+    created_at: Annotated[
+        datetime | None,
+        Field(description="登録した日時。記録し始める前に登録した物件では null"),
+    ]
+    updated_at: Annotated[datetime | None, Field(description="物件の情報を最後に直した日時")]
     scans: list[PropertyScanDetail]
     image_ids: Annotated[
         list[int], Field(description="物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う")

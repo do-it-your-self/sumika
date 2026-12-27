@@ -35,6 +35,8 @@ const HIDDEN: PropertyDetail = {
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
   image_ids: [],
+  created_at: null,
+  updated_at: null,
   overview: {},
 };
 const PUBLICATION = "/api/companies/me/properties/7/publication";

@@ -1,5 +1,7 @@
 """物件を登録する。DB の制約では防げない食い違いは、ここで断る。"""
 
+from datetime import UTC, datetime
+
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,8 +18,11 @@ def register_property(session: Session, company: Company, new: NewProperty) -> P
     scans = _lock_scans_of_splats(session, company, [scan.splat_file_id for scan in new.scans])
     for scan in scans.values():
         scan.company_id = company.id
+    now = datetime.now(UTC)
     registered = Property(
         company_id=company.id,
+        created_at=now,
+        updated_at=now,
         **new.model_dump(exclude={"scans"}),
         scans=[
             PropertyScan(scan_id=scans[scan.splat_file_id].id, **scan.model_dump())

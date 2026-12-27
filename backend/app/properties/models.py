@@ -25,6 +25,10 @@ class Property(Base):
     listed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # 形は property_overview/schemas.py の PropertyOverview。まだ入れていなければ、空
     overview: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # 日時を記録し始める前に登録した物件では、空
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 物件の情報を最後に直した日時。公開の切り替えや画像の追加では変えない
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
     images: Mapped[list["PropertyImage"]] = relationship(order_by="PropertyImage.id")

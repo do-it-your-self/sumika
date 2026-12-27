@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import { RequireCompany } from "./authentication/RequireCompany";
 import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
@@ -25,6 +25,7 @@ import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
 import { WalkAreaPage } from "./pages/WalkAreaPage";
+import { OPENED_BY_DEFAULT, SETTINGS } from "./property-settings/settings";
 
 /** 画面の一覧。 */
 export function App() {
@@ -52,7 +53,17 @@ export function App() {
                 path="properties/:propertyId"
                 element={<CompanyPropertyPage />}
               >
-                <Route index element={null} />
+                {/* 開いたら、一番左の設定を選んでおく */}
+                <Route
+                  index
+                  element={
+                    <Navigate
+                      to={SETTINGS[0].address}
+                      replace
+                      state={OPENED_BY_DEFAULT}
+                    />
+                  }
+                />
                 <Route
                   path="information"
                   element={<PropertyInformationPage />}

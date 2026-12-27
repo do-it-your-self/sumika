@@ -4,14 +4,15 @@ import { SETTINGS } from "./settings";
 
 /** 物件の 6 つの設定。セグメントコントロールで選んだものを、その下に出す。 */
 export function PropertySettings({ address }: { address: string }) {
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const isOpen = pathname.replace(/\/$/, "") !== address;
   const switchRef = useRef<HTMLDivElement>(null);
 
-  // 図に描く場所を広く取れるように、設定を開いたら、切り替える所を画面の一番上まで送る
+  // 図に描く場所を広く取れるように、設定を開いたら、切り替える所を画面の一番上まで送る。
+  // 物件を開いた直後は、画像と名前が見えるように、送らない
   // biome-ignore lint/correctness/useExhaustiveDependencies: 別の設定に切り替えたときも送る
   useEffect(() => {
-    if (isOpen) switchRef.current?.scrollIntoView();
+    if (isOpen && !state?.openedByDefault) switchRef.current?.scrollIntoView();
   }, [isOpen, pathname]);
 
   return (

@@ -1690,6 +1690,18 @@ export type PropertyDetail = {
      */
     listed_at: string;
     /**
+     * Created At
+     *
+     * 登録した日時。記録し始める前に登録した物件では null
+     */
+    created_at: string | null;
+    /**
+     * Updated At
+     *
+     * 物件の情報を最後に直した日時
+     */
+    updated_at: string | null;
+    /**
      * Scans
      */
     scans: Array<PropertyScanDetail>;

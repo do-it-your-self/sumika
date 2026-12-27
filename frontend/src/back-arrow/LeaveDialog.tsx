@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { type RefObject, useId } from "react";
 import { Link } from "react-router";
 
 interface LeaveDialogProps {
@@ -22,6 +22,9 @@ export function LeaveDialog({
   onLeave,
   onClose,
 }: LeaveDialogProps) {
+  const id = useId();
+  const questionId = `${id}-question`;
+  const effectId = `${id}-effect`;
   const leaveStyle =
     "rounded-lg bg-accent px-5 font-bold text-background leading-10";
 
@@ -29,15 +32,15 @@ export function LeaveDialog({
     <dialog
       ref={ref}
       onClose={onClose}
-      aria-labelledby="leave-question"
-      aria-describedby="leave-effect"
+      aria-labelledby={questionId}
+      aria-describedby={effectId}
       className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-panel text-foreground backdrop:bg-black/40"
     >
       <div className="grid gap-4 p-6">
-        <h2 id="leave-question" className="font-bold text-lg">
+        <h2 id={questionId} className="font-bold text-lg">
           {question}
         </h2>
-        <p id="leave-effect">入力した内容は消えます。</p>
+        <p id={effectId}>入力した内容は消えます。</p>
         <div className="flex flex-wrap justify-end gap-3">
           <button
             type="button"

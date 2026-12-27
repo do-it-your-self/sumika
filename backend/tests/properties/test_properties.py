@@ -65,6 +65,7 @@ def test_registered_property_appears_in_the_list(
     assert response.status_code == 201
     registered = response.json()
     [scan] = registered["scans"]
+    assert registered["created_at"] is not None
     assert registered == {
         "id": registered["id"],
         "name": "見本レジデンス 101",
@@ -75,6 +76,8 @@ def test_registered_property_appears_in_the_list(
         "floor_area_m2": 64.8,
         "published": False,
         "listed_at": "2027-01-10T01:00:00Z",
+        "created_at": registered["created_at"],
+        "updated_at": registered["created_at"],
         "scans": [
             {
                 "id": scan["id"],
