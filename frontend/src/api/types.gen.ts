@@ -750,6 +750,24 @@ export type FactValue = {
 };
 
 /**
+ * Fee
+ *
+ * 金額か、賃料の何か月分かで決める費用。0 なら「なし」。
+ */
+export type Fee = {
+    /**
+     * Unit
+     *
+     * yen：円。months：賃料の何か月分
+     */
+    unit: 'yen' | 'months';
+    /**
+     * Amount
+     */
+    amount: number;
+};
+
+/**
  * FloorPlanDrawing
  *
  * 間取り図を重ねるときに要るもの。
@@ -1667,6 +1685,186 @@ export type PropertyDetail = {
      * 物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う
      */
     image_ids: Array<number>;
+    overview: PropertyOverview;
+};
+
+/**
+ * PropertyInformation
+ *
+ * 物件の情報。直すときは、変えないものも含めて、全部を送る。
+ */
+export type PropertyInformation = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Deal Type
+     *
+     * rent：賃貸。sale：売却
+     */
+    deal_type: 'rent' | 'sale';
+    /**
+     * Price Yen
+     *
+     * 価格（円）。賃貸なら 1 か月分。未定なら null
+     */
+    price_yen: number | null;
+    /**
+     * Layout
+     *
+     * 間取り。2LDK など
+     */
+    layout: string;
+    /**
+     * Floor Area M2
+     *
+     * 広さ（㎡）
+     */
+    floor_area_m2: number;
+    overview: PropertyOverview;
+};
+
+/**
+ * PropertyOverview
+ *
+ * 物件概要。
+ */
+export type PropertyOverview = {
+    /**
+     * Stations
+     */
+    stations?: Array<Station>;
+    /**
+     * Management Fee Yen
+     *
+     * 管理費・共益費（1 か月、円）。0 なら「なし」
+     */
+    management_fee_yen?: number | null;
+    /**
+     * 敷金
+     */
+    deposit?: Fee | null;
+    /**
+     * 礼金
+     */
+    key_money?: Fee | null;
+    /**
+     * 保証金
+     */
+    guarantee_deposit?: Fee | null;
+    /**
+     * 更新料
+     */
+    renewal_fee?: Fee | null;
+    /**
+     * Fire Insurance
+     *
+     * 火災保険
+     */
+    fire_insurance?: string | null;
+    /**
+     * Guarantor Company
+     *
+     * 保証会社
+     */
+    guarantor_company?: string | null;
+    /**
+     * Other Costs
+     *
+     * ほかの諸費用
+     */
+    other_costs?: string | null;
+    /**
+     * Building Type
+     *
+     * mansion：マンション。apartment：アパート。house：一戸建て
+     */
+    building_type?: 'mansion' | 'apartment' | 'house' | null;
+    /**
+     * Structure
+     *
+     * 構造。rc：鉄筋コンクリート造。src：鉄骨鉄筋コンクリート造
+     */
+    structure?: 'wood' | 'light_steel' | 'steel' | 'rc' | 'src' | 'precast_concrete' | 'alc' | 'concrete_block' | null;
+    /**
+     * Building Floors
+     *
+     * 建物の階数
+     */
+    building_floors?: number | null;
+    /**
+     * Floor
+     *
+     * 部屋の階
+     */
+    floor?: number | null;
+    /**
+     * Built Month
+     *
+     * 築年月。例：2018-10
+     */
+    built_month?: string | null;
+    /**
+     * Direction
+     *
+     * 向き
+     */
+    direction?: 'north' | 'northeast' | 'east' | 'southeast' | 'south' | 'southwest' | 'west' | 'northwest' | null;
+    /**
+     * Total Units
+     *
+     * 総戸数
+     */
+    total_units?: number | null;
+    /**
+     * Parking
+     *
+     * 駐車場
+     */
+    parking?: string | null;
+    /**
+     * Move In
+     *
+     * 入居できる時期。scheduled なら、move_in_on の日から
+     */
+    move_in?: 'immediate' | 'negotiable' | 'scheduled' | null;
+    /**
+     * Move In On
+     */
+    move_in_on?: string | null;
+    /**
+     * Transaction Role
+     *
+     * 取引態様。owner：貸主（売却なら売主）。agent：代理。broker：仲介
+     */
+    transaction_role?: 'owner' | 'agent' | 'broker' | null;
+    /**
+     * Contract Type
+     *
+     * 契約の種類。ordinary_lease：普通借家契約。fixed_term_lease：定期借家契約
+     */
+    contract_type?: 'ordinary_lease' | 'fixed_term_lease' | null;
+    /**
+     * Contract Period
+     *
+     * 契約の期間。例：2 年
+     */
+    contract_period?: string | null;
+    /**
+     * Conditions
+     *
+     * 入居の条件
+     */
+    conditions?: Array<'pets_negotiable' | 'two_people' | 'children' | 'room_sharing' | 'instruments_negotiable' | 'office_use' | 'no_guarantor' | 'women_only'>;
+    /**
+     * Equipment
+     */
+    equipment?: Array<'separate_bath' | 'bath_reheating' | 'bathroom_dryer' | 'washlet' | 'separate_washbasin' | 'indoor_laundry' | 'system_kitchen' | 'counter_kitchen' | 'gas_stove' | 'induction_stove' | 'two_burners' | 'dishwasher' | 'water_purifier' | 'auto_lock' | 'video_intercom' | 'security_camera' | 'pick_resistant_key' | 'electronic_lock' | 'caretaker' | 'walk_in_closet' | 'closet' | 'oshiire' | 'shoe_closet' | 'storage_room' | 'underfloor_storage' | 'air_conditioner' | 'floor_heating' | 'gas_heating' | 'ventilation' | 'double_glazing' | 'internet_ready' | 'free_internet' | 'wifi' | 'cable_tv' | 'bs_antenna' | 'cs_antenna' | 'elevator' | 'delivery_box' | 'bicycle_parking' | 'motorcycle_parking' | 'garbage_anytime' | 'lounge'>;
 };
 
 /**
@@ -2160,6 +2358,32 @@ export type StandingPlace = {
      * 左右の向き。0 で -z を向き、左へ回ると増える
      */
     yaw: number;
+};
+
+/**
+ * Station
+ *
+ * 最寄りの駅。
+ */
+export type Station = {
+    /**
+     * Line
+     *
+     * 路線
+     */
+    line?: string | null;
+    /**
+     * Name
+     *
+     * 駅
+     */
+    name: string;
+    /**
+     * Walk Minutes
+     *
+     * 徒歩の分数
+     */
+    walk_minutes?: number | null;
 };
 
 /**
@@ -3083,6 +3307,48 @@ export type CreatePropertyResponses = {
 };
 
 export type CreatePropertyResponse = CreatePropertyResponses[keyof CreatePropertyResponses];
+
+export type SavePropertyInformationData = {
+    body: PropertyInformation;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}';
+};
+
+export type SavePropertyInformationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePropertyInformationError = SavePropertyInformationErrors[keyof SavePropertyInformationErrors];
+
+export type SavePropertyInformationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PropertyDetail;
+};
+
+export type SavePropertyInformationResponse = SavePropertyInformationResponses[keyof SavePropertyInformationResponses];
 
 export type SavePublicationData = {
     body: Publication;

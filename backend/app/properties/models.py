@@ -23,6 +23,8 @@ class Property(Base):
     floor_area_m2: Mapped[float] = mapped_column(Double)
     published: Mapped[bool]
     listed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # 形は property_overview/schemas.py の PropertyOverview。まだ入れていなければ、空
+    overview: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
     images: Mapped[list["PropertyImage"]] = relationship(order_by="PropertyImage.id")

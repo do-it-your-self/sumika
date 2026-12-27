@@ -1,13 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef } from "react";
 import type { PropertyDetail } from "../api";
-import {
-  listCompanyPropertiesQueryKey,
-  listListedPropertiesQueryKey,
-  savePublicationMutation,
-} from "../api/@tanstack/react-query.gen";
+import { savePublicationMutation } from "../api/@tanstack/react-query.gen";
 import { readReason } from "../property-documents/explain-failure";
 import { describeHidden } from "./describe-property";
+import { showSavedProperty } from "./show-saved-property";
 
 /** 物件の公開と非公開を切り替えるスイッチ。押すと、ダイアログで確かめてから切り替える。 */
 export function PublicationSwitch({ property }: { property: PropertyDetail }) {
@@ -19,12 +16,7 @@ export function PublicationSwitch({ property }: { property: PropertyDetail }) {
     ...savePublicationMutation(),
     mutationKey,
     onSuccess: (saved) => {
-      queryClient.setQueryData<PropertyDetail[]>(
-        listCompanyPropertiesQueryKey(),
-        (properties) => properties?.map((row) => replaceSame(row, saved)),
-      );
-      // 非公開にした物件が、物件一覧に一瞬でも見えないように、覚えている一覧を捨てる
-      queryClient.removeQueries({ queryKey: listListedPropertiesQueryKey() });
+      showSavedProperty(queryClient, saved);
       dialogRef.current?.close();
     },
   });
@@ -109,11 +101,6 @@ export function PublicationSwitch({ property }: { property: PropertyDetail }) {
       </dialog>
     </>
   );
-}
-
-function replaceSame(row: PropertyDetail, saved: PropertyDetail) {
-  if (row.id === saved.id) return saved;
-  return row;
 }
 
 /** ダイアログに出す、切り替えると何が起きるか。 */

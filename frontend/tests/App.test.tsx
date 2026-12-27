@@ -108,6 +108,7 @@ const PROPERTY: PropertyDetail = {
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
   image_ids: [],
+  overview: {},
 };
 
 interface Company {
@@ -775,6 +776,7 @@ test("物件の管理のカードを押すと、公開していない物件も�
   expect(
     settings.map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
+    ["物件情報", "/company/properties/7/information"],
     ["歩ける範囲", "/company/properties/7/walk-area"],
     ["部屋", "/company/properties/7/rooms"],
     ["間取り図", "/company/properties/7/floor-plans"],
