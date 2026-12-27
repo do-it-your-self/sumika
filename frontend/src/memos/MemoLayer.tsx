@@ -1,3 +1,4 @@
+import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoTags } from "./MemoTags";
 import { MemoWriter } from "./MemoWriter";
@@ -6,49 +7,46 @@ import { useMemos } from "./use-memos";
 interface MemoLayerProps {
   propertyId: number;
   scene: SplatScene;
-  isWriting: boolean;
-  onWritingChange: (isWriting: boolean) => void;
+  /** 渡すと、その線から書き始める。書いていない間は無い */
+  firstStrokes?: Stroke[];
+  /** 書きかけの線があるかが変わったとき */
+  onDraftChange: (hasDraft: boolean) => void;
+  onWritingEnd: (isSaved: boolean) => void;
 }
 
 /** 家の表示に重ねる、手書きのメモ。書いて残すと、書いた所に札が立つ。 */
 export function MemoLayer({
   propertyId,
   scene,
-  isWriting,
-  onWritingChange,
+  firstStrokes,
+  onDraftChange,
+  onWritingEnd,
 }: MemoLayerProps) {
   const { memos, isLoadingError, creation, deletion } = useMemos(propertyId);
 
-  if (isWriting) {
+  if (firstStrokes) {
     return (
       <MemoWriter
         scene={scene}
         propertyId={propertyId}
+        firstStrokes={firstStrokes}
         creation={creation}
-        onClose={() => onWritingChange(false)}
+        onDraftChange={onDraftChange}
+        onClose={onWritingEnd}
       />
     );
   }
   return (
     <>
       <MemoTags scene={scene} memos={memos} deletion={deletion} />
-      <div className="absolute top-28 left-4 grid justify-items-start gap-2 text-sm">
-        <button
-          type="button"
-          onClick={() => {
-            creation.reset();
-            onWritingChange(true);
-          }}
-          className="rounded-full bg-panel px-4 py-2.5"
+      {isLoadingError && (
+        <p
+          role="alert"
+          className="absolute top-28 portrait:top-56 left-4 rounded-lg bg-panel shadow-md px-4 py-2 text-sm"
         >
-          メモを書く
-        </button>
-        {isLoadingError && (
-          <p role="alert" className="rounded-lg bg-panel px-4 py-2">
-            残したメモを読み込めませんでした
-          </p>
-        )}
-      </div>
+          残したメモを読み込めませんでした
+        </p>
+      )}
     </>
   );
 }

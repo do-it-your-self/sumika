@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.chat.schemas import Basis
+from app.chat.schemas import Basis, CircledPlace
 from app.viewing.schemas import Viewpoint
 
 
@@ -25,6 +25,13 @@ class QuestionMessage(BaseModel):
     viewpoint: Annotated[
         Viewpoint | None,
         Field(description="質問したときの視点。残っていないか、家のスキャンが替わったら null"),
+    ]
+    circled: Annotated[
+        list[CircledPlace] | None,
+        Field(
+            description="画面を囲んだ所。線は、viewpoint から見た画面での位置。"
+            "囲んでいなければ null"
+        ),
     ]
 
 

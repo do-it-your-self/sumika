@@ -10,7 +10,7 @@ from app.facts.models import Entity
 from app.scan_loading.artifacts import Manifest, ManifestScan, ScenePart
 from app.scan_loading.entities import SceneEntities
 from app.scan_loading.facts import load_facts
-from app.scan_loading.files import ScanFiles, ensure_storage_root
+from app.scan_loading.files import ScanFiles
 from app.scan_loading.objects import load_object_photos, load_objects
 from app.scan_loading.photos import load_photos
 from app.scan_loading.scene import load_scene
@@ -37,7 +37,6 @@ def load_scan(session: Session, manifest_path: Path, data_dir: Path) -> Scan:
         for name in manifest.parts
     ]
 
-    ensure_storage_root(session, data_dir)
     scan = _add_scan(session, manifest.scan)
     entities = SceneEntities(session, scan)
     files = ScanFiles(session, scan, data_dir)

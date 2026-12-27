@@ -18,12 +18,12 @@ export function ChoiceField({
 }: ChoiceFieldProps) {
   return (
     <fieldset className="grid justify-items-start gap-2">
-      <legend className="mb-2 text-sm text-white/70">{label}</legend>
+      <legend className="mb-2 text-sm text-foreground/70">{label}</legend>
       <div className="flex flex-wrap rounded-lg bg-field p-1">
         {choices.map((choice) => (
           <label
             key={choice.value}
-            className="cursor-pointer rounded-md px-4 py-2 has-checked:bg-accent has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-white"
+            className="cursor-pointer rounded-md px-4 py-2 has-checked:bg-accent has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-foreground"
           >
             <input
               type="radio"

@@ -1,7 +1,7 @@
 import { FILE_KINDS, MB } from "./file-kinds";
 
 // API でも、同じ大きさで断る（backend/app/property_documents/attachments.py）
-const MAX_FILE_BYTES = 30 * MB;
+const MAX_FILE_BYTES = 100 * MB;
 
 /** 同じファイルを 2 回選んだことが分かるようにする、ファイルの見分け方。 */
 export function identify(file: File): string {
@@ -27,7 +27,7 @@ function explainRefusal(file: File): string | undefined {
     return `「${file.name}」は添えられません。PDF か画像（JPEG、PNG、WebP）にしてください`;
   }
   if (file.size > MAX_FILE_BYTES) {
-    return `「${file.name}」は大きすぎます。1 つ 30 MB までにしてください`;
+    return `「${file.name}」は大きすぎます。1 つ 100 MB までにしてください`;
   }
   return undefined;
 }

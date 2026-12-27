@@ -1,4 +1,5 @@
 import type { AnswerEvent, AnswerFailure, Basis, ChatTurn } from "../api";
+import type { CircledView } from "../circling/circled-view";
 
 export type { Basis };
 export type FailureReason = AnswerFailure["reason"];
@@ -13,6 +14,8 @@ export interface Paragraph {
 export interface Exchange {
   id: number;
   question: string;
+  /** 画面を囲んで質問したときの、囲んだ画面 */
+  circled: CircledView | null;
   paragraphs: Paragraph[];
   progress:
     | { type: "answering" }
@@ -23,11 +26,18 @@ export interface Exchange {
     | { type: "stopped" };
 }
 
-/** API が受け取る、前のやり取りの数 */
-const HISTORY_LIMIT = 10;
-
-export function startExchange(id: number, question: string): Exchange {
-  return { id, question, paragraphs: [], progress: { type: "answering" } };
+export function startExchange(
+  id: number,
+  question: string,
+  circled: CircledView | null,
+): Exchange {
+  return {
+    id,
+    question,
+    circled,
+    paragraphs: [],
+    progress: { type: "answering" },
+  };
 }
 
 /** 届いたものを、答えに書き足す。 */
@@ -57,12 +67,10 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
 
 /** 続けて質問するときに送る、それまでのやり取り。最後まで答えが届いたものだけを送る。 */
 export function historyOf(exchanges: Exchange[]): ChatTurn[] {
-  return exchanges
-    .flatMap(({ question, progress }) => {
-      if (progress.type !== "answered") return [];
-      return [{ question, answer: progress.answer }];
-    })
-    .slice(-HISTORY_LIMIT);
+  return exchanges.flatMap(({ question, progress }) => {
+    if (progress.type !== "answered") return [];
+    return [{ question, answer: progress.answer }];
+  });
 }
 
 function changeParagraph(

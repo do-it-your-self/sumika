@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, getConversation, getCurrentCompany, getCurrentUser, getHealth, getMemoThumbnail, getObject, getPhoto, getPhotoImage, getPropertySplat, getScan, getSceneFacts, getViewing, listCompanyProperties, listConversations, listEntityFacts, listFactKeys, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listShowableScans, type Options, updatePropertyDocument } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetHealthData, GetHealthResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse } from '../types.gen';
+import { addEntityFact, addPropertyImage, adoptFact, attachPropertyDocumentFile, createMemo, createProperty, createPropertyDocument, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, deletePropertyImage, getConversation, getCurrentCompany, getCurrentUser, getFloorPlanDrawing, getFloorPlanImage, getHealth, getHouseMap, getMemoThumbnail, getObject, getObjectSplatNumbersLocation, getPhoto, getPhotoImage, getPlanCandidateImage, getPropertyDocumentFileThumbnail, getPropertyDocumentPageImage, getPropertyImage, getPropertyImageThumbnail, getPropertySplat, getPropertySplatLocation, getRoomDrawing, getScan, getSceneFacts, getViewing, listCompanyProperties, listConversations, listEntityFacts, listFactKeys, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, type Options, saveDrawnRooms, saveFloorPlans, savePropertyInformation, savePublication, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AddPropertyImageData, AddPropertyImageError, AddPropertyImageResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, DeletePropertyImageData, DeletePropertyImageError, DeletePropertyImageResponse, GetConversationData, GetConversationError, GetConversationResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetFloorPlanDrawingData, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, GetFloorPlanImageData, GetFloorPlanImageError, GetFloorPlanImageResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetObjectSplatNumbersLocationData, GetObjectSplatNumbersLocationError, GetObjectSplatNumbersLocationResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPlanCandidateImageData, GetPlanCandidateImageError, GetPlanCandidateImageResponse, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertyImageData, GetPropertyImageError, GetPropertyImageResponse, GetPropertyImageThumbnailData, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatLocationData, GetPropertySplatLocationError, GetPropertySplatLocationResponse, GetPropertySplatResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListConversationsData, ListConversationsError, ListConversationsResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveFloorPlansData, SaveFloorPlansError, SaveFloorPlansResponse, SavePropertyInformationData, SavePropertyInformationError, SavePropertyInformationResponse, SavePublicationData, SavePublicationError, SavePublicationResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -137,6 +137,26 @@ export const listObjectSplatsOptions = (options: Options<ListObjectSplatsData>) 
         return data;
     },
     queryKey: listObjectSplatsQueryKey(options)
+});
+
+export const getObjectSplatNumbersLocationQueryKey = (options: Options<GetObjectSplatNumbersLocationData>) => createQueryKey('getObjectSplatNumbersLocation', options);
+
+/**
+ * Get Object Splat Numbers Location
+ *
+ * 物を作っている粒を、画面が自分で探すときに読むファイル。
+ */
+export const getObjectSplatNumbersLocationOptions = (options: Options<GetObjectSplatNumbersLocationData>) => queryOptions<GetObjectSplatNumbersLocationResponse, GetObjectSplatNumbersLocationError, GetObjectSplatNumbersLocationResponse, ReturnType<typeof getObjectSplatNumbersLocationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getObjectSplatNumbersLocation({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getObjectSplatNumbersLocationQueryKey(options)
 });
 
 export const listObjectPhotosQueryKey = (options: Options<ListObjectPhotosData>) => createQueryKey('listObjectPhotos', options);
@@ -396,6 +416,44 @@ export const createPropertyMutation = (options?: Partial<Options<CreatePropertyD
     return mutationOptions;
 };
 
+/**
+ * Save Property Information
+ *
+ * 登録が済んだ物件の情報を直す。公開と掲載を始める日時、スキャンは変えない。
+ */
+export const savePropertyInformationMutation = (options?: Partial<Options<SavePropertyInformationData>>): UseMutationOptions<SavePropertyInformationResponse, SavePropertyInformationError, Options<SavePropertyInformationData>> => {
+    const mutationOptions: UseMutationOptions<SavePropertyInformationResponse, SavePropertyInformationError, Options<SavePropertyInformationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await savePropertyInformation({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Save Publication
+ *
+ * 公開と非公開を切り替える。公開にすると、掲載を始める日時がまだ先でも、すぐに一覧に出る。
+ */
+export const savePublicationMutation = (options?: Partial<Options<SavePublicationData>>): UseMutationOptions<SavePublicationResponse, SavePublicationError, Options<SavePublicationData>> => {
+    const mutationOptions: UseMutationOptions<SavePublicationResponse, SavePublicationError, Options<SavePublicationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await savePublication({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const listShowableScansQueryKey = (options?: Options<ListShowableScansData>) => createQueryKey('listShowableScans', options);
 
 /**
@@ -516,6 +574,26 @@ export const getPropertySplatOptions = (options: Options<GetPropertySplatData>) 
     queryKey: getPropertySplatQueryKey(options)
 });
 
+export const getPropertySplatLocationQueryKey = (options: Options<GetPropertySplatLocationData>) => createQueryKey('getPropertySplatLocation', options);
+
+/**
+ * Get Property Splat Location
+ *
+ * 選んだ物件で、最初に見せる家の Splat の場所。
+ */
+export const getPropertySplatLocationOptions = (options: Options<GetPropertySplatLocationData>) => queryOptions<GetPropertySplatLocationResponse, GetPropertySplatLocationError, GetPropertySplatLocationResponse, ReturnType<typeof getPropertySplatLocationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertySplatLocation({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertySplatLocationQueryKey(options)
+});
+
 export const listPropertyDocumentsQueryKey = (options: Options<ListPropertyDocumentsData>) => createQueryKey('listPropertyDocuments', options);
 
 /**
@@ -593,6 +671,8 @@ export const updatePropertyDocumentMutation = (options?: Partial<Options<UpdateP
  * Attach Property Document File
  *
  * 資料に、PDF か画像を 1 つ添える。
+ *
+ * 中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
  */
 export const attachPropertyDocumentFileMutation = (options?: Partial<Options<AttachPropertyDocumentFileData>>): UseMutationOptions<AttachPropertyDocumentFileResponse, AttachPropertyDocumentFileError, Options<AttachPropertyDocumentFileData>> => {
     const mutationOptions: UseMutationOptions<AttachPropertyDocumentFileResponse, AttachPropertyDocumentFileError, Options<AttachPropertyDocumentFileData>> = {
@@ -615,6 +695,122 @@ export const deletePropertyDocumentFileMutation = (options?: Partial<Options<Del
     const mutationOptions: UseMutationOptions<DeletePropertyDocumentFileResponse, DeletePropertyDocumentFileError, Options<DeletePropertyDocumentFileData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await deletePropertyDocumentFile({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getPropertyDocumentFileThumbnailQueryKey = (options: Options<GetPropertyDocumentFileThumbnailData>) => createQueryKey('getPropertyDocumentFileThumbnail', options);
+
+/**
+ * Get Property Document File Thumbnail
+ *
+ * 一覧に並べる、小さい絵。PDF なら、1 ページ目。
+ */
+export const getPropertyDocumentFileThumbnailOptions = (options: Options<GetPropertyDocumentFileThumbnailData>) => queryOptions<GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, ReturnType<typeof getPropertyDocumentFileThumbnailQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertyDocumentFileThumbnail({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertyDocumentFileThumbnailQueryKey(options)
+});
+
+export const getPropertyDocumentPageImageQueryKey = (options: Options<GetPropertyDocumentPageImageData>) => createQueryKey('getPropertyDocumentPageImage', options);
+
+/**
+ * Get Property Document Page Image
+ *
+ * チャットの答えの根拠にしたページの画像。添えたファイルが画像なら、その画像。
+ */
+export const getPropertyDocumentPageImageOptions = (options: Options<GetPropertyDocumentPageImageData>) => queryOptions<GetPropertyDocumentPageImageResponse, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, ReturnType<typeof getPropertyDocumentPageImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertyDocumentPageImage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertyDocumentPageImageQueryKey(options)
+});
+
+export const getPropertyImageQueryKey = (options: Options<GetPropertyImageData>) => createQueryKey('getPropertyImage', options);
+
+/**
+ * Get Property Image
+ *
+ * 物件の画像。画面いっぱいに出すためのもの。
+ */
+export const getPropertyImageOptions = (options: Options<GetPropertyImageData>) => queryOptions<GetPropertyImageResponse, GetPropertyImageError, GetPropertyImageResponse, ReturnType<typeof getPropertyImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertyImage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertyImageQueryKey(options)
+});
+
+export const getPropertyImageThumbnailQueryKey = (options: Options<GetPropertyImageThumbnailData>) => createQueryKey('getPropertyImageThumbnail', options);
+
+/**
+ * Get Property Image Thumbnail
+ *
+ * 一覧に並べる、小さい画像。
+ */
+export const getPropertyImageThumbnailOptions = (options: Options<GetPropertyImageThumbnailData>) => queryOptions<GetPropertyImageThumbnailResponse, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, ReturnType<typeof getPropertyImageThumbnailQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPropertyImageThumbnail({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPropertyImageThumbnailQueryKey(options)
+});
+
+/**
+ * Add Property Image
+ *
+ * 物件の画像を、最後に 1 枚足す。
+ */
+export const addPropertyImageMutation = (options?: Partial<Options<AddPropertyImageData>>): UseMutationOptions<AddPropertyImageResponse, AddPropertyImageError, Options<AddPropertyImageData>> => {
+    const mutationOptions: UseMutationOptions<AddPropertyImageResponse, AddPropertyImageError, Options<AddPropertyImageData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addPropertyImage({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Property Image
+ */
+export const deletePropertyImageMutation = (options?: Partial<Options<DeletePropertyImageData>>): UseMutationOptions<DeletePropertyImageResponse, DeletePropertyImageError, Options<DeletePropertyImageData>> => {
+    const mutationOptions: UseMutationOptions<DeletePropertyImageResponse, DeletePropertyImageError, Options<DeletePropertyImageData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deletePropertyImage({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -711,6 +907,177 @@ export const deleteMemoMutation = (options?: Partial<Options<DeleteMemoData>>): 
     const mutationOptions: UseMutationOptions<DeleteMemoResponse, DeleteMemoError, Options<DeleteMemoData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await deleteMemo({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getHouseMapQueryKey = (options: Options<GetHouseMapData>) => createQueryKey('getHouseMap', options);
+
+/**
+ * Get House Map
+ *
+ * 選んだ物件で、最初に見せる家の地図。
+ */
+export const getHouseMapOptions = (options: Options<GetHouseMapData>) => queryOptions<GetHouseMapResponse, GetHouseMapError, GetHouseMapResponse, ReturnType<typeof getHouseMapQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getHouseMap({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getHouseMapQueryKey(options)
+});
+
+export const getRoomDrawingQueryKey = (options: Options<GetRoomDrawingData>) => createQueryKey('getRoomDrawing', options);
+
+/**
+ * Get Room Drawing
+ */
+export const getRoomDrawingOptions = (options: Options<GetRoomDrawingData>) => queryOptions<GetRoomDrawingResponse, GetRoomDrawingError, GetRoomDrawingResponse, ReturnType<typeof getRoomDrawingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getRoomDrawing({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getRoomDrawingQueryKey(options)
+});
+
+/**
+ * Save Drawn Rooms
+ *
+ * 部屋を、送られたものにすべて置き換える。
+ */
+export const saveDrawnRoomsMutation = (options?: Partial<Options<SaveDrawnRoomsData>>): UseMutationOptions<SaveDrawnRoomsResponse, SaveDrawnRoomsError, Options<SaveDrawnRoomsData>> => {
+    const mutationOptions: UseMutationOptions<SaveDrawnRoomsResponse, SaveDrawnRoomsError, Options<SaveDrawnRoomsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveDrawnRooms({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getFloorPlanImageQueryKey = (options: Options<GetFloorPlanImageData>) => createQueryKey('getFloorPlanImage', options);
+
+/**
+ * Get Floor Plan Image
+ *
+ * 見せるのは、会社が間取り図に選んだ画像だけ。資料のほかの画像は、ここからは見られない。
+ */
+export const getFloorPlanImageOptions = (options: Options<GetFloorPlanImageData>) => queryOptions<GetFloorPlanImageResponse, GetFloorPlanImageError, GetFloorPlanImageResponse, ReturnType<typeof getFloorPlanImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFloorPlanImage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFloorPlanImageQueryKey(options)
+});
+
+export const getFloorPlanDrawingQueryKey = (options: Options<GetFloorPlanDrawingData>) => createQueryKey('getFloorPlanDrawing', options);
+
+/**
+ * Get Floor Plan Drawing
+ */
+export const getFloorPlanDrawingOptions = (options: Options<GetFloorPlanDrawingData>) => queryOptions<GetFloorPlanDrawingResponse, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, ReturnType<typeof getFloorPlanDrawingQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getFloorPlanDrawing({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getFloorPlanDrawingQueryKey(options)
+});
+
+/**
+ * Save Floor Plans
+ *
+ * 間取り図を、送られたものにすべて置き換える。
+ */
+export const saveFloorPlansMutation = (options?: Partial<Options<SaveFloorPlansData>>): UseMutationOptions<SaveFloorPlansResponse, SaveFloorPlansError, Options<SaveFloorPlansData>> => {
+    const mutationOptions: UseMutationOptions<SaveFloorPlansResponse, SaveFloorPlansError, Options<SaveFloorPlansData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveFloorPlans({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getPlanCandidateImageQueryKey = (options: Options<GetPlanCandidateImageData>) => createQueryKey('getPlanCandidateImage', options);
+
+/**
+ * Get Plan Candidate Image
+ */
+export const getPlanCandidateImageOptions = (options: Options<GetPlanCandidateImageData>) => queryOptions<GetPlanCandidateImageResponse, GetPlanCandidateImageError, GetPlanCandidateImageResponse, ReturnType<typeof getPlanCandidateImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getPlanCandidateImage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getPlanCandidateImageQueryKey(options)
+});
+
+export const listSecurityNotesQueryKey = (options: Options<ListSecurityNotesData>) => createQueryKey('listSecurityNotes', options);
+
+/**
+ * List Security Notes
+ *
+ * 窓とドアの防犯の指摘を、重い順に返す。重さは、読むたびに、今の値から決める。
+ */
+export const listSecurityNotesOptions = (options: Options<ListSecurityNotesData>) => queryOptions<ListSecurityNotesResponse, ListSecurityNotesError, ListSecurityNotesResponse, ReturnType<typeof listSecurityNotesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSecurityNotes({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSecurityNotesQueryKey(options)
+});
+
+/**
+ * Write Security Note Texts
+ *
+ * まだ文の無い指摘に、文を書いて残す。
+ */
+export const writeSecurityNoteTextsMutation = (options?: Partial<Options<WriteSecurityNoteTextsData>>): UseMutationOptions<WriteSecurityNoteTextsResponse, WriteSecurityNoteTextsError, Options<WriteSecurityNoteTextsData>> => {
+    const mutationOptions: UseMutationOptions<WriteSecurityNoteTextsResponse, WriteSecurityNoteTextsError, Options<WriteSecurityNoteTextsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await writeSecurityNoteTexts({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

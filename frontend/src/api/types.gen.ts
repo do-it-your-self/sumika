@@ -132,8 +132,22 @@ export type Basis = ({
 } & DocumentBasis) | ({
     type: 'fact';
 } & FactBasis) | ({
+    type: 'room';
+} & RoomBasis) | ({
+    type: 'screen';
+} & ScreenBasis) | ({
     type: 'general_knowledge';
 } & GeneralKnowledgeBasis);
+
+/**
+ * Body_addPropertyImage
+ */
+export type BodyAddPropertyImage = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
 
 /**
  * Body_attachPropertyDocumentFile
@@ -202,13 +216,17 @@ export type ChatQuestion = {
     /**
      * History
      *
-     * 古い順
+     * 古い順。AI には、新しいものから決まった数だけを送る
      */
     history?: Array<ChatTurn>;
     /**
-     * 質問したときの視点。会話に残し、答えには使わない
+     * 質問したときの視点。画面を囲んだ質問では、囲んだときの視点。会話に残し、答えには使わない
      */
     viewpoint?: Viewpoint | null;
+    /**
+     * 画面を囲んで質問するときだけ送る
+     */
+    screen?: CircledScreen | null;
 };
 
 /**
@@ -227,6 +245,68 @@ export type ChatTurn = {
      * answer_end で受け取った answer
      */
     answer: string;
+};
+
+/**
+ * Circle
+ *
+ * 画面をペンで囲んだ所。
+ */
+export type Circle = {
+    /**
+     * Line
+     *
+     * 囲んだ線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    line: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Object Id
+     *
+     * 囲んだ物。壁の一部など、物でない所なら null
+     */
+    object_id: number | null;
+};
+
+/**
+ * CircledPlace
+ *
+ * 質問のときに囲んだ所と、そこにある物。
+ */
+export type CircledPlace = {
+    /**
+     * Line
+     *
+     * 囲んだ線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    line: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * 壁の一部など、物でない所なら null
+     */
+    object: HouseObject | null;
+};
+
+/**
+ * CircledScreen
+ *
+ * ペンで囲んだ画面。
+ */
+export type CircledScreen = {
+    /**
+     * Circles
+     */
+    circles: Array<Circle>;
+    /**
+     * Picture
+     *
+     * 囲んだ線を描いた、画面の JPEG の画像。答えるときに見て、残さない
+     */
+    picture: string;
 };
 
 /**
@@ -377,6 +457,10 @@ export type DocumentBasis = {
      * Title
      */
     title: string;
+    /**
+     * 根拠にしたページ。物件を持つ会社の人にだけ届く。資料の本文が根拠のときと、ほかの人には null
+     */
+    page?: DocumentPage | null;
 };
 
 /**
@@ -427,6 +511,28 @@ export type DocumentFileDetail = {
      * Bytes
      */
     bytes: number;
+};
+
+/**
+ * DocumentPage
+ *
+ * 資料に添えた、画像か PDF のページ。
+ */
+export type DocumentPage = {
+    /**
+     * Page Id
+     */
+    page_id: number;
+    /**
+     * File Name
+     */
+    file_name: string;
+    /**
+     * Page Number
+     *
+     * PDF のページ。画像なら null
+     */
+    page_number: number | null;
 };
 
 /**
@@ -644,6 +750,115 @@ export type FactValue = {
 };
 
 /**
+ * Fee
+ *
+ * 金額か、賃料の何か月分かで決める費用。0 なら「なし」。
+ */
+export type Fee = {
+    /**
+     * Unit
+     *
+     * yen：円。months：賃料の何か月分
+     */
+    unit: 'yen' | 'months';
+    /**
+     * Amount
+     */
+    amount: number;
+};
+
+/**
+ * FileLocation
+ *
+ * スキャンのファイルの場所。
+ */
+export type FileLocation = {
+    /**
+     * Url
+     *
+     * S3 から直接読むための URL。ログインなしで、短い間だけ使える。スキャンを API の PC のフォルダーから読むときは null で、API から受け取る
+     */
+    url: string | null;
+};
+
+/**
+ * FloorPlanDrawing
+ *
+ * 間取り図を重ねるときに要るもの。
+ */
+export type FloorPlanDrawing = {
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順。まだ測っていなければ空
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * Candidates
+     */
+    candidates: Array<PlanCandidate>;
+    /**
+     * Floor Plans
+     *
+     * 重ねてある間取り図
+     */
+    floor_plans: Array<PlacedFloorPlan>;
+};
+
+/**
+ * FloorPlanInHouse
+ *
+ * 内見で見せる間取り図。
+ */
+export type FloorPlanInHouse = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Pins
+     *
+     * 離れた 2 か所。この 2 つで、位置と大きさと向きが決まる
+     */
+    pins: [
+        FloorPlanPin,
+        FloorPlanPin
+    ];
+    /**
+     * Id
+     */
+    id: number;
+};
+
+/**
+ * FloorPlanPin
+ *
+ * 間取り図の画像と、家の床で、同じ所を指す点。
+ */
+export type FloorPlanPin = {
+    /**
+     * On Image
+     *
+     * 画像の左上からの、右と下への長さ。画像の幅を 1 とする
+     */
+    on_image: [
+        number,
+        number
+    ];
+    /**
+     * On Floor
+     *
+     * 床の上の x と z（メートル）
+     */
+    on_floor: [
+        number,
+        number
+    ];
+};
+
+/**
  * GeneralKnowledgeBasis
  *
  * この物件に限らない、一般の知識。
@@ -673,6 +888,32 @@ export type Health = {
      * Database
      */
     database: string;
+};
+
+/**
+ * HouseMap
+ *
+ * 内見で見せる、上から見た家の地図の中身。
+ */
+export type HouseMap = {
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順。まだ測っていなければ空
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * Floor Plans
+     *
+     * 会社が重ねた間取り図。無い階もある
+     */
+    floor_plans: Array<FloorPlanInHouse>;
+    /**
+     * Rooms
+     *
+     * 会社が描いた部屋
+     */
+    rooms: Array<RoomInHouse>;
 };
 
 /**
@@ -1360,6 +1601,51 @@ export type PhotoDetail = {
 };
 
 /**
+ * PlacedFloorPlan
+ *
+ * 会社が重ねた間取り図。
+ */
+export type PlacedFloorPlan = {
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Pins
+     *
+     * 離れた 2 か所。この 2 つで、位置と大きさと向きが決まる
+     */
+    pins: [
+        FloorPlanPin,
+        FloorPlanPin
+    ];
+    /**
+     * File Id
+     *
+     * 資料に添えた画像
+     */
+    file_id: number;
+};
+
+/**
+ * PlanCandidate
+ *
+ * 資料に添えてある、間取り図に選べる画像。
+ */
+export type PlanCandidate = {
+    /**
+     * File Id
+     */
+    file_id: number;
+    /**
+     * Original Name
+     */
+    original_name: string;
+};
+
+/**
  * PropertyDetail
  *
  * 登録した物件。
@@ -1404,9 +1690,207 @@ export type PropertyDetail = {
      */
     listed_at: string;
     /**
+     * Created At
+     *
+     * 登録した日時。記録し始める前に登録した物件では null
+     */
+    created_at: string | null;
+    /**
+     * Updated At
+     *
+     * 物件の情報を最後に直した日時
+     */
+    updated_at: string | null;
+    /**
      * Scans
      */
     scans: Array<PropertyScanDetail>;
+    /**
+     * Image Ids
+     *
+     * 物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う
+     */
+    image_ids: Array<number>;
+    overview: PropertyOverview;
+};
+
+/**
+ * PropertyInformation
+ *
+ * 物件の情報。直すときは、変えないものも含めて、全部を送る。
+ */
+export type PropertyInformation = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Address
+     */
+    address: string;
+    /**
+     * Deal Type
+     *
+     * rent：賃貸。sale：売却
+     */
+    deal_type: 'rent' | 'sale';
+    /**
+     * Price Yen
+     *
+     * 価格（円）。賃貸なら 1 か月分。未定なら null
+     */
+    price_yen: number | null;
+    /**
+     * Layout
+     *
+     * 間取り。2LDK など
+     */
+    layout: string;
+    /**
+     * Floor Area M2
+     *
+     * 広さ（㎡）
+     */
+    floor_area_m2: number;
+    overview: PropertyOverview;
+};
+
+/**
+ * PropertyOverview
+ *
+ * 物件概要。
+ */
+export type PropertyOverview = {
+    /**
+     * Stations
+     */
+    stations?: Array<Station>;
+    /**
+     * Management Fee Yen
+     *
+     * 管理費・共益費（1 か月、円）。0 なら「なし」
+     */
+    management_fee_yen?: number | null;
+    /**
+     * 敷金
+     */
+    deposit?: Fee | null;
+    /**
+     * 礼金
+     */
+    key_money?: Fee | null;
+    /**
+     * 保証金
+     */
+    guarantee_deposit?: Fee | null;
+    /**
+     * 更新料
+     */
+    renewal_fee?: Fee | null;
+    /**
+     * Fire Insurance
+     *
+     * 火災保険
+     */
+    fire_insurance?: string | null;
+    /**
+     * Guarantor Company
+     *
+     * 保証会社
+     */
+    guarantor_company?: string | null;
+    /**
+     * Other Costs
+     *
+     * ほかの諸費用
+     */
+    other_costs?: string | null;
+    /**
+     * Building Type
+     *
+     * mansion：マンション。apartment：アパート。house：一戸建て
+     */
+    building_type?: 'mansion' | 'apartment' | 'house' | null;
+    /**
+     * Structure
+     *
+     * 構造。rc：鉄筋コンクリート造。src：鉄骨鉄筋コンクリート造
+     */
+    structure?: 'wood' | 'light_steel' | 'steel' | 'rc' | 'src' | 'precast_concrete' | 'alc' | 'concrete_block' | null;
+    /**
+     * Building Floors
+     *
+     * 建物の階数
+     */
+    building_floors?: number | null;
+    /**
+     * Floor
+     *
+     * 部屋の階
+     */
+    floor?: number | null;
+    /**
+     * Built Month
+     *
+     * 築年月。例：2018-10
+     */
+    built_month?: string | null;
+    /**
+     * Direction
+     *
+     * 向き
+     */
+    direction?: 'north' | 'northeast' | 'east' | 'southeast' | 'south' | 'southwest' | 'west' | 'northwest' | null;
+    /**
+     * Total Units
+     *
+     * 総戸数
+     */
+    total_units?: number | null;
+    /**
+     * Parking
+     *
+     * 駐車場
+     */
+    parking?: string | null;
+    /**
+     * Move In
+     *
+     * 入居できる時期。scheduled なら、move_in_on の日から
+     */
+    move_in?: 'immediate' | 'negotiable' | 'scheduled' | null;
+    /**
+     * Move In On
+     */
+    move_in_on?: string | null;
+    /**
+     * Transaction Role
+     *
+     * 取引態様。owner：貸主（売却なら売主）。agent：代理。broker：仲介
+     */
+    transaction_role?: 'owner' | 'agent' | 'broker' | null;
+    /**
+     * Contract Type
+     *
+     * 契約の種類。ordinary_lease：普通借家契約。fixed_term_lease：定期借家契約
+     */
+    contract_type?: 'ordinary_lease' | 'fixed_term_lease' | null;
+    /**
+     * Contract Period
+     *
+     * 契約の期間。例：2 年
+     */
+    contract_period?: string | null;
+    /**
+     * Conditions
+     *
+     * 入居の条件
+     */
+    conditions?: Array<'pets_negotiable' | 'two_people' | 'children' | 'room_sharing' | 'instruments_negotiable' | 'office_use' | 'no_guarantor' | 'women_only'>;
+    /**
+     * Equipment
+     */
+    equipment?: Array<'separate_bath' | 'bath_reheating' | 'bathroom_dryer' | 'washlet' | 'separate_washbasin' | 'indoor_laundry' | 'system_kitchen' | 'counter_kitchen' | 'gas_stove' | 'induction_stove' | 'two_burners' | 'dishwasher' | 'water_purifier' | 'auto_lock' | 'video_intercom' | 'security_camera' | 'pick_resistant_key' | 'electronic_lock' | 'caretaker' | 'walk_in_closet' | 'closet' | 'oshiire' | 'shoe_closet' | 'storage_room' | 'underfloor_storage' | 'air_conditioner' | 'floor_heating' | 'gas_heating' | 'ventilation' | 'double_glazing' | 'internet_ready' | 'free_internet' | 'wifi' | 'cable_tv' | 'bs_antenna' | 'cs_antenna' | 'elevator' | 'delivery_box' | 'bicycle_parking' | 'motorcycle_parking' | 'garbage_anytime' | 'lounge'>;
 };
 
 /**
@@ -1438,6 +1922,18 @@ export type PropertyScanDetail = {
 };
 
 /**
+ * Publication
+ *
+ * 物件を公開するか。
+ */
+export type Publication = {
+    /**
+     * Published
+     */
+    published: boolean;
+};
+
+/**
  * QuestionMessage
  *
  * 質問。
@@ -1459,6 +1955,12 @@ export type QuestionMessage = {
      * 質問したときの視点。残っていないか、家のスキャンが替わったら null
      */
     viewpoint: Viewpoint | null;
+    /**
+     * Circled
+     *
+     * 画面を囲んだ所。線は、viewpoint から見た画面での位置。囲んでいなければ null
+     */
+    circled: Array<CircledPlace> | null;
 };
 
 /**
@@ -1535,6 +2037,116 @@ export type RelationTarget = {
      */
     object_id: number | null;
     label: LabelDetail | null;
+};
+
+/**
+ * RoomBasis
+ *
+ * 会社が描いた部屋。
+ */
+export type RoomBasis = {
+    /**
+     * Type
+     */
+    type?: 'room';
+    /**
+     * Objects
+     *
+     * どの部屋にあるかを示した物。部屋の名前だけなら空
+     */
+    objects: Array<HouseObject>;
+};
+
+/**
+ * RoomDrawing
+ *
+ * 部屋を描くときに要るもの。
+ */
+export type RoomDrawing = {
+    /**
+     * Floor Heights M
+     *
+     * 家の中の床の高さ。低い順。まだ測っていなければ空
+     */
+    floor_heights_m: Array<number>;
+    /**
+     * Floor Plans
+     *
+     * 重ねてある間取り図
+     */
+    floor_plans: Array<PlacedFloorPlan>;
+    /**
+     * Rooms
+     *
+     * 描いてある部屋
+     */
+    rooms: Array<RoomShape>;
+};
+
+/**
+ * RoomInHouse
+ *
+ * 内見で見せる部屋。
+ */
+export type RoomInHouse = {
+    /**
+     * Name
+     *
+     * 部屋の名前。リビングなど
+     */
+    name: string;
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * 部屋へ移ったときの視点。部屋の中で撮った写真が無ければ null
+     */
+    viewpoint: Viewpoint | null;
+};
+
+/**
+ * RoomShape
+ *
+ * 部屋の、会社が描く所。
+ */
+export type RoomShape = {
+    /**
+     * Name
+     *
+     * 部屋の名前。リビングなど
+     */
+    name: string;
+    /**
+     * Floor Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    floor_height_m: number;
+    /**
+     * Outline
+     *
+     * 床の形の角。x と z（メートル）を、まわりに沿った順に並べたもの
+     */
+    outline: Array<[
+        number,
+        number
+    ]>;
 };
 
 /**
@@ -1657,6 +2269,68 @@ export type SceneFacts = {
 };
 
 /**
+ * ScreenBasis
+ *
+ * 質問に付いた、画面の絵。
+ */
+export type ScreenBasis = {
+    /**
+     * Type
+     */
+    type?: 'screen';
+};
+
+/**
+ * SecurityNote
+ *
+ * 窓かドア 1 つについての、防犯の指摘。
+ */
+export type SecurityNote = {
+    /**
+     * Object Id
+     */
+    object_id: number;
+    /**
+     * Name
+     *
+     * 窓 3 など。チャットと同じ番号
+     */
+    name: string;
+    /**
+     * Severity
+     */
+    severity: 'high' | 'medium' | 'low';
+    /**
+     * Evidence
+     *
+     * 重さの根拠にした値の文
+     */
+    evidence: Array<string>;
+    /**
+     * Text
+     *
+     * 指摘の文。まだ書いていなければ null
+     */
+    text: string | null;
+};
+
+/**
+ * SecurityNotes
+ */
+export type SecurityNotes = {
+    /**
+     * Notes
+     *
+     * 重い順
+     */
+    notes: Array<SecurityNote>;
+    /**
+     * Unmeasured
+     */
+    unmeasured: Array<UnmeasuredOpening>;
+};
+
+/**
  * ShowableScan
  *
  * 内見で見せられるスキャン。同じスキャンに Splat が 2 つあれば、2 つに分かれる。
@@ -1682,6 +2356,68 @@ export type ShowableScan = {
      * 最初に撮った写真
      */
     photo_id: number | null;
+};
+
+/**
+ * SplatNumbersLocation
+ *
+ * 粒ごとの物の番号のファイル。家の Splat の粒の順に、1 粒に 2 バイト（リトルエンディアン）。
+ */
+export type SplatNumbersLocation = {
+    /**
+     * Url
+     *
+     * S3 から直接読むための URL。ログインなしで、短い間だけ使える。スキャンを API の PC のフォルダーから読むときは null で、API から受け取る
+     */
+    url: string | null;
+    /**
+     * Object Number
+     *
+     * ファイルの中での、この物の番号
+     */
+    object_number: number;
+};
+
+/**
+ * Station
+ *
+ * 最寄りの駅。
+ */
+export type Station = {
+    /**
+     * Line
+     *
+     * 路線
+     */
+    line?: string | null;
+    /**
+     * Name
+     *
+     * 駅
+     */
+    name: string;
+    /**
+     * Walk Minutes
+     *
+     * 徒歩の分数
+     */
+    walk_minutes?: number | null;
+};
+
+/**
+ * UnmeasuredOpening
+ *
+ * 外の地面からの高さを測れていないので、重さを決められない窓やドア。
+ */
+export type UnmeasuredOpening = {
+    /**
+     * Object Id
+     */
+    object_id: number;
+    /**
+     * Name
+     */
+    name: string;
 };
 
 /**
@@ -1775,6 +2511,12 @@ export type ViewingDetail = {
      * Property Name
      */
     property_name: string;
+    /**
+     * Scan Key
+     *
+     * 見せる家のスキャン。物の一覧を読むときに使う
+     */
+    scan_key: string;
     /**
      * 最初に立つ位置と向き
      */
@@ -1988,10 +2730,6 @@ export type ListObjectSplatsErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type ListObjectSplatsError = ListObjectSplatsErrors[keyof ListObjectSplatsErrors];
@@ -2006,6 +2744,44 @@ export type ListObjectSplatsResponses = {
 };
 
 export type ListObjectSplatsResponse = ListObjectSplatsResponses[keyof ListObjectSplatsResponses];
+
+export type GetObjectSplatNumbersLocationData = {
+    body?: never;
+    path: {
+        /**
+         * Object Id
+         */
+        object_id: number;
+    };
+    query?: never;
+    url: '/api/objects/{object_id}/splat-numbers-location';
+};
+
+export type GetObjectSplatNumbersLocationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetObjectSplatNumbersLocationError = GetObjectSplatNumbersLocationErrors[keyof GetObjectSplatNumbersLocationErrors];
+
+export type GetObjectSplatNumbersLocationResponses = {
+    /**
+     * Successful Response
+     */
+    200: SplatNumbersLocation;
+};
+
+export type GetObjectSplatNumbersLocationResponse = GetObjectSplatNumbersLocationResponses[keyof GetObjectSplatNumbersLocationResponses];
 
 export type ListObjectPhotosData = {
     body?: never;
@@ -2110,10 +2886,6 @@ export type GetPhotoImageErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type GetPhotoImageError = GetPhotoImageErrors[keyof GetPhotoImageErrors];
@@ -2234,6 +3006,10 @@ export type AddEntityFactErrors = {
      */
     401: ErrorMessage;
     /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
      * 指定したものが無い
      */
     404: ErrorMessage;
@@ -2271,6 +3047,10 @@ export type AdoptFactErrors = {
      * ログインしていない
      */
     401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
     /**
      * 指定したものが無い
      */
@@ -2472,6 +3252,90 @@ export type CreatePropertyResponses = {
 
 export type CreatePropertyResponse = CreatePropertyResponses[keyof CreatePropertyResponses];
 
+export type SavePropertyInformationData = {
+    body: PropertyInformation;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}';
+};
+
+export type SavePropertyInformationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePropertyInformationError = SavePropertyInformationErrors[keyof SavePropertyInformationErrors];
+
+export type SavePropertyInformationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PropertyDetail;
+};
+
+export type SavePropertyInformationResponse = SavePropertyInformationResponses[keyof SavePropertyInformationResponses];
+
+export type SavePublicationData = {
+    body: Publication;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/publication';
+};
+
+export type SavePublicationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SavePublicationError = SavePublicationErrors[keyof SavePublicationErrors];
+
+export type SavePublicationResponses = {
+    /**
+     * Successful Response
+     */
+    200: PropertyDetail;
+};
+
+export type SavePublicationResponse = SavePublicationResponses[keyof SavePublicationResponses];
+
 export type ListShowableScansData = {
     body?: never;
     path?: never;
@@ -2531,6 +3395,14 @@ export type AskAboutHouseErrors = {
      * 指定したものが無い
      */
     404: ErrorMessage;
+    /**
+     * 画面の絵や会話が大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * 画面の絵が JPEG ではない
+     */
+    415: ErrorMessage;
     /**
      * Validation Error
      */
@@ -2705,10 +3577,6 @@ export type GetPropertySplatErrors = {
      * Validation Error
      */
     422: HttpValidationError;
-    /**
-     * 保存先がこのパソコンの外にある
-     */
-    501: ErrorMessage;
 };
 
 export type GetPropertySplatError = GetPropertySplatErrors[keyof GetPropertySplatErrors];
@@ -2721,6 +3589,44 @@ export type GetPropertySplatResponses = {
 };
 
 export type GetPropertySplatResponse = GetPropertySplatResponses[keyof GetPropertySplatResponses];
+
+export type GetPropertySplatLocationData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/splat-location';
+};
+
+export type GetPropertySplatLocationErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPropertySplatLocationError = GetPropertySplatLocationErrors[keyof GetPropertySplatLocationErrors];
+
+export type GetPropertySplatLocationResponses = {
+    /**
+     * Successful Response
+     */
+    200: FileLocation;
+};
+
+export type GetPropertySplatLocationResponse = GetPropertySplatLocationResponses[keyof GetPropertySplatLocationResponses];
 
 export type ListPropertyDocumentsData = {
     body?: never;
@@ -2984,6 +3890,278 @@ export type DeletePropertyDocumentFileResponses = {
 
 export type DeletePropertyDocumentFileResponse = DeletePropertyDocumentFileResponses[keyof DeletePropertyDocumentFileResponses];
 
+export type GetPropertyDocumentFileThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-document-files/{file_id}/thumbnail';
+};
+
+export type GetPropertyDocumentFileThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPropertyDocumentFileThumbnailError = GetPropertyDocumentFileThumbnailErrors[keyof GetPropertyDocumentFileThumbnailErrors];
+
+export type GetPropertyDocumentFileThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyDocumentFileThumbnailResponse = GetPropertyDocumentFileThumbnailResponses[keyof GetPropertyDocumentFileThumbnailResponses];
+
+export type GetPropertyDocumentPageImageData = {
+    body?: never;
+    path: {
+        /**
+         * Page Id
+         */
+        page_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-document-pages/{page_id}/image';
+};
+
+export type GetPropertyDocumentPageImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPropertyDocumentPageImageError = GetPropertyDocumentPageImageErrors[keyof GetPropertyDocumentPageImageErrors];
+
+export type GetPropertyDocumentPageImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyDocumentPageImageResponse = GetPropertyDocumentPageImageResponses[keyof GetPropertyDocumentPageImageResponses];
+
+export type GetPropertyImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: number;
+    };
+    query?: never;
+    url: '/api/property-images/{image_id}';
+};
+
+export type GetPropertyImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPropertyImageError = GetPropertyImageErrors[keyof GetPropertyImageErrors];
+
+export type GetPropertyImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyImageResponse = GetPropertyImageResponses[keyof GetPropertyImageResponses];
+
+export type GetPropertyImageThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: number;
+    };
+    query?: never;
+    url: '/api/property-images/{image_id}/thumbnail';
+};
+
+export type GetPropertyImageThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPropertyImageThumbnailError = GetPropertyImageThumbnailErrors[keyof GetPropertyImageThumbnailErrors];
+
+export type GetPropertyImageThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPropertyImageThumbnailResponse = GetPropertyImageThumbnailResponses[keyof GetPropertyImageThumbnailResponses];
+
+export type AddPropertyImageData = {
+    body: BodyAddPropertyImage;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/images';
+};
+
+export type AddPropertyImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * 画像の数が上限に届いている
+     */
+    409: ErrorMessage;
+    /**
+     * 画像が大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * 画像ではないか、壊れている
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddPropertyImageError = AddPropertyImageErrors[keyof AddPropertyImageErrors];
+
+export type AddPropertyImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type AddPropertyImageResponse = AddPropertyImageResponses[keyof AddPropertyImageResponses];
+
+export type DeletePropertyImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/property-images/{image_id}';
+};
+
+export type DeletePropertyImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePropertyImageError = DeletePropertyImageErrors[keyof DeletePropertyImageErrors];
+
+export type DeletePropertyImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeletePropertyImageResponse = DeletePropertyImageResponses[keyof DeletePropertyImageResponses];
+
 export type ListMemosData = {
     body?: never;
     path: {
@@ -3176,6 +4354,418 @@ export type DeleteMemoResponses = {
 };
 
 export type DeleteMemoResponse = DeleteMemoResponses[keyof DeleteMemoResponses];
+
+export type GetHouseMapData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/map';
+};
+
+export type GetHouseMapErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHouseMapError = GetHouseMapErrors[keyof GetHouseMapErrors];
+
+export type GetHouseMapResponses = {
+    /**
+     * Successful Response
+     */
+    200: HouseMap;
+};
+
+export type GetHouseMapResponse = GetHouseMapResponses[keyof GetHouseMapResponses];
+
+export type GetRoomDrawingData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/rooms';
+};
+
+export type GetRoomDrawingErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRoomDrawingError = GetRoomDrawingErrors[keyof GetRoomDrawingErrors];
+
+export type GetRoomDrawingResponses = {
+    /**
+     * Successful Response
+     */
+    200: RoomDrawing;
+};
+
+export type GetRoomDrawingResponse = GetRoomDrawingResponses[keyof GetRoomDrawingResponses];
+
+export type SaveDrawnRoomsData = {
+    /**
+     * Drawn
+     */
+    body: Array<RoomShape>;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/rooms';
+};
+
+export type SaveDrawnRoomsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveDrawnRoomsError = SaveDrawnRoomsErrors[keyof SaveDrawnRoomsErrors];
+
+export type SaveDrawnRoomsResponses = {
+    /**
+     * Response Savedrawnrooms
+     *
+     * Successful Response
+     */
+    200: Array<RoomShape>;
+};
+
+export type SaveDrawnRoomsResponse = SaveDrawnRoomsResponses[keyof SaveDrawnRoomsResponses];
+
+export type GetFloorPlanImageData = {
+    body?: never;
+    path: {
+        /**
+         * Floor Plan Id
+         */
+        floor_plan_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/map/floor-plans/{floor_plan_id}/image';
+};
+
+export type GetFloorPlanImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetFloorPlanImageError = GetFloorPlanImageErrors[keyof GetFloorPlanImageErrors];
+
+export type GetFloorPlanImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetFloorPlanImageResponse = GetFloorPlanImageResponses[keyof GetFloorPlanImageResponses];
+
+export type GetFloorPlanDrawingData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans';
+};
+
+export type GetFloorPlanDrawingErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFloorPlanDrawingError = GetFloorPlanDrawingErrors[keyof GetFloorPlanDrawingErrors];
+
+export type GetFloorPlanDrawingResponses = {
+    /**
+     * Successful Response
+     */
+    200: FloorPlanDrawing;
+};
+
+export type GetFloorPlanDrawingResponse = GetFloorPlanDrawingResponses[keyof GetFloorPlanDrawingResponses];
+
+export type SaveFloorPlansData = {
+    /**
+     * Placed
+     */
+    body: Array<PlacedFloorPlan>;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans';
+};
+
+export type SaveFloorPlansErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveFloorPlansError = SaveFloorPlansErrors[keyof SaveFloorPlansErrors];
+
+export type SaveFloorPlansResponses = {
+    /**
+     * Response Savefloorplans
+     *
+     * Successful Response
+     */
+    200: Array<PlacedFloorPlan>;
+};
+
+export type SaveFloorPlansResponse = SaveFloorPlansResponses[keyof SaveFloorPlansResponses];
+
+export type GetPlanCandidateImageData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/image';
+};
+
+export type GetPlanCandidateImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPlanCandidateImageError = GetPlanCandidateImageErrors[keyof GetPlanCandidateImageErrors];
+
+export type GetPlanCandidateImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPlanCandidateImageResponse = GetPlanCandidateImageResponses[keyof GetPlanCandidateImageResponses];
+
+export type ListSecurityNotesData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/security-notes';
+};
+
+export type ListSecurityNotesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSecurityNotesError = ListSecurityNotesErrors[keyof ListSecurityNotesErrors];
+
+export type ListSecurityNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SecurityNotes;
+};
+
+export type ListSecurityNotesResponse = ListSecurityNotesResponses[keyof ListSecurityNotesResponses];
+
+export type WriteSecurityNoteTextsData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/security-notes/texts';
+};
+
+export type WriteSecurityNoteTextsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * AI が文を書けなかった
+     */
+    502: ErrorMessage;
+    /**
+     * AI の API キーが設定されていない
+     */
+    503: ErrorMessage;
+};
+
+export type WriteSecurityNoteTextsError = WriteSecurityNoteTextsErrors[keyof WriteSecurityNoteTextsErrors];
+
+export type WriteSecurityNoteTextsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SecurityNotes;
+};
+
+export type WriteSecurityNoteTextsResponse = WriteSecurityNoteTextsResponses[keyof WriteSecurityNoteTextsResponses];
 
 export type GetHealthData = {
     body?: never;

@@ -9,6 +9,8 @@
     画面のポート。同じ LAN の機器からも開ける。
 .PARAMETER BackendPort
     API のポート。この PC の中からだけ開ける。
+.PARAMETER RequireLogin
+    この PC で開くときも、ログインを必須にし、スキャンを S3 から読む。ログインの画面や、本番と同じ読み方を試すときに付ける。
 .EXAMPLE
     .\startup.bat -Branch feature/example -FrontendPort 5174 -BackendPort 8001
 #>
@@ -17,7 +19,8 @@
 param(
     [string] $Branch = "main",
     [int] $FrontendPort = 5173,
-    [int] $BackendPort = 8000
+    [int] $BackendPort = 8000,
+    [switch] $RequireLogin
 )
 
 $ErrorActionPreference = "Stop"
@@ -74,6 +77,25 @@ if (-not (Test-Path "$folder\scripts\setup.ps1")) {
 & "$folder\scripts\setup.ps1"
 
 Write-Host "$Branch ブランチを起動します（$folder）" -ForegroundColor Green
+
+# この PC の画面では、ログインを飛ばす。DEVELOPMENT_LOGIN は API が、VITE_ の付くほうは画面が読む
+$env:DEVELOPMENT_LOGIN = "$(-not $RequireLogin)".ToLower()
+$env:VITE_DEVELOPMENT_LOGIN = $env:DEVELOPMENT_LOGIN
+
+# ログインを飛ばすときは、スキャンもこの PC のフォルダーから読む。ログインを必須にするときは、本番と同じく S3 から読む。
+# data は、どのブランチでも、おおもとのフォルダーのものを使う
+if ($RequireLogin) {
+    Remove-Item Env:SCAN_DATA_FOLDER -ErrorAction SilentlyContinue
+}
+else {
+    $env:SCAN_DATA_FOLDER = (Get-Worktree)[0].Substring("worktree ".Length) + "/data"
+}
+
+# Windows の環境変数に ANTHROPIC_API_KEY が残っていると、backend\.env の値より優先され、チャットが答えられなくなる。
+# .env にキーがあるときは、そちらを使う
+if ((Test-Path "$folder\backend\.env") -and (Select-String -Path "$folder\backend\.env" -Pattern '^ANTHROPIC_API_KEY=\S' -Quiet)) {
+    Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+}
 
 # uvicorn の --reload は使わない。Windows では、再起動のたびに Ctrl+C が画面のサーバーにも届いて止まる
 $backend = Start-Process uv -WorkingDirectory "$folder\backend" -NoNewWindow -PassThru -ArgumentList `

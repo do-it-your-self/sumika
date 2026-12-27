@@ -6,7 +6,7 @@ interface LoginCheckFailureProps {
 /** API が、ログイン中の人を確かめられなかったときの知らせ。 */
 export function LoginCheckFailure({ reason }: LoginCheckFailureProps) {
   return (
-    <p role="alert" className="w-full text-red-300">
+    <p role="alert" className="w-full text-alert">
       {reason ??
         "ログインを確かめられませんでした。時間をおいても直らなければ、ログインし直してください"}
     </p>

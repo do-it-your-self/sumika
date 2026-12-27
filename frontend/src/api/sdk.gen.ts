@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type ServerSentEventsResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetHealthData, GetHealthResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses } from './types.gen';
+import type { AddEntityFactData, AddEntityFactErrors, AddEntityFactResponses, AddPropertyImageData, AddPropertyImageErrors, AddPropertyImageResponses, AdoptFactData, AdoptFactErrors, AdoptFactResponses, AskAboutHouseData, AskAboutHouseErrors, AskAboutHouseResponses, AttachPropertyDocumentFileData, AttachPropertyDocumentFileErrors, AttachPropertyDocumentFileResponses, CreateMemoData, CreateMemoErrors, CreateMemoResponses, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentErrors, CreatePropertyDocumentResponses, CreatePropertyErrors, CreatePropertyResponses, DeleteMemoData, DeleteMemoErrors, DeleteMemoResponses, DeletePropertyDocumentData, DeletePropertyDocumentErrors, DeletePropertyDocumentFileData, DeletePropertyDocumentFileErrors, DeletePropertyDocumentFileResponses, DeletePropertyDocumentResponses, DeletePropertyImageData, DeletePropertyImageErrors, DeletePropertyImageResponses, GetConversationData, GetConversationErrors, GetConversationResponses, GetCurrentCompanyData, GetCurrentCompanyErrors, GetCurrentCompanyResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetFloorPlanDrawingData, GetFloorPlanDrawingErrors, GetFloorPlanDrawingResponses, GetFloorPlanImageData, GetFloorPlanImageErrors, GetFloorPlanImageResponses, GetHealthData, GetHealthResponses, GetHouseMapData, GetHouseMapErrors, GetHouseMapResponses, GetMemoThumbnailData, GetMemoThumbnailErrors, GetMemoThumbnailResponses, GetObjectData, GetObjectErrors, GetObjectResponses, GetObjectSplatNumbersLocationData, GetObjectSplatNumbersLocationErrors, GetObjectSplatNumbersLocationResponses, GetPhotoData, GetPhotoErrors, GetPhotoImageData, GetPhotoImageErrors, GetPhotoImageResponses, GetPhotoResponses, GetPlanCandidateImageData, GetPlanCandidateImageErrors, GetPlanCandidateImageResponses, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailErrors, GetPropertyDocumentFileThumbnailResponses, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageErrors, GetPropertyDocumentPageImageResponses, GetPropertyImageData, GetPropertyImageErrors, GetPropertyImageResponses, GetPropertyImageThumbnailData, GetPropertyImageThumbnailErrors, GetPropertyImageThumbnailResponses, GetPropertySplatData, GetPropertySplatErrors, GetPropertySplatLocationData, GetPropertySplatLocationErrors, GetPropertySplatLocationResponses, GetPropertySplatResponses, GetRoomDrawingData, GetRoomDrawingErrors, GetRoomDrawingResponses, GetScanData, GetScanErrors, GetScanResponses, GetSceneFactsData, GetSceneFactsErrors, GetSceneFactsResponses, GetViewingData, GetViewingErrors, GetViewingResponses, ListCompanyPropertiesData, ListCompanyPropertiesErrors, ListCompanyPropertiesResponses, ListConversationsData, ListConversationsErrors, ListConversationsResponses, ListEntityFactsData, ListEntityFactsErrors, ListEntityFactsResponses, ListFactKeysData, ListFactKeysErrors, ListFactKeysResponses, ListListedPropertiesData, ListListedPropertiesErrors, ListListedPropertiesResponses, ListMemosData, ListMemosErrors, ListMemosResponses, ListObjectPhotosData, ListObjectPhotosErrors, ListObjectPhotosResponses, ListObjectSplatsData, ListObjectSplatsErrors, ListObjectSplatsResponses, ListOwnMemosData, ListOwnMemosErrors, ListOwnMemosResponses, ListPropertyDocumentsData, ListPropertyDocumentsErrors, ListPropertyDocumentsResponses, ListRelationKindsData, ListRelationKindsErrors, ListRelationKindsResponses, ListScanObjectsData, ListScanObjectsErrors, ListScanObjectsResponses, ListScansData, ListScansErrors, ListScansResponses, ListSecurityNotesData, ListSecurityNotesErrors, ListSecurityNotesResponses, ListShowableScansData, ListShowableScansErrors, ListShowableScansResponses, SaveDrawnRoomsData, SaveDrawnRoomsErrors, SaveDrawnRoomsResponses, SaveFloorPlansData, SaveFloorPlansErrors, SaveFloorPlansResponses, SavePropertyInformationData, SavePropertyInformationErrors, SavePropertyInformationResponses, SavePublicationData, SavePublicationErrors, SavePublicationResponses, UpdatePropertyDocumentData, UpdatePropertyDocumentErrors, UpdatePropertyDocumentResponses, WriteSecurityNoteTextsData, WriteSecurityNoteTextsErrors, WriteSecurityNoteTextsResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -70,6 +70,17 @@ export const getObject = <ThrowOnError extends boolean = false>(options: Options
 export const listObjectSplats = <ThrowOnError extends boolean = false>(options: Options<ListObjectSplatsData, ThrowOnError>): RequestResult<ListObjectSplatsResponses, ListObjectSplatsErrors, ThrowOnError> => (options.client ?? client).get<ListObjectSplatsResponses, ListObjectSplatsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/objects/{object_id}/splats',
+    ...options
+});
+
+/**
+ * Get Object Splat Numbers Location
+ *
+ * 物を作っている粒を、画面が自分で探すときに読むファイル。
+ */
+export const getObjectSplatNumbersLocation = <ThrowOnError extends boolean = false>(options: Options<GetObjectSplatNumbersLocationData, ThrowOnError>): RequestResult<GetObjectSplatNumbersLocationResponses, GetObjectSplatNumbersLocationErrors, ThrowOnError> => (options.client ?? client).get<GetObjectSplatNumbersLocationResponses, GetObjectSplatNumbersLocationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/objects/{object_id}/splat-numbers-location',
     ...options
 });
 
@@ -225,6 +236,36 @@ export const createProperty = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
+ * Save Property Information
+ *
+ * 登録が済んだ物件の情報を直す。公開と掲載を始める日時、スキャンは変えない。
+ */
+export const savePropertyInformation = <ThrowOnError extends boolean = false>(options: Options<SavePropertyInformationData, ThrowOnError>): RequestResult<SavePropertyInformationResponses, SavePropertyInformationErrors, ThrowOnError> => (options.client ?? client).put<SavePropertyInformationResponses, SavePropertyInformationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Save Publication
+ *
+ * 公開と非公開を切り替える。公開にすると、掲載を始める日時がまだ先でも、すぐに一覧に出る。
+ */
+export const savePublication = <ThrowOnError extends boolean = false>(options: Options<SavePublicationData, ThrowOnError>): RequestResult<SavePublicationResponses, SavePublicationErrors, ThrowOnError> => (options.client ?? client).put<SavePublicationResponses, SavePublicationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/publication',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List Showable Scans
  *
  * 物件に付けられるスキャン。
@@ -238,7 +279,9 @@ export const listShowableScans = <ThrowOnError extends boolean = false>(options?
 /**
  * Ask About House
  *
- * 家についての質問に、物件の資料と、スキャンで測った値を根拠にして答える。
+ * 家についての質問に、物件の資料、スキャンで測った値、会社が描いた部屋を根拠にして答える。
+ *
+ * 画面を囲んだ質問には、囲んだ画面の絵も見て答える。
  *
  * 答えは、できた所から少しずつ返す。最後まで答えたら、質問と答えを会話に残す。
  */
@@ -308,6 +351,17 @@ export const getPropertySplat = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Get Property Splat Location
+ *
+ * 選んだ物件で、最初に見せる家の Splat の場所。
+ */
+export const getPropertySplatLocation = <ThrowOnError extends boolean = false>(options: Options<GetPropertySplatLocationData, ThrowOnError>): RequestResult<GetPropertySplatLocationResponses, GetPropertySplatLocationErrors, ThrowOnError> => (options.client ?? client).get<GetPropertySplatLocationResponses, GetPropertySplatLocationErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/splat-location',
+    ...options
+});
+
+/**
  * List Property Documents
  *
  * 物件の資料を、書いた順に返す。
@@ -359,6 +413,8 @@ export const updatePropertyDocument = <ThrowOnError extends boolean = false>(opt
  * Attach Property Document File
  *
  * 資料に、PDF か画像を 1 つ添える。
+ *
+ * 中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
  */
 export const attachPropertyDocumentFile = <ThrowOnError extends boolean = false>(options: Options<AttachPropertyDocumentFileData, ThrowOnError>): RequestResult<AttachPropertyDocumentFileResponses, AttachPropertyDocumentFileErrors, ThrowOnError> => (options.client ?? client).post<AttachPropertyDocumentFileResponses, AttachPropertyDocumentFileErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -377,6 +433,75 @@ export const attachPropertyDocumentFile = <ThrowOnError extends boolean = false>
 export const deletePropertyDocumentFile = <ThrowOnError extends boolean = false>(options: Options<DeletePropertyDocumentFileData, ThrowOnError>): RequestResult<DeletePropertyDocumentFileResponses, DeletePropertyDocumentFileErrors, ThrowOnError> => (options.client ?? client).delete<DeletePropertyDocumentFileResponses, DeletePropertyDocumentFileErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/companies/me/property-document-files/{file_id}',
+    ...options
+});
+
+/**
+ * Get Property Document File Thumbnail
+ *
+ * 一覧に並べる、小さい絵。PDF なら、1 ページ目。
+ */
+export const getPropertyDocumentFileThumbnail = <ThrowOnError extends boolean = false>(options: Options<GetPropertyDocumentFileThumbnailData, ThrowOnError>): RequestResult<GetPropertyDocumentFileThumbnailResponses, GetPropertyDocumentFileThumbnailErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyDocumentFileThumbnailResponses, GetPropertyDocumentFileThumbnailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-document-files/{file_id}/thumbnail',
+    ...options
+});
+
+/**
+ * Get Property Document Page Image
+ *
+ * チャットの答えの根拠にしたページの画像。添えたファイルが画像なら、その画像。
+ */
+export const getPropertyDocumentPageImage = <ThrowOnError extends boolean = false>(options: Options<GetPropertyDocumentPageImageData, ThrowOnError>): RequestResult<GetPropertyDocumentPageImageResponses, GetPropertyDocumentPageImageErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyDocumentPageImageResponses, GetPropertyDocumentPageImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-document-pages/{page_id}/image',
+    ...options
+});
+
+/**
+ * Get Property Image
+ *
+ * 物件の画像。画面いっぱいに出すためのもの。
+ */
+export const getPropertyImage = <ThrowOnError extends boolean = false>(options: Options<GetPropertyImageData, ThrowOnError>): RequestResult<GetPropertyImageResponses, GetPropertyImageErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyImageResponses, GetPropertyImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/property-images/{image_id}',
+    ...options
+});
+
+/**
+ * Get Property Image Thumbnail
+ *
+ * 一覧に並べる、小さい画像。
+ */
+export const getPropertyImageThumbnail = <ThrowOnError extends boolean = false>(options: Options<GetPropertyImageThumbnailData, ThrowOnError>): RequestResult<GetPropertyImageThumbnailResponses, GetPropertyImageThumbnailErrors, ThrowOnError> => (options.client ?? client).get<GetPropertyImageThumbnailResponses, GetPropertyImageThumbnailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/property-images/{image_id}/thumbnail',
+    ...options
+});
+
+/**
+ * Add Property Image
+ *
+ * 物件の画像を、最後に 1 枚足す。
+ */
+export const addPropertyImage = <ThrowOnError extends boolean = false>(options: Options<AddPropertyImageData, ThrowOnError>): RequestResult<AddPropertyImageResponses, AddPropertyImageErrors, ThrowOnError> => (options.client ?? client).post<AddPropertyImageResponses, AddPropertyImageErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/images',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Property Image
+ */
+export const deletePropertyImage = <ThrowOnError extends boolean = false>(options: Options<DeletePropertyImageData, ThrowOnError>): RequestResult<DeletePropertyImageResponses, DeletePropertyImageErrors, ThrowOnError> => (options.client ?? client).delete<DeletePropertyImageResponses, DeletePropertyImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/property-images/{image_id}',
     ...options
 });
 
@@ -434,6 +559,107 @@ export const getMemoThumbnail = <ThrowOnError extends boolean = false>(options: 
 export const deleteMemo = <ThrowOnError extends boolean = false>(options: Options<DeleteMemoData, ThrowOnError>): RequestResult<DeleteMemoResponses, DeleteMemoErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMemoResponses, DeleteMemoErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/memos/{memo_id}',
+    ...options
+});
+
+/**
+ * Get House Map
+ *
+ * 選んだ物件で、最初に見せる家の地図。
+ */
+export const getHouseMap = <ThrowOnError extends boolean = false>(options: Options<GetHouseMapData, ThrowOnError>): RequestResult<GetHouseMapResponses, GetHouseMapErrors, ThrowOnError> => (options.client ?? client).get<GetHouseMapResponses, GetHouseMapErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/map',
+    ...options
+});
+
+/**
+ * Get Room Drawing
+ */
+export const getRoomDrawing = <ThrowOnError extends boolean = false>(options: Options<GetRoomDrawingData, ThrowOnError>): RequestResult<GetRoomDrawingResponses, GetRoomDrawingErrors, ThrowOnError> => (options.client ?? client).get<GetRoomDrawingResponses, GetRoomDrawingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/rooms',
+    ...options
+});
+
+/**
+ * Save Drawn Rooms
+ *
+ * 部屋を、送られたものにすべて置き換える。
+ */
+export const saveDrawnRooms = <ThrowOnError extends boolean = false>(options: Options<SaveDrawnRoomsData, ThrowOnError>): RequestResult<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError> => (options.client ?? client).put<SaveDrawnRoomsResponses, SaveDrawnRoomsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/rooms',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Floor Plan Image
+ *
+ * 見せるのは、会社が間取り図に選んだ画像だけ。資料のほかの画像は、ここからは見られない。
+ */
+export const getFloorPlanImage = <ThrowOnError extends boolean = false>(options: Options<GetFloorPlanImageData, ThrowOnError>): RequestResult<GetFloorPlanImageResponses, GetFloorPlanImageErrors, ThrowOnError> => (options.client ?? client).get<GetFloorPlanImageResponses, GetFloorPlanImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/properties/{property_id}/map/floor-plans/{floor_plan_id}/image',
+    ...options
+});
+
+/**
+ * Get Floor Plan Drawing
+ */
+export const getFloorPlanDrawing = <ThrowOnError extends boolean = false>(options: Options<GetFloorPlanDrawingData, ThrowOnError>): RequestResult<GetFloorPlanDrawingResponses, GetFloorPlanDrawingErrors, ThrowOnError> => (options.client ?? client).get<GetFloorPlanDrawingResponses, GetFloorPlanDrawingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans',
+    ...options
+});
+
+/**
+ * Save Floor Plans
+ *
+ * 間取り図を、送られたものにすべて置き換える。
+ */
+export const saveFloorPlans = <ThrowOnError extends boolean = false>(options: Options<SaveFloorPlansData, ThrowOnError>): RequestResult<SaveFloorPlansResponses, SaveFloorPlansErrors, ThrowOnError> => (options.client ?? client).put<SaveFloorPlansResponses, SaveFloorPlansErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Plan Candidate Image
+ */
+export const getPlanCandidateImage = <ThrowOnError extends boolean = false>(options: Options<GetPlanCandidateImageData, ThrowOnError>): RequestResult<GetPlanCandidateImageResponses, GetPlanCandidateImageErrors, ThrowOnError> => (options.client ?? client).get<GetPlanCandidateImageResponses, GetPlanCandidateImageErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/image',
+    ...options
+});
+
+/**
+ * List Security Notes
+ *
+ * 窓とドアの防犯の指摘を、重い順に返す。重さは、読むたびに、今の値から決める。
+ */
+export const listSecurityNotes = <ThrowOnError extends boolean = false>(options: Options<ListSecurityNotesData, ThrowOnError>): RequestResult<ListSecurityNotesResponses, ListSecurityNotesErrors, ThrowOnError> => (options.client ?? client).get<ListSecurityNotesResponses, ListSecurityNotesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/security-notes',
+    ...options
+});
+
+/**
+ * Write Security Note Texts
+ *
+ * まだ文の無い指摘に、文を書いて残す。
+ */
+export const writeSecurityNoteTexts = <ThrowOnError extends boolean = false>(options: Options<WriteSecurityNoteTextsData, ThrowOnError>): RequestResult<WriteSecurityNoteTextsResponses, WriteSecurityNoteTextsErrors, ThrowOnError> => (options.client ?? client).post<WriteSecurityNoteTextsResponses, WriteSecurityNoteTextsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/companies/me/properties/{property_id}/security-notes/texts',
     ...options
 });
 

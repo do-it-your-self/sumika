@@ -34,7 +34,7 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
   const { scene } = memo;
   if (!scene) {
     return (
-      <div className="grid gap-1 px-4 py-3 text-sm text-white/70">
+      <div className="grid gap-1 px-4 py-3 text-sm text-foreground/70">
         <p>物件の掲載が終わったため、見られません</p>
         <p>{describeTime(memo.created_at)}</p>
       </div>
@@ -42,9 +42,9 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
   }
   if (!scene.viewpoint) {
     return (
-      <div className="overflow-hidden rounded-lg bg-panel">
+      <div className="overflow-hidden rounded-lg border border-line bg-panel">
         <MemoSummaryBody memo={memo} scene={scene} />
-        <p className="px-4 pb-3 text-sm text-white/70">
+        <p className="px-4 pb-3 text-sm text-foreground/70">
           内見で見せる家が替わったため、書いた場所へは戻れません
         </p>
       </div>
@@ -53,7 +53,7 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
   return (
     <Link
       to={linkToViewpoint(memo.property_id, scene.viewpoint)}
-      className="block overflow-hidden rounded-lg bg-field"
+      className="block overflow-hidden rounded-lg border border-line bg-panel hover:border-accent"
     >
       <MemoSummaryBody memo={memo} scene={scene} />
       <span className="flex items-center gap-1 px-4 pb-3 text-accent text-sm">
@@ -82,7 +82,7 @@ function MemoSummaryBody({ memo, scene }: MemoSummaryBodyProps) {
       />
       <span className="grid gap-1 px-4 py-3">
         <span className="truncate">{nameMemo(scene.object)}</span>
-        <span className="text-sm text-white/70">
+        <span className="text-sm text-foreground/70">
           {describeTime(memo.created_at)}
         </span>
       </span>

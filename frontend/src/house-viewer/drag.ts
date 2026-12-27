@@ -1,10 +1,11 @@
 /**
- * 要素の上のドラッグを、動いた量（px）で知らせる。マウス、指、ペンのどれでも同じ。
+ * 要素の上のドラッグのうち、accepts が選んだものを、動いた量（px）とポインターの種類で知らせる。
  * 返した関数でリスナーを外す。
  */
 export function listenToDrag(
   element: HTMLElement,
-  onDrag: (movedX: number, movedY: number) => void,
+  accepts: (event: PointerEvent) => boolean,
+  onDrag: (movedX: number, movedY: number, pointerType: string) => void,
 ): () => void {
   const listening = new AbortController();
   const { signal } = listening;
@@ -18,7 +19,7 @@ export function listenToDrag(
   element.addEventListener(
     "pointerdown",
     (event) => {
-      if (held || event.button !== 0) return;
+      if (held || event.button !== 0 || !accepts(event)) return;
       element.setPointerCapture(event.pointerId);
       hold(event);
     },
@@ -28,7 +29,8 @@ export function listenToDrag(
     "pointermove",
     (event) => {
       if (!held || held.pointerId !== event.pointerId) return;
-      onDrag(event.clientX - held.x, event.clientY - held.y);
+      const { clientX, clientY, pointerType } = event;
+      onDrag(clientX - held.x, clientY - held.y, pointerType);
       hold(event);
     },
     { signal },

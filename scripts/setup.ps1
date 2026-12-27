@@ -65,4 +65,25 @@ uv run alembic downgrade $head
     throw "失敗しました：DB のテーブルをそろえる"
 }
 
-Write-Host "準備ができました" -ForegroundColor Green
+# 画面のログインの設定。Vite と同じ順に読むので、あとのファイルに空の行があると、前のファイルの値が消える
+$login = [ordered]@{}
+foreach ($file in ".env", ".env.local", ".env.development", ".env.development.local") {
+    if (-not (Test-Path "$root\frontend\$file")) { continue }
+    foreach ($line in Get-Content "$root\frontend\$file" -Encoding UTF8) {
+        if ($line -match "^\s*(?:export\s+)?(VITE_COGNITO_\w+)\s*=[\s'`"]*([^\s'`"#]?)") {
+            $login[$Matches[1]] = @{ File = $file; IsEmpty = $Matches[2] -eq "" }
+        }
+    }
+}
+$empty = $login.Keys | Where-Object { $login[$_].IsEmpty } | ForEach-Object { "frontend\$($login[$_].File) の $_" }
+if ($empty) {
+    # ログインを飛ばして開発できるので、止めずに知らせる
+    Write-Host @"
+準備ができました。ただし、次の設定が空なので、ログインは使えません。
+$($empty -join "`n")
+値を書いてください。frontend\.env のほかのファイルなら、行を消すと、frontend\.env の値が使われます。
+"@ -ForegroundColor Yellow
+}
+else {
+    Write-Host "準備ができました" -ForegroundColor Green
+}

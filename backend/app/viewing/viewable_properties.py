@@ -7,6 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
 from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy.orm import Session
 
 from app.authentication.access_token import AccessTokenClaims
 from app.authentication.roles import is_company
@@ -22,6 +23,12 @@ def is_viewable_by(claims: dict[str, Any]) -> ColumnElement[bool]:
     if is_company(claims):
         return or_(IS_LISTED, Company.cognito_sub == claims["sub"])
     return IS_LISTED
+
+
+def is_owner(claims: dict[str, Any], chosen: Property, session: Session) -> bool:
+    """物件を持つ会社の人か。"""
+    owner = session.get_one(Company, chosen.company_id)
+    return is_company(claims) and owner.cognito_sub == claims["sub"]
 
 
 def find_viewable_property(

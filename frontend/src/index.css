@@ -1,12 +1,26 @@
 @import "tailwindcss";
 
+/* 横にしたスマートフォン。地図とチャットを縦に並べる高さが無い */
+@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
+
 @theme {
   --color-background: #16171b;
+  --color-foreground: #ffffff;
   --color-panel: #1f2228;
   /* 入力欄と、一覧の行 */
   --color-field: #2a2d35;
   /* ボタンと、選択中の印 */
   --color-accent: #f6b37f;
+  /* うまくいかなかったときの知らせ */
+  --color-alert: var(--color-red-300);
+  /* 家の絵の後ろ。明るい画面でも、家の見え方を変えない */
+  --color-behind-house: #16171b;
+
+  /* 明るい画面（ログインの画面のほか、すべて）の、地、文字、線、ボタン */
+  --color-paper: #f6f6f9;
+  --color-ink: #1c1b1a;
+  --color-line: #d5cabc;
+  --color-wood: #7d552e;
 
   /* 残りの分からない待ちの間、バーの中を帯が流れる */
   --animate-sweep: sweep 1.2s ease-in-out infinite;
@@ -19,4 +33,24 @@
       transform: translateX(300%);
     }
   }
+}
+
+/* 明るい画面。中の部品の色を、まとめて替える */
+[data-light] {
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-panel: #ffffff;
+  --color-field: #f1ece4;
+  --color-accent: var(--color-wood);
+  --color-alert: var(--color-red-700);
+}
+
+/* 明るい画面の中の、上から見た家の図。白い壁が見えるように、地を暗いままにする */
+[data-light] [data-house-picture] {
+  --color-background: var(--color-behind-house);
+  --color-foreground: #ffffff;
+  --color-panel: #1f2228;
+  --color-field: #2a2d35;
+  --color-accent: #f6b37f;
+  --color-alert: var(--color-red-300);
 }

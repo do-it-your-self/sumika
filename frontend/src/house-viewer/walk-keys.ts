@@ -10,6 +10,8 @@ const WALK_KEYS = new Map<string, Partial<WalkInput>>([
   ["KeyD", { right: 1 }],
   ["ArrowLeft", { turn: 1 }],
   ["ArrowRight", { turn: -1 }],
+  ["ShiftLeft", { isRunning: true }],
+  ["ShiftRight", { isRunning: true }],
 ]);
 
 /** 押しているキーを歩く操作に直して知らせる。返した関数でリスナーを外す。 */
@@ -77,7 +79,7 @@ export function listenToWalkKeys(
 }
 
 /** 文字を打つ所。ここで押したキーでは歩かない。 */
-function isTextField(target: EventTarget | null): boolean {
+export function isTextField(target: EventTarget | null): boolean {
   return target instanceof Element && target.matches("input, textarea");
 }
 

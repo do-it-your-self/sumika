@@ -1,33 +1,43 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Stroke } from "../handwriting/strokes";
+import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { composeMemo } from "./compose-memo";
-import type { Stroke } from "./strokes";
 import { CREATION_KEY, type useMemos } from "./use-memos";
-import { WritingSurface } from "./WritingSurface";
 
 interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
+  /** 書き始めから引いてある線。囲みをメモにするときの、囲んだ線 */
+  firstStrokes: Stroke[];
   creation: ReturnType<typeof useMemos>["creation"];
-  onClose: () => void;
+  onDraftChange: (hasDraft: boolean) => void;
+  onClose: (isSaved: boolean) => void;
 }
 
 /** 止めた画面に手書きし、残すか、やめるかを選ぶ。 */
 export function MemoWriter({
   propertyId,
   scene,
+  firstStrokes,
   creation,
+  onDraftChange,
   onClose,
 }: MemoWriterProps) {
   const queryClient = useQueryClient();
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [strokes, setStrokes] = useState(firstStrokes);
   const [isOutsideHouse, setIsOutsideHouse] = useState(false);
+
+  // 前に残せなかったことを、書き始めに出さない
+  const { reset } = creation;
+  useEffect(() => reset(), [reset]);
 
   function change(next: Stroke[]) {
     // 送っている間に書き足すと、残らない線ができる
     if (creation.isPending) return;
     setStrokes(next);
+    onDraftChange(next.length > 0);
     setIsOutsideHouse(false);
   }
 
@@ -39,7 +49,7 @@ export function MemoWriter({
     if (!memo) return;
     creation.mutate(
       { path: { property_id: propertyId }, body: memo },
-      { onSuccess: onClose },
+      { onSuccess: () => onClose(true) },
     );
   }
 
@@ -51,12 +61,17 @@ export function MemoWriter({
       "メモを残せませんでした。通信の状態を確かめて、もう一度試してください";
   }
   const isEmpty = strokes.length === 0;
+  const isUntouchedCircle = !isEmpty && strokes === firstStrokes;
 
   return (
     <>
-      <WritingSurface strokes={strokes} onChange={change} />
+      <WritingSurface
+        label="メモを書く所"
+        strokes={strokes}
+        onChange={change}
+      />
       <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
-        <div className="flex gap-1 rounded-full bg-panel p-1">
+        <div className="flex gap-1 rounded-full bg-panel shadow-md p-1">
           <button
             type="button"
             disabled={isEmpty || creation.isPending}
@@ -76,14 +91,19 @@ export function MemoWriter({
           <button
             type="button"
             disabled={creation.isPending}
-            onClick={onClose}
+            onClick={() => onClose(false)}
             className="px-3 disabled:opacity-60"
           >
             やめる
           </button>
         </div>
+        {isUntouchedCircle && !failure && (
+          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
+            このまま残すことも、書き足すこともできます
+          </p>
+        )}
         {failure && (
-          <p role="alert" className="rounded-lg bg-panel px-4 py-2">
+          <p role="alert" className="rounded-lg bg-panel shadow-md px-4 py-2">
             {failure}
           </p>
         )}

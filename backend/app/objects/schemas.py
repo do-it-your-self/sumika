@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.facts.schemas import AdoptedFacts
 from app.photos.schemas import ViewerCamera
+from app.scans.schemas import FileLocation
 
 BoxPx = Annotated[
     tuple[int, int, int, int],
@@ -84,3 +85,9 @@ class ObjectPhotoDetail(BaseModel):
     box_px: BoxPx
     in_frame: Annotated[bool, Field(description="物の全体が写真に収まっているか")]
     viewer_camera: ViewerCamera
+
+
+class SplatNumbersLocation(FileLocation):
+    """粒ごとの物の番号のファイル。家の Splat の粒の順に、1 粒に 2 バイト（リトルエンディアン）。"""
+
+    object_number: Annotated[int, Field(description="ファイルの中での、この物の番号")]

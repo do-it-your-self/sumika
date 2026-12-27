@@ -2,7 +2,15 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    Base64Bytes,
+    BaseModel,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    StringConstraints,
+)
 
 from app.facts.schemas import FactSource
 from app.viewing.schemas import Viewpoint
@@ -46,16 +54,67 @@ class ChatTurn(BaseModel):
     ]
 
 
+CircleLine = Annotated[
+    list[tuple[FiniteFloat, FiniteFloat]],
+    Field(
+        min_length=1,
+        description="囲んだ線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正",
+    ),
+]
+
+
+class Circle(BaseModel):
+    """画面をペンで囲んだ所。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    line: CircleLine
+    object_id: Annotated[
+        int | None, Field(description="囲んだ物。壁の一部など、物でない所なら null")
+    ]
+
+
+class CircledScreen(BaseModel):
+    """ペンで囲んだ画面。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    circles: Annotated[list[Circle], Field(min_length=1)]
+    picture: Annotated[
+        Base64Bytes,
+        Field(description="囲んだ線を描いた、画面の JPEG の画像。答えるときに見て、残さない"),
+    ]
+
+
 class ChatQuestion(BaseModel):
     """家についての質問。続けて質問するときは、それまでのやり取りも送る。"""
 
     model_config = ConfigDict(extra="forbid")
 
     question: QuestionText
-    history: Annotated[list[ChatTurn], Field(max_length=10, description="古い順")] = []
+    history: Annotated[
+        list[ChatTurn], Field(description="古い順。AI には、新しいものから決まった数だけを送る")
+    ] = []
     viewpoint: Annotated[
-        Viewpoint | None, Field(description="質問したときの視点。会話に残し、答えには使わない")
+        Viewpoint | None,
+        Field(
+            description="質問したときの視点。画面を囲んだ質問では、囲んだときの視点。"
+            "会話に残し、答えには使わない"
+        ),
     ] = None
+    screen: Annotated[
+        CircledScreen | None, Field(description="画面を囲んで質問するときだけ送る")
+    ] = None
+
+
+class DocumentPage(BaseModel):
+    """資料に添えた、画像か PDF のページ。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    page_id: int
+    file_name: str
+    page_number: Annotated[int | None, Field(description="PDF のページ。画像なら null")]
 
 
 class DocumentBasis(BaseModel):
@@ -66,6 +125,13 @@ class DocumentBasis(BaseModel):
     type: Literal["document"] = "document"
     document_id: int
     title: str
+    page: Annotated[
+        DocumentPage | None,
+        Field(
+            description="根拠にしたページ。物件を持つ会社の人にだけ届く。"
+            "資料の本文が根拠のときと、ほかの人には null"
+        ),
+    ] = None
 
 
 class HouseObject(BaseModel):
@@ -75,6 +141,13 @@ class HouseObject(BaseModel):
 
     object_id: int
     name: Annotated[str, Field(description="画面での呼び名。窓 3 や机 など")]
+
+
+class CircledPlace(BaseModel):
+    """質問のときに囲んだ所と、そこにある物。"""
+
+    line: CircleLine
+    object: Annotated[HouseObject | None, Field(description="壁の一部など、物でない所なら null")]
 
 
 class FactBasis(BaseModel):
@@ -92,6 +165,18 @@ class FactBasis(BaseModel):
     ]
 
 
+class RoomBasis(BaseModel):
+    """会社が描いた部屋。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["room"] = "room"
+    objects: Annotated[
+        tuple[HouseObject, ...],
+        Field(description="どの部屋にあるかを示した物。部屋の名前だけなら空"),
+    ]
+
+
 class GeneralKnowledgeBasis(BaseModel):
     """この物件に限らない、一般の知識。"""
 
@@ -100,9 +185,18 @@ class GeneralKnowledgeBasis(BaseModel):
     type: Literal["general_knowledge"] = "general_knowledge"
 
 
+class ScreenBasis(BaseModel):
+    """質問に付いた、画面の絵。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["screen"] = "screen"
+
+
 # type 文で書くと、画面用の型にも、この名前で載る
 type Basis = Annotated[
-    DocumentBasis | FactBasis | GeneralKnowledgeBasis, Field(discriminator="type")
+    DocumentBasis | FactBasis | RoomBasis | ScreenBasis | GeneralKnowledgeBasis,
+    Field(discriminator="type"),
 ]
 
 

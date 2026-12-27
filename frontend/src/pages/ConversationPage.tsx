@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import type { ConversationDetail } from "../api";
 import { getConversationOptions } from "../api/@tanstack/react-query.gen";
+import { BackLink } from "../back-arrow/BackArrow";
 import { ConversationMessages } from "../conversation-history/ConversationMessages";
 import { describeTime } from "../describe-time";
 import { retryUnlessAnswered } from "../query-client";
@@ -17,14 +18,14 @@ export function ConversationPage() {
 
   return (
     <div className="grid gap-4">
-      <Link
+      {/* 広い画面では、履歴の一覧が横に出ている */}
+      <BackLink
         to="/conversations"
-        className="justify-self-start leading-10 underline lg:hidden"
-      >
-        会話の履歴へ戻る
-      </Link>
+        name="AIチャット履歴へ戻る"
+        className="lg:hidden"
+      />
       {conversation.isError && (
-        <p role="alert" className="text-red-300">
+        <p role="alert" className="text-alert">
           {explainFailure(conversation.error.detail)}
         </p>
       )}
@@ -43,7 +44,7 @@ function Conversation({ conversation }: { conversation: ConversationDetail }) {
           <h2 className="wrap-anywhere font-bold text-xl">
             {conversation.property_name}
           </h2>
-          <p className="text-sm text-white/70">
+          <p className="text-sm text-foreground/70">
             {describeTime(conversation.started_at)}
           </p>
         </div>
@@ -54,10 +55,7 @@ function Conversation({ conversation }: { conversation: ConversationDetail }) {
           内見する
         </Link>
       </div>
-      <ConversationMessages
-        propertyId={conversation.property_id}
-        messages={conversation.messages}
-      />
+      <ConversationMessages conversation={conversation} />
     </>
   );
 }

@@ -1,10 +1,10 @@
 import type { NewMemo } from "../api";
+import { boundsOf, drawStrokes, type Stroke } from "../handwriting/strokes";
 import type {
   HousePoint,
   ScreenPoint,
   SplatScene,
 } from "../house-viewer/splat-scene";
-import { boundsOf, drawStrokes, type Stroke } from "./strokes";
 
 /** サムネイルの縦の画素数 */
 const THUMBNAIL_HEIGHT = 360;

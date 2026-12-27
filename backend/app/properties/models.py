@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import BigInteger, DateTime, Double, ForeignKey, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import AutoId, Base
@@ -21,8 +23,19 @@ class Property(Base):
     floor_area_m2: Mapped[float] = mapped_column(Double)
     published: Mapped[bool]
     listed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # 形は property_overview/schemas.py の PropertyOverview。まだ入れていなければ、空
+    overview: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # 日時を記録し始める前に登録した物件では、空
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 物件の情報を最後に直した日時。公開の切り替えや画像の追加では変えない
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
+    images: Mapped[list["PropertyImage"]] = relationship(order_by="PropertyImage.id")
+
+    @property
+    def image_ids(self) -> list[int]:
+        return [image.id for image in self.images]
 
 
 class PropertyScan(Base):
@@ -36,3 +49,19 @@ class PropertyScan(Base):
     splat_file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("file_refs.id"))
     label: Mapped[str] = mapped_column(Text)
     is_default: Mapped[bool]
+    # 歩ける範囲を描く機能は、仕様を決め直すまで外している。描いたものが消えないように、カラムは残す
+    walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
+
+class PropertyImage(Base):
+    """物件の画像：足した順に並び、1 枚目を一覧のサムネイルに使う。
+
+    中身は保存先にあり、ここには場所だけを持つ。
+    """
+
+    __tablename__ = "property_images"
+
+    id: Mapped[AutoId]
+    property_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("properties.id"))
+    path: Mapped[str] = mapped_column(Text)
+    root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))

@@ -20,6 +20,8 @@ from app.errors import (
     report_validation_error,
 )
 from app.facts.router import router as facts_router
+from app.floor_plans.router import company_router as company_floor_plans_router
+from app.floor_plans.router import viewing_router as house_floor_plans_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
 from app.memos.router import router as memos_router
@@ -27,8 +29,13 @@ from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.properties.router import router as properties_router
 from app.property_documents.router import router as property_documents_router
+from app.property_images.router import company_router as company_images_router
+from app.property_images.router import viewing_router as images_router
+from app.rooms.router import company_router as company_rooms_router
+from app.rooms.router import viewing_router as house_rooms_router
 from app.scans.router import router as scans_router
 from app.scene.router import router as scene_router
+from app.security_notes.router import router as security_notes_router
 from app.users.router import router as users_router
 from app.viewing.router import router as viewing_router
 
@@ -66,7 +73,14 @@ app.include_router(chat_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
+app.include_router(images_router, prefix="/api")
+app.include_router(company_images_router, prefix="/api")
 app.include_router(memos_router, prefix="/api")
+app.include_router(house_rooms_router, prefix="/api")
+app.include_router(company_rooms_router, prefix="/api")
+app.include_router(house_floor_plans_router, prefix="/api")
+app.include_router(company_floor_plans_router, prefix="/api")
+app.include_router(security_notes_router, prefix="/api")
 
 
 class Health(BaseModel):

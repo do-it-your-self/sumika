@@ -1,68 +1,66 @@
 import { Link } from "react-router";
 import type { PropertyDetail } from "../api";
-import { describeHidden, describePrice } from "./describe-property";
+import { PropertyThumbnail } from "../property-images/PropertyThumbnail";
+import { describePrice } from "./describe-property";
+import { PropertyRowFrames } from "./PropertyFrames";
+import { PublicationSwitch } from "./PublicationSwitch";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
-  /** 物件が 1 つも無いときに出す文 */
-  emptyMessage: string;
-  /** 会社が、自分の物件の資料を開くリンクも出す */
-  linksToDocuments?: boolean;
 }
 
-/** 物件の一覧。行を押すと、その物件の内見を始める。 */
-export function PropertyList({
-  properties,
-  emptyMessage,
-  linksToDocuments = false,
-}: PropertyListProps) {
-  if (properties.length === 0) return <p>{emptyMessage}</p>;
+/** 会社の物件の一覧。カードを押すと、その物件の詳細画面を開く。 */
+export function PropertyList({ properties }: PropertyListProps) {
+  if (properties.length === 0) {
+    return (
+      <>
+        {/* 見た目は枠組みだけにして、読み上げでは、物件が無いことを伝える */}
+        <p className="sr-only">登録した物件はまだありません</p>
+        <PropertyRowFrames />
+      </>
+    );
+  }
   return (
-    <ul className="grid gap-3">
+    <ul className="grid gap-4">
       {properties.map((property) => (
-        <li key={property.id} className="flex gap-2">
-          <PropertyRow property={property} />
-          {linksToDocuments && (
-            <Link
-              to={`/company/properties/${property.id}/documents`}
-              className="flex shrink-0 items-center rounded-lg bg-field px-4 underline"
-            >
-              資料
-            </Link>
-          )}
-        </li>
+        <PropertyRow key={property.id} property={property} />
       ))}
     </ul>
   );
 }
 
 function PropertyRow({ property }: { property: PropertyDetail }) {
-  const hidden = describeHidden(property);
-
   return (
-    <Link
-      to={`/properties/${property.id}/viewing`}
-      className="wrap-anywhere grid min-w-0 flex-1 gap-x-6 gap-y-2 rounded-lg bg-field px-5 py-4 sm:grid-cols-[1fr_auto]"
-    >
-      <div className="grid gap-1">
-        <h2 className="font-bold">{property.name}</h2>
-        <p className="text-sm text-white/70">{property.address}</p>
-      </div>
-      <div className="grid gap-1 sm:justify-items-end">
-        <p>{describePrice(property)}</p>
-        <p className="flex flex-wrap gap-x-4 text-sm text-white/70">
+    <li className="wrap-anywhere relative grid grid-cols-[minmax(0,1fr)_7rem] overflow-hidden rounded-3xl border border-line bg-panel text-sm hover:border-accent sm:grid-cols-[minmax(0,1fr)_11rem]">
+      <div className="grid content-start gap-1 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            <h2 className="font-bold text-base">
+              {/* リンクを、スイッチを除いた、カードの全体に広げる */}
+              <Link
+                to={`/company/properties/${property.id}`}
+                className="after:absolute after:inset-0 after:z-1 after:rounded-3xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2"
+              >
+                {property.name}
+              </Link>
+            </h2>
+            <div className="relative z-10">
+              <PublicationSwitch property={property} />
+            </div>
+          </div>
+          <p className="font-bold text-accent text-base">
+            {describePrice(property)}
+          </p>
+        </div>
+        <p className="text-foreground/70">{property.address}</p>
+        <p className="flex flex-wrap gap-x-4 text-foreground/70">
           <span>{property.layout}</span>
           <span>{property.floor_area_m2} ㎡</span>
         </p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-        <span className="underline">内見する</span>
-        {hidden && (
-          <span className="rounded-full bg-white/10 px-3 py-1 text-sm">
-            {hidden}
-          </span>
-        )}
+      <div className="relative grid min-h-28 place-content-center bg-line/40">
+        <PropertyThumbnail property={property} />
       </div>
-    </Link>
+    </li>
   );
 }

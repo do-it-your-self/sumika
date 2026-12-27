@@ -15,6 +15,9 @@ class FakeAi:
         # 届いた質問。AI の API に送った JSON のまま
         self.requests: list[dict[str, Any]] = []
         self.respond: Callable[[], httpx2.Response]
+        # 長い資料から探すときに、手がかりを聞かれた回。答えは、少しずつではなく 1 度に返す
+        self.searches: list[dict[str, Any]] = []
+        self.respond_to_search: Callable[[dict[str, Any]], httpx2.Response]
 
     def client(self) -> AsyncAnthropic:
         transport = httpx2.MockTransport(self._receive)
@@ -36,8 +39,25 @@ class FakeAi:
     def will_fail(self, status: int, type: str) -> None:
         self.respond = lambda: httpx2.Response(status, json=error_event(type))
 
+    def will_suggest(self, words: list[str], numbers: list[int]) -> None:
+        """探す手がかりとして、言い換えの言葉と、節の番号を返す。"""
+
+        def respond(request: dict[str, Any]) -> httpx2.Response:
+            [wanted] = request["output_config"]["format"]["schema"]["properties"]
+            reply = {wanted: {"words": words, "numbers": numbers}[wanted]}
+            [start] = start_answer()
+            content = [{"type": "text", "text": json.dumps(reply)}]
+            message = {**start["message"], "content": content, "stop_reason": "end_turn"}
+            return httpx2.Response(200, json=message)
+
+        self.respond_to_search = respond
+
     def _receive(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(json.loads(request.content))
+        body = json.loads(request.content)
+        if not body.get("stream"):
+            self.searches.append(body)
+            return self.respond_to_search(body)
+        self.requests.append(body)
         return self.respond()
 
 

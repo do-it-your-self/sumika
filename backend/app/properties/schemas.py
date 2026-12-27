@@ -8,9 +8,12 @@ from pydantic import (
     Field,
     FiniteFloat,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 from pydantic_core import PydanticCustomError
+
+from app.property_overview.schemas import PropertyOverview
 
 DealType = Annotated[Literal["rent", "sale"], Field(description="rent：賃貸。sale：売却")]
 RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -24,8 +27,8 @@ class NewPropertyScan(BaseModel):
     is_default: Annotated[bool, Field(description="内見で最初に見せるか")]
 
 
-class NewProperty(BaseModel):
-    """登録する物件。"""
+class PropertyBasics(BaseModel):
+    """登録するときに入れて、あとからも直せるもの。"""
 
     name: RequiredText
     address: RequiredText
@@ -35,6 +38,11 @@ class NewProperty(BaseModel):
     ]
     layout: Annotated[RequiredText, Field(description="間取り。2LDK など")]
     floor_area_m2: Annotated[FiniteFloat, Field(gt=0, description="広さ（㎡）")]
+
+
+class NewProperty(PropertyBasics):
+    """登録する物件。"""
+
     published: bool
     listed_at: Annotated[
         AwareDatetime,
@@ -56,6 +64,18 @@ class NewProperty(BaseModel):
                 "default_scan", "最初に見せるスキャンを、1 つだけ選んでください"
             )
         return self
+
+
+class PropertyInformation(PropertyBasics):
+    """物件の情報。直すときは、変えないものも含めて、全部を送る。"""
+
+    overview: PropertyOverview
+
+
+class Publication(BaseModel):
+    """物件を公開するか。"""
+
+    published: bool
 
 
 class PropertyScanDetail(BaseModel):
@@ -84,7 +104,24 @@ class PropertyDetail(BaseModel):
     floor_area_m2: float
     published: bool
     listed_at: datetime
+    created_at: Annotated[
+        datetime | None,
+        Field(description="登録した日時。記録し始める前に登録した物件では null"),
+    ]
+    updated_at: Annotated[datetime | None, Field(description="物件の情報を最後に直した日時")]
     scans: list[PropertyScanDetail]
+    image_ids: Annotated[
+        list[int], Field(description="物件の画像。足した順に並び、1 枚目を一覧のサムネイルに使う")
+    ]
+    overview: PropertyOverview
+
+    @field_validator("overview", mode="before")
+    @classmethod
+    def fill_missing_overview(cls, overview: object) -> object:
+        """まだ入れていない物件では、どの項目も空にして返す。"""
+        if overview is None:
+            return PropertyOverview()
+        return overview
 
 
 class ShowableScan(BaseModel):

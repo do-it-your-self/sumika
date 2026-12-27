@@ -2,6 +2,10 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+IndoorFloorHeights = Annotated[
+    list[float], Field(description="家の中の床の高さ。低い順。まだ測っていなければ空")
+]
+
 
 class Viewpoint(BaseModel):
     """家の中での視点。長さはメートル、角度はラジアン。"""
@@ -19,4 +23,5 @@ class ViewingDetail(BaseModel):
     """内見を始めるために要るもの。"""
 
     property_name: str
+    scan_key: Annotated[str, Field(description="見せる家のスキャン。物の一覧を読むときに使う")]
     start: Annotated[Viewpoint, Field(description="最初に立つ位置と向き")]

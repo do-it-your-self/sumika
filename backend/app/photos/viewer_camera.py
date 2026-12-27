@@ -32,6 +32,12 @@ def viewer_camera_of(photo: Photo) -> ViewerCamera:
     )
 
 
+def floor_direction_of(camera: ViewerCamera) -> tuple[float, float]:
+    """カメラの向きの、x と z の分。水平に近いほど長く、真上や真下では 0 になる。"""
+    x, y, z, w = camera.quaternion
+    return -2 * (x * z + w * y), 2 * (x * x + y * y) - 1
+
+
 def _multiply(a: Quaternion, b: Quaternion) -> Quaternion:
     aw, ax, ay, az = a
     bw, bx, by, bz = b

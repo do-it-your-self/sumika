@@ -35,6 +35,8 @@ class Message(Base):
     paragraphs: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     # 質問したときの視点と、見ていたスキャン。視点は、そのスキャンの中でだけ意味がある。答えには無い
     viewpoint: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # 質問のときに画面を囲んだ線と、囲んだ物の番号と名前。囲んでいなければ無い
+    circled: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     property_scan_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("property_scans.id")
     )

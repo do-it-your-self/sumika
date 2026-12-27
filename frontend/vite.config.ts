@@ -20,7 +20,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // 画面と API を同じアドレスに見せて、開発中に CORS の設定を要らなくする
-    proxy: { "/api": `http://127.0.0.1:${BACKEND_PORT}` },
+    proxy: {
+      "/api": {
+        target: `http://127.0.0.1:${BACKEND_PORT}`,
+        // どの機器から開いたかを API に伝える。ログインを飛ばせるのは、この PC だけにするため
+        xfwd: true,
+      },
+    },
     fs: {
       // 画面に要るものだけを渡す。家のスキャンは、見てよい人かを確かめる API だけが渡す
       allow: ["index.html", "src", "node_modules"],

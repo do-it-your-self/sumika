@@ -5,11 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+import boto3
 import pytest
 from alembic import command
 from alembic.config import Config
+from botocore.config import Config as ClientConfig
 from fastapi.testclient import TestClient
 from jwt import PyJWKClient
+from moto import mock_aws
 from sqlalchemy import Connection, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -23,17 +26,21 @@ settings.database_url = development.set(database=f"{development.database}_test")
 # ログインも、本物の Cognito ではなく、テスト用の値で確かめる
 settings.cognito_user_pool_id = "ap-northeast-1_TestPool"
 settings.cognito_web_client_id = "test-web-client"
+settings.development_login = False
 
 from app.authentication import access_token  # noqa: E402
 from app.companies.models import Company  # noqa: E402
 from app.database import engine, get_session, get_session_opener  # noqa: E402
+from app.document_reading.file_reading import get_reading_client  # noqa: E402
 from app.kinds.sync import sync_kinds  # noqa: E402
 from app.main import app  # noqa: E402
-from app.uploads.storage import LocalFolder, get_upload_storage  # noqa: E402
+from app.scans.stored_files import get_scan_storage  # noqa: E402
+from app.uploads.storage import LocalFolder, S3Bucket, get_upload_storage  # noqa: E402
 from tests.cognito_tokens import PUBLIC_KEYS, login_as  # noqa: E402
 from tests.sample_property import property_scan, save_property  # noqa: E402
 from tests.sample_scan import SampleScan, save, save_sample_scan  # noqa: E402
 
+BUCKET = "sample-uploads"
 BACKEND_DIR = Path(__file__).parent.parent
 
 
@@ -83,6 +90,8 @@ def client(connection: Connection) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_session] = get_test_session
     app.dependency_overrides[get_session_opener] = lambda: open_test_session
+    # 本物の AI には送らない
+    app.dependency_overrides[get_reading_client] = lambda: None
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -124,6 +133,23 @@ def uploads() -> Iterator[Path]:
 
 
 @pytest.fixture
+def bucket() -> Iterator[S3Bucket]:
+    """本物の S3 の代わりの、空のバケット。"""
+    with mock_aws():
+        client = boto3.client(
+            "s3",
+            region_name="ap-northeast-1",
+            aws_access_key_id="test",
+            aws_secret_access_key="test",
+            config=ClientConfig(signature_version="s3v4"),
+        )
+        client.create_bucket(
+            Bucket=BUCKET, CreateBucketConfiguration={"LocationConstraint": "ap-northeast-1"}
+        )
+        yield S3Bucket(client, BUCKET)
+
+
+@pytest.fixture
 def image_dir() -> Iterator[Path]:
     with TemporaryDirectory() as directory:
         yield Path(directory)
@@ -131,6 +157,7 @@ def image_dir() -> Iterator[Path]:
 
 @pytest.fixture
 def sample(session: Session, image_dir: Path) -> SampleScan:
+    app.dependency_overrides[get_scan_storage] = lambda: LocalFolder(image_dir)
     return save_sample_scan(session, "sample-house", image_dir)
 
 

@@ -6,17 +6,25 @@ from sqlalchemy.orm import Session
 
 from app.objects.models import SceneObject, SplatFlagSet
 from app.scans.models import FileRef
-from app.scans.stored_files import find_local_file
+from app.scans.stored_files import read_scan_file
+from app.uploads.storage import LocalFolder, S3Bucket
 
 # 粒の印のファイルには、粒ごとに、物の番号が 2 バイト（リトルエンディアン）で並ぶ
 BYTES_PER_SPLAT = 2
 
 
-def find_splats_of(session: Session, chosen: SceneObject) -> list[int]:
-    """物の粒の番号（Splat の中での並び順）を、小さい順に返す。"""
+def get_objects_file(session: Session, chosen: SceneObject) -> FileRef:
+    """粒の印のファイル。"""
     flag_set = session.get_one(SplatFlagSet, chosen.flag_set_id)
-    objects_file = find_local_file(session.get_one(FileRef, flag_set.objects_file_id))
-    return list(_find_number(objects_file.read_bytes(), chosen.local_id))
+    return session.get_one(FileRef, flag_set.objects_file_id)
+
+
+def find_splats_of(
+    session: Session, storage: LocalFolder | S3Bucket, chosen: SceneObject
+) -> list[int]:
+    """物の粒の番号（Splat の中での並び順）を、小さい順に返す。"""
+    object_numbers = read_scan_file(storage, get_objects_file(session, chosen))
+    return list(_find_number(object_numbers, chosen.local_id))
 
 
 def _find_number(object_numbers: bytes, number: int) -> Iterator[int]:

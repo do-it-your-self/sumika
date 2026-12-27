@@ -3,14 +3,14 @@ import {
   confirmResetPassword,
   confirmSignUp,
   fetchAuthSession,
+  fetchUserAttributes,
   resendSignUpCode,
   resetPassword,
   signIn,
   signOut,
   signUp,
+  updateUserAttributes,
 } from "aws-amplify/auth";
-import { cognitoUserPoolsTokenProvider } from "aws-amplify/auth/cognito";
-import { sessionStorage } from "aws-amplify/utils";
 import type { Credentials } from "./credentials";
 
 // Cognito とのやり取り。Amplify を使うのは、このファイルだけにする
@@ -21,15 +21,27 @@ export function configureCognito() {
   const userPoolClientId = import.meta.env.VITE_COGNITO_WEB_CLIENT_ID;
   if (!userPoolId || !userPoolClientId) {
     console.warn(
-      "ログインを使うには、VITE_COGNITO_USER_POOL_ID と VITE_COGNITO_WEB_CLIENT_ID を設定してください（.env.example を参照）",
+      "ログインを使うには、VITE_COGNITO_USER_POOL_ID と VITE_COGNITO_WEB_CLIENT_ID を設定してください（frontend/.env を参照）",
     );
   }
+  // トークンは localStorage に入り、新しいタブでも、ブラウザーを開き直しても、
+  // ログインしたままになる。共用のパソコンでは、ログアウトが要る
   Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId } } });
+}
 
-  // 何日も使えるトークンを、新しいタブに引き継がない場所に置く。
-  // 閉じたタブを開き直すと戻ってくるので、共用のパソコンではログアウトが要る。
-  // configure は置き場所を localStorage に戻すので、そのあとに呼ぶ
-  cognitoUserPoolsTokenProvider.setKeyValueStorage(sessionStorage);
+/** ほかのタブでログインかログアウトをしたときに呼ぶ。トークンは、どのタブも同じものを使う。 */
+export function onLoginChangedInAnotherTab(callback: () => void) {
+  // このタブで書き換えたときは、storage のイベントは起きない
+  window.addEventListener("storage", ({ key }) => {
+    // 更新用トークンは、ログインとログアウトのときだけ変わる。
+    // ほかのトークンのあとに書かれるので、ここで読めば、新しい人のものがそろっている
+    if (
+      key?.startsWith("CognitoIdentityServiceProvider.") &&
+      key.endsWith(".refreshToken")
+    ) {
+      callback();
+    }
+  });
 }
 
 /** アカウントを作る。確認コードがメールで届く。 */
@@ -121,6 +133,21 @@ export async function getLoggedInUser(): Promise<LoggedInUser | null> {
     email: String(email),
     isCompany: Array.isArray(groups) && groups.includes("company"),
   };
+}
+
+/** 内見の品質を入れる属性。infra/cognito の schema で足している */
+const VIEWING_QUALITY = "custom:viewing_quality";
+
+/** ログイン中の人が選んだ、内見の品質。選んでいなければ undefined。 */
+export async function readViewingQuality(): Promise<string | undefined> {
+  const attributes = await fetchUserAttributes();
+  return attributes[VIEWING_QUALITY];
+}
+
+export async function writeViewingQuality(quality: string) {
+  await updateUserAttributes({
+    userAttributes: { [VIEWING_QUALITY]: quality },
+  });
 }
 
 /** API に送るアクセストークン。期限が切れていれば、更新してから返す。 */

@@ -13,11 +13,19 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
+import { OcclusionCulling } from "./occlusion-culling";
 import { SightWatch } from "./sight-watch";
+import { type ThinnedSplats, thinSplats } from "./thin-splats";
 import { tintSplats } from "./tint-splats";
+import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
+import { ShapeCapture, type VisibleShape } from "./visible-shape";
 import { findVisibleSurface } from "./visible-surface";
 
+/** false にすると、視界の外の粒も GPU に渡す。描き方に問題が出たときに切る */
+const USES_VIEW_CULLING = true;
+/** false にすると、隠れた粒も塗る、ライブラリのもとの描き方になる。問題が出たときに切る */
+const USES_OCCLUSION_CULLING = true;
 /** 縦の画角（度） */
 const FIELD_OF_VIEW = 60;
 /** 1 粒を塗る広さ。既定の √8 から狭めても見た目はほぼ同じで、塗る量が減る */
@@ -63,7 +71,18 @@ export class SplatScene {
   private readonly sightWatch = new SightWatch((point) =>
     this.isVisible(point),
   );
+  private readonly viewCulling: ViewCulling;
+  private readonly occlusionCulling: OcclusionCulling;
+  private readonly shapeCapture: ShapeCapture;
   private house?: SplatMesh;
+  /** 描く粒。数の上限より多い家では、減らしてある */
+  private drawn?: ThinnedSplats;
+  private allSplats?: PackedSplats;
+  /** 描く粒の数の上限。選び直している間は、これから描く方 */
+  private limit = 0;
+  private switching?: Promise<void>;
+  private highlighted: number[] = [];
+  private restoreColors?: () => void;
   /** 離れた所へ移り、粒を並べ直している間 */
   private isArriving = false;
   // GPU のリセットなどで絵が消えたあと、粒の並べ替えからやり直して戻す
@@ -78,9 +97,9 @@ export class SplatScene {
     this.renderer = new WebGLRenderer({
       antialias: false,
       powerPreference: "high-performance",
+      // 粒は透明な所から重ね、背景は最後に足す。setClearAlpha で決めると、GPU のリセットで消える
+      alpha: true,
     });
-    // 背景は scene に持たせる。ほかの所へ描くときは、透明な所から重ねる
-    this.renderer.setClearAlpha(0);
     this.canvas = this.renderer.domElement;
     this.canvas.className = "size-full";
     container.append(this.canvas);
@@ -90,52 +109,72 @@ export class SplatScene {
       maxStdDev: MAX_STD_DEV,
     });
     this.scene.add(this.spark);
+    this.viewCulling = new ViewCulling(this.spark, this.camera);
     const { backgroundColor } = getComputedStyle(container);
     this.scene.background = new Color(backgroundColor);
+    this.occlusionCulling = new OcclusionCulling(
+      this.renderer,
+      this.spark,
+      this.scene.background,
+    );
+    this.shapeCapture = new ShapeCapture(this.renderer, this.spark);
     // 左右の向きを決めてから、上下に傾ける
     this.camera.rotation.order = "YXZ";
     this.canvas.addEventListener("webglcontextrestored", this.restore);
   }
 
-  /** 家のファイル（SOG 形式）を展開し、start から見た姿を描く。 */
-  async load(fileBytes: ArrayBuffer, start: Viewpoint): Promise<void> {
-    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
-    const packedSplats = new PackedSplats({
+  /** 家のファイル（SOG 形式）を展開し、多くても maxSplats 粒で、start から見た姿を描く。 */
+  async load(
+    fileBytes: ArrayBuffer,
+    start: Viewpoint,
+    maxSplats: number,
+  ): Promise<void> {
+    const allSplats = new PackedSplats({
       fileBytes,
       fileType: SplatFileType.PCSOGSZIP,
     });
-    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
-    const house = new SplatMesh({ packedSplats });
-    this.house = house;
-    this.scene.add(house);
-    await house.initialized;
+    await allSplats.initialized;
+    this.allSplats = allSplats;
+    this.limit = maxSplats;
+    this.placeHouse(allSplats);
 
     // 粒を奥から順に並べ終えてから描き、崩れた姿を見せない
     this.placeCamera(start);
     await this.spark.update({ scene: this.scene, camera: this.camera });
+    if (USES_VIEW_CULLING) this.viewCulling.start();
     this.fitToDisplay();
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     this.shown = start;
   }
 
-  /** 番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
+  /** 描く粒の数の上限。 */
+  get maxSplats(): number {
+    return this.limit;
+  }
+
+  /**
+   * 描く粒を、多くても maxSplats 粒に選び直す。並べ終えるまでは前の姿を描き続け、
+   * 新しい姿を描いたら終わる。途中でまた呼ぶと、最後の値になったときに、どちらも終わる。
+   */
+  limitSplats(maxSplats: number): Promise<void> {
+    this.limit = maxSplats;
+    this.switching ??= this.switchHouse().finally(() => {
+      this.switching = undefined;
+    });
+    return this.switching;
+  }
+
+  /** 家のファイルでの番号で選んだ粒を光らせる。返した関数で、元の色に戻す。 */
   highlight(splats: number[]): () => void {
-    const { house } = this;
-    if (!house?.packedSplats) return () => {};
-    const restoreColors = tintSplats(
-      house.packedSplats,
-      splats,
-      HIGHLIGHT_COLOR,
-    );
-    const redraw = () => {
-      house.updateVersion();
+    const change = (highlighted: number[]) => {
+      this.restoreColors?.();
+      this.highlighted = highlighted;
+      this.tint();
+      this.house?.updateVersion();
       this.spark.setDirty();
     };
-    redraw();
-    return () => {
-      restoreColors();
-      redraw();
-    };
+    change(splats);
+    return () => change([]);
   }
 
   /**
@@ -155,7 +194,7 @@ export class SplatScene {
       if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
 
       this.shown = viewpoint;
-      this.renderer.render(this.scene, this.camera);
+      this.draw();
       for (const listener of this.drawListeners) listener();
     });
     return () => this.renderer.setAnimationLoop(null);
@@ -173,6 +212,12 @@ export class SplatScene {
     return this.shown;
   }
 
+  /** 家のすべての粒。描く数を減らしていても、床や表面を探す答えは変わらない。 */
+  get splats(): PackedSplats {
+    if (!this.allSplats) throw new Error("家をまだ読み込んでいません");
+    return this.allSplats;
+  }
+
   /** listener を、すぐに 1 度と、描き直すたびに呼ぶ。返した関数で止める。 */
   onDraw(listener: () => void): () => void {
     this.drawListeners.add(listener);
@@ -185,8 +230,7 @@ export class SplatScene {
    * どの位置にも何も無ければ null。
    */
   findSurface(points: ScreenPoint[]): HousePoint | null {
-    const splats = this.house?.packedSplats;
-    if (!splats) return null;
+    if (!this.allSplats) return null;
     const origin = this.camera.position;
     const directions = points.map(([x, y]) =>
       new Vector3((x * 2) / this.camera.aspect, -y * 2, 0.5)
@@ -194,7 +238,9 @@ export class SplatScene {
         .sub(origin)
         .normalize(),
     );
-    return findVisibleSurface(splats, origin, directions)?.toArray() ?? null;
+    return (
+      findVisibleSurface(this.allSplats, origin, directions)?.toArray() ?? null
+    );
   }
 
   /** 家の中の位置が、画面のどこに、何 m 先に見えるか。後ろにあれば null。 */
@@ -225,21 +271,96 @@ export class SplatScene {
     picture.height = height;
     picture.width = Math.round(height * this.camera.aspect);
     // WebGL の絵は、描いた直後にしか読めない
-    this.renderer.render(this.scene, this.camera);
+    this.draw();
     picture
       .getContext("2d")
       ?.drawImage(this.canvas, 0, 0, picture.width, picture.height);
     return picture;
   }
 
+  /** 家のファイルでの番号で選んだ粒が、今の画面で見えている形。1 つも見えなければ null。 */
+  async captureShape(splats: number[]): Promise<VisibleShape | null> {
+    // 粒を選び直している間は、番号と、描いている粒が合わない
+    await this.switching;
+    const { drawn, scene, camera } = this;
+    const shown = this.spark.display.mapping.find(
+      ({ node }) => node === this.house,
+    );
+    if (!drawn || !shown) return null;
+    const chosen = drawn.findKept(splats).map((splat) => splat + shown.base);
+    const shape = this.shapeCapture.capture(scene, camera, chosen);
+    this.draw();
+    return shape;
+  }
+
   dispose(): void {
     this.canvas.removeEventListener("webglcontextrestored", this.restore);
     this.sightTarget.dispose();
+    this.viewCulling.dispose();
+    this.occlusionCulling.dispose();
+    this.shapeCapture.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
     this.renderer.forceContextLoss();
     this.canvas.remove();
+  }
+
+  private async switchHouse(): Promise<void> {
+    const { allSplats } = this;
+    if (!allSplats) return;
+    let limit: number | undefined;
+    while (limit !== this.limit) {
+      limit = this.limit;
+      const { house: before } = this;
+      this.placeHouse(allSplats);
+      this.spark.setDirty();
+      await this.untilDrawn(this.house);
+      // 並べ終えるまでは、前の粒も使う
+      before?.dispose();
+    }
+  }
+
+  /** 描く粒を選び、前の家と置き換える。 */
+  private placeHouse(allSplats: PackedSplats): void {
+    // 光らせた色を、もとの色として写さないようにする
+    this.restoreColors?.();
+    // LoD は使わない。粒の番号が付け直され、どの粒がどの物かが分からなくなる
+    this.drawn = thinSplats(allSplats, this.limit);
+    this.tint();
+    this.house?.removeFromParent();
+    // SplatMesh に fileBytes を渡すと、表示している間も、使い終えた中身を持ち続ける
+    this.house = new SplatMesh({ packedSplats: this.drawn.splats });
+    this.scene.add(this.house);
+  }
+
+  /** ライブラリが house の粒を並べ終え、描く粒を入れ替えて、画面に描くまで待つ。 */
+  private untilDrawn(house: SplatMesh | undefined): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        const { mapping } = this.spark.display;
+        if (!mapping.some(({ node }) => node === house)) return;
+        this.drawListeners.delete(check);
+        resolve();
+      };
+      this.drawListeners.add(check);
+    });
+  }
+
+  private tint(): void {
+    const { drawn, highlighted } = this;
+    if (!drawn) return;
+    this.restoreColors = tintSplats(
+      drawn.splats,
+      drawn.findKept(highlighted),
+      HIGHLIGHT_COLOR,
+    );
+  }
+
+  private draw(): void {
+    const { scene, camera } = this;
+    if (USES_OCCLUSION_CULLING) this.occlusionCulling.draw(scene, camera);
+    else this.renderer.render(scene, camera);
   }
 
   private isNearScreen(point: HousePoint, maxDistance: number): boolean {

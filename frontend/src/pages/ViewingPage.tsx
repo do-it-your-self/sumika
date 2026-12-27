@@ -1,20 +1,45 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
-import { firstPageOf } from "../authentication/first-page";
-import { loggedInUserOptions } from "../authentication/logged-in-user";
+import { AskedPlaces } from "../circling/AskedPlaces";
+import { CirclingLayer } from "../circling/CirclingLayer";
+import { PlaceDragging } from "../circling/PlaceDragging";
+import { usePlacesInLink } from "../circling/question-in-link";
+import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
+import type { Stroke } from "../handwriting/strokes";
 import { HouseChat } from "../house-chat/HouseChat";
+import {
+  atEyeHeight,
+  DEFAULT_EYE_HEIGHT,
+  raise,
+} from "../house-viewer/eye-height";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { useLookSensitivity } from "../look-sensitivity/use-look-sensitivity";
 import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
+import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
+import { usePlaceToReturn } from "../viewing/place-to-return";
+import { ViewingMenu } from "../viewing/ViewingMenu";
+import { ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
+import {
+  DEFAULT_QUALITY,
+  MAX_SPLATS,
+  type ViewingQuality,
+} from "../viewing-quality/quality";
+import {
+  useChooseQuality,
+  useViewingQuality,
+} from "../viewing-quality/use-viewing-quality";
 
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
 const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
@@ -26,14 +51,24 @@ export function ViewingPage() {
     ...getViewingOptions({ path: { property_id: propertyId } }),
     retry: retryUnlessAnswered,
   });
+  const quality = useViewingQuality();
+  const isLoading = viewing.isPending || quality.isPending;
 
   return (
-    <main className="relative h-dvh overflow-hidden text-white">
-      {viewing.isPending && <LoadProgress />}
+    // data-light は、明るい画面の印（index.css と index.html）
+    <main data-light className="relative h-dvh overflow-hidden text-foreground">
+      {isLoading && !viewing.isLoadingError && <LoadProgress />}
       {viewing.isLoadingError && (
         <ViewingFailure reason={viewing.error.detail} />
       )}
-      {viewing.data && <House propertyId={propertyId} viewing={viewing.data} />}
+      {viewing.data && !quality.isPending && (
+        <House
+          propertyId={propertyId}
+          viewing={viewing.data}
+          // 読めなくても、内見はできるようにする
+          savedQuality={quality.data ?? DEFAULT_QUALITY}
+        />
+      )}
       {!viewing.data && <PropertyBar />}
     </main>
   );
@@ -42,38 +77,145 @@ export function ViewingPage() {
 interface HouseProps {
   propertyId: number;
   viewing: ViewingDetail;
+  savedQuality: ViewingQuality;
 }
 
-function House({ propertyId, viewing }: HouseProps) {
+function House({ propertyId, viewing, savedQuality }: HouseProps) {
+  // 保存できなくても、この内見では、選んだ品質で描く
+  const [quality, setQuality] = useState(savedQuality);
+  const choose = useChooseQuality();
   // 開いている間は同じ関数を渡し続ける。作り直した関数を渡すと、家も読み直される
   const fetchHouse = useCallback(
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
     [propertyId],
   );
-  const linked = viewpointInLink(useSearchParams()[0]);
-  const viewpointRef = useRef(linked ?? viewing.start);
-  const { destination, isFailed, visit } = useObjectVisit();
+  const [query] = useSearchParams();
+  const [linked] = useState(() => viewpointInLink(query));
+  const askedPlaces = usePlacesInLink(query);
+  // 別の値を渡すと、家が読み直されるので、目の高さを変えても作り直さない
+  const start = useMemo(
+    () => atEyeHeight(viewing.start, DEFAULT_EYE_HEIGHT),
+    [viewing.start],
+  );
+  const viewpointRef = useRef(linked ?? start);
+  const [eyeHeight, setEyeHeight] = useState(DEFAULT_EYE_HEIGHT);
+  const [lookSensitivity, chooseLookSensitivity] = useLookSensitivity();
+  const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
-  const [isWritingMemo, setIsWritingMemo] = useState(false);
+  // 書いているメモの、最初の線。書いていない間は無い
+  const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+  const [hasMemoDraft, setHasMemoDraft] = useState(false);
+  const circling = useCircling();
+  const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
+  const isHeld = firstStrokes !== undefined || circling.isActive;
+
+  function changeEyeHeight(next: number) {
+    viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
+    setEyeHeight(next);
+  }
+
+  function changePen(isPenChosen: boolean) {
+    if (isPenChosen === isHeld) return;
+    if (hasMemoDraft && !window.confirm("書きかけのメモを消します。")) return;
+    setHasMemoDraft(false);
+    setFirstStrokes(undefined);
+    if (isPenChosen) circling.start();
+    else circling.finish();
+  }
+
+  function writeMemo(strokes: Stroke[]) {
+    circling.finish();
+    setFirstStrokes(strokes);
+  }
+
+  function endMemo(isSaved: boolean) {
+    setHasMemoDraft(false);
+    setFirstStrokes(undefined);
+    // やめたら、書き始める前の、囲む画面に戻す
+    if (!isSaved) circling.start();
+  }
+
+  function visitObject(objectId: number) {
+    // 画面を止めたままだと、移れない
+    circling.finish();
+    visit(objectId);
+  }
+
   return (
-    <div className="relative flex h-full flex-col landscape:flex-row">
-      <div className="relative min-h-0 min-w-0 flex-1">
+    <PlaceDragging onDrop={circling.quote}>
+      <div className="relative h-full portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+2rem)]">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
             <HouseViewer
               fetchSplat={fetchHouse}
-              start={viewing.start}
+              start={start}
+              maxSplats={MAX_SPLATS[quality]}
               viewpointRef={viewpointRef}
+              eyeHeight={eyeHeight}
+              lookSensitivity={lookSensitivity}
               destination={destination}
-              isHeld={isWritingMemo}
+              isHeld={isHeld}
             >
-              {(scene) => (
-                <MemoLayer
-                  propertyId={propertyId}
-                  scene={scene}
-                  isWriting={isWritingMemo}
-                  onWritingChange={setIsWritingMemo}
-                />
+              {(scene, isSwitching) => (
+                <>
+                  {circling.isActive && (
+                    <CirclingLayer
+                      scanKey={viewing.scan_key}
+                      scene={scene}
+                      circling={circling}
+                      onWriteMemo={(place) => {
+                        if (place) writeMemo([place.line]);
+                        else writeMemo([]);
+                      }}
+                    />
+                  )}
+                  {linked && askedPlaces && !isHeld && (
+                    <AskedPlaces
+                      scene={scene}
+                      viewpoint={linked}
+                      places={askedPlaces}
+                    />
+                  )}
+                  {!circling.isActive && (
+                    <MemoLayer
+                      propertyId={propertyId}
+                      scene={scene}
+                      firstStrokes={firstStrokes}
+                      onDraftChange={setHasMemoDraft}
+                      onWritingEnd={endMemo}
+                    />
+                  )}
+                  <ViewingToolbar
+                    isPenChosen={isHeld}
+                    onPenChange={changePen}
+                  />
+                  {mapPlace &&
+                    createPortal(
+                      <HouseMap
+                        propertyId={propertyId}
+                        scene={scene}
+                        onEnterRoom={(viewpoint) =>
+                          goTo(atEyeHeight(viewpoint, eyeHeight))
+                        }
+                      />,
+                      mapPlace,
+                    )}
+                  <div hidden={isHeld}>
+                    <ViewingMenu
+                      eyeHeight={eyeHeight}
+                      onEyeHeightChange={changeEyeHeight}
+                      lookSensitivity={lookSensitivity}
+                      onLookSensitivityChange={chooseLookSensitivity}
+                      quality={quality}
+                      onQualityChange={(next) => {
+                        setQuality(next);
+                        choose.mutate(next);
+                      }}
+                      isSwitching={isSwitching}
+                      isSaveFailed={choose.isError}
+                    />
+                  </div>
+                </>
               )}
             </HouseViewer>
           </Suspense>
@@ -82,18 +224,30 @@ function House({ propertyId, viewing }: HouseProps) {
         {isFailed && (
           <p
             role="alert"
-            className="absolute inset-x-4 top-40 mx-auto w-fit rounded-lg bg-panel px-4 py-2 text-red-300 text-sm"
+            className="absolute inset-x-4 top-40 portrait:top-56 z-20 mx-auto w-fit rounded-lg bg-panel shadow-md px-4 py-2 text-alert text-sm"
           >
             この物の場所へ移れませんでした。
           </p>
         )}
+        {/* 右上のメニューの下に、地図とチャットを並べる。
+          資料のページは、メニューのボタンも覆う */}
+        <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+          <div
+            ref={setMapPlace}
+            data-held={isHeld || undefined}
+            // 消すと、チャットの大きさが変わる
+            className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+          />
+          <HouseChat
+            propertyId={propertyId}
+            viewpointRef={viewpointRef}
+            circling={circling}
+            isHouseHeld={isHeld}
+            onVisitObject={visitObject}
+          />
+        </div>
       </div>
-      <HouseChat
-        propertyId={propertyId}
-        viewpointRef={viewpointRef}
-        onVisitObject={visit}
-      />
-    </div>
+    </PlaceDragging>
   );
 }
 
@@ -110,16 +264,19 @@ function ViewingFailure({ reason }: { reason: unknown }) {
   );
 }
 
-/** 見ている物件の名前と、一覧に戻るリンク。 */
+/** 見ている物件の名前と、開いた画面に戻るボタン。 */
 function PropertyBar({ name }: { name?: string }) {
-  const { data: user } = useQuery(loggedInUserOptions);
-  if (!user) return null;
+  const placeToReturn = usePlaceToReturn();
   return (
-    <div className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] items-center gap-4 rounded-full bg-panel px-5 text-sm">
-      <Link to={firstPageOf(user)} className="shrink-0 leading-10 underline">
-        一覧へ戻る
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
+      <Link
+        to={placeToReturn.path}
+        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        {placeToReturn.name}
       </Link>
-      {name && <h1 className="truncate font-bold">{name}</h1>}
+      {name && <h1 className="truncate pr-4 font-bold">{name}</h1>}
     </div>
   );
 }

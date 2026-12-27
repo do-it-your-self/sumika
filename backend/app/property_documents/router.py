@@ -1,14 +1,21 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.database import DatabaseSession
+from app.document_reading.file_reading import FileReader
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.property_documents.attachments import MAX_FILE_BYTES, attach_file, delete_content
+from app.property_documents.image_response import (
+    IMAGE_RESPONSES,
+    respond_with_image,
+    respond_with_thumbnail,
+)
 from app.property_documents.models import PropertyDocument
-from app.property_documents.ownership import OwnDocument, OwnFile, OwnProperty
+from app.property_documents.ownership import OwnDocument, OwnFile, OwnPage, OwnProperty
 from app.property_documents.schemas import DocumentDetail, DocumentFileDetail, DocumentText
 from app.uploads.storage import UploadStorage
 
@@ -84,10 +91,20 @@ def delete_property_document(
     },
 )
 def attach_property_document_file(
-    file: UploadFile, document: OwnDocument, session: DatabaseSession, storage: UploadStorage
+    file: UploadFile,
+    document: OwnDocument,
+    session: DatabaseSession,
+    storage: UploadStorage,
+    reader: Annotated[FileReader, Depends()],
+    after_response: BackgroundTasks,
 ) -> DocumentFileDetail:
-    """資料に、PDF か画像を 1 つ添える。"""
-    return DocumentFileDetail.model_validate(attach_file(session, storage, document, file))
+    """資料に、PDF か画像を 1 つ添える。
+
+    中身は、チャットの答えに使えるように、返事をしたあとで文章にする。
+    """
+    attached = attach_file(session, storage, document, file)
+    after_response.add_task(reader.read, attached.id)
+    return DocumentFileDetail.model_validate(attached)
 
 
 @router.delete(
@@ -101,3 +118,25 @@ def delete_property_document_file(
     delete_content(storage, file)
     session.delete(file)
     session.commit()
+
+
+@router.get(
+    "/property-document-files/{file_id}/thumbnail",
+    operation_id="getPropertyDocumentFileThumbnail",
+    response_class=Response,
+    responses=IMAGE_RESPONSES,
+)
+def get_property_document_file_thumbnail(file: OwnFile, storage: UploadStorage) -> Response:
+    """一覧に並べる、小さい絵。PDF なら、1 ページ目。"""
+    return respond_with_thumbnail(storage, file)
+
+
+@router.get(
+    "/property-document-pages/{page_id}/image",
+    operation_id="getPropertyDocumentPageImage",
+    response_class=Response,
+    responses=IMAGE_RESPONSES,
+)
+def get_property_document_page_image(page: OwnPage, storage: UploadStorage) -> Response:
+    """チャットの答えの根拠にしたページの画像。添えたファイルが画像なら、その画像。"""
+    return respond_with_image(storage, page.file, page.page_number)
