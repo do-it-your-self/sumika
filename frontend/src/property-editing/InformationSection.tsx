@@ -47,9 +47,7 @@ export function InformationSection({ property }: { property: PropertyDetail }) {
         </p>
       </InformationHeader>
       {isEmpty && (
-        <p className="mx-auto w-full max-w-5xl text-foreground/70">
-          詳しい情報は、まだ入力していません
-        </p>
+        <p className="mx-auto w-full max-w-5xl text-foreground/70">-</p>
       )}
       {!isEmpty && <PropertyOverviewSection property={property} />}
     </div>
