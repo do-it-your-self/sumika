@@ -8,6 +8,7 @@ import {
   fetchBranches,
   listBranches,
   listServers,
+  restart,
   type Server,
   startOnFreePort,
   startOnMainPort,
@@ -83,6 +84,16 @@ test("ほかのブランチが main のポートを使っているときだけ�
 
   expect(stop).toHaveBeenCalledWith("feature/b");
   expect(startOnMainPort).toHaveBeenCalledWith("main");
+});
+
+test("動いているブランチを、再起動する", async () => {
+  running = [server("feature/b", 5174)];
+  open();
+  await screen.findByText("feature/b");
+
+  await user.click(button("再起動"));
+
+  expect(restart).toHaveBeenCalledWith("feature/b");
 });
 
 test("画面と API につながるまでは、開くリンクを出さない", async () => {

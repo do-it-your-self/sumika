@@ -4,11 +4,17 @@ interface ServerItemProps {
   server: Server;
   /** ほかの起動や停止が終わるのを待っている */
   isOperating: boolean;
+  onRestart: () => void;
   onStop: () => void;
 }
 
 /** 動いているブランチ 1 つ */
-export function ServerItem({ server, isOperating, onStop }: ServerItemProps) {
+export function ServerItem({
+  server,
+  isOperating,
+  onRestart,
+  onStop,
+}: ServerItemProps) {
   return (
     <li className="flex items-center gap-2 rounded-lg bg-panel p-3">
       <div className="grid min-w-0 flex-1 gap-0.5">
@@ -27,6 +33,15 @@ export function ServerItem({ server, isOperating, onStop }: ServerItemProps) {
           開く
         </a>
       )}
+      <button
+        type="button"
+        title="同じポートで起動し直す"
+        disabled={isOperating}
+        onClick={onRestart}
+        className="h-10 rounded-lg bg-field px-4 disabled:opacity-60"
+      >
+        再起動
+      </button>
       <button
         type="button"
         disabled={isOperating}
