@@ -1,4 +1,5 @@
 import type {
+  CategoryDetail,
   Fee,
   PropertyInformation,
   PropertyOverview,
@@ -19,9 +20,16 @@ export const POSITIVE_WHOLE = {
   title: "1 から 999 までの数字で入れてください",
 };
 
-/** フォームに入力された、物件の情報。 */
-export function readInformation(form: FormData): PropertyInformation {
-  return { ...readBasics(form), overview: readOverview(form) };
+/** フォームに入力された、物件の情報。カテゴリーは、入力欄ではなくダイアログで選ぶ。 */
+export function readInformation(
+  form: FormData,
+  categories: CategoryDetail[],
+): PropertyInformation {
+  return {
+    ...readBasics(form),
+    overview: readOverview(form),
+    category_ids: categories.map(({ id }) => id),
+  };
 }
 
 /** 保存する前に分かる、項目どうしの食い違い。無ければ undefined。 */

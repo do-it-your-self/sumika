@@ -12,6 +12,7 @@ import app.memos.models
 import app.objects.models
 import app.photos.models
 import app.properties.models
+import app.property_categories.models
 import app.property_documents.models
 import app.rooms.models
 import app.scans.models

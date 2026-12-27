@@ -28,6 +28,7 @@ from app.memos.router import router as memos_router
 from app.objects.router import router as objects_router
 from app.photos.router import router as photos_router
 from app.properties.router import router as properties_router
+from app.property_categories.router import router as categories_router
 from app.property_documents.router import router as property_documents_router
 from app.property_images.router import company_router as company_images_router
 from app.property_images.router import viewing_router as images_router
@@ -69,6 +70,7 @@ app.include_router(house_data)
 app.include_router(users_router, prefix="/api")
 app.include_router(companies_router, prefix="/api")
 app.include_router(properties_router, prefix="/api")
+app.include_router(categories_router, prefix="/api")
 app.include_router(chat_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")

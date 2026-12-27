@@ -50,6 +50,7 @@ async function answer(request: Request) {
     id: 1,
     scans: [],
     image_ids: [],
+    categories: [],
     created_at: null,
     updated_at: null,
     overview: {},

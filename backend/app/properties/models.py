@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import AutoId, Base
+from app.property_categories.models import Category, PropertyCategory
 
 
 class Property(Base):
@@ -32,6 +33,10 @@ class Property(Base):
 
     scans: Mapped[list["PropertyScan"]] = relationship(order_by="PropertyScan.id")
     images: Mapped[list["PropertyImage"]] = relationship(order_by="PropertyImage.id")
+    # 作った順
+    categories: Mapped[list[Category]] = relationship(
+        secondary=PropertyCategory.__table__, order_by=Category.id
+    )
 
     @property
     def image_ids(self) -> list[int]:

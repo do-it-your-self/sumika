@@ -108,6 +108,7 @@ const PROPERTY: PropertyDetail = {
   listed_at: "2026-01-01T00:00:00Z",
   scans: [],
   image_ids: [],
+  categories: [],
   created_at: null,
   updated_at: null,
   overview: {},

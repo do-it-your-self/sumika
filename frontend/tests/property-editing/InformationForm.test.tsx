@@ -11,7 +11,11 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import type { PropertyDetail, PropertyInformation } from "../../src/api";
+import type {
+  CategoryDetail,
+  PropertyDetail,
+  PropertyInformation,
+} from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { describeTime } from "../../src/describe-time";
 import { PropertyInformationPage } from "../../src/pages/PropertyInformationPage";
@@ -94,6 +98,9 @@ const BASICS = {
 let property: PropertyDetail;
 let sent: PropertyInformation[];
 let refusal: Response | undefined;
+let known: CategoryDetail[];
+let created: string[];
+let categoryRefusal: Response | undefined;
 
 beforeEach(() => {
   property = {
@@ -103,27 +110,49 @@ beforeEach(() => {
     listed_at: "2026-01-01T00:00:00Z",
     scans: [],
     image_ids: [],
+    categories: [],
     created_at: "2026-01-02T03:04:00+09:00",
     updated_at: "2026-02-03T04:05:00+09:00",
     overview: EMPTY,
   };
   sent = [];
   refusal = undefined;
+  known = [
+    { id: 1, name: "駅近" },
+    { id: 2, name: "いちおし" },
+    { id: 3, name: "駅直結" },
+  ];
+  created = [];
+  categoryRefusal = undefined;
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (input) => {
       const request = input as Request;
+      if (request.url.endsWith("/categories")) return answerCategories(request);
       if (request.method !== "PUT") return Response.json([property]);
       const body = await request.json();
       sent.push(body);
       if (refusal) return refusal;
-      property = { ...property, ...body };
+      const categories = known.filter(({ id }) =>
+        body.category_ids.includes(id),
+      );
+      property = { ...property, ...body, categories };
       return Response.json(property);
     },
   });
 });
 
 afterEach(cleanup);
+
+async function answerCategories(request: Request) {
+  if (request.method === "GET") return Response.json(known);
+  const { name } = await request.json();
+  created.push(name);
+  if (categoryRefusal) return categoryRefusal;
+  const category = { id: known.length + 1, name };
+  known = [...known, category];
+  return Response.json(category, { status: 201 });
+}
 
 /** 読むだけの形で開く。 */
 async function view() {
@@ -235,7 +264,7 @@ test("入っている情報を、変えずに保存すると、同じものを�
   await press("保存する");
 
   await screen.findByText("保存しました");
-  expect(sent).toEqual([{ ...BASICS, overview: FILLED }]);
+  expect(sent).toEqual([{ ...BASICS, overview: FILLED, category_ids: [] }]);
 });
 
 test("空のままでも保存できる", async () => {
@@ -244,7 +273,7 @@ test("空のままでも保存できる", async () => {
   await press("保存する");
 
   await screen.findByText("保存しました");
-  expect(sent).toEqual([{ ...BASICS, overview: EMPTY }]);
+  expect(sent).toEqual([{ ...BASICS, overview: EMPTY, category_ids: [] }]);
 });
 
 test("物件の名前、駅、費用、設備を入れて保存する", async () => {
@@ -269,6 +298,7 @@ test("物件の名前、駅、費用、設備を入れて保存する", async ()
     {
       ...BASICS,
       name: "新しい名前",
+      category_ids: [],
       overview: {
         ...EMPTY,
         stations: [{ line: null, name: "見本駅", walk_minutes: 4 }],
@@ -340,4 +370,105 @@ test("保存したあとは、確かめずに移る", async () => {
   await waitFor(() => router.navigate(-1));
 
   await screen.findByText("前の画面");
+});
+
+/** フォームを開き、カテゴリーを選ぶダイアログも開く。 */
+async function openCategories() {
+  const router = await open();
+  await press("カテゴリーの追加");
+  await screen.findByRole("button", { name: "駅近" });
+  return router;
+}
+
+const searchBox = () =>
+  screen.getByRole<HTMLInputElement>("textbox", { name: "カテゴリーを検索" });
+/** ダイアログに並ぶカテゴリー */
+const choices = () =>
+  [...document.querySelectorAll("[aria-pressed]")].map(
+    ({ textContent }) => textContent,
+  );
+/** 編集画面に出ている、付けたカテゴリー */
+const attached = () =>
+  [...document.querySelectorAll("form [aria-label=カテゴリー] li")].map(
+    ({ textContent }) => textContent,
+  );
+
+test("カテゴリーを作った順に並べ、付け外しして、保存する", async () => {
+  property.categories = [known[1]];
+  await openCategories();
+  expect(document.activeElement).toBe(searchBox());
+  expect(choices()).toEqual(["駅近", "いちおし", "駅直結"]);
+  expect(attached()).toEqual(["いちおし"]);
+
+  await press("駅直結");
+  await press("駅近");
+  expect(attached()).toEqual(["駅近", "いちおし", "駅直結"]);
+  await press("いちおし");
+  expect(attached()).toEqual(["駅近", "駅直結"]);
+  await press("閉じる");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await press("保存する");
+
+  await screen.findByText("保存しました");
+  expect(sent[0].category_ids).toEqual([1, 3]);
+});
+
+test("検索で絞り込み、同じ名前があるときは、作るボタンを出さない", async () => {
+  await openCategories();
+
+  await user.type(searchBox(), "駅");
+  expect(choices()).toEqual(["駅近", "駅直結"]);
+  expect(screen.getByRole("button", { name: "「駅」を作る" })).toBeTruthy();
+
+  await user.type(searchBox(), "近 ");
+  expect(choices()).toEqual(["駅近"]);
+  expect(screen.queryByRole("button", { name: /を作る$/ })).toBeNull();
+});
+
+test("無い言葉は、その場で作って付ける。2 回押しても、1 つだけ作る", async () => {
+  await openCategories();
+  await user.type(searchBox(), " 庭付き ");
+  const button = screen.getByRole("button", { name: "「庭付き」を作る" });
+  fireEvent.click(button);
+  fireEvent.click(button);
+
+  const added = await screen.findByRole("button", { name: "庭付き" });
+  expect(added.getAttribute("aria-pressed")).toBe("true");
+  expect(created).toEqual(["庭付き"]);
+  expect(attached()).toEqual(["庭付き"]);
+  expect(document.activeElement).toBe(searchBox());
+});
+
+test("ほかで先に作られていたら、理由を出し、それを選べるようにする", async () => {
+  await openCategories();
+  categoryRefusal = Response.json(
+    { detail: "「庭付き」は、もうあります" },
+    { status: 409 },
+  );
+  known = [...known, { id: 4, name: "庭付き" }];
+  await user.type(searchBox(), "庭付き");
+  await press("「庭付き」を作る");
+
+  await screen.findByText("「庭付き」は、もうあります");
+  await screen.findByRole("button", { name: "庭付き" });
+  expect(screen.queryByRole("button", { name: /を作る$/ })).toBeNull();
+  expect(attached()).toEqual([]);
+});
+
+test("検索しただけなら、確かめずにやめる。選んだあとは確かめる", async () => {
+  await openCategories();
+  await user.type(searchBox(), "駅");
+  await press("閉じる");
+  await press("やめる");
+  expect(form()).toBeNull();
+
+  await press("Edit");
+  await press("カテゴリーの追加");
+  await user.click(await screen.findByRole("button", { name: "駅近" }));
+  await press("閉じる");
+  await press("やめる");
+  await press("保存しないでやめる");
+  expect(sent).toEqual([]);
+  await press("Edit");
+  expect(attached()).toEqual([]);
 });
