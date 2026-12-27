@@ -13,10 +13,8 @@ test("賃貸は 1 か月の価格と分かるように書く", () => {
   );
 });
 
-test("価格が決まっていなければ、未定と書く", () => {
-  expect(describePrice({ deal_type: "rent", price_yen: null })).toBe(
-    "賃貸 価格未定",
-  );
+test("価格が決まっていなければ、ハイフンを書く", () => {
+  expect(describePrice({ deal_type: "rent", price_yen: null })).toBe("賃貸 -");
 });
 
 test("一般ユーザーに見えない物件だけ、理由を出す", () => {
