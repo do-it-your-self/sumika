@@ -3,7 +3,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 from app.floor_outline import FloorOutline
-from app.floor_plans.schemas import FloorPlanInHouse, PlacedFloorPlan
+from app.floor_plans.schemas import FloorPlanInHouse
 from app.properties.schemas import RequiredText
 from app.viewing.schemas import IndoorFloorHeights, Viewpoint
 
@@ -23,8 +23,6 @@ class RoomShape(BaseModel):
 class RoomDrawing(BaseModel):
     """部屋を描くときに要るもの。"""
 
-    floor_heights_m: IndoorFloorHeights
-    floor_plans: Annotated[list[PlacedFloorPlan], Field(description="重ねてある間取り図")]
     rooms: Annotated[list[RoomShape], Field(description="描いてある部屋")]
 
 

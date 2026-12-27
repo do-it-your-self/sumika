@@ -20,7 +20,6 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { PropertyInformationPage } from "./pages/PropertyInformationPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
-import { RoomsPage } from "./pages/RoomsPage";
 import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
 import { ViewingPage } from "./pages/ViewingPage";
@@ -67,7 +66,6 @@ export function App() {
                   path="information"
                   element={<PropertyInformationPage />}
                 />
-                <Route path="rooms" element={<RoomsPage />} />
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />
                 <Route path="documents">

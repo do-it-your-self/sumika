@@ -11,7 +11,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { RoomDrawing, RoomShape } from "../../src/api";
 import { client } from "../../src/api/client.gen";
-import { RoomsPage } from "../../src/pages/RoomsPage";
+import { FloorPlansPage } from "../../src/pages/FloorPlansPage";
 import { createQueryClient } from "../../src/query-client";
 
 // 3DGS は読まずに、2 階分の空の図を出す
@@ -40,10 +40,12 @@ const LIVING: RoomShape = {
 };
 
 let drawing: RoomDrawing;
+let floorHeights: number[];
 let sent: RoomShape[][];
 
 beforeEach(() => {
-  drawing = { floor_heights_m: [0, 3], floor_plans: [], rooms: [] };
+  drawing = { rooms: [] };
+  floorHeights = [0, 3];
   sent = [];
   client.setConfig({
     baseUrl: "http://localhost",
@@ -51,6 +53,13 @@ beforeEach(() => {
       const request = input as Request;
       if (request.url.endsWith("/companies/me/properties")) {
         return Response.json([{ id: 1, name: "見本レジデンス 101" }]);
+      }
+      if (request.url.endsWith("/floor-plans")) {
+        return Response.json({
+          floor_heights_m: floorHeights,
+          candidates: [],
+          floor_plans: [],
+        });
       }
       if (request.method === "GET") return Response.json(drawing);
       const rooms = await request.json();
@@ -87,17 +96,19 @@ afterEach(() => {
 async function openPage() {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={["/company/properties/1/rooms"]}>
+      <MemoryRouter initialEntries={["/company/properties/1/floor-plans"]}>
         <Routes>
           <Route
-            path="/company/properties/:propertyId/rooms"
-            element={<RoomsPage />}
+            path="/company/properties/:propertyId/floor-plans"
+            element={<FloorPlansPage />}
           />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading");
+  fireEvent.click(
+    await screen.findByRole("button", { name: "2. 区画を決める" }),
+  );
 }
 
 function press(name: string) {
@@ -200,14 +211,4 @@ test("保存してある部屋を選んで、角を動かし、消す", async ()
     press("部屋を保存する");
     expect(sent[1]).toEqual([]);
   });
-});
-
-test("床の高さが無い家では、描けないことを知らせる", async () => {
-  drawing.floor_heights_m = [];
-  await openPage();
-
-  await screen.findByText(
-    "この家は、床の高さがまだ測られていないので、部屋を描けません",
-  );
-  expect(screen.queryByRole("button")).toBeNull();
 });

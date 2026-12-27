@@ -40,7 +40,8 @@ class FloorPlanPlacement(BaseModel):
 class PlacedFloorPlan(FloorPlanPlacement):
     """会社が重ねた間取り図。"""
 
-    file_id: Annotated[int, Field(description="資料に添えた画像")]
+    file_id: Annotated[int, Field(description="資料に添えた画像か PDF")]
+    page_number: Annotated[int, Field(ge=1, description="PDF の何ページ目か。画像は 1")]
 
 
 class FloorPlanInHouse(FloorPlanPlacement):
@@ -50,10 +51,17 @@ class FloorPlanInHouse(FloorPlanPlacement):
 
 
 class PlanCandidate(BaseModel):
-    """資料に添えてある、間取り図に選べる画像。"""
+    """資料に添えてある、間取り図に選べる画像と PDF。"""
 
     file_id: int
     original_name: str
+    content_type: str
+
+
+class PlanPages(BaseModel):
+    """間取り図に選ぶファイルの、ページの数。画像は 1。"""
+
+    page_count: int
 
 
 class FloorPlanDrawing(BaseModel):

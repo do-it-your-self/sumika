@@ -5,6 +5,8 @@ import type { FloorPoint } from "../overhead-map/floor-outline";
 export interface FloorPlanDraft {
   floorHeight: number;
   fileId: number;
+  /** PDF の何ページ目か。画像は 1 */
+  pageNumber: number;
   onImage: FloorPoint[];
   onFloor: FloorPoint[];
 }
@@ -13,6 +15,7 @@ export function startDraft(saved: PlacedFloorPlan): FloorPlanDraft {
   return {
     floorHeight: saved.floor_height_m,
     fileId: saved.file_id,
+    pageNumber: saved.page_number,
     onImage: saved.pins.map((pin) => pin.on_image),
     onFloor: saved.pins.map((pin) => pin.on_floor),
   };

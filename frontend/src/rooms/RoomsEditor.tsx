@@ -1,6 +1,5 @@
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import type { RoomShape } from "../api";
-import type { FetchFile } from "../house-viewer/download";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
 import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
@@ -16,7 +15,7 @@ import {
   OverheadMap,
 } from "../overhead-map/OverheadMap";
 import { SmallButton } from "../overhead-map/SmallButton";
-import { useFloorPictures } from "../overhead-map/use-floor-pictures";
+import type { FloorPicturesState } from "../overhead-map/use-floor-pictures";
 import { DrawnRooms } from "./DrawnRooms";
 import {
   alignToRooms,
@@ -35,8 +34,10 @@ const HINTS: Record<Tool, string> = {
 };
 
 interface RoomsEditorProps {
-  fetchSplat: FetchFile;
+  map: FloorPicturesState;
   floorHeights: number[];
+  floorHeight: number;
+  onChooseFloor: (floorHeight: number) => void;
   saved: RoomShape[];
   /** その階の部屋の下に敷くもの */
   underlay: (floorHeight: number) => ReactNode;
@@ -49,9 +50,11 @@ interface RoomsEditorProps {
 }
 
 /** 上から見た家の図の上で、部屋を囲み、名前を付ける。 */
-export default function RoomsEditor({
-  fetchSplat,
+export function RoomsEditor({
+  map,
   floorHeights,
+  floorHeight,
+  onChooseFloor,
   saved,
   underlay,
   isSaving,
@@ -59,9 +62,7 @@ export default function RoomsEditor({
   onSave,
   onChange,
 }: RoomsEditorProps) {
-  const map = useFloorPictures(fetchSplat, floorHeights);
   const [rooms, setRooms] = useState(saved);
-  const [floorHeight, setFloorHeight] = useState(floorHeights[0]);
   const [tool, setTool] = useState<Tool>(() => {
     if (saved.length > 0) return "edit";
     return "draw";
@@ -72,6 +73,13 @@ export default function RoomsEditor({
   const [problem, setProblem] = useState<string | null>(null);
   /** 押している間に動かしている角 */
   const movingRef = useRef<RoomCorner | null>(null);
+  // 階を替えたら、前の階で囲んでいた途中の角と、選んでいた部屋は残さない
+  const [lastFloor, setLastFloor] = useState(floorHeight);
+  if (floorHeight !== lastFloor) {
+    setLastFloor(floorHeight);
+    setDraft([]);
+    setSelected(null);
+  }
 
   function change(next: RoomShape[]) {
     setRooms(next);
@@ -81,12 +89,6 @@ export default function RoomsEditor({
 
   function chooseTool(next: Tool) {
     setTool(next);
-    setDraft([]);
-    setSelected(null);
-  }
-
-  function chooseFloor(next: number) {
-    setFloorHeight(next);
     setDraft([]);
     setSelected(null);
   }
@@ -139,7 +141,9 @@ export default function RoomsEditor({
     }
     const unnamed = rooms.findIndex(({ name }) => !name.trim());
     if (unnamed !== -1) {
-      setFloorHeight(rooms[unnamed].floor_height_m);
+      const floor = rooms[unnamed].floor_height_m;
+      setLastFloor(floor);
+      onChooseFloor(floor);
       setSelected(unnamed);
       setProblem("部屋の名前を書いてください");
       return;
@@ -154,15 +158,6 @@ export default function RoomsEditor({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-        <ChoiceButtons
-          label="階"
-          choices={floorHeights.map((height) => ({
-            value: height,
-            name: nameFloor(floorHeights, height),
-          }))}
-          chosen={floorHeight}
-          onChoose={chooseFloor}
-        />
         <ChoiceButtons
           label="すること"
           choices={(Object.keys(TOOLS) as Tool[]).map((name) => ({
@@ -215,7 +210,7 @@ export default function RoomsEditor({
       </div>
       <div
         data-house-picture
-        className="relative h-[calc(100dvh-18rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
+        className="relative h-[calc(100dvh-24rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
       >
         {map.status === "loading" && <LoadProgress percent={map.percent} />}
         {map.status === "failed" && <LoadFailure />}

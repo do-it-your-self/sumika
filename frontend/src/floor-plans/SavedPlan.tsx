@@ -14,6 +14,7 @@ export function SavedPlan({ propertyId, plan }: SavedPlanProps) {
   const file = useQuery(
     getPlanCandidateImageOptions({
       path: { property_id: propertyId, file_id: plan.file_id },
+      query: { page: plan.page_number },
     }),
   );
   const image = usePlanImage(file.data);

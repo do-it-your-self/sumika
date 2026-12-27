@@ -780,7 +780,6 @@ test("物件の管理のカードを押すと、公開していない物件も�
     settings.map((link) => [link.textContent, link.getAttribute("href")]),
   ).toEqual([
     ["物件情報", "/company/properties/7/information"],
-    ["部屋", "/company/properties/7/rooms"],
     ["間取り図", "/company/properties/7/floor-plans"],
     ["資料", "/company/properties/7/documents"],
     ["防犯", "/company/properties/7/security"],
