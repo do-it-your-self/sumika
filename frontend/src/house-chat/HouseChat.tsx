@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { ConversationDetail, DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import { InquirySwitch } from "../inquiries/InquirySwitch";
 import { ToolButton } from "../viewing/ToolButton";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
@@ -45,6 +46,7 @@ export function HouseChat({
     savedConversation,
   );
   const [isOpen, setIsOpen] = useState(false);
+  const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
 
   // 囲みを引用したら、続けて質問を書けるようにする
@@ -54,6 +56,7 @@ export function HouseChat({
   if (quoteCount !== lastQuoteCount) {
     setLastQuoteCount(quoteCount);
     setIsOpen(true);
+    setIsInquiring(false);
   }
   useEffect(() => {
     if (quoteCount > 0) inputRef.current?.focus({ preventScroll: true });
@@ -93,14 +96,24 @@ export function HouseChat({
           <Minus aria-hidden="true" className="size-5" />
         </button>
         <div className="min-h-0 flex-1">
-          <ChatPanel
-            conversation={conversation}
-            circling={circling}
-            hasHistory={!isVisitor}
-            inputRef={inputRef}
-            onVisitObject={visitObject}
-            onOpenPage={setOpenPage}
-          />
+          <InquirySwitch
+            propertyId={propertyId}
+            isVisitor={isVisitor}
+            isInquiring={isInquiring}
+            onSwitch={setIsInquiring}
+          >
+            {(inquiryButton) => (
+              <ChatPanel
+                conversation={conversation}
+                circling={circling}
+                hasHistory={!isVisitor}
+                inquiryButton={inquiryButton}
+                inputRef={inputRef}
+                onVisitObject={visitObject}
+                onOpenPage={setOpenPage}
+              />
+            )}
+          </InquirySwitch>
         </div>
       </section>
       {buttonPlace &&
