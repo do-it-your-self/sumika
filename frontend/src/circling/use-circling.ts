@@ -45,7 +45,8 @@ export function useCircling(): Circling {
     quoteCount,
     start: () => setIsActive(true),
     finish: () => setIsActive(false),
-    add: (scene, place) => setView(addPlace(view, scene, place)),
+    // 物の名前を待つ間に、ほかの囲みが増えることがある
+    add: (scene, place) => setView((now) => addPlace(now, scene, place)),
     remove: (place) => {
       if (view) setView(removePlace(view, place));
       unquote(place);

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import type { CircledPlace } from "../api";
 import type { Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
@@ -11,6 +12,8 @@ interface MemoWriterProps {
   scene: SplatScene;
   /** 書き始めから引いてある線。囲みをメモにするときの、囲んだ線 */
   firstStrokes: Stroke[];
+  /** メモにする囲み。囲まずに書くときは無い */
+  circled?: CircledPlace;
   creation: ReturnType<typeof useMemos>["creation"];
   onDraftChange: (hasDraft: boolean) => void;
   onClose: (isSaved: boolean) => void;
@@ -21,6 +24,7 @@ export function MemoWriter({
   propertyId,
   scene,
   firstStrokes,
+  circled,
   creation,
   onDraftChange,
   onClose,
@@ -44,7 +48,7 @@ export function MemoWriter({
   function save() {
     // ボタンが押せなくなる前に、もう一度押されることがある
     if (queryClient.isMutating({ mutationKey: CREATION_KEY })) return;
-    const memo = composeMemo(scene, strokes);
+    const memo = composeMemo(scene, strokes, circled);
     setIsOutsideHouse(!memo);
     if (!memo) return;
     creation.mutate(

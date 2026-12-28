@@ -35,7 +35,11 @@ function sceneWith(surfaces: Record<number, HousePoint>) {
   return {
     viewpoint: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
     findSurface: (points: ScreenPoint[]) =>
-      points.map(([x]) => surfaces[x]).find(Boolean) ?? null,
+      points
+        .map(([x]) => surfaces[Number(x.toFixed(2))])
+        .filter(Boolean)
+        .map((point) => ({ point, splats: [[7, 0.6]] }))
+        .at(0) ?? null,
     capture: () => document.createElement("canvas"),
   } as unknown as SplatScene;
 }
@@ -50,4 +54,20 @@ test("真ん中に家が無ければ、線の書き始めに立てる", () => {
   const scene = sceneWith({ 0.1: [2, 1, 0] });
 
   expect(composeMemo(scene, STROKES)?.anchor).toEqual([2, 1, 0]);
+});
+
+test("囲んでから書き足しても、囲んだ所の真ん中に立てる", () => {
+  const scene = sceneWith({ 0: [0, 1, 0], [-0.15]: [1, 1, 0] });
+  const [circle, added] = STROKES;
+
+  const circled = { line: circle, object: { object_id: 3, name: "棚" } };
+  const memo = composeMemo(scene, [circle, added], circled);
+  expect(memo?.anchor).toEqual([1, 1, 0]);
+  expect(memo?.splats).toEqual([[7, 0.6]]);
+  expect(memo?.object_id).toBe(3);
+  // 囲んだ線を消したら、残った線の真ん中にする
+  const rest = sceneWith({ 0.15: [2, 1, 0] });
+  const left = composeMemo(rest, [added], circled);
+  expect(left?.anchor).toEqual([2, 1, 0]);
+  expect(left?.object_id).toBeNull();
 });

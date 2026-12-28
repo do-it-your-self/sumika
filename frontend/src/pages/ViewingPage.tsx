@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { ViewingDetail } from "../api";
+import type { CircledPlace, ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
@@ -104,6 +104,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   useObjectInLink(visit);
   // 書いているメモの、最初の線。書いていない間は無い
   const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+  // 書いているメモの、もとの囲み。囲まずに書くときは無い
+  const [memoPlace, setMemoPlace] = useState<CircledPlace>();
   const [hasMemoDraft, setHasMemoDraft] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
@@ -123,9 +125,10 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
     else circling.finish();
   }
 
-  function writeMemo(strokes: Stroke[]) {
+  function writeMemo(strokes: Stroke[], place?: CircledPlace) {
     circling.finish();
     setFirstStrokes(strokes);
+    setMemoPlace(place);
   }
 
   function endMemo(isSaved: boolean) {
@@ -164,7 +167,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
                       scene={scene}
                       circling={circling}
                       onWriteMemo={(place) => {
-                        if (place) writeMemo([place.line]);
+                        if (place) writeMemo([place.line], place);
                         else writeMemo([]);
                       }}
                     />
@@ -181,6 +184,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
                       propertyId={propertyId}
                       scene={scene}
                       firstStrokes={firstStrokes}
+                      circled={memoPlace}
                       onDraftChange={setHasMemoDraft}
                       onWritingEnd={endMemo}
                     />

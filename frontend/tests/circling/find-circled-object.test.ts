@@ -1,9 +1,11 @@
-import { expect, test } from "vitest";
-import type { ObjectSummary } from "../../src/api";
+import { beforeEach, expect, test } from "vitest";
+import type { ObjectSummary, PointedPlace } from "../../src/api";
+import { client } from "../../src/api/client.gen";
 import { findCircledObject } from "../../src/circling/find-circled-object";
 import type { Stroke } from "../../src/handwriting/strokes";
 import type {
   HousePoint,
+  ScreenPoint,
   SplatScene,
 } from "../../src/house-viewer/splat-scene";
 
@@ -32,12 +34,16 @@ function windowAt(id: number, x: number, y: number, z: number): ObjectSummary {
 /** 原点から -z を向き、遠くても同じ大きさに見える家。10 m が画面の高さになる。 */
 function houseShowing(surface: HousePoint | null) {
   return {
-    viewpoint: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    viewpoint: { x: 0, y: 1, z: 0, yaw: 0, pitch: 0 },
     locate: ([x, y, z]: HousePoint) => {
       if (z > 0) return null;
       return { at: [x / 10, -y / 10], distance: -z };
     },
-    findSurface: () => surface,
+    findSurface: (points: ScreenPoint[]) => {
+      aimed = points;
+      if (!surface) return null;
+      return { point: surface, splats: [[7, 0.6]] };
+    },
   } as unknown as SplatScene;
 }
 
@@ -50,46 +56,81 @@ function circle(x: number, y: number, size: number): Stroke {
   ];
 }
 
-const NEAR = box(1, 0, 0, -3);
+const HIT = box(1, 0, 0, -3);
+let aimed: ScreenPoint[];
+let asked: PointedPlace[];
+let answer: () => Response;
 
-test("囲みと一番重なる物を選ぶ。大きさがずれていてもよい", () => {
-  const objects = [box(2, 0.6, 0, -3), NEAR, box(3, 3, 0, -3)];
-  const scene = houseShowing([0, 0, -2.5]);
+beforeEach(() => {
+  aimed = [];
+  asked = [];
+  answer = () => Response.json(HIT);
+  client.setConfig({
+    baseUrl: "http://localhost",
+    fetch: async (input) => {
+      asked.push(await (input as Request).json());
+      return answer();
+    },
+  });
+});
 
-  for (const size of [0.7, 1, 1.6]) {
-    expect(findCircledObject(scene, circle(0, 0, size), objects)?.id).toBe(1);
+test("囲みの真ん中へ出した光線が当たった物を選ぶ", async () => {
+  const found = await findCircledObject(
+    houseShowing([0, 0, -2.5]),
+    "sample",
+    circle(2, 0, 1),
+    [],
+  );
+
+  expect(found?.id).toBe(1);
+  expect(aimed).toHaveLength(1);
+  expect(aimed[0][0]).toBeCloseTo(0.2);
+  expect(asked).toEqual([
+    { seen_from: [0, 1, 0], surface: [0, 0, -2.5], splats: [[7, 0.6]] },
+  ]);
+});
+
+test("物でない所や、聞けなかったときは、物とみなさない", async () => {
+  const find = () =>
+    findCircledObject(houseShowing([0, 0, -2]), "sample", circle(0, 0, 1), [
+      HIT,
+    ]);
+
+  answer = () => Response.json(null);
+  expect(await find()).toBeNull();
+  answer = () => Response.json({}, { status: 500 });
+  expect(await find()).toBeNull();
+});
+
+test("窓は、光線がブラインドや外に当たっても、囲みと一番重なれば選ぶ", async () => {
+  const objects = [windowAt(2, 0, 0, -3)];
+  const find = (surface: HousePoint, size: number) =>
+    findCircledObject(
+      houseShowing(surface),
+      "sample",
+      circle(0, 0, size),
+      objects,
+    );
+
+  for (const z of [-2.8, -20]) {
+    expect((await find([0, 0, z], 1))?.id).toBe(2);
   }
+  expect(asked).toEqual([]);
+  // 手前の物に遮られているときや、窓の一部だけを囲んだときは、光線で決める
+  expect((await find([0, 0, -1], 1))?.id).toBe(1);
+  expect((await find([0, 0, -2.8], 0.3))?.id).toBe(1);
 });
 
-test("物から離れた所や、物よりずっと大きく囲んだ所は、物とみなさない", () => {
-  const scene = houseShowing([0, 0, -2.5]);
+test("空しか見えない所では、囲みと重なる窓だけを選ぶ", async () => {
+  const sky = houseShowing(null);
+  const objects = [HIT, windowAt(2, 0.6, 0, -3), windowAt(3, 0, 0, -3)];
+  const find = (line: Stroke, among: ObjectSummary[]) =>
+    findCircledObject(sky, "sample", line, among);
 
-  expect(findCircledObject(scene, circle(3, 3, 1), [NEAR])).toBeNull();
-  expect(findCircledObject(scene, circle(0, 0, 4), [NEAR])).toBeNull();
-});
-
-test("壁の向こうに隠れた物は選ばない", () => {
-  const behind = box(1, 0, 0, -6);
-
-  expect(
-    findCircledObject(houseShowing([0, 0, -2]), circle(0, 0, 1), [behind]),
-  ).toBeNull();
-});
-
-test("窓は、外が見えていても、空しか見えなくても選ぶ。手前が遮られていれば選ばない", () => {
-  const objects = [windowAt(1, 0, 0, -3)];
-  const line = circle(0, 0, 1);
-
-  for (const surface of [[0, 0, -20], null] as (HousePoint | null)[]) {
-    expect(findCircledObject(houseShowing(surface), line, objects)?.id).toBe(1);
-  }
-  expect(findCircledObject(houseShowing([0, 0, -1]), line, objects)).toBeNull();
-});
-
-test("後ろまで続く物は選ばない", () => {
-  const scene = houseShowing([0, 0, -0.2]);
-
-  expect(
-    findCircledObject(scene, circle(0, 0, 1), [box(1, 0, 0, 0)]),
-  ).toBeNull();
+  expect((await find(circle(0, 0, 1), objects))?.id).toBe(3);
+  expect(await find(circle(0, 0, 1), [HIT])).toBeNull();
+  expect(await find(circle(3, 3, 1), objects)).toBeNull();
+  // 後ろまで続く窓は、見える大きさが決まらない
+  expect(await find(circle(0, 0, 1), [windowAt(4, 0, 0, 0)])).toBeNull();
+  expect(asked).toEqual([]);
 });

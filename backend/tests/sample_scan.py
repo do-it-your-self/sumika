@@ -167,8 +167,9 @@ def _save_objects(session: Session, scan: Scan, image_dir: Path) -> list[SceneOb
         _save_file(session, scan, role, role)
         for role in ("splat", "splat_labels", "splat_objects", "splat_labels_meta")
     ]
-    # 粒ごとの物の番号。1 粒に 2 バイト
-    (image_dir / "splat_objects").write_bytes(bytes([1, 0, 2, 0, 3, 0]))
+    # 窓、ドア、木、壁、何か分からない粒の順。物の番号は 1 粒に 2 バイト、名前の番号は 1 バイト
+    (image_dir / "splat_objects").write_bytes(bytes([1, 0, 2, 0, 3, 0, 0, 0, 0, 0]))
+    (image_dir / "splat_labels").write_bytes(bytes([1, 2, 3, 4, 0]))
     flag_set = save(
         session,
         SplatFlagSet(
@@ -181,6 +182,10 @@ def _save_objects(session: Session, scan: Scan, image_dir: Path) -> list[SceneOb
             splat_count=30,
             method={},
         ),
+    )
+    save(
+        session,
+        Label(label_set_id=label_set.id, label_id=4, name="wall", ja="壁", kind="surface"),
     )
     objects = []
     for number, (name, ja) in enumerate((("window", "窓"), ("door", "ドア"), ("tree", "木")), 1):

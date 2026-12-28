@@ -9,6 +9,7 @@ from app.memos.ownership import OwnMemo, OwnMemos
 from app.memos.schemas import MemoDetail, MemoScene, MemoSummary, NewMemo
 from app.memos.writing import THUMBNAIL_TYPE, delete_memo, save_memo
 from app.objects.models import SceneObject
+from app.scans.stored_files import ScanStorage
 from app.uploads.storage import UploadStorage
 from app.users.logged_in_person import LoggedInPerson
 from app.viewing.default_scan import default_scan_of
@@ -51,9 +52,10 @@ def create_memo(
     author: LoggedInPerson,
     session: DatabaseSession,
     storage: UploadStorage,
+    scan_storage: ScanStorage,
 ) -> MemoDetail:
-    """手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。"""
-    memo = save_memo(session, storage, author, default_scan_of(chosen), content)
+    """手書きのメモを残す。どの物に書いたかは、光線を遮った粒から決める。"""
+    memo = save_memo(session, storage, scan_storage, author, default_scan_of(chosen), content)
     return MemoDetail.model_validate(memo)
 
 
