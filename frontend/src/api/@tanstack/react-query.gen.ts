@@ -883,7 +883,7 @@ export const listMemosOptions = (options: Options<ListMemosData>) => queryOption
 /**
  * Create Memo
  *
- * 手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。
+ * メモを残す。どの物に書いたかは、札を立てる点から決める。
  */
 export const createMemoMutation = (options?: Partial<Options<CreateMemoData>>): UseMutationOptions<CreateMemoResponse, CreateMemoError, Options<CreateMemoData>> => {
     const mutationOptions: UseMutationOptions<CreateMemoResponse, CreateMemoError, Options<CreateMemoData>> = {

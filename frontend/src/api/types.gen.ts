@@ -1013,15 +1013,30 @@ export type LevelInScene = {
 /**
  * MemoDetail
  *
- * 手書きのメモ。
+ * 残したメモ。
  */
 export type MemoDetail = {
     /**
      * Strokes
      *
-     * 手書きの線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
      */
     strokes: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     */
+    note_strokes: Array<Array<[
         number,
         number
     ]>>;
@@ -1076,6 +1091,21 @@ export type MemoScene = {
      * 壁や床など、物でない所なら null
      */
     object: MemoObject | null;
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     */
+    note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
     /**
      * 書いたときの視点。書いた後に、内見で見せる家が替わっていれば null
      */
@@ -1181,9 +1211,24 @@ export type NewMemo = {
     /**
      * Strokes
      *
-     * 手書きの線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
      */
     strokes: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     */
+    note_strokes: Array<Array<[
         number,
         number
     ]>>;
@@ -1194,7 +1239,7 @@ export type NewMemo = {
     /**
      * Anchor
      *
-     * 書いた線の先に見えている、家の表面の点
+     * 札を立てる、家の表面の点
      */
     anchor: [
         number,

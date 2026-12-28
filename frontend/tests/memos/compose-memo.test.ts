@@ -6,7 +6,7 @@ import type {
   ScreenPoint,
   SplatScene,
 } from "../../src/house-viewer/splat-scene";
-import { composeMemo } from "../../src/memos/compose-memo";
+import { composeMemo, type Written } from "../../src/memos/compose-memo";
 
 const STROKES: Stroke[] = [
   [
@@ -18,6 +18,9 @@ const STROKES: Stroke[] = [
     [0.2, 0],
   ],
 ];
+
+const CIRCLED: Written = { strokes: STROKES, text: "", note_strokes: [] };
+const TYPED: Written = { strokes: [], text: "網戸", note_strokes: [] };
 
 beforeEach(() => {
   // jsdom は canvas を持たない
@@ -43,11 +46,23 @@ function sceneWith(surfaces: Record<number, HousePoint>) {
 test("札は、書いた所の真ん中に立てる", () => {
   const scene = sceneWith({ 0: [0, 1, 0], [-0.2]: [1, 1, 0] });
 
-  expect(composeMemo(scene, STROKES)?.anchor).toEqual([0, 1, 0]);
+  expect(composeMemo(scene, CIRCLED)?.anchor).toEqual([0, 1, 0]);
 });
 
 test("真ん中に家が無ければ、線の書き始めに立てる", () => {
   const scene = sceneWith({ 0.1: [2, 1, 0] });
 
-  expect(composeMemo(scene, STROKES)?.anchor).toEqual([2, 1, 0]);
+  expect(composeMemo(scene, CIRCLED)?.anchor).toEqual([2, 1, 0]);
+});
+
+test("線を引いていないメモの札は、画面の中央に立てる", () => {
+  const scene = sceneWith({ 0: [0, 1, 0], 0.3: [3, 1, 0] });
+
+  expect(composeMemo(scene, TYPED)?.anchor).toEqual([0, 1, 0]);
+});
+
+test("中央に家が無ければ、その近くに立てる", () => {
+  const scene = sceneWith({ 0.3: [3, 1, 0] });
+
+  expect(composeMemo(scene, TYPED)?.anchor).toEqual([3, 1, 0]);
 });

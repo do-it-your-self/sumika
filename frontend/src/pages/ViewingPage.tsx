@@ -146,8 +146,9 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
 
   return (
     <PlaceDragging onDrop={circling.quote}>
-      {/* スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く */}
-      <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)]">
+      {/* スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く。
+        右にメモのノートを出している間は、地図とチャットを、その左へ寄せる */}
+      <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)] sm:has-[#memo-note]:[--note-space:23rem]">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
             <HouseViewer
@@ -238,7 +239,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
         {/* 右上のメニューの下に、地図とチャットを並べる。
           下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
-        <div className="pointer-events-none absolute top-28 right-4 bottom-24 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start xl:bottom-4">
+        <div className="pointer-events-none absolute top-28 right-[calc(var(--note-space,0rem)+1rem)] bottom-24 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start xl:bottom-4">
           <div
             ref={setMapPlace}
             data-held={isHeld || undefined}

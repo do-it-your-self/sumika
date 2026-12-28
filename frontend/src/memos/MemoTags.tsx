@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { MemoDetail } from "../api";
-import { Handwriting } from "../handwriting/Handwriting";
-import { boundsOf, STROKE_WIDTH, type Stroke } from "../handwriting/strokes";
+import { StrokesPicture } from "../handwriting/StrokesPicture";
 import type { SplatScene } from "../house-viewer/splat-scene";
-import { nameMemo } from "./memo-name";
+import { MemoMarkdown } from "./MemoMarkdown";
+import { firstLineOf, nameMemo } from "./memo-name";
 import type { useMemos } from "./use-memos";
 
 /** これより遠い札は出さない（m）。別の部屋の札で、画面が埋まらないようにする */
@@ -98,7 +98,7 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
             aria-expanded={isOpen}
             onClick={onToggle}
           >
-            <MemoPicture strokes={memo.strokes} isLarge={isOpen} />
+            <MemoFace memo={memo} isOpen={isOpen} />
           </button>
           {isOpen && <DeleteMemoButton memo={memo} deletion={deletion} />}
         </div>
@@ -108,26 +108,36 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
   );
 }
 
-interface MemoPictureProps {
-  strokes: Stroke[];
-  isLarge: boolean;
-}
-
-/** 書いた所だけを、枠いっぱいに収める。 */
-function MemoPicture({ strokes, isLarge }: MemoPictureProps) {
-  const { left, top, width, height } = boundsOf(strokes);
-  const margin = STROKE_WIDTH;
-  let size = "h-10 w-16";
-  if (isLarge) size = "h-32 w-52";
+/**
+ * 札の中身。閉じている間は、ノートの最初の行を出し、文字が無ければ手書きの絵を出す。
+ * 開くと、書いたものを全部出す。
+ */
+function MemoFace({ memo, isOpen }: { memo: MemoDetail; isOpen: boolean }) {
+  const title = firstLineOf(memo.text);
+  if (!isOpen) {
+    if (title) {
+      return (
+        <span className="block max-w-40 truncate px-1 leading-8">{title}</span>
+      );
+    }
+    let strokes = memo.note_strokes;
+    if (strokes.length === 0) strokes = memo.strokes;
+    return <StrokesPicture strokes={strokes} className="h-10 w-16" />;
+  }
   return (
-    <svg
-      aria-hidden="true"
-      viewBox={`${left - margin} ${top - margin} ${width + margin * 2} ${height + margin * 2}`}
-      className={size}
-    >
-      {/* 家の上に書いたときの黄色は、明るい札では見えない */}
-      <Handwriting strokes={strokes} color="currentColor" />
-    </svg>
+    <span className="grid max-h-80 w-64 justify-items-center gap-2 overflow-y-auto p-1">
+      {title && (
+        <span className="wrap-break-word w-full">
+          <MemoMarkdown text={memo.text} />
+        </span>
+      )}
+      {memo.note_strokes.length > 0 && (
+        <StrokesPicture strokes={memo.note_strokes} className="h-32 w-52" />
+      )}
+      {memo.strokes.length > 0 && (
+        <StrokesPicture strokes={memo.strokes} className="h-32 w-52" />
+      )}
+    </span>
   );
 }
 

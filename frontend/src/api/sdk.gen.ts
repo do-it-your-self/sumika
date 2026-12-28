@@ -545,7 +545,7 @@ export const listMemos = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Create Memo
  *
- * 手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。
+ * メモを残す。どの物に書いたかは、札を立てる点から決める。
  */
 export const createMemo = <ThrowOnError extends boolean = false>(options: Options<CreateMemoData, ThrowOnError>): RequestResult<CreateMemoResponses, CreateMemoErrors, ThrowOnError> => (options.client ?? client).post<CreateMemoResponses, CreateMemoErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

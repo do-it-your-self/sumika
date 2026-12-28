@@ -1,22 +1,23 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Handwriting } from "../handwriting/Handwriting";
 import type { Stroke } from "../handwriting/strokes";
-import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { composeMemo } from "./compose-memo";
+import { MemoNote } from "./MemoNote";
 import { CREATION_KEY, type useMemos } from "./use-memos";
 
 interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
-  /** 書き始めから引いてある線。囲みをメモにするときの、囲んだ線 */
+  /** 家の画面の上の線。囲みをメモにするときの、囲んだ線。囲まずに書くときは空 */
   firstStrokes: Stroke[];
   creation: ReturnType<typeof useMemos>["creation"];
   onDraftChange: (hasDraft: boolean) => void;
   onClose: (isSaved: boolean) => void;
 }
 
-/** 止めた画面に手書きし、残すか、やめるかを選ぶ。 */
+/** 止めた画面の右のノートに書き、残すか、やめるかを選ぶ。 */
 export function MemoWriter({
   propertyId,
   scene,
@@ -26,25 +27,31 @@ export function MemoWriter({
   onClose,
 }: MemoWriterProps) {
   const queryClient = useQueryClient();
-  const [strokes, setStrokes] = useState(firstStrokes);
+  const [text, setText] = useState("");
+  const [noteStrokes, setNoteStrokes] = useState<Stroke[]>([]);
   const [isOutsideHouse, setIsOutsideHouse] = useState(false);
 
   // 前に残せなかったことを、書き始めに出さない
   const { reset } = creation;
   useEffect(() => reset(), [reset]);
 
-  function change(next: Stroke[]) {
-    // 送っている間に書き足すと、残らない線ができる
+  function write(nextText: string, nextStrokes: Stroke[]) {
+    // 送っている間に書き足すと、残らない所ができる
     if (creation.isPending) return;
-    setStrokes(next);
-    onDraftChange(next.length > 0);
+    setText(nextText);
+    setNoteStrokes(nextStrokes);
+    onDraftChange(nextText.trim() !== "" || nextStrokes.length > 0);
     setIsOutsideHouse(false);
   }
 
   function save() {
     // ボタンが押せなくなる前に、もう一度押されることがある
     if (queryClient.isMutating({ mutationKey: CREATION_KEY })) return;
-    const memo = composeMemo(scene, strokes);
+    const memo = composeMemo(scene, {
+      strokes: firstStrokes,
+      text,
+      note_strokes: noteStrokes,
+    });
     setIsOutsideHouse(!memo);
     if (!memo) return;
     creation.mutate(
@@ -55,59 +62,57 @@ export function MemoWriter({
 
   let failure: string | undefined;
   if (isOutsideHouse) {
-    failure = "家が写っていない所です。家に重ねて書いてください";
+    failure = "家が写っていない所です。家の方を向いてから書いてください";
   } else if (creation.isError) {
     failure =
       "メモを残せませんでした。通信の状態を確かめて、もう一度試してください";
   }
-  const isEmpty = strokes.length === 0;
-  const isUntouchedCircle = !isEmpty && strokes === firstStrokes;
+  const isEmpty =
+    firstStrokes.length === 0 && text.trim() === "" && noteStrokes.length === 0;
 
   return (
     <>
-      <WritingSurface
-        label="メモを書く所"
-        strokes={strokes}
-        onChange={change}
-      />
-      <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
-        <div className="flex gap-1 rounded-full bg-panel shadow-md p-1">
+      {/* 囲んだ所は、どこのメモかが分かるように、家の上に残して見せる */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <svg
+          aria-hidden="true"
+          viewBox="-0.5 -0.5 1 1"
+          className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
+        >
+          <Handwriting strokes={firstStrokes} />
+        </svg>
+      </div>
+      <MemoNote
+        text={text}
+        onTextChange={(next) => write(next, noteStrokes)}
+        strokes={noteStrokes}
+        onStrokesChange={(next) => write(text, next)}
+        isSaving={creation.isPending}
+      >
+        {failure && (
+          <p role="alert" className="text-alert">
+            {failure}
+          </p>
+        )}
+        <div className="flex gap-2">
           <button
             type="button"
             disabled={isEmpty || creation.isPending}
             onClick={save}
-            className="rounded-full bg-accent px-4 py-1.5 font-bold text-background disabled:opacity-60"
+            className="flex-1 rounded-full bg-accent font-bold text-background leading-11 disabled:opacity-60"
           >
             残す
           </button>
           <button
             type="button"
-            disabled={isEmpty || creation.isPending}
-            onClick={() => change(strokes.slice(0, -1))}
-            className="px-3 disabled:opacity-60"
-          >
-            1 本消す
-          </button>
-          <button
-            type="button"
             disabled={creation.isPending}
             onClick={() => onClose(false)}
-            className="px-3 disabled:opacity-60"
+            className="rounded-full bg-field px-5 leading-11 disabled:opacity-60"
           >
             やめる
           </button>
         </div>
-        {isUntouchedCircle && !failure && (
-          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
-            このまま残すことも、書き足すこともできます
-          </p>
-        )}
-        {failure && (
-          <p role="alert" className="rounded-lg bg-panel shadow-md px-4 py-2">
-            {failure}
-          </p>
-        )}
-      </div>
+      </MemoNote>
     </>
   );
 }

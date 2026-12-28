@@ -21,6 +21,8 @@ const SCENE = {
     id: 3,
     label: { label_id: 1, name: "shelf", ja: "棚", kind: "object" },
   },
+  text: "## 窓\n- 網戸を確かめる",
+  note_strokes: [],
   viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
 };
 const MEMO: MemoSummary = {
@@ -78,6 +80,9 @@ test("サムネイルを押すと、書いたときの視点から内見を始�
     ),
   );
   expect(requested).toContain("/api/memos/5/thumbnail");
+  // ノートの文字は、記号を外した形で出る
+  expect(card.textContent).toContain("網戸を確かめる");
+  expect(card.textContent).not.toContain("##");
 });
 
 test("内見で見せる家が替わった後のメモは、サムネイルと、戻れない理由を出す", async () => {

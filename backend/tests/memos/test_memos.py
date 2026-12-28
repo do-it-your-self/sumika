@@ -1,4 +1,4 @@
-"""内見の途中で、手書きのメモを残し、見返し、消す。"""
+"""内見の途中で、メモを残し、見返し、消す。"""
 
 import json
 from base64 import b64encode
@@ -28,6 +28,8 @@ JPEG = b"\xff\xd8\xff..."
 ON_THE_WINDOW = [1.5, 0.5, 1.0]
 MEMO = {
     "strokes": [[[-0.1, 0.0], [0.1, 0.05]], [[0.0, 0.2]]],
+    "text": "## 窓\n- [ ] 網戸を確かめる",
+    "note_strokes": [[[0.1, 0.2], [0.3, 0.4]]],
     "anchor": ON_THE_WINDOW,
     "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},
 }
@@ -64,6 +66,20 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=writer)
     assert (thumbnail.content, thumbnail.headers["content-type"]) == (JPEG, "image/jpeg")
     assert thumbnail.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [{"note_strokes": []}, {"text": ""}],
+    ids=["文字だけ", "ノートの手書きだけ"],
+)
+def test_memo_can_be_written_only_in_the_note(
+    client: TestClient, memos: str, written: dict[str, Any]
+):
+    response = write(client, memos, WRITER, strokes=[], **written)
+
+    assert response.status_code == 201
+    assert response.json()["strokes"] == []
 
 
 def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
@@ -156,7 +172,12 @@ def test_own_memos_of_all_properties_are_listed_newest_first(
             "property_id": chosen.id,
             "property_name": chosen.name,
             "created_at": memo["created_at"],
-            "scene": {"object": memo["object"], "viewpoint": MEMO["viewpoint"]},
+            "scene": {
+                "object": memo["object"],
+                "text": MEMO["text"],
+                "note_strokes": MEMO["note_strokes"],
+                "viewpoint": MEMO["viewpoint"],
+            },
         }
         for memo, chosen in ((second, another), (first, shown))
     ]
@@ -189,7 +210,12 @@ def test_viewpoint_is_not_listed_after_the_house_is_replaced(
     session.commit()
 
     [listed] = client.get("/api/memos", headers=WRITER).json()
-    assert listed["scene"] == {"object": memo["object"], "viewpoint": None}
+    assert listed["scene"] == {
+        "object": memo["object"],
+        "text": MEMO["text"],
+        "note_strokes": MEMO["note_strokes"],
+        "viewpoint": None,
+    }
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
     assert thumbnail.content == JPEG
 
@@ -218,7 +244,9 @@ def test_thumbnail_in_another_storage_is_kept(
 @pytest.mark.parametrize(
     ("changes", "status"),
     [
-        ({"strokes": []}, 422),
+        ({"strokes": [], "text": " \n", "note_strokes": []}, 422),
+        ({"text": "あ" * 10_001}, 422),
+        ({"note_strokes": [[]]}, 422),
         ({"strokes": [[]]}, 422),
         ({"anchor": [0.0, 0.0]}, 422),
         ({"thumbnail": "これは画像ではない"}, 415),

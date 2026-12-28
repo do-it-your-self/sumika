@@ -1,12 +1,38 @@
 import { type PointerEvent, useEffect, useRef } from "react";
 import type { ScreenPoint } from "../house-viewer/splat-scene";
 import { Handwriting } from "./Handwriting";
-import type { Stroke } from "./strokes";
+import { INK, type Stroke } from "./strokes";
+
+/**
+ * 線の座標の決め方。家の画面（screen）は、中央が 0 で、高さが 1。
+ * ノートの紙（paper）は、左上が 0 で、幅が 1。紙は下へ伸びるので、高さでは決めない
+ */
+const SURFACES = {
+  screen: {
+    origin: (box: DOMRect) => [
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    ],
+    unit: (box: DOMRect) => box.height,
+    viewBox: "-0.5 -0.5 1 1",
+    drawing: "absolute left-1/2 h-full -translate-x-1/2 overflow-visible",
+    color: INK,
+  },
+  paper: {
+    origin: (box: DOMRect) => [box.left, box.top],
+    unit: (box: DOMRect) => box.width,
+    viewBox: "0 0 1 1",
+    drawing: "absolute top-0 left-0 aspect-square w-full overflow-visible",
+    color: "currentColor",
+  },
+};
 
 interface WritingSurfaceProps {
   /** 何を書く所か */
   label: string;
   strokes: Stroke[];
+  /** 書く先。指定しなければ、家の画面 */
+  surface?: keyof typeof SURFACES;
   /** 線を、手書きの色で出さない。別の姿で重ねるときに使う */
   hidesStrokes?: boolean;
   onChange: (strokes: Stroke[]) => void;
@@ -14,14 +40,27 @@ interface WritingSurfaceProps {
   onStrokeEnd?: (stroke: Stroke) => void;
 }
 
-/** 家の表示いっぱいに重ね、ペン、指、マウスで線を書く所。 */
+/** 家の表示やノートの紙いっぱいに重ね、ペン、指、マウスで線を書く所。 */
 export function WritingSurface({
   label,
   strokes,
+  surface = "screen",
   hidesStrokes = false,
   onChange,
   onStrokeEnd,
 }: WritingSurfaceProps) {
+  const { viewBox, drawing, color } = SURFACES[surface];
+
+  function pointOf(event: PointerEvent<HTMLElement>): ScreenPoint {
+    const box = event.currentTarget.getBoundingClientRect();
+    const { origin, unit } = SURFACES[surface];
+    const [left, top] = origin(box);
+    return [
+      round((event.clientX - left) / unit(box)),
+      round((event.clientY - top) / unit(box)),
+    ];
+  }
+
   // 2 本目の指で線が飛ばないように、先に触れた 1 つだけを追う
   const heldPointerRef = useRef<number | null>(null);
   // 画面に出る前に次の点が届いても、つながるようにする
@@ -32,10 +71,10 @@ export function WritingSurface({
   // React の onTouchStart では止められない
   const surfaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const surface = surfaceRef.current;
+    const area = surfaceRef.current;
     const stop = (event: TouchEvent) => event.preventDefault();
-    surface?.addEventListener("touchstart", stop, { passive: false });
-    return () => surface?.removeEventListener("touchstart", stop);
+    area?.addEventListener("touchstart", stop, { passive: false });
+    return () => area?.removeEventListener("touchstart", stop);
   }, []);
 
   function change(next: Stroke[]) {
@@ -71,25 +110,12 @@ export function WritingSurface({
       }}
     >
       {!hidesStrokes && (
-        <svg
-          aria-hidden="true"
-          viewBox="-0.5 -0.5 1 1"
-          className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
-        >
-          <Handwriting strokes={strokes} />
+        <svg aria-hidden="true" viewBox={viewBox} className={drawing}>
+          <Handwriting strokes={strokes} color={color} />
         </svg>
       )}
     </div>
   );
-}
-
-function pointOf(event: PointerEvent<HTMLElement>): ScreenPoint {
-  const { left, top, width, height } =
-    event.currentTarget.getBoundingClientRect();
-  return [
-    round((event.clientX - left - width / 2) / height),
-    round((event.clientY - top - height / 2) / height),
-  ];
 }
 
 /** 画面の 1 px より細かい違いは残さない。 */

@@ -52,7 +52,7 @@ def create_memo(
     session: DatabaseSession,
     storage: UploadStorage,
 ) -> MemoDetail:
-    """手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。"""
+    """メモを残す。どの物に書いたかは、札を立てる点から決める。"""
     memo = save_memo(session, storage, author, default_scan_of(chosen), content)
     return MemoDetail.model_validate(memo)
 

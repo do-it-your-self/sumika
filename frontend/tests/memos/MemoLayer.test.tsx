@@ -20,6 +20,8 @@ const VIEWPOINT = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const MEMO: MemoDetail = {
   id: 5,
   strokes: [[[0, 0]]],
+  text: "",
+  note_strokes: [],
   viewpoint: VIEWPOINT,
   anchor: [1, 1, 0],
   object: {
@@ -119,11 +121,21 @@ function openHouse(circle?: Stroke[]) {
 
 const button = (name: string) => screen.findByRole("button", { name });
 
-async function writeLine() {
+async function typeMemo(text: string) {
   fireEvent.click(await button("メモを書く"));
-  const paper = screen.getByRole("img", { name: "メモを書く所" });
+  fireEvent.change(screen.getByRole("textbox", { name: "メモ" }), {
+    target: { value: text },
+  });
+}
+
+/** 「手書き」に切り替えて、紙に線を 1 本引く。 */
+async function drawInNote() {
+  fireEvent.click(await button("メモを書く"));
+  fireEvent.click(await button("手書きする"));
+  const paper = screen.getByRole("img", { name: "ノートに手書きする所" });
   fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
   fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
+  fireEvent.lostPointerCapture(paper, { pointerId: 1 });
 }
 
 test("囲んだ線から始めたメモは、何も書き足さなくても残せる", async () => {
@@ -139,9 +151,16 @@ test("囲んだ線から始めたメモは、何も書き足さなくても残�
   expect(sent[0].strokes).toEqual([circle]);
 });
 
+test("何も書いていなければ、残せない", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+
+  expect((await button("残す")).hasAttribute("disabled")).toBe(true);
+});
+
 test("書いたメモを残すと、札が立つ。続けて押しても、残るのは 1 つ", async () => {
   openHouse();
-  await writeLine();
+  await typeMemo("網戸を確かめる");
   const save = await button("残す");
   // 1 回目で画面が変わる前に、2 回目が届く
   save.click();
@@ -150,12 +169,9 @@ test("書いたメモを残すと、札が立つ。続けて押しても、残�
   await button("棚のメモ");
   expect(sent).toEqual([
     {
-      strokes: [
-        [
-          [0, 0],
-          [0.5, 0.25],
-        ],
-      ],
+      strokes: [],
+      text: "網戸を確かめる",
+      note_strokes: [],
       anchor: [1, 1, 0],
       viewpoint: VIEWPOINT,
       thumbnail: "AAAA",
@@ -163,10 +179,33 @@ test("書いたメモを残すと、札が立つ。続けて押しても、残�
   ]);
 });
 
+test("ノートに手書きした線は、紙の幅を 1 とした座標で残る", async () => {
+  openHouse();
+  await drawInNote();
+  fireEvent.click(await button("残す"));
+
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0].note_strokes).toEqual([
+    [
+      [0.5, 0.25],
+      [0.75, 0.375],
+    ],
+  ]);
+});
+
+test("ノートの手書きは、1 本ずつ消せる", async () => {
+  openHouse();
+  await drawInNote();
+
+  fireEvent.click(await button("1 本消す"));
+
+  expect((await button("残す")).hasAttribute("disabled")).toBe(true);
+});
+
 test("家の写っていない所に書いたメモは、送らずに知らせる", async () => {
   surface = null;
   openHouse();
-  await writeLine();
+  await typeMemo("網戸");
   fireEvent.click(await button("残す"));
 
   expect((await screen.findByRole("alert")).textContent).toContain(
@@ -175,16 +214,29 @@ test("家の写っていない所に書いたメモは、送らずに知らせ�
   expect(sent).toEqual([]);
 });
 
-test("残せなかったときは、書いた線を消さずに知らせる", async () => {
+test("残せなかったときは、書いた文を消さずに知らせる", async () => {
   isBroken = true;
   openHouse();
-  await writeLine();
+  await typeMemo("網戸");
   fireEvent.click(await button("残す"));
 
   expect((await screen.findByRole("alert")).textContent).toContain(
     "メモを残せませんでした",
   );
   expect((await button("残す")).hasAttribute("disabled")).toBe(false);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("網戸");
+});
+
+test("札には、ノートの最初の行を出し、押すと全部を出す", async () => {
+  memos = [{ ...MEMO, text: "## 窓\n- [x] 網戸を確かめた" }];
+  openHouse();
+
+  const tag = await button("棚のメモ");
+  expect(tag.textContent).toBe("窓");
+
+  fireEvent.click(tag);
+  expect(tag.textContent).toContain("網戸を確かめた");
+  expect(screen.getByRole("img", { name: "済み" })).toBeTruthy();
 });
 
 test("壁の向こうにあるメモの札は、出さない", async () => {
