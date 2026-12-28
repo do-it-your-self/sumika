@@ -1,4 +1,4 @@
-import { type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { Link } from "react-router";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
@@ -17,6 +17,8 @@ interface ChatPanelProps {
   circling: Circling;
   /** 過去の会話の画面を開けるか */
   hasHistory: boolean;
+  /** 担当者への問い合わせに切り替えるボタン */
+  inquiryButton: ReactNode;
   /** 質問の入力欄 */
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onVisitObject: (objectId: number) => void;
@@ -28,6 +30,7 @@ export function ChatPanel({
   conversation,
   circling,
   hasHistory,
+  inquiryButton,
   inputRef,
   onVisitObject,
   onOpenPage,
@@ -99,6 +102,7 @@ export function ChatPanel({
         <p className="text-foreground/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>
+        {inquiryButton}
       </div>
     </div>
   );
