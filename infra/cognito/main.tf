@@ -8,12 +8,13 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  # 公開の環境でも、大文字と数字を必須にしない。
   # 条件を変えたら、アカウントを作る画面の文も合わせる
   password_policy {
     minimum_length                   = 8
     require_lowercase                = true
-    require_uppercase                = true
-    require_numbers                  = true
+    require_uppercase                = false
+    require_numbers                  = false
     require_symbols                  = false
     temporary_password_validity_days = 7
   }
@@ -60,11 +61,10 @@ resource "aws_cognito_user_pool_client" "web" {
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]
 
-  # 盗まれたトークンを長く使えないように短くする。
-  # アクセストークンは、期限が切れると画面が自動で取り直す。30 日たつと、ログインし直しになる
-  access_token_validity  = 1
-  id_token_validity      = 1
-  refresh_token_validity = 30
+  # 何度もログインし直さずに済むように、どれも Cognito の上限にする。公開の環境でも短くしない
+  access_token_validity  = 24
+  id_token_validity      = 24
+  refresh_token_validity = 3650
 
   token_validity_units {
     access_token  = "hours"

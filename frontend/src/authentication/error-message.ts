@@ -7,7 +7,7 @@ const MESSAGES: Record<string, string> = {
   UsernameExistsException:
     "このメールアドレスは登録済みです。ログインしてください",
   InvalidPasswordException:
-    "英大文字・小文字・数字を含む 8 文字以上にしてください",
+    "パスワードは、英小文字を含む 8 文字以上にしてください",
   // 書きかけのメールアドレスなど、ブラウザーの入力チェックを通ったもの
   InvalidParameterException:
     "入力の形が正しくありません。もう一度確かめてください",

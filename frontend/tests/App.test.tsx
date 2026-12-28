@@ -430,7 +430,7 @@ test.each([
   ],
   [
     "InvalidPasswordException",
-    "英大文字・小文字・数字を含む 8 文字以上にしてください",
+    "パスワードは、英小文字を含む 8 文字以上にしてください",
   ],
   [
     "InvalidParameterException",
