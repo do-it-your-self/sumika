@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { ConversationDetail, ViewingDetail } from "../api";
+import type { CircledPlace, ConversationDetail, ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
@@ -130,6 +130,8 @@ function House({
   useObjectInLink(visit);
   // 書いているメモの、最初の線。書いていない間は無い
   const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+  // 書いているメモの、もとの囲み。囲まずに書くときは無い
+  const [memoPlace, setMemoPlace] = useState<CircledPlace>();
   const [hasMemoDraft, setHasMemoDraft] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
@@ -149,9 +151,10 @@ function House({
     else circling.finish();
   }
 
-  function writeMemo(strokes: Stroke[]) {
+  function writeMemo(strokes: Stroke[], place?: CircledPlace) {
     circling.finish();
     setFirstStrokes(strokes);
+    setMemoPlace(place);
   }
 
   function endMemo(isSaved: boolean) {
@@ -190,7 +193,7 @@ function House({
                       scene={scene}
                       circling={circling}
                       onWriteMemo={(place) => {
-                        if (place) writeMemo([place.line]);
+                        if (place) writeMemo([place.line], place);
                         else writeMemo([]);
                       }}
                     />
@@ -207,6 +210,7 @@ function House({
                       propertyId={propertyId}
                       scene={scene}
                       firstStrokes={firstStrokes}
+                      circled={memoPlace}
                       onDraftChange={setHasMemoDraft}
                       onWritingEnd={endMemo}
                     />

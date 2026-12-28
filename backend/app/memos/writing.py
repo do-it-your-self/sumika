@@ -5,11 +5,13 @@ from io import BytesIO
 from uuid import uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.memos.models import Memo
-from app.memos.pointed_object import find_pointed_object
 from app.memos.schemas import NewMemo
+from app.objects.models import SceneObject
+from app.objects.pointed_object import find_pointed_object
 from app.properties.models import PropertyScan
 from app.uploads.content_types import detect_content_type
 from app.uploads.document_paths import memo_thumbnail_path
@@ -23,6 +25,7 @@ THUMBNAIL_TYPE = "image/jpeg"
 def save_memo(
     session: Session,
     storage: LocalFolder | S3Bucket,
+    scan_storage: LocalFolder | S3Bucket,
     owner: RecordOwner,
     seen: PropertyScan,
     content: NewMemo,
@@ -32,7 +35,12 @@ def save_memo(
         raise HTTPException(415, "サムネイルは、JPEG の画像にしてください")
 
     seen_from = (content.viewpoint.x, content.viewpoint.y, content.viewpoint.z)
-    scene_object, anchor = find_pointed_object(session, seen.scan_id, seen_from, content.anchor)
+    scene_object, anchor = find_pointed_object(
+        session, scan_storage, seen.scan_id, seen_from, content.anchor, content.splats
+    )
+    if content.object_id is not None:
+        # 囲みの札に出た物と、メモの物をそろえる
+        scene_object = _find_circled_object(session, seen.scan_id, content.object_id)
     path = memo_thumbnail_path(seen.property_id, uuid4().hex)
     memo = Memo(
         user_id=owner.user_id,
@@ -43,7 +51,7 @@ def save_memo(
         thumbnail_path=path,
         root=storage.location,
         created_at=datetime.now(UTC),
-        **content.model_dump(exclude={"thumbnail", "anchor"}),
+        **content.model_dump(exclude={"thumbnail", "anchor", "splats", "object_id"}),
     )
     # 送るのに時間がかかることがある。その間、DB の接続をほかのリクエストに返しておく
     session.commit()
@@ -56,6 +64,14 @@ def save_memo(
         storage.delete(path)
         raise
     return memo
+
+
+def _find_circled_object(session: Session, scan_id: int, object_id: int) -> SceneObject:
+    query = select(SceneObject).where(SceneObject.id == object_id, SceneObject.scan_id == scan_id)
+    found = session.scalars(query).one_or_none()
+    if found is None:
+        raise HTTPException(404, "囲んだ物が、この家にありません")
+    return found
 
 
 def delete_memo(session: Session, storage: LocalFolder | S3Bucket, memo: Memo) -> None:

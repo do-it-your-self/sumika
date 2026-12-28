@@ -1208,6 +1208,21 @@ export type NewMemo = {
         number
     ];
     /**
+     * Splats
+     *
+     * 表面までの間に光線を遮った粒。家の Splat の中での番号と、遮った量
+     */
+    splats: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Object Id
+     *
+     * 囲んだ物。囲まずに書いたときや、物でない所なら null
+     */
+    object_id?: number | null;
+    /**
      * Thumbnail
      *
      * 書いたときの画面を縮めた JPEG の画像
@@ -1711,6 +1726,43 @@ export type PlanPages = {
      * Page Count
      */
     page_count: number;
+};
+
+/**
+ * PointedPlace
+ *
+ * ペンで指した所。
+ */
+export type PointedPlace = {
+    /**
+     * Seen From
+     *
+     * 見ている位置
+     */
+    seen_from: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Surface
+     *
+     * 光線の先に見えている、家の表面の点
+     */
+    surface: [
+        number,
+        number,
+        number
+    ];
+    /**
+     * Splats
+     *
+     * 表面までの間に光線を遮った粒。家の Splat の中での番号と、遮った量
+     */
+    splats: Array<[
+        number,
+        number
+    ]>;
 };
 
 /**
@@ -2768,6 +2820,46 @@ export type ListScanObjectsResponses = {
 };
 
 export type ListScanObjectsResponse = ListScanObjectsResponses[keyof ListScanObjectsResponses];
+
+export type FindPointedObjectData = {
+    body: PointedPlace;
+    path: {
+        /**
+         * Key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/scans/{key}/pointed-object';
+};
+
+export type FindPointedObjectErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FindPointedObjectError = FindPointedObjectErrors[keyof FindPointedObjectErrors];
+
+export type FindPointedObjectResponses = {
+    /**
+     * Response Findpointedobject
+     *
+     * Successful Response
+     */
+    200: ObjectSummary | null;
+};
+
+export type FindPointedObjectResponse = FindPointedObjectResponses[keyof FindPointedObjectResponses];
 
 export type GetObjectData = {
     body?: never;

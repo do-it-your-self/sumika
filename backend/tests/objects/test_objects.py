@@ -113,3 +113,41 @@ def test_splat_numbers_are_read_from_the_bucket_by_the_browser(
 
     assert location["object_number"] == 2
     assert urlsplit(location["url"]).path.endswith("/splat_objects")
+
+
+IN_FRONT = {"seen_from": [3.5, 0.5, 5.0], "surface": [3.5, 0.5, 1.0]}
+
+
+@pytest.mark.parametrize(
+    ("splats", "name"),
+    [
+        ([[1, 0.2], [2, 0.4]], "木"),
+        # 1 粒ずつは少なくても、合わせると一番多い
+        ([[2, 0.3], [1, 0.2], [1, 0.2]], "ドア"),
+        # 壁の手前に、物の粒が薄く重なっている
+        ([[2, 0.1], [3, 0.5]], None),
+        # 何の粒か分からないものは、数えない
+        ([[4, 0.5], [2, 0.1]], "木"),
+        ([[4, 0.6]], None),
+        ([[999, 0.6]], None),
+        ([], None),
+    ],
+)
+def test_pointed_object_is_the_one_that_hid_the_ray_most(
+    client: TestClient, splats: list[list[float]], name: str | None
+):
+    response = client.post(
+        "/api/scans/sample-house/pointed-object", json={**IN_FRONT, "splats": splats}
+    )
+
+    assert response.status_code == 200
+    found = response.json()
+    assert (found and found["label"]["ja"]) == name
+
+
+def test_window_is_pointed_at_when_the_ray_goes_through_it(client: TestClient):
+    place = {"seen_from": [1.5, 0.5, 3.0], "surface": [1.5, 0.5, -30.0], "splats": [[2, 0.6]]}
+
+    found = client.post("/api/scans/sample-house/pointed-object", json=place).json()
+
+    assert found["label"]["ja"] == "窓"

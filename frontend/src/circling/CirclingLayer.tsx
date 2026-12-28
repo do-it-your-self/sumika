@@ -39,14 +39,25 @@ export function CirclingLayer({
     places = circling.view.places;
   }
 
-  function addCircle(line: Stroke) {
-    setDrawing([]);
+  async function addCircle(line: Stroke) {
     const { width, height } = boundsOf([line]);
-    if (Math.max(width, height) < MIN_SIZE) return;
-    const found = findCircledObject(scene, line, objects);
+    if (Math.max(width, height) < MIN_SIZE) {
+      stopDrawing(line);
+      return;
+    }
+    const { viewpoint } = scene;
+    const found = await findCircledObject(scene, scanKey, line, objects);
+    stopDrawing(line);
+    // 待つ間に歩いていたら、線は今の画面とずれている
+    if (scene.viewpoint !== viewpoint) return;
     let object: CircledPlace["object"] = null;
     if (found) object = { object_id: found.id, name: found.label.ja };
     circling.add(scene, { line, object });
+  }
+
+  /** 囲みになった線や、触れただけの線を、書いている線から外す。 */
+  function stopDrawing(line: Stroke) {
+    setDrawing((lines) => lines.filter((one) => one !== line));
   }
 
   let hint: string | undefined;

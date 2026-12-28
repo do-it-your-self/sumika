@@ -1,29 +1,36 @@
-"""手書きで指した所が、どの物か。"""
+"""ペンで指した所が、どの物か。囲みの札と、メモの両方で使う。"""
 
-from math import dist, prod
+from math import dist
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.objects.models import SceneObject
+from app.objects.splats import find_object_covering
+from app.uploads.storage import LocalFolder, S3Bucket
 
 Position = tuple[float, float, float]
 
-# 物を囲む箱は、はっきり物と分かる粒だけで作るので、見えている端より少し小さいことがある（メートル）
-MARGIN = 0.1
-
 
 def find_pointed_object(
-    session: Session, scan_id: int, eye: Position, surface: Position
+    session: Session,
+    storage: LocalFolder | S3Bucket,
+    scan_id: int,
+    eye: Position,
+    surface: Position,
+    splats: list[tuple[int, float]],
 ) -> tuple[SceneObject | None, Position]:
-    """指した物と、札を立てる点。surface は、eye から見て、書いた線の先に見えている表面。"""
+    """指した物と、札を立てる点。
+
+    surface は、eye から出した光線の先に見えている表面。
+    splats は、そこまでに光線を遮った粒の番号と、遮った量。
+    """
     query = select(SceneObject).where(SceneObject.scan_id == scan_id)
     objects = session.scalars(query.options(joinedload(SceneObject.opening))).all()
-    return (
-        _find_window_seen_through(objects, eye, surface)
-        or _find_around(objects, surface)
-        or (None, surface)
-    )
+    window = _find_window_seen_through(objects, eye, surface)
+    if window is not None:
+        return window
+    return find_object_covering(session, storage, scan_id, splats), surface
 
 
 def _find_window_seen_through(
@@ -59,25 +66,3 @@ def _middle_of_crossing(
     middle = (enter + leave) / 2
     x, y, z = (start + (end - start) * middle for start, end in zip(eye, surface, strict=True))
     return x, y, z
-
-
-def _find_around(
-    objects: list[SceneObject], surface: Position
-) -> tuple[SceneObject, Position] | None:
-    """箱に入る物のうち、一番小さい物。棚の上の瓶なら、瓶を指している。無ければ、すぐ近くの物。"""
-    near = [row for row in objects if _distance_to(row, surface) <= MARGIN]
-    if not near:
-        return None
-    nearest = min(near, key=lambda row: (_distance_to(row, surface), _volume(row)))
-    return nearest, surface
-
-
-def _distance_to(scene_object: SceneObject, point: Position) -> float:
-    """箱の中なら 0。"""
-    sides = zip(scene_object.box_min, point, scene_object.box_max, strict=True)
-    return dist(point, [min(max(value, low), high) for low, value, high in sides])
-
-
-def _volume(scene_object: SceneObject) -> float:
-    sides = zip(scene_object.box_min, scene_object.box_max, strict=True)
-    return prod(high - low for low, high in sides)

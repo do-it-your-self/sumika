@@ -27,6 +27,7 @@ PERSON = login_as("person-1")
 MEMO = {
     "strokes": [[[0.0, 0.0], [0.1, 0.1]]],
     "anchor": [1.5, 0.5, 1.0],
+    "splats": [[2, 0.6]],
     "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},
     "thumbnail": b64encode(b"\xff\xd8\xff...").decode(),
 }
@@ -192,6 +193,7 @@ def test_visitors_can_only_use_what_the_viewing_needs(client: TestClient, house:
         "deleteMemo",
         "getScan",
         "listScanObjects",
+        "findPointedObject",
         "getObject",
         "listObjectSplats",
         "getObjectSplatNumbersLocation",
@@ -229,6 +231,25 @@ def test_memos_are_shared_by_the_people_who_open_the_same_link(client: TestClien
     for others in (open_link(other_link), OWNER):
         assert client.delete(address, headers=others).status_code == 404
     assert client.delete(address, headers=open_link(link)).status_code == 204
+
+
+def test_visitors_can_circle_an_object_and_leave_a_memo_on_it(
+    client: TestClient, house: Property, sample: SampleScan
+):
+    visitor = open_link(issue(client, house))
+    place = {"seen_from": [3.5, 0.5, 5.0], "surface": [3.5, 0.5, 1.0], "splats": [[1, 0.6]]}
+
+    circled = client.post(
+        f"/api/scans/{sample.scan.key}/pointed-object", json=place, headers=visitor
+    ).json()
+    memo = client.post(
+        f"/api/properties/{house.id}/memos",
+        json={**MEMO, "object_id": circled["id"]},
+        headers=visitor,
+    ).json()
+
+    assert circled["id"] == sample.door.id
+    assert memo["object"]["id"] == sample.door.id
 
 
 def test_people_who_open_the_same_link_continue_one_conversation(

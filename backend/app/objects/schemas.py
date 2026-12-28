@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, NonNegativeInt
 
 from app.facts.schemas import AdoptedFacts
 from app.photos.schemas import ViewerCamera
@@ -9,6 +9,12 @@ from app.scans.schemas import FileLocation
 BoxPx = Annotated[
     tuple[int, int, int, int],
     Field(description="写真の中で物が写っている所。左、上、右、下の順（画素）"),
+]
+
+Position = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
+CoveringSplats = Annotated[
+    list[tuple[NonNegativeInt, FiniteFloat]],
+    Field(description="表面までの間に光線を遮った粒。家の Splat の中での番号と、遮った量"),
 ]
 
 
@@ -51,6 +57,14 @@ class ObjectSummary(BaseModel):
     ]
     thumbnail_photo_id: int | None
     opening: Annotated[OpeningSummary | None, Field(description="窓やドアのときだけ入る")]
+
+
+class PointedPlace(BaseModel):
+    """ペンで指した所。"""
+
+    seen_from: Annotated[Position, Field(description="見ている位置")]
+    surface: Annotated[Position, Field(description="光線の先に見えている、家の表面の点")]
+    splats: CoveringSplats
 
 
 class OpeningDetail(OpeningSummary):

@@ -1,6 +1,7 @@
 # 依存ライブラリと生成物
 node_modules/
 dist/
+.wrangler/
 .venv/
 __pycache__/
 .pytest_cache/
