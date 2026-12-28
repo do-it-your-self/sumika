@@ -35,7 +35,7 @@ export function ViewingLinksPage() {
       <p className="text-foreground/70">
         URL
         を受け取った人は、パスワードを入力すると、ログインせずにこの物件を内見できます。同じ
-        URL を開いた人は、同じメモとチャットを見ます。
+        URL を開いた人は、同じメモとチャット、問い合わせを見ます。
       </p>
       {links.data && (
         <>

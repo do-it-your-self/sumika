@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { SETTINGS } from "./settings";
 
-/** 物件の 5 つの設定。セグメントコントロールで選んだものを、その下に出す。 */
+/** 物件の設定。セグメントコントロールで選んだものを、その下に出す。 */
 export function PropertySettings({ address }: { address: string }) {
   const { pathname, state } = useLocation();
   const isOpen = pathname.replace(/\/$/, "") !== address;

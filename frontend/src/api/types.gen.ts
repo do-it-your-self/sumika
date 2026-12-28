@@ -957,6 +957,54 @@ export type HouseObject = {
 };
 
 /**
+ * InquiryDetail
+ *
+ * 会社に届いた問い合わせ。
+ */
+export type InquiryDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * 問い合わせた人が開いた、内見用の URL。ログインした人なら null
+     */
+    viewing_link: ViewingLinkDetail | null;
+    /**
+     * Messages
+     *
+     * 古い順
+     */
+    messages: Array<InquiryMessageDetail>;
+};
+
+/**
+ * InquiryMessageDetail
+ *
+ * 問い合わせの文か、担当者の返信。
+ */
+export type InquiryMessageDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Sender
+     *
+     * viewer は内見している人、company は担当者
+     */
+    sender: 'viewer' | 'company';
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * LabelDetail
  *
  * 物の名前。
@@ -1231,6 +1279,18 @@ export type NewFact = {
      * Created By
      */
     created_by: string;
+};
+
+/**
+ * NewInquiryMessage
+ *
+ * 送る文。
+ */
+export type NewInquiryMessage = {
+    /**
+     * Body
+     */
+    body: string;
 };
 
 /**
@@ -5354,6 +5414,174 @@ export type DisableViewingLinkResponses = {
 };
 
 export type DisableViewingLinkResponse = DisableViewingLinkResponses[keyof DisableViewingLinkResponses];
+
+export type ListOwnInquiryMessagesData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/inquiry-messages';
+};
+
+export type ListOwnInquiryMessagesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListOwnInquiryMessagesError = ListOwnInquiryMessagesErrors[keyof ListOwnInquiryMessagesErrors];
+
+export type ListOwnInquiryMessagesResponses = {
+    /**
+     * Response Listowninquirymessages
+     *
+     * Successful Response
+     */
+    200: Array<InquiryMessageDetail>;
+};
+
+export type ListOwnInquiryMessagesResponse = ListOwnInquiryMessagesResponses[keyof ListOwnInquiryMessagesResponses];
+
+export type SendInquiryMessageData = {
+    body: NewInquiryMessage;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/inquiry-messages';
+};
+
+export type SendInquiryMessageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendInquiryMessageError = SendInquiryMessageErrors[keyof SendInquiryMessageErrors];
+
+export type SendInquiryMessageResponses = {
+    /**
+     * Successful Response
+     */
+    201: InquiryMessageDetail;
+};
+
+export type SendInquiryMessageResponse = SendInquiryMessageResponses[keyof SendInquiryMessageResponses];
+
+export type ListInquiriesData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/inquiries';
+};
+
+export type ListInquiriesErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInquiriesError = ListInquiriesErrors[keyof ListInquiriesErrors];
+
+export type ListInquiriesResponses = {
+    /**
+     * Response Listinquiries
+     *
+     * Successful Response
+     */
+    200: Array<InquiryDetail>;
+};
+
+export type ListInquiriesResponse = ListInquiriesResponses[keyof ListInquiriesResponses];
+
+export type ReplyToInquiryData = {
+    body: NewInquiryMessage;
+    path: {
+        /**
+         * Inquiry Id
+         */
+        inquiry_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/inquiries/{inquiry_id}/replies';
+};
+
+export type ReplyToInquiryErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * 内見用の URL が無効
+     */
+    409: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReplyToInquiryError = ReplyToInquiryErrors[keyof ReplyToInquiryErrors];
+
+export type ReplyToInquiryResponses = {
+    /**
+     * Successful Response
+     */
+    201: InquiryMessageDetail;
+};
+
+export type ReplyToInquiryResponse = ReplyToInquiryResponses[keyof ReplyToInquiryResponses];
 
 export type GetHealthData = {
     body?: never;

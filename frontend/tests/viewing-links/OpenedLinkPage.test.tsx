@@ -64,6 +64,9 @@ beforeEach(() => {
       if (pathname === "/api/conversations/5") {
         return Response.json(CONVERSATION);
       }
+      if (pathname === "/api/properties/7/inquiry-messages") {
+        return Response.json([]);
+      }
       if (pathname === "/api/properties/7/viewing") {
         return Response.json({
           property_name: "見本の家",

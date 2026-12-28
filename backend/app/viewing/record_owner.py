@@ -1,4 +1,4 @@
-"""会話やメモの持ち主。
+"""会話やメモ、問い合わせの持ち主。
 
 ログインした人のものは、その人だけのもの。
 内見用の URL から開いた人は、だれかを見分けられないので、同じ URL の人みんなのものにする。
@@ -17,6 +17,7 @@ from app.viewing_links.models import ViewingLink
 
 if TYPE_CHECKING:
     from app.conversations.models import Conversation
+    from app.inquiries.models import Inquiry
     from app.memos.models import Memo
 
 
@@ -27,7 +28,9 @@ class RecordOwner:
     user_id: int | None = None
     viewing_link_id: int | None = None
 
-    def owns(self, record: "type[Conversation] | type[Memo]") -> ColumnElement[bool]:
+    def owns(
+        self, record: "type[Conversation] | type[Memo] | type[Inquiry]"
+    ) -> ColumnElement[bool]:
         """持ち主のものだけに絞る条件。"""
         return and_(record.user_id == self.user_id, record.viewing_link_id == self.viewing_link_id)
 
