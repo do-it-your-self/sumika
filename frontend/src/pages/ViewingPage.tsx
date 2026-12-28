@@ -107,6 +107,9 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   const [hasMemoDraft, setHasMemoDraft] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
+  const [chatButtonPlace, setChatButtonPlace] = useState<HTMLElement | null>(
+    null,
+  );
   const isHeld = firstStrokes !== undefined || circling.isActive;
 
   function changeEyeHeight(next: number) {
@@ -143,7 +146,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
 
   return (
     <PlaceDragging onDrop={circling.quote}>
-      <div className="relative h-full portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+2rem)]">
+      {/* スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く */}
+      <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)]">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
             <HouseViewer
@@ -185,10 +189,6 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
                       onWritingEnd={endMemo}
                     />
                   )}
-                  <ViewingToolbar
-                    isPenChosen={isHeld}
-                    onPenChange={changePen}
-                  />
                   {mapPlace &&
                     createPortal(
                       <HouseMap
@@ -220,6 +220,12 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
             </HouseViewer>
           </Suspense>
         </ErrorBoundary>
+        {/* 家を読み込んでいる間も、チャットを開けるように、家の表示の外に置く */}
+        <ViewingToolbar
+          isPenChosen={isHeld}
+          onPenChange={changePen}
+          chatPlaceRef={setChatButtonPlace}
+        />
         <PropertyBar name={viewing.property_name} />
         {isFailed && (
           <p
@@ -230,8 +236,9 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
           </p>
         )}
         {/* 右上のメニューの下に、地図とチャットを並べる。
+          下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
-        <div className="pointer-events-none absolute top-28 right-4 bottom-4 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start">
+        <div className="pointer-events-none absolute top-28 right-4 bottom-24 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start xl:bottom-4">
           <div
             ref={setMapPlace}
             data-held={isHeld || undefined}
@@ -242,8 +249,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
             propertyId={propertyId}
             viewpointRef={viewpointRef}
             circling={circling}
-            isHouseHeld={isHeld}
             onVisitObject={visitObject}
+            buttonPlace={chatButtonPlace}
           />
         </div>
       </div>
@@ -268,15 +275,21 @@ function ViewingFailure({ reason }: { reason: unknown }) {
 function PropertyBar({ name }: { name?: string }) {
   const placeToReturn = usePlaceToReturn();
   return (
-    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
-      <Link
-        to={placeToReturn.path}
-        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {placeToReturn.name}
-      </Link>
-      {name && <h1 className="truncate pr-4 font-bold">{name}</h1>}
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] flex-col items-start gap-2 text-sm">
+      <div className="rounded-full bg-panel shadow-md p-1">
+        <Link
+          to={placeToReturn.path}
+          className="flex items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {placeToReturn.name}
+        </Link>
+      </div>
+      {name && (
+        <h1 className="max-w-full truncate rounded-full bg-panel shadow-md px-4 font-bold leading-10">
+          {name}
+        </h1>
+      )}
     </div>
   );
 }

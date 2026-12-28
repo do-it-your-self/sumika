@@ -70,6 +70,8 @@ beforeEach(() => {
     </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
+  // チャットは、たたんだ状態で始まる
+  click("チャット");
 });
 afterEach(() => {
   cleanup();
@@ -79,6 +81,7 @@ afterEach(() => {
 
 function House() {
   const circling = useCircling();
+  const [buttonPlace, setButtonPlace] = useState<HTMLElement | null>(null);
   const [scene] = useState(
     () =>
       Object.assign(house, {
@@ -104,9 +107,10 @@ function House() {
         propertyId={7}
         viewpointRef={{ current: ELSEWHERE }}
         circling={circling}
-        isHouseHeld={circling.isActive}
         onVisitObject={() => {}}
+        buttonPlace={buttonPlace}
       />
+      <div ref={setButtonPlace} />
     </PlaceDragging>
   );
 }
@@ -303,4 +307,14 @@ test("札をチャットへ運ぶと、質問に引用する。外に置くと�
 
   await dragTag("棚", [50, 50]);
   await waitFor(() => expect(attached()).toEqual(["棚を外す"]));
+});
+
+test("チャットをたたんでいるときは、ツールバーのボタンへ運ぶと、開いて引用する", async () => {
+  click("チャットをたたむ");
+  await circleShelf();
+
+  await dragTag("棚", [50, 50]);
+
+  await waitFor(() => expect(attached()).toEqual(["棚を外す"]));
+  expect(screen.getByRole("textbox")).toBeTruthy();
 });

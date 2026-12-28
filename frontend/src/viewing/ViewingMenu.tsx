@@ -40,7 +40,7 @@ export function ViewingMenu({
   if (isOpen) action = "メニューを閉じる";
 
   return (
-    // 狭い画面では、開くと、左の物件の名前と道具を覆う
+    // 狭い画面では、開くと、左の物件の名前を覆う
     <div className="absolute top-4 right-4 z-20 flex flex-row-reverse gap-2 text-sm">
       <button
         type="button"
