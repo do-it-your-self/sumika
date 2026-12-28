@@ -84,6 +84,12 @@ export type AnswerMessage = {
      */
     role: 'assistant';
     /**
+     * Body
+     *
+     * 答えの全文。続けて質問するときに送る
+     */
+    body: string;
+    /**
      * Paragraphs
      */
     paragraphs: Array<AnswerParagraph>;
@@ -1498,6 +1504,18 @@ export type ObjectThumbnail = {
 };
 
 /**
+ * OpenedViewingLink
+ *
+ * パスワードを確かめた、内見用の URL。
+ */
+export type OpenedViewingLink = {
+    /**
+     * Property Id
+     */
+    property_id: number;
+};
+
+/**
  * OpeningDetail
  *
  * 窓かドアと、その値。
@@ -2623,6 +2641,40 @@ export type ViewingDetail = {
      * 最初に立つ位置と向き
      */
     start: Viewpoint;
+};
+
+/**
+ * ViewingLinkDetail
+ *
+ * 発行した内見用の URL。
+ */
+export type ViewingLinkDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Token
+     *
+     * 画面のアドレス /viewings/{token} に入れる文字列
+     */
+    token: string;
+    /**
+     * Password
+     *
+     * 数字 4 桁
+     */
+    password: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Disabled At
+     *
+     * 使える間は null
+     */
+    disabled_at: string | null;
 };
 
 /**
@@ -5035,6 +5087,163 @@ export type WriteSecurityNoteTextsResponses = {
 };
 
 export type WriteSecurityNoteTextsResponse = WriteSecurityNoteTextsResponses[keyof WriteSecurityNoteTextsResponses];
+
+export type GetOpenedViewingLinkData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/opened-viewing-link';
+};
+
+export type GetOpenedViewingLinkErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+};
+
+export type GetOpenedViewingLinkError = GetOpenedViewingLinkErrors[keyof GetOpenedViewingLinkErrors];
+
+export type GetOpenedViewingLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: OpenedViewingLink;
+};
+
+export type GetOpenedViewingLinkResponse = GetOpenedViewingLinkResponses[keyof GetOpenedViewingLinkResponses];
+
+export type ListViewingLinksData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/viewing-links';
+};
+
+export type ListViewingLinksErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListViewingLinksError = ListViewingLinksErrors[keyof ListViewingLinksErrors];
+
+export type ListViewingLinksResponses = {
+    /**
+     * Response Listviewinglinks
+     *
+     * Successful Response
+     */
+    200: Array<ViewingLinkDetail>;
+};
+
+export type ListViewingLinksResponse = ListViewingLinksResponses[keyof ListViewingLinksResponses];
+
+export type CreateViewingLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/viewing-links';
+};
+
+export type CreateViewingLinkErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateViewingLinkError = CreateViewingLinkErrors[keyof CreateViewingLinkErrors];
+
+export type CreateViewingLinkResponses = {
+    /**
+     * Successful Response
+     */
+    201: ViewingLinkDetail;
+};
+
+export type CreateViewingLinkResponse = CreateViewingLinkResponses[keyof CreateViewingLinkResponses];
+
+export type DisableViewingLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Viewing Link Id
+         */
+        viewing_link_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/viewing-links/{viewing_link_id}/disable';
+};
+
+export type DisableViewingLinkErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DisableViewingLinkError = DisableViewingLinkErrors[keyof DisableViewingLinkErrors];
+
+export type DisableViewingLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: ViewingLinkDetail;
+};
+
+export type DisableViewingLinkResponse = DisableViewingLinkResponses[keyof DisableViewingLinkResponses];
 
 export type GetHealthData = {
     body?: never;

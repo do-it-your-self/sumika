@@ -15,6 +15,8 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 interface ChatPanelProps {
   conversation: Conversation;
   circling: Circling;
+  /** 過去の会話の画面を開けるか */
+  hasHistory: boolean;
   /** 質問の入力欄 */
   inputRef: RefObject<HTMLTextAreaElement | null>;
   onVisitObject: (objectId: number) => void;
@@ -25,6 +27,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   conversation,
   circling,
+  hasHistory,
   inputRef,
   onVisitObject,
   onOpenPage,
@@ -53,8 +56,8 @@ export function ChatPanel({
           <div key={exchange.id} className="grid gap-4">
             <div className="grid justify-items-end gap-2">
               <Question>{exchange.question}</Question>
-              {exchange.circled && (
-                <CircledPlaces places={exchange.circled.places} />
+              {exchange.places.length > 0 && (
+                <CircledPlaces places={exchange.places} />
               )}
             </div>
             <Answer
@@ -71,12 +74,14 @@ export function ChatPanel({
       <div className="grid min-h-0 gap-3 overflow-y-auto p-4 pt-2">
         {exchanges.length === 0 && (
           <>
-            <Link
-              to="/conversations"
-              className="justify-self-start leading-10 underline"
-            >
-              過去の会話を見る
-            </Link>
+            {hasHistory && (
+              <Link
+                to="/conversations"
+                className="justify-self-start leading-10 underline"
+              >
+                過去の会話を見る
+              </Link>
+            )}
             <Examples onAsk={ask} />
           </>
         )}
