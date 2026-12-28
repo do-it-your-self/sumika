@@ -43,6 +43,9 @@ beforeEach(() => {
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (request) => {
+      if ((request as Request).url.endsWith("/inquiry-messages")) {
+        return Response.json([]);
+      }
       requests.push(request as Request);
       const body = new ReadableStream<Uint8Array>({
         start(controller) {

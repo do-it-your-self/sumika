@@ -11,6 +11,7 @@ import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
+import { InquiriesPage } from "./pages/InquiriesPage";
 import { ListedPropertyPage } from "./pages/ListedPropertyPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemosPage } from "./pages/MemosPage";
@@ -71,6 +72,7 @@ export function App() {
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />
                 <Route path="viewing-links" element={<ViewingLinksPage />} />
+                <Route path="inquiries" element={<InquiriesPage />} />
                 <Route path="documents">
                   <Route index element={<PropertyDocumentsPage />} />
                   <Route path="new" element={<NewDocumentPage />} />

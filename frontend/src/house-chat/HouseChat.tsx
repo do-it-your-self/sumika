@@ -4,6 +4,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ConversationDetail, DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import { InquirySwitch } from "../inquiries/InquirySwitch";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
 import { useConversation } from "./use-conversation";
@@ -43,6 +44,7 @@ export function HouseChat({
     savedConversation,
   );
   const [isOpen, setIsOpen] = useState(hasRoomForChat);
+  const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
   // 書いたり囲んだりする間は、たたんで、家の下半分を覆わない。終えたら、元に戻す
   const [wasHeld, setWasHeld] = useState(isHouseHeld);
@@ -62,6 +64,7 @@ export function HouseChat({
   if (quoteCount !== lastQuoteCount) {
     setLastQuoteCount(quoteCount);
     setIsOpen(true);
+    setIsInquiring(false);
   }
   useEffect(() => {
     if (quoteCount > 0) inputRef.current?.focus({ preventScroll: true });
@@ -99,14 +102,24 @@ export function HouseChat({
           onClick={() => setIsOpen(!isOpen)}
         />
         <div hidden={!isOpen} className="min-h-0 flex-1">
-          <ChatPanel
-            conversation={conversation}
-            circling={circling}
-            hasHistory={!isVisitor}
-            inputRef={inputRef}
-            onVisitObject={visitObject}
-            onOpenPage={setOpenPage}
-          />
+          <InquirySwitch
+            propertyId={propertyId}
+            isVisitor={isVisitor}
+            isInquiring={isInquiring}
+            onSwitch={setIsInquiring}
+          >
+            {(inquiryButton) => (
+              <ChatPanel
+                conversation={conversation}
+                circling={circling}
+                hasHistory={!isVisitor}
+                inquiryButton={inquiryButton}
+                inputRef={inputRef}
+                onVisitObject={visitObject}
+                onOpenPage={setOpenPage}
+              />
+            )}
+          </InquirySwitch>
         </div>
       </section>
       {openPage && (

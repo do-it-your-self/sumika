@@ -22,6 +22,8 @@ from app.errors import (
 from app.facts.router import router as facts_router
 from app.floor_plans.router import company_router as company_floor_plans_router
 from app.floor_plans.router import viewing_router as house_floor_plans_router
+from app.inquiries.router import company_router as company_inquiries_router
+from app.inquiries.router import viewing_router as viewing_inquiries_router
 from app.kinds.router import router as kinds_router
 from app.kinds.sync import sync_kinds
 from app.memos.router import router as memos_router
@@ -91,6 +93,8 @@ app.include_router(company_floor_plans_router, prefix="/api")
 app.include_router(security_notes_router, prefix="/api")
 app.include_router(opened_viewing_link_router, prefix="/api")
 app.include_router(company_viewing_links_router, prefix="/api")
+app.include_router(viewing_inquiries_router, prefix="/api")
+app.include_router(company_inquiries_router, prefix="/api")
 
 
 class Health(BaseModel):
