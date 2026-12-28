@@ -6,7 +6,6 @@ import {
 } from "../api";
 import { listInquiriesQueryKey } from "../api/@tanstack/react-query.gen";
 import { describeTime } from "../describe-time";
-import { linkAddress } from "../viewing-links/link-address";
 import { InquiryForm } from "./InquiryForm";
 import { InquiryMessages } from "./InquiryMessages";
 
@@ -20,6 +19,9 @@ export function ReceivedInquiry({ propertyId, inquiry }: ReceivedInquiryProps) {
   const queryClient = useQueryClient();
   const link = inquiry.viewing_link;
   const isDisabled = link !== null && link.disabled_at !== null;
+
+  let sender = "ログインした人";
+  if (link) sender = describeLink(link);
 
   async function reply(body: string) {
     const { data: sent } = await replyToInquiry({
@@ -44,8 +46,17 @@ export function ReceivedInquiry({ propertyId, inquiry }: ReceivedInquiryProps) {
 
   return (
     <>
-      {link && <LinkSender link={link} />}
-      {!link && <h4 className="font-bold">ログインした人</h4>}
+      <div className="grid gap-1">
+        <h4 className="flex flex-wrap items-center gap-x-3 font-bold">
+          問い合わせ {inquiry.id}
+          {isDisabled && (
+            <span className="rounded-full bg-field px-3 font-normal text-sm leading-7">
+              無効
+            </span>
+          )}
+        </h4>
+        <p className="text-foreground/70 text-sm">{sender}</p>
+      </div>
       <InquiryMessages messages={inquiry.messages} reader="company" />
       {isDisabled && (
         <p className="text-foreground/70 text-sm">
@@ -59,22 +70,7 @@ export function ReceivedInquiry({ propertyId, inquiry }: ReceivedInquiryProps) {
   );
 }
 
-/** どの内見用の URL を開いた人か。「内見用の URL」の設定と見比べられるように、同じものを出す。 */
-function LinkSender({ link }: { link: ViewingLinkDetail }) {
-  return (
-    <div className="grid gap-1">
-      <h4 className="flex flex-wrap items-center gap-x-3 font-bold">
-        内見用の URL を開いた人
-        {link.disabled_at !== null && (
-          <span className="rounded-full bg-field px-3 font-normal text-sm leading-7">
-            無効
-          </span>
-        )}
-      </h4>
-      <p className="break-all font-mono text-sm">{linkAddress(link.token)}</p>
-      <p className="text-foreground/70 text-sm">
-        {describeTime(link.created_at)} に発行
-      </p>
-    </div>
-  );
+/** どの内見用の URL か。アドレスは長いので、「内見用の URL」の設定と見比べられる分だけを出す。 */
+function describeLink(link: ViewingLinkDetail) {
+  return `${describeTime(link.created_at)} に発行した内見用の URL（末尾 ${link.token.slice(-6)}）を開いた人`;
 }

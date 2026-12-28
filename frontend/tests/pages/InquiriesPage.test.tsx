@@ -38,7 +38,6 @@ function link(id: number, disabled_at: string | null) {
 }
 
 beforeEach(() => {
-  vi.stubEnv("VITE_PUBLIC_SITE_URL", "https://sumika.example");
   sent = [];
   client.setConfig({
     baseUrl: "http://localhost",
@@ -71,7 +70,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
 });
 
 async function open() {
@@ -91,9 +89,11 @@ async function open() {
 test("だれからの問い合わせかを出し、選んだ問い合わせにだけ返信する", async () => {
   inquiries = [inquiry(2, link(5, null)), inquiry(1, null)];
   const [fromLink, fromPerson] = await open();
+  expect(within(fromLink).getByText(/に発行した内見用の URL/)).toBeTruthy();
+  expect(within(fromLink).getByText(/末尾 oken-5/)).toBeTruthy();
   expect(
-    within(fromLink).getByText("https://sumika.example/viewings/token-5"),
-  ).toBeTruthy();
+    screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent),
+  ).toEqual(["問い合わせ 2", "問い合わせ 1"]);
   expect(within(fromPerson).getByText("ログインした人")).toBeTruthy();
   // パスワードは、ここでは要らない
   expect(screen.queryByText(/0427/)).toBeNull();

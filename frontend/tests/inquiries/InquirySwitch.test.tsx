@@ -114,6 +114,15 @@ test("開いたときに、あとから届いた返信も出す", async () => {
 
   const reply = await screen.findByText("1 台分あります");
   expect(reply.closest("li")?.textContent).toContain("担当者");
+
+  // 返信があることは、次に書くまで、ボタンの文で分かる
+  await press("AI チャットに戻る");
+  await press("担当者から返信があります");
+  await user.type(input(), "ありがとうございます");
+  await press("送信");
+  await waitFor(() => expect(input().value).toBe(""));
+  await press("AI チャットに戻る");
+  screen.getByRole("button", { name: "担当者とのやり取りを見る" });
 });
 
 test("送れなかったら、理由を出し、書いた文を残す", async () => {

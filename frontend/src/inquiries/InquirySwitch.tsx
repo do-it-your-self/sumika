@@ -41,6 +41,10 @@ export function InquirySwitch({
 
   let name = "担当者に問い合わせる";
   if (inquiry.messages.length > 0) name = "担当者とのやり取りを見る";
+  // 読んだかどうかは分からないので、次に書くまで、この文のままにする
+  if (inquiry.messages.at(-1)?.sender === "company") {
+    name = "担当者から返信があります";
+  }
   return (
     <>
       <div hidden={isInquiring} className="h-full">
