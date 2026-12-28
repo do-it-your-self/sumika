@@ -3,9 +3,12 @@ import type { ScreenPoint } from "../house-viewer/splat-scene";
 import { Handwriting } from "./Handwriting";
 import { INK, type Stroke } from "./strokes";
 
+/** ノートの手書きの、長さ 1（px）。横に広げる前の紙の幅 */
+export const PAPER_UNIT = 352;
+
 /**
  * 線の座標の決め方。家の画面（screen）は、中央が 0 で、高さが 1。
- * ノートの紙（paper）は、左上が 0 で、幅が 1。紙は下へ伸びるので、高さでは決めない
+ * ノートの紙（paper）は、左上が 0 で、長さ 1 はいつも同じ。紙を横に広げても、線は伸びない
  */
 const SURFACES = {
   screen: {
@@ -20,9 +23,9 @@ const SURFACES = {
   },
   paper: {
     origin: (box: DOMRect) => [box.left, box.top],
-    unit: (box: DOMRect) => box.width,
+    unit: () => PAPER_UNIT,
     viewBox: "0 0 1 1",
-    drawing: "absolute top-0 left-0 aspect-square w-full overflow-visible",
+    drawing: "absolute top-0 left-0 size-[352px] overflow-visible",
     color: "currentColor",
   },
 };

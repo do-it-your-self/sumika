@@ -3,6 +3,7 @@ import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoTags } from "./MemoTags";
 import { MemoWriter } from "./MemoWriter";
+import type { NotePanel } from "./note-panel";
 import { useMemos } from "./use-memos";
 
 interface MemoLayerProps {
@@ -12,29 +13,25 @@ interface MemoLayerProps {
   firstStrokes?: Stroke[];
   /** メモにする囲み。囲まずに書くときは無い */
   circled?: CircledPlace;
-  /** 書きかけの線があるかが変わったとき */
-  onDraftChange: (hasDraft: boolean) => void;
-  onWritingEnd: (isSaved: boolean) => void;
-  /** 書くノートを置く所（右の列） */
-  notePlace: HTMLElement | null;
-  /** ノートを見出しだけにしている */
-  isNoteCollapsed: boolean;
-  onExpandNote: () => void;
+  /** 残せていない分があるかが変わったとき */
+  onUnsavedChange: (hasUnsaved: boolean) => void;
+  /** 書くのを閉じたとき。何も書かずに閉じたら false */
+  onWritingEnd: (isWritten: boolean) => void;
+  panel: NotePanel;
 }
 
-/** 家の表示に重ねるメモ。右のノートで書いて残すと、書いた所に札が立つ。 */
+/** 家の表示に重ねるメモ。右のノートに書くと自動で残り、書いた所に札が立つ。 */
 export function MemoLayer({
   propertyId,
   scene,
   firstStrokes,
   circled,
-  onDraftChange,
+  onUnsavedChange,
   onWritingEnd,
-  notePlace,
-  isNoteCollapsed,
-  onExpandNote,
+  panel,
 }: MemoLayerProps) {
-  const { memos, isLoadingError, creation, deletion } = useMemos(propertyId);
+  const stored = useMemos(propertyId);
+  const { memos, isLoadingError, deletion } = stored;
 
   if (firstStrokes) {
     return (
@@ -43,12 +40,10 @@ export function MemoLayer({
         propertyId={propertyId}
         firstStrokes={firstStrokes}
         circled={circled}
-        creation={creation}
-        onDraftChange={onDraftChange}
+        memos={stored}
+        onUnsavedChange={onUnsavedChange}
         onClose={onWritingEnd}
-        notePlace={notePlace}
-        isNoteCollapsed={isNoteCollapsed}
-        onExpandNote={onExpandNote}
+        panel={panel}
       />
     );
   }

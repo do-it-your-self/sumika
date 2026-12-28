@@ -132,7 +132,7 @@ function House({
   const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
   // 書いているメモの、もとの囲み。囲まずに書くときは無い
   const [memoPlace, setMemoPlace] = useState<CircledPlace>();
-  const [hasMemoDraft, setHasMemoDraft] = useState(false);
+  const [hasUnsavedMemo, setHasUnsavedMemo] = useState(false);
   const circling = useCircling();
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
   const [chatButtonPlace, setChatButtonPlace] = useState<HTMLElement | null>(
@@ -141,6 +141,7 @@ function House({
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
   // メモのノートとチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
+  const [isNoteWide, setIsNoteWide] = useState(false);
   const hasNote = firstStrokes !== undefined;
   const isHeld = firstStrokes !== undefined || circling.isActive;
 
@@ -151,8 +152,9 @@ function House({
 
   function changePen(isPenChosen: boolean) {
     if (isPenChosen === isHeld) return;
-    if (hasMemoDraft && !window.confirm("書きかけのメモを消します。")) return;
-    setHasMemoDraft(false);
+    // 打ったばかりの分は、ノートを閉じるときに残る。残せなかった分があるときだけ聞く
+    if (hasUnsavedMemo && !window.confirm("残せていない分は消えます。")) return;
+    setHasUnsavedMemo(false);
     setFirstStrokes(undefined);
     if (isPenChosen) circling.start();
     else circling.finish();
@@ -164,19 +166,29 @@ function House({
     setMemoPlace(place);
     // あとから開いた方を広げる。チャットは、下で見出しだけになる
     setIsChatFront(false);
+    setIsNoteWide(false);
   }
 
-  function endMemo(isSaved: boolean) {
-    setHasMemoDraft(false);
+  function endMemo(isWritten: boolean) {
+    setHasUnsavedMemo(false);
     setFirstStrokes(undefined);
-    // やめたら、書き始める前の、囲む画面に戻す
-    if (!isSaved) circling.start();
+    // 何も書かずに閉じたら、書き始める前の、囲む画面に戻す
+    if (!isWritten) circling.start();
   }
 
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
     circling.finish();
     visit(objectId);
+  }
+
+  // 右の列（地図、メモのノート、チャット）の左右と下の端
+  let columnEdges = "right-4 bottom-24 portrait:left-4 xl:bottom-4";
+  // 広げたノートとチャットは、左上の「戻る」の右から始める。
+  // 下の中央を通るので、どの幅でもツールバーの上で止める
+  if (hasNote && isNoteWide) {
+    columnEdges =
+      "right-4 bottom-24 left-38 [&_#house-chat]:w-full [&_#memo-note]:w-full";
   }
 
   return (
@@ -221,11 +233,15 @@ function House({
                       scene={scene}
                       firstStrokes={firstStrokes}
                       circled={memoPlace}
-                      onDraftChange={setHasMemoDraft}
+                      onUnsavedChange={setHasUnsavedMemo}
                       onWritingEnd={endMemo}
-                      notePlace={notePlace}
-                      isNoteCollapsed={isChatFront}
-                      onExpandNote={() => setIsChatFront(false)}
+                      panel={{
+                        place: notePlace,
+                        isCollapsed: isChatFront,
+                        isWide: isNoteWide,
+                        onExpand: () => setIsChatFront(false),
+                        onToggleWide: () => setIsNoteWide(!isNoteWide),
+                      }}
                     />
                   )}
                   {mapPlace &&
@@ -278,7 +294,9 @@ function House({
           ノートを出している間は、メニューを隠すので、上の端から使う。
           下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
-        <div className="pointer-events-none absolute top-28 right-4 bottom-24 z-10 flex flex-col items-end gap-2 has-[#memo-note]:top-4 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[#memo-note]:flex-col short:has-[#memo-note]:items-end xl:bottom-4">
+        <div
+          className={`pointer-events-none absolute top-28 z-10 flex flex-col items-end gap-2 has-[#memo-note]:top-4 has-[#source-page]:z-30 portrait:top-40 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[#memo-note]:flex-col short:has-[#memo-note]:items-end ${columnEdges}`}
+        >
           <div
             ref={setMapPlace}
             data-held={isHeld || undefined}

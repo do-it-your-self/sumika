@@ -1023,15 +1023,6 @@ export type LevelInScene = {
  */
 export type MemoDetail = {
     /**
-     * Strokes
-     *
-     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
-     */
-    strokes: Array<Array<[
-        number,
-        number
-    ]>>;
-    /**
      * Text
      *
      * ノートに書いた Markdown
@@ -1040,9 +1031,18 @@ export type MemoDetail = {
     /**
      * Note Strokes
      *
-     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
     note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
+     * Strokes
+     *
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    strokes: Array<Array<[
         number,
         number
     ]>>;
@@ -1072,6 +1072,29 @@ export type MemoDetail = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * MemoNote
+ *
+ * メモのノート。残した後も、書き直せる所。
+ */
+export type MemoNote = {
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
 };
 
 /**
@@ -1106,7 +1129,7 @@ export type MemoScene = {
     /**
      * Note Strokes
      *
-     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
     note_strokes: Array<Array<[
         number,
@@ -1215,15 +1238,6 @@ export type NewFact = {
  */
 export type NewMemo = {
     /**
-     * Strokes
-     *
-     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
-     */
-    strokes: Array<Array<[
-        number,
-        number
-    ]>>;
-    /**
      * Text
      *
      * ノートに書いた Markdown
@@ -1232,9 +1246,18 @@ export type NewMemo = {
     /**
      * Note Strokes
      *
-     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
     note_strokes?: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
+     * Strokes
+     *
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     */
+    strokes: Array<Array<[
         number,
         number
     ]>>;
@@ -4554,6 +4577,48 @@ export type CreateMemoResponses = {
 };
 
 export type CreateMemoResponse = CreateMemoResponses[keyof CreateMemoResponses];
+
+export type UpdateMemoNoteData = {
+    body: MemoNote;
+    path: {
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/memos/{memo_id}/note';
+};
+
+export type UpdateMemoNoteErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * メモが大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateMemoNoteError = UpdateMemoNoteErrors[keyof UpdateMemoNoteErrors];
+
+export type UpdateMemoNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoDetail;
+};
+
+export type UpdateMemoNoteResponse = UpdateMemoNoteResponses[keyof UpdateMemoNoteResponses];
 
 export type ListOwnMemosData = {
     body?: never;

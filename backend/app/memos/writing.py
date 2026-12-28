@@ -1,4 +1,4 @@
-"""メモを残す、消す。サムネイルは保存先に、ほかは DB に入れる。"""
+"""メモを残す、書き直す、消す。サムネイルは保存先に、ほかは DB に入れる。"""
 
 from datetime import UTC, datetime
 from io import BytesIO
@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.memos.models import Memo
-from app.memos.schemas import NewMemo
+from app.memos.schemas import MemoNote, NewMemo
 from app.objects.models import SceneObject
 from app.objects.pointed_object import find_pointed_object
 from app.properties.models import PropertyScan
@@ -72,6 +72,15 @@ def _find_circled_object(session: Session, scan_id: int, object_id: int) -> Scen
     if found is None:
         raise HTTPException(404, "囲んだ物が、この家にありません")
     return found
+
+
+def rewrite_note(session: Session, memo: Memo, note: MemoNote) -> None:
+    """ノートを書き直す。家の画面の線と、札を立てる所と、画面の画像は変えない。"""
+    if not (memo.strokes or note.text.strip() or note.note_strokes):
+        raise HTTPException(422, "何か書いてから残してください")
+    memo.text = note.text
+    memo.note_strokes = note.note_strokes
+    session.commit()
 
 
 def delete_memo(session: Session, storage: LocalFolder | S3Bucket, memo: Memo) -> None:

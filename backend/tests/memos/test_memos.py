@@ -127,8 +127,38 @@ def test_memo_is_only_for_its_writer(client: TestClient, memos: str, uploads: Pa
         thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=other)
         assert thumbnail.status_code == 404
         assert client.delete(f"/api/memos/{memo['id']}", headers=other).status_code == 404
+        rewritten = client.put(
+            f"/api/memos/{memo['id']}/note",
+            json={"text": "他の人の文", "note_strokes": []},
+            headers=other,
+        )
+        assert rewritten.status_code == 404
     assert client.get(memos, headers=WRITER).json() == [memo]
     assert saved_files(uploads) == [JPEG]
+
+
+def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER).json()
+    note = {"text": "書き直した文", "note_strokes": [[[0.5, 0.5]]]}
+
+    response = client.put(f"/api/memos/{memo['id']}/note", json=note, headers=WRITER)
+
+    assert response.status_code == 200
+    assert response.json() == {**memo, **note}
+    assert client.get(memos, headers=WRITER).json() == [{**memo, **note}]
+
+
+def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER, strokes=[]).json()
+
+    response = client.put(
+        f"/api/memos/{memo['id']}/note",
+        json={"text": " ", "note_strokes": []},
+        headers=WRITER,
+    )
+
+    assert response.status_code == 422
+    assert client.get(memos, headers=WRITER).json() == [memo]
 
 
 def test_memo_is_hidden_while_the_property_is_not_listed(

@@ -1,9 +1,11 @@
 import {
+  FoldHorizontal,
   type LucideIcon,
   NotebookPen,
   PenLine,
   Type,
   Undo2,
+  UnfoldHorizontal,
 } from "lucide-react";
 import {
   type ComponentProps,
@@ -12,9 +14,10 @@ import {
   Suspense,
   useState,
 } from "react";
-import type { Stroke } from "../handwriting/strokes";
-import { WritingSurface } from "../handwriting/WritingSurface";
+import { boundsOf, type Stroke } from "../handwriting/strokes";
+import { PAPER_UNIT, WritingSurface } from "../handwriting/WritingSurface";
 import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
+import type { NotePanel } from "./note-panel";
 
 // 打つ欄の部品（CodeMirror）は大きいので、ノートを開くときに読み込む
 const MarkdownEditor = lazy(() => import("./MarkdownEditor"));
@@ -26,17 +29,13 @@ const RULED_PAPER = {
 };
 
 interface MemoNoteProps {
-  /** 見出しだけにして、下のチャットに場所を譲る */
-  isCollapsed: boolean;
-  onExpand: () => void;
+  panel: NotePanel;
   /** 打った文字（Markdown）が変わったとき */
   onTextChange: (text: string) => void;
   /** 紙に手書きした線 */
   strokes: Stroke[];
   onStrokesChange: (strokes: Stroke[]) => void;
-  /** 残している間は、書き足せない */
-  isSaving: boolean;
-  /** 紙の下に置くもの。残す、やめるのボタンと、うまくいかなかった知らせ */
+  /** 紙の下に置くもの。自動保存の様子と、閉じるボタン */
   children: ReactNode;
 }
 
@@ -46,20 +45,27 @@ interface MemoNoteProps {
  * 見出しだけにしている間も、書いたものは残る。
  */
 export function MemoNote({
-  isCollapsed,
-  onExpand,
+  panel,
   onTextChange,
   strokes,
   onStrokesChange,
-  isSaving,
   children,
 }: MemoNoteProps) {
+  const { isCollapsed, isWide, onExpand, onToggleWide } = panel;
   const [isPen, setIsPen] = useState(false);
+  let WidthIcon = UnfoldHorizontal;
+  if (isWide) WidthIcon = FoldHorizontal;
 
   let inkStyle = "pointer-events-none absolute inset-0";
   if (isPen) inkStyle = "absolute inset-0";
   let height = "min-h-0 flex-1";
   if (isCollapsed) height = "flex-none";
+  // 広げて右側に書いた線は、幅を戻しても、横にスクロールして見られる
+  let inkWidth = 0;
+  if (strokes.length > 0) {
+    const { left, width } = boundsOf(strokes);
+    inkWidth = (left + width) * PAPER_UNIT;
+  }
 
   return (
     <section
@@ -73,13 +79,13 @@ export function MemoNote({
       <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center p-1.5">
           <PanelTitle icon={NotebookPen} name="メモ" />
-          {/* 右に寄せるので、「1 本消す」が出ても、切り替えの 2 つは動かない */}
+          {/* 右に寄せるので、「1 本消す」が出ても、右の 3 つは動かない */}
           <div className="ml-auto flex gap-1">
             {isPen && (
               <NoteButton
                 icon={Undo2}
                 label="1 本消す"
-                disabled={strokes.length === 0 || isSaving}
+                disabled={strokes.length === 0}
                 onClick={() => onStrokesChange(strokes.slice(0, -1))}
               />
             )}
@@ -95,19 +101,23 @@ export function MemoNote({
               aria-pressed={isPen}
               onClick={() => setIsPen(true)}
             />
+            {/* スマートフォンの幅では、広げる余地が無い */}
+            <NoteButton
+              icon={WidthIcon}
+              label="横に広げる"
+              aria-pressed={isWide}
+              onClick={onToggleWide}
+              className="max-sm:hidden"
+            />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-auto">
           <div
             className="relative grid min-h-full text-base leading-7"
-            style={RULED_PAPER}
+            style={{ ...RULED_PAPER, minWidth: inkWidth }}
           >
             <Suspense fallback={<div />}>
-              <MarkdownEditor
-                label="メモ"
-                isReadOnly={isSaving}
-                onChange={onTextChange}
-              />
+              <MarkdownEditor label="メモ" onChange={onTextChange} />
             </Suspense>
             <div className={inkStyle}>
               <WritingSurface

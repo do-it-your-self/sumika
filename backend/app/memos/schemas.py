@@ -21,19 +21,25 @@ NoteText = Annotated[str, Field(max_length=MAX_TEXT_LENGTH, description="ノー�
 NoteLines = Annotated[
     Lines,
     Field(
-        description="ノートの紙に手書きした線。点は x と y で、紙の左上が 0、紙の幅が 1",
+        description="ノートの紙に手書きした線。点は x と y で、紙の左上が 0、"
+        "長さの 1 は、横に広げる前の紙の幅（352 px）",
     ),
 ]
 
 
-class MemoContent(BaseModel):
+class MemoNote(BaseModel):
+    """メモのノート。残した後も、書き直せる所。"""
+
+    text: NoteText
+    note_strokes: NoteLines
+
+
+class MemoContent(MemoNote):
     """メモの、書いた人が残す所。"""
 
     model_config = ConfigDict(from_attributes=True)
 
     strokes: ScreenLines
-    text: NoteText
-    note_strokes: NoteLines
     viewpoint: Annotated[Viewpoint, Field(description="書いたときの視点")]
 
 

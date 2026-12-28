@@ -1,8 +1,7 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdownKeymap, markdownLanguage } from "@codemirror/lang-markdown";
-import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { livePreview } from "./live-preview";
 
 /** 罫線の 1 行に、文字の 1 行が乗る形。見出しも、行の高さは変えない */
@@ -21,24 +20,15 @@ const PAPER_THEME = EditorView.theme({
   },
 });
 
-function lockedWhen(isReadOnly: boolean) {
-  return [
-    EditorState.readOnly.of(isReadOnly),
-    EditorView.editable.of(!isReadOnly),
-  ];
-}
-
 interface MarkdownEditorProps {
   /** 何を打つ欄か */
   label: string;
-  isReadOnly: boolean;
   onChange: (text: string) => void;
 }
 
 /** 打ちながら整う Markdown の欄。開いたら、すぐに打ち始められる。 */
 export default function MarkdownEditor({
   label,
-  isReadOnly,
   onChange,
 }: MarkdownEditorProps) {
   const placeRef = useRef<HTMLDivElement>(null);
@@ -46,7 +36,6 @@ export default function MarkdownEditor({
   // エディタは作り直さないので、最新の受け取り先を覚えておく
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const [lock] = useState(() => new Compartment());
 
   useEffect(() => {
     const view = new EditorView({
@@ -60,7 +49,6 @@ export default function MarkdownEditor({
         livePreview,
         PAPER_THEME,
         EditorView.contentAttributes.of({ "aria-label": label }),
-        lock.of(lockedWhen(false)),
         EditorView.updateListener.of(({ docChanged, state }) => {
           if (docChanged) onChangeRef.current(state.doc.toString());
         }),
@@ -69,13 +57,7 @@ export default function MarkdownEditor({
     viewRef.current = view;
     view.focus();
     return () => view.destroy();
-  }, [label, lock]);
-
-  useEffect(() => {
-    viewRef.current?.dispatch({
-      effects: lock.reconfigure(lockedWhen(isReadOnly)),
-    });
-  }, [isReadOnly, lock]);
+  }, [label]);
 
   return (
     // 紙の余白を押したときの補助。打つ欄は、この中にある

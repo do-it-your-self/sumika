@@ -41,7 +41,6 @@ class Check extends WidgetType {
     // 押しても、カーソルを動かさない
     box.addEventListener("mousedown", (event) => event.preventDefault());
     box.addEventListener("change", () => {
-      if (view.state.readOnly) return;
       const line = view.state.doc.lineAt(view.posAtDOM(box));
       const from = line.from + line.text.indexOf("[");
       let mark = "[ ]";
