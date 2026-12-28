@@ -6,10 +6,12 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND
 from app.objects.details import describe_object
 from app.objects.models import Label, ObjectPhoto, SceneObject
+from app.objects.pointed_object import find_pointed_object
 from app.objects.schemas import (
     ObjectDetail,
     ObjectPhotoDetail,
     ObjectSummary,
+    PointedPlace,
     SplatNumbersLocation,
 )
 from app.objects.splats import find_splats_of, get_objects_file
@@ -36,6 +38,19 @@ def list_scan_objects(
     if label is not None:
         query = query.where(Label.name == label)
     return [ObjectSummary.model_validate(row) for row in session.scalars(query)]
+
+
+@router.post("/scans/{key}/pointed-object", operation_id="findPointedObject", responses=NOT_FOUND)
+def get_pointed_object(
+    scan: ViewableScan, place: PointedPlace, session: DatabaseSession, storage: ScanStorage
+) -> ObjectSummary | None:
+    """ペンで指した物。壁や床など、物でない所なら null。メモを残すときも、同じ決め方をする。"""
+    found, _ = find_pointed_object(
+        session, storage, scan.id, place.seen_from, place.surface, place.splats
+    )
+    if found is None:
+        return None
+    return ObjectSummary.model_validate(found)
 
 
 @router.get("/objects/{object_id}", operation_id="getObject", responses=NOT_FOUND)

@@ -79,6 +79,12 @@ Windows と PowerShell を使う。
 - 内見の品質（マイページの「設定」）は、アカウントの代わりに、開いたブラウザーに覚える（`saved-quality.ts`）。視点の感度は、ログインしていても、ブラウザーに覚える（`look-sensitivity/sensitivity.ts`）
 - 会社の名前は、仮のものなので、画面に出さない（`MyPageButton.tsx`、`CompanyPage.tsx`）
 
+## 内見用の URL のアドレス
+
+発行した内見用の URL の先頭は、画面をビルドするときの環境変数 `VITE_PUBLIC_SITE_URL`（例：`https://sumika.example`）で決まる。
+入れないと、画面を開いているアドレスになる。開発では入れなくてよい。
+公開の環境では、デプロイのときに、`infra\production\terraform.tfvars` の `site_url` と同じ値が入る。
+
 ## スキャンの読み込み
 
 家のスキャンのデータは Git に入れないので、持っている人から受け取る。
@@ -169,3 +175,91 @@ uv run python -m app.companies.register "<会社名>" <ユーザー ID>
 ```
 
 グループに入れる前からログインしていたときは、ログアウトしてログインし直す。
+
+## 公開
+
+画面は Cloudflare Workers、API と DB は Amazon Lightsail（東京）、ファイルは本番用の S3 のバケットに置く。
+Worker は、`/api/` で始まるリクエストを API に中継し、ほかは画面のファイルを返す（`frontend/wrangler.jsonc`、`frontend/worker/relay-api.ts`）。
+ログインは、開発と同じ Cognito のユーザープールを使う。
+
+### デプロイ
+
+GitHub の Actions で「デプロイ」を選び、main で「Run workflow」を押す（`.github/workflows/deploy.yml`）。
+main にマージしただけでは、公開の環境は変わらない。
+
+1. 画面をビルドする
+2. API のイメージを作り、Lightsail で動かす。起動するときに、本番の DB のテーブルをそろえる
+3. API が動いたら、画面を公開する
+
+API を起動できなければ、前の API と画面が動いたままになる。
+ただし、DB のテーブルは新しくなっていることがある。
+
+### 最初の準備
+
+初めて公開するときだけ、上から順に行う。
+Lightsail の API と DB は、`terraform apply` をした時から、使わなくても月に約 30 ドルかかる。
+
+1. AWS Settings の Billing で、spend limit（利用額の上限）が、増える費用より大きいことを確かめる。上限を超えると、公開した画面も使えなくなる
+2. Cloudflare のアカウントを作り、「Workers & Pages」で `workers.dev` のサブドメインを決める。画面のアドレスは `https://sumika.<サブドメイン>.workers.dev` になる
+3. `infra\production\terraform.tfvars` の `site_url` に、そのアドレスを書いて、コミットする
+4. `infra\production` フォルダーで、AWS のリソースを作る
+
+```powershell
+terraform init
+```
+
+```powershell
+terraform apply
+```
+
+5. Claude の Console で、本番用の API キーを作り、月の利用額の上限を決める
+6. リポジトリの直下で、API のシークレットを AWS の Parameter Store に入れる。Claude のキーを貼り付ける。S3 のキーは自動で作られる
+
+```powershell
+uv run --no-project --with boto3 python infra/scripts/set_production_secrets.py
+```
+
+7. Cloudflare で、「Edit Cloudflare Workers」のテンプレートから API トークンを作る
+8. GitHub のリポジトリの Settings で、Actions の Secrets に `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を入れる
+9. デプロイする
+
+### 本番にスキャンを入れる
+
+1 回デプロイして、DB のテーブルができてから行う。
+
+1. 開発用のバケットにあるスキャンを、本番用のバケットにコピーする。バケットの名前は、`infra\production` で `terraform output files_bucket` を動かすと分かる
+
+```powershell
+aws s3 cp s3://<開発用のバケット>/scans/ s3://<本番用のバケット>/scans/ --recursive --profile sumika-profile
+```
+
+2. 本番の DB に、この PC からつながるようにする。変わるまで数分かかる
+
+```powershell
+aws lightsail update-relational-database --relational-database-name sumika --publicly-accessible --apply-immediately --profile sumika-profile
+```
+
+3. `backend` フォルダーで、つなぐ先を本番の DB にする。このターミナルだけで効く
+
+```powershell
+$env:DATABASE_URL = aws ssm get-parameter --name /sumika/production/api/DATABASE_URL --with-decryption --query Parameter.Value --output text --profile sumika-profile
+```
+
+4. 「スキャンの読み込み」のコマンドでスキャンを読み込み、「会社の登録」の手順で会社を登録する
+5. つなぐ先を戻し、DB に外からつながらないようにする
+
+```powershell
+Remove-Item Env:DATABASE_URL
+```
+
+```powershell
+aws lightsail update-relational-database --relational-database-name sumika --no-publicly-accessible --apply-immediately --profile sumika-profile
+```
+
+6. 公開した画面に会社としてログインし、物件を登録してスキャンを付ける。公開の範囲は「非公開」にする
+
+### 独自のドメインに替える
+
+1. ドメインを Cloudflare に登録し、Worker に割り当てる
+2. `site_url` を新しいアドレスにして、`terraform apply` をする。S3 からスキャンを読める画面のアドレスも変わる
+3. デプロイする

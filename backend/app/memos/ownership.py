@@ -9,28 +9,28 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from sqlalchemy import Select, select
 
-from app.authentication.access_token import AccessTokenClaims
 from app.companies.models import Company
 from app.database import DatabaseSession
 from app.memos.models import Memo
 from app.properties.models import Property, PropertyScan
-from app.users.logged_in_person import LoggedInPerson
+from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import is_viewable_by
+from app.viewing.viewer import CurrentViewer
 
 
 def select_own_memos(
-    author: LoggedInPerson, claims: AccessTokenClaims
+    owner: CurrentRecordOwner, viewer: CurrentViewer
 ) -> Select[tuple[Memo, PropertyScan, Property, bool]]:
     return (
-        select(Memo, PropertyScan, Property, is_viewable_by(claims))
+        select(Memo, PropertyScan, Property, is_viewable_by(viewer))
         .join(PropertyScan, Memo.property_scan_id == PropertyScan.id)
         .join(Property, PropertyScan.property_id == Property.id)
         .join(Company, Property.company_id == Company.id)
-        .where(Memo.user_id == author.id)
+        .where(owner.owns(Memo))
     )
 
 
-# ログイン中の人のメモを、書いたスキャン、物件、中身を見られるかどうかと一緒に読む問い合わせ
+# 内見している人のメモを、書いたスキャン、物件、中身を見られるかどうかと一緒に読む問い合わせ
 OwnMemos = Annotated[Select[tuple[Memo, PropertyScan, Property, bool]], Depends(select_own_memos)]
 
 

@@ -59,6 +59,11 @@ beforeEach(() => {
     fetch: async (input) => {
       const request = input as Request;
       if (request.method === "GET") return Response.json([SHELF]);
+      if (request.url.endsWith("/pointed-object")) {
+        const { surface } = await request.json();
+        if (surface[0] === 0) return Response.json(SHELF);
+        return Response.json(null);
+      }
       sent.push(await request.json());
       const end = { type: "answer_end", answer: "棚です。" };
       return new Response(`data: ${JSON.stringify(end)}\n\n`);
@@ -86,7 +91,11 @@ function House() {
     () =>
       Object.assign(house, {
         locate: ([x, y]: number[]) => ({ at: [x, -y], distance: 2 }),
-        findSurface: () => [0, 0, 0],
+        // 棚は、画面の真ん中だけに見える
+        findSurface: ([[x]]: number[][]) => ({
+          point: [x, 0, 0],
+          splats: [[7, 0.6]],
+        }),
         capture: () => document.createElement("canvas"),
       }) as unknown as SplatScene,
   );
@@ -123,7 +132,7 @@ const click = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 /** 画面は、幅が 200、高さが 100。 */
-function draw(from: [number, number], to: [number, number]) {
+function drawLine(from: [number, number], to: [number, number]) {
   const paper = screen.getByRole("img", { name: "物を囲む所" });
   const pointer = { pointerId: 1 };
   fireEvent.pointerDown(paper, {
@@ -133,6 +142,12 @@ function draw(from: [number, number], to: [number, number]) {
   });
   fireEvent.pointerMove(paper, { ...pointer, clientX: to[0], clientY: to[1] });
   fireEvent.lostPointerCapture(paper, pointer);
+}
+
+/** 線を引き、何を囲んだかの答えを待つ。 */
+async function draw(from: [number, number], to: [number, number]) {
+  drawLine(from, to);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 }
 
 function ask(question: string) {
@@ -163,17 +178,13 @@ function attached() {
 
 async function circleShelf() {
   click("ペン");
-  // 物の一覧が届くまでは、名前が分からない
-  await waitFor(() => {
-    draw([75, 25], [125, 75]);
-    if (circled()[0] !== "棚の囲みを消す") click("囲んだ所の囲みを消す");
-    expect(circled()).toEqual(["棚の囲みを消す"]);
-  });
+  await draw([75, 25], [125, 75]);
+  expect(circled()).toEqual(["棚の囲みを消す"]);
 }
 
 test("引用した囲みを、外すまで、質問に付けて送る", async () => {
   await circleShelf();
-  draw([10, 10], [20, 20]);
+  await draw([10, 10], [20, 20]);
   expect(attached()).toEqual([]);
   quote("棚");
   quote("囲んだ所");
@@ -229,7 +240,7 @@ test("歩いてから囲み直すと、前の囲みは残らない", async () =>
 
   house.viewpoint = ELSEWHERE;
   click("ペン");
-  draw([10, 10], [20, 20]);
+  await draw([10, 10], [20, 20]);
 
   expect(circled()).toEqual(["囲んだ所の囲みを消す"]);
   // 引用は、別の視点の囲みを引用するまで残る
@@ -240,7 +251,7 @@ test("歩いてから囲み直すと、前の囲みは残らない", async () =>
 
 test("札の ✕ を押すと、その囲みだけを消す", async () => {
   await circleShelf();
-  draw([10, 10], [20, 20]);
+  await draw([10, 10], [20, 20]);
   quote("棚");
   quote("囲んだ所");
 
@@ -250,11 +261,19 @@ test("札の ✕ を押すと、その囲みだけを消す", async () => {
   expect(screen.queryByRole("button", { name: "棚の囲みを消す" })).toBeNull();
 });
 
-test("触れただけの点は、囲みにしない", () => {
+test("触れただけの点は、囲みにしない", async () => {
   click("ペン");
-  draw([50, 50], [50, 50]);
+  await draw([50, 50], [50, 50]);
 
   expect(circled()).toEqual([]);
+});
+
+test("名前を待つ間に続けて囲んでも、どちらも残る", async () => {
+  click("ペン");
+  drawLine([75, 25], [125, 75]);
+  await draw([10, 10], [20, 20]);
+
+  expect(circled().sort()).toEqual(["囲んだ所の囲みを消す", "棚の囲みを消す"]);
 });
 
 test("チャットをたたんでいても、AI に質問を選ぶと開き、続けて書ける", async () => {

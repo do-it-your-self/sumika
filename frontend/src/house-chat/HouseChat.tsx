@@ -2,7 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { MessageCircle, Minus } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { DocumentPage } from "../api";
+import type { ConversationDetail, DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ToolButton } from "../viewing/ToolButton";
@@ -12,6 +12,10 @@ import { useConversation } from "./use-conversation";
 
 interface HouseChatProps {
   propertyId: number;
+  /** 内見用の URL から開いている */
+  isVisitor?: boolean;
+  /** 続ける会話。無ければ、新しく始める */
+  savedConversation?: ConversationDetail;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
   circling: Circling;
@@ -27,6 +31,8 @@ interface HouseChatProps {
  */
 export function HouseChat({
   propertyId,
+  isVisitor = false,
+  savedConversation,
   viewpointRef,
   circling,
   onVisitObject,
@@ -36,6 +42,7 @@ export function HouseChat({
     propertyId,
     viewpointRef,
     circling.quoted,
+    savedConversation,
   );
   const [isOpen, setIsOpen] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
@@ -89,6 +96,7 @@ export function HouseChat({
           <ChatPanel
             conversation={conversation}
             circling={circling}
+            hasHistory={!isVisitor}
             inputRef={inputRef}
             onVisitObject={visitObject}
             onOpenPage={setOpenPage}

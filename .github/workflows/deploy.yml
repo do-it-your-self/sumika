@@ -1,0 +1,59 @@
+# main の画面と API を公開する。GitHub の Actions の画面で「Run workflow」を押したときだけ動く
+name: デプロイ
+
+on:
+  workflow_dispatch:
+
+# 途中で止めると、API だけが新しくなることがあるので、前のものが終わるまで待つ
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # AWS のロールを使うのに要る
+  id-token: write
+
+env:
+  AWS_REGION: ap-northeast-1
+  SERVICE: sumika
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::535562976288:role/sumika-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 画面が作れないときに、API だけを新しくしないように、先に作る
+      - name: 画面を作る
+        working-directory: frontend
+        run: |
+          npm ci
+          VITE_PUBLIC_SITE_URL=$(aws ssm get-parameter --name /sumika/production/site/URL --query Parameter.Value --output text)
+          export VITE_PUBLIC_SITE_URL
+          npm run build
+
+      - name: API を公開する
+        run: bash infra/scripts/deploy_api.sh
+
+      - name: 画面を公開する
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          api=$(aws lightsail get-container-services --service-name "$SERVICE" --query 'containerServices[0].url' --output text)
+          npx --yes wrangler@4.177.0 deploy --var "API_ORIGIN:$api"

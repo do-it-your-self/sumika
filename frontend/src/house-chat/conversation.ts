@@ -1,4 +1,11 @@
-import type { AnswerEvent, AnswerFailure, Basis, ChatTurn } from "../api";
+import type {
+  AnswerEvent,
+  AnswerFailure,
+  Basis,
+  ChatTurn,
+  CircledPlace,
+  ConversationDetail,
+} from "../api";
 import type { CircledView } from "../circling/circled-view";
 
 export type { Basis };
@@ -14,7 +21,9 @@ export interface Paragraph {
 export interface Exchange {
   id: number;
   question: string;
-  /** 画面を囲んで質問したときの、囲んだ画面 */
+  /** 画面を囲んで質問したときの、囲んだ所。囲んでいなければ空 */
+  places: CircledPlace[];
+  /** もう一度質問するときに送る、囲んだ画面 */
   circled: CircledView | null;
   paragraphs: Paragraph[];
   progress:
@@ -34,10 +43,34 @@ export function startExchange(
   return {
     id,
     question,
+    places: circled?.places ?? [],
     circled,
     paragraphs: [],
     progress: { type: "answering" },
   };
+}
+
+/** 残っている会話を、続けて質問できる形にする。 */
+export function restoreExchanges({ messages }: ConversationDetail): Exchange[] {
+  const exchanges: Exchange[] = [];
+  for (const message of messages) {
+    if (message.role === "user") {
+      const exchange = startExchange(exchanges.length, message.body, null);
+      exchanges.push({ ...exchange, places: message.circled ?? [] });
+      continue;
+    }
+    // 質問と答えは、いつも組で残っている
+    const asked = exchanges[exchanges.length - 1];
+    exchanges[exchanges.length - 1] = {
+      ...asked,
+      paragraphs: message.paragraphs.map((paragraph, number) => ({
+        ...paragraph,
+        number,
+      })),
+      progress: { type: "answered", answer: message.body },
+    };
+  }
+  return exchanges;
 }
 
 /** 届いたものを、答えに書き足す。 */

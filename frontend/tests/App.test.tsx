@@ -783,6 +783,7 @@ test("物件の管理のカードを押すと、公開していない物件も�
     ["間取り図", "/company/properties/7/floor-plans"],
     ["資料", "/company/properties/7/documents"],
     ["防犯", "/company/properties/7/security"],
+    ["内見用の URL", "/company/properties/7/viewing-links"],
   ]);
   expect(scrollIntoView).not.toHaveBeenCalled();
 });
