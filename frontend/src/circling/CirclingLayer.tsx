@@ -73,22 +73,13 @@ export function CirclingLayer({
         onWriteMemo={onWriteMemo}
         onRemove={circling.remove}
       />
-      <div className="absolute top-28 left-4 flex rounded-full bg-panel p-1 text-sm shadow-md">
-        <button
-          type="button"
-          onClick={circling.finish}
-          className="rounded-full bg-accent px-4 py-1.5 font-bold text-background"
-        >
-          囲み終える
-        </button>
-        <button
-          type="button"
-          onClick={() => onWriteMemo()}
-          className="rounded-full px-3 hover:bg-foreground/10"
-        >
-          囲まずにメモを書く
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => onWriteMemo()}
+        className="absolute top-28 left-4 rounded-full bg-panel px-4 text-sm leading-10 shadow-md hover:bg-field"
+      >
+        囲まずにメモを書く
+      </button>
     </>
   );
 }

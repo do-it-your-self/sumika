@@ -95,6 +95,10 @@ function House() {
       <button type="button" onClick={circling.start}>
         ペン
       </button>
+      {/* 画面では、ツールバーのペンをもう一度押すと呼ばれる */}
+      <button type="button" onClick={circling.finish}>
+        ペンをやめる
+      </button>
       {circling.isActive && (
         <CirclingLayer
           scanKey="sample"
@@ -221,7 +225,7 @@ test("引用した囲みを、外すまで、質問に付けて送る", async ()
 test("歩いてから囲み直すと、前の囲みは残らない", async () => {
   await circleShelf();
   quote("棚");
-  click("囲み終える");
+  click("ペンをやめる");
 
   house.viewpoint = ELSEWHERE;
   click("ペン");
