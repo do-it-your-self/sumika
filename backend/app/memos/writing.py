@@ -15,7 +15,7 @@ from app.uploads.content_types import detect_content_type
 from app.uploads.document_paths import memo_thumbnail_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
-from app.users.models import User
+from app.viewing.record_owner import RecordOwner
 
 THUMBNAIL_TYPE = "image/jpeg"
 
@@ -23,7 +23,7 @@ THUMBNAIL_TYPE = "image/jpeg"
 def save_memo(
     session: Session,
     storage: LocalFolder | S3Bucket,
-    author: User,
+    owner: RecordOwner,
     seen: PropertyScan,
     content: NewMemo,
 ) -> Memo:
@@ -35,7 +35,8 @@ def save_memo(
     scene_object, anchor = find_pointed_object(session, seen.scan_id, seen_from, content.anchor)
     path = memo_thumbnail_path(seen.property_id, uuid4().hex)
     memo = Memo(
-        user_id=author.id,
+        user_id=owner.user_id,
+        viewing_link_id=owner.viewing_link_id,
         property_scan_id=seen.id,
         object=scene_object,
         anchor=anchor,

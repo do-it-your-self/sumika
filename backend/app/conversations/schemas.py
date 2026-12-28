@@ -42,6 +42,7 @@ class AnswerMessage(BaseModel):
 
     id: int
     role: Literal["assistant"]
+    body: Annotated[str, Field(description="答えの全文。続けて質問するときに送る")]
     paragraphs: list[AnswerParagraph]
 
 

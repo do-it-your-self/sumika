@@ -18,7 +18,8 @@ import app.rooms.models
 import app.scans.models
 import app.scene.models
 import app.security_notes.models
-import app.users.models  # noqa: F401
+import app.users.models
+import app.viewing_links.models  # noqa: F401
 from app.database import Base, engine
 
 fileConfig(context.config.config_file_name)

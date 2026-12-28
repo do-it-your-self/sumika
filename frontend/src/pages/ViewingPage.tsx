@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { ViewingDetail } from "../api";
+import type { ConversationDetail, ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
 import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
@@ -44,9 +44,25 @@ import {
 // 3D を描く部品は大きいので、内見の画面を開くときに読み込む
 const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
 
-/** 選んだ物件の、家の中を歩く画面。 */
+/** ログインした人が、選んだ物件の、家の中を歩く画面。 */
 export function ViewingPage() {
-  const propertyId = Number(useParams().propertyId);
+  return <Viewing propertyId={Number(useParams().propertyId)} />;
+}
+
+interface ViewingProps {
+  propertyId: number;
+  /** 内見用の URL から開いている。ほかの画面へのリンクを出さない */
+  isVisitor?: boolean;
+  /** チャットで続ける会話。無ければ、新しく始める */
+  savedConversation?: ConversationDetail;
+}
+
+/** 物件の、家の中を歩く画面の中身。 */
+export function Viewing({
+  propertyId,
+  isVisitor = false,
+  savedConversation,
+}: ViewingProps) {
   const viewing = useQuery({
     ...getViewingOptions({ path: { property_id: propertyId } }),
     retry: retryUnlessAnswered,
@@ -64,23 +80,33 @@ export function ViewingPage() {
       {viewing.data && !quality.isPending && (
         <House
           propertyId={propertyId}
+          isVisitor={isVisitor}
+          savedConversation={savedConversation}
           viewing={viewing.data}
           // 読めなくても、内見はできるようにする
           savedQuality={quality.data ?? DEFAULT_QUALITY}
         />
       )}
-      {!viewing.data && <PropertyBar />}
+      {!viewing.data && !isVisitor && <PropertyBar isVisitor={false} />}
     </main>
   );
 }
 
 interface HouseProps {
   propertyId: number;
+  isVisitor: boolean;
+  savedConversation?: ConversationDetail;
   viewing: ViewingDetail;
   savedQuality: ViewingQuality;
 }
 
-function House({ propertyId, viewing, savedQuality }: HouseProps) {
+function House({
+  propertyId,
+  isVisitor,
+  savedConversation,
+  viewing,
+  savedQuality,
+}: HouseProps) {
   // 保存できなくても、この内見では、選んだ品質で描く
   const [quality, setQuality] = useState(savedQuality);
   const choose = useChooseQuality();
@@ -220,7 +246,7 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
             </HouseViewer>
           </Suspense>
         </ErrorBoundary>
-        <PropertyBar name={viewing.property_name} />
+        <PropertyBar name={viewing.property_name} isVisitor={isVisitor} />
         {isFailed && (
           <p
             role="alert"
@@ -240,6 +266,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
           />
           <HouseChat
             propertyId={propertyId}
+            isVisitor={isVisitor}
+            savedConversation={savedConversation}
             viewpointRef={viewpointRef}
             circling={circling}
             isHouseHeld={isHeld}
@@ -264,19 +292,28 @@ function ViewingFailure({ reason }: { reason: unknown }) {
   );
 }
 
-/** 見ている物件の名前と、開いた画面に戻るボタン。 */
-function PropertyBar({ name }: { name?: string }) {
+interface PropertyBarProps {
+  name?: string;
+  isVisitor: boolean;
+}
+
+/** 見ている物件の名前と、開いた画面に戻るボタン。内見用の URL から開いた人には、戻る画面が無い。 */
+function PropertyBar({ name, isVisitor }: PropertyBarProps) {
   const placeToReturn = usePlaceToReturn();
   return (
     <div className="absolute top-4 left-4 flex max-w-[calc(100%-5rem)] items-center gap-3 rounded-full bg-panel shadow-md p-1 text-sm">
-      <Link
-        to={placeToReturn.path}
-        className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {placeToReturn.name}
-      </Link>
-      {name && <h1 className="truncate pr-4 font-bold">{name}</h1>}
+      {!isVisitor && (
+        <Link
+          to={placeToReturn.path}
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-field px-3 leading-8 hover:bg-foreground/20"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          {placeToReturn.name}
+        </Link>
+      )}
+      {name && (
+        <h1 className="truncate pr-4 font-bold leading-8 first:pl-4">{name}</h1>
+      )}
     </div>
   );
 }

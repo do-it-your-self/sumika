@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
 from app.document_reading.page_images import (
     PDF,
@@ -29,11 +28,12 @@ from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
 from app.viewing.default_scan import default_scan_of
 from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
+from app.viewing.viewer import find_viewer
 
 # 内見する人に、会社が選んだ間取り図を見せるためのもの
 viewing_router = APIRouter(
     prefix="/properties/{property_id}/map/floor-plans",
-    dependencies=[Depends(verify_access_token)],
+    dependencies=[Depends(find_viewer)],
     responses=UNAUTHORIZED | NOT_FOUND,
 )
 # 不動産会社が、自分の物件で最初に見せるスキャンに、間取り図を重ねるためのもの

@@ -10,8 +10,8 @@ from app.memos.schemas import MemoDetail, MemoScene, MemoSummary, NewMemo
 from app.memos.writing import THUMBNAIL_TYPE, delete_memo, save_memo
 from app.objects.models import SceneObject
 from app.uploads.storage import UploadStorage
-from app.users.logged_in_person import LoggedInPerson
 from app.viewing.default_scan import default_scan_of
+from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import ViewableProperty
 
 router = APIRouter(responses=UNAUTHORIZED | NOT_FOUND)
@@ -23,13 +23,13 @@ MAX_MEMO_BYTES = 2_000_000
 
 @router.get("/properties/{property_id}/memos", operation_id="listMemos")
 def list_memos(
-    chosen: ViewableProperty, author: LoggedInPerson, session: DatabaseSession
+    chosen: ViewableProperty, owner: CurrentRecordOwner, session: DatabaseSession
 ) -> list[MemoDetail]:
     """いま見せている家に、自分が書いたメモを、書いた順に返す。"""
     memos = session.scalars(
         select(Memo)
         .options(joinedload(Memo.object).joinedload(SceneObject.label))
-        .where(Memo.property_scan_id == default_scan_of(chosen).id, Memo.user_id == author.id)
+        .where(Memo.property_scan_id == default_scan_of(chosen).id, owner.owns(Memo))
         .order_by(Memo.id)
     )
     return [MemoDetail.model_validate(row) for row in memos]
@@ -48,12 +48,12 @@ def list_memos(
 def create_memo(
     content: NewMemo,
     chosen: ViewableProperty,
-    author: LoggedInPerson,
+    owner: CurrentRecordOwner,
     session: DatabaseSession,
     storage: UploadStorage,
 ) -> MemoDetail:
     """手書きのメモを残す。どの物に書いたかは、札を立てる点から決める。"""
-    memo = save_memo(session, storage, author, default_scan_of(chosen), content)
+    memo = save_memo(session, storage, owner, default_scan_of(chosen), content)
     return MemoDetail.model_validate(memo)
 
 

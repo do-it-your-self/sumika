@@ -4,7 +4,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.authentication.access_token import verify_access_token
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
 from app.floor_plans.schemas import FloorPlanInHouse
@@ -17,11 +16,12 @@ from app.rooms.schemas import HouseMap, RoomDrawing, RoomInHouse, RoomShape
 from app.viewing.default_scan import default_scan_of
 from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
+from app.viewing.viewer import find_viewer
 
 # 内見する人が、今いる所を知り、部屋へ移るための地図
 viewing_router = APIRouter(
     prefix="/properties/{property_id}/map",
-    dependencies=[Depends(verify_access_token)],
+    dependencies=[Depends(find_viewer)],
     responses=UNAUTHORIZED | NOT_FOUND,
 )
 # 不動産会社が、自分の物件で最初に見せるスキャンに、部屋を描くためのもの

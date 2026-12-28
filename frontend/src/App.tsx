@@ -17,11 +17,13 @@ import { MemosPage } from "./pages/MemosPage";
 import { NewDocumentPage } from "./pages/NewDocumentPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OpenedLinkPage } from "./pages/OpenedLinkPage";
 import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { PropertyInformationPage } from "./pages/PropertyInformationPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
+import { ViewingLinksPage } from "./pages/ViewingLinksPage";
 import { ViewingPage } from "./pages/ViewingPage";
 import { OPENED_BY_DEFAULT, SETTINGS } from "./property-settings/settings";
 
@@ -68,6 +70,7 @@ export function App() {
                 />
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />
+                <Route path="viewing-links" element={<ViewingLinksPage />} />
                 <Route path="documents">
                   <Route index element={<PropertyDocumentsPage />} />
                   <Route path="new" element={<NewDocumentPage />} />
@@ -90,6 +93,8 @@ export function App() {
           element={<ViewingPage />}
         />
       </Route>
+      {/* 内見用の URL。ログインの代わりに、パスワードを確かめる */}
+      <Route path="/viewings/:token" element={<OpenedLinkPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

@@ -57,6 +57,7 @@ const DETAIL: ConversationDetail = {
     {
       id: 2,
       role: "assistant",
+      body: "窓の幅は約 2.00 m です。",
       paragraphs: [
         {
           text: "約 2.00 m です。",

@@ -9,27 +9,27 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from sqlalchemy import Select, select
 
-from app.authentication.access_token import AccessTokenClaims
 from app.companies.models import Company
 from app.conversations.models import Conversation
 from app.database import DatabaseSession
 from app.properties.models import Property
-from app.users.logged_in_person import LoggedInPerson
+from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import is_viewable_by
+from app.viewing.viewer import CurrentViewer
 
 
 def select_own_conversations(
-    person: LoggedInPerson, claims: AccessTokenClaims
+    owner: CurrentRecordOwner, viewer: CurrentViewer
 ) -> Select[tuple[Conversation, Property, bool]]:
     return (
-        select(Conversation, Property, is_viewable_by(claims))
+        select(Conversation, Property, is_viewable_by(viewer))
         .join(Property, Conversation.property_id == Property.id)
         .join(Company, Property.company_id == Company.id)
-        .where(Conversation.user_id == person.id)
+        .where(owner.owns(Conversation))
     )
 
 
-# ログイン中の人の会話を、物件と、中身を読めるかどうかと一緒に読む問い合わせ
+# 内見している人の会話を、物件と、中身を読めるかどうかと一緒に読む問い合わせ
 OwnConversations = Annotated[
     Select[tuple[Conversation, Property, bool]], Depends(select_own_conversations)
 ]

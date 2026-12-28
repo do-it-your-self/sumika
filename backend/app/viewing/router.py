@@ -14,14 +14,16 @@ from app.viewing.default_scan import default_scan_of
 from app.viewing.schemas import ViewingDetail
 from app.viewing.start_viewpoint import find_start_viewpoint
 from app.viewing.viewable_properties import IS_LISTED, ViewableProperty
+from app.viewing.viewer import find_viewer
 
-# 内見は、ログインした人だけが使える
+# 内見は、ログインした人と、内見用の URL から開いた人が使える
 router = APIRouter(
-    prefix="/properties", dependencies=[Depends(verify_access_token)], responses=UNAUTHORIZED
+    prefix="/properties", dependencies=[Depends(find_viewer)], responses=UNAUTHORIZED
 )
 
 
-@router.get("", operation_id="listListedProperties")
+# 一覧は、内見用の URL から開いた人には見せない
+@router.get("", operation_id="listListedProperties", dependencies=[Depends(verify_access_token)])
 def list_listed_properties(session: DatabaseSession) -> list[PropertyDetail]:
     """掲載中の物件を、新しく掲載した順に返す。"""
     properties = session.scalars(

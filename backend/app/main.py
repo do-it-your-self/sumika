@@ -39,6 +39,9 @@ from app.scene.router import router as scene_router
 from app.security_notes.router import router as security_notes_router
 from app.users.router import router as users_router
 from app.viewing.router import router as viewing_router
+from app.viewing.viewer import find_viewer
+from app.viewing_links.router import company_router as company_viewing_links_router
+from app.viewing_links.router import visitor_router as opened_viewing_link_router
 
 
 @asynccontextmanager
@@ -55,18 +58,21 @@ app.add_exception_handler(RequestValidationError, report_validation_error)
 app.add_exception_handler(DataError, report_invalid_input)
 app.add_exception_handler(UnicodeEncodeError, report_unencodable_text)
 
-# 家のデータは、ログインした人だけが使える
-house_data = APIRouter(
-    prefix="/api", dependencies=[Depends(verify_access_token)], responses=UNAUTHORIZED
-)
+# 家のデータは、ログインした人と、内見用の URL から開いた人だけが使える
+house_data = APIRouter(prefix="/api", dependencies=[Depends(find_viewer)], responses=UNAUTHORIZED)
 house_data.include_router(scans_router)
 house_data.include_router(objects_router)
 house_data.include_router(photos_router)
 house_data.include_router(scene_router)
 house_data.include_router(facts_router)
-house_data.include_router(kinds_router)
 
 app.include_router(house_data)
+app.include_router(
+    kinds_router,
+    prefix="/api",
+    dependencies=[Depends(verify_access_token)],
+    responses=UNAUTHORIZED,
+)
 app.include_router(users_router, prefix="/api")
 app.include_router(companies_router, prefix="/api")
 app.include_router(properties_router, prefix="/api")
@@ -83,6 +89,8 @@ app.include_router(company_rooms_router, prefix="/api")
 app.include_router(house_floor_plans_router, prefix="/api")
 app.include_router(company_floor_plans_router, prefix="/api")
 app.include_router(security_notes_router, prefix="/api")
+app.include_router(opened_viewing_link_router, prefix="/api")
+app.include_router(company_viewing_links_router, prefix="/api")
 
 
 class Health(BaseModel):
