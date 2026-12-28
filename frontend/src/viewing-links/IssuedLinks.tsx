@@ -2,6 +2,7 @@ import type { ViewingLinkDetail } from "../api";
 import { describeTime } from "../describe-time";
 import { CopyButton } from "./CopyButton";
 import { DisableLinkButton } from "./DisableLinkButton";
+import { linkAddress } from "./link-address";
 
 interface IssuedLinksProps {
   propertyId: number;
@@ -28,7 +29,7 @@ interface IssuedLinkProps {
 }
 
 function IssuedLink({ propertyId, link }: IssuedLinkProps) {
-  const address = `${window.location.origin}/viewings/${link.token}`;
+  const address = linkAddress(link.token);
   const issuedAt = `${describeTime(link.created_at)} に発行`;
 
   if (link.disabled_at !== null) {

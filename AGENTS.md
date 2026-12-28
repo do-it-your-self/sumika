@@ -79,6 +79,11 @@ Windows と PowerShell を使う。
 - 内見の品質（マイページの「設定」）は、アカウントの代わりに、開いたブラウザーに覚える（`saved-quality.ts`）。視点の感度は、ログインしていても、ブラウザーに覚える（`look-sensitivity/sensitivity.ts`）
 - 会社の名前は、仮のものなので、画面に出さない（`MyPageButton.tsx`、`CompanyPage.tsx`）
 
+## 内見用の URL のアドレス
+
+発行した内見用の URL の先頭は、画面をビルドするときの環境変数 `VITE_PUBLIC_SITE_URL`（例：`https://sumika.example`）で決まる。
+入れないと、画面を開いているアドレスになる。開発では入れなくてよい。
+
 ## スキャンの読み込み
 
 家のスキャンのデータは Git に入れないので、持っている人から受け取る。

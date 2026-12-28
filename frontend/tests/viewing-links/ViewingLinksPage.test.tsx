@@ -34,6 +34,7 @@ let published: boolean;
 let sent: string[];
 
 beforeEach(() => {
+  vi.stubEnv("VITE_PUBLIC_SITE_URL", "");
   sent = [];
   client.setConfig({
     baseUrl: "http://localhost",
@@ -58,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 async function open(isPublished: boolean) {
@@ -117,6 +119,26 @@ test("URL とパスワードを、それぞれコピーする", async () => {
   );
   expect(await navigator.clipboard.readText()).toBe("0002");
 });
+
+test.each(["https://sumika.example", "https://sumika.example/"])(
+  "公開のアドレスを %s に設定すると、表示とコピーに使う",
+  async (site) => {
+    vi.stubEnv("VITE_PUBLIC_SITE_URL", site);
+    const user = userEvent.setup();
+    await open(true);
+    const [first] = rows();
+
+    expect(
+      within(first).getByText("https://sumika.example/viewings/token-2"),
+    ).toBeTruthy();
+    await user.click(
+      within(first).getByRole("button", { name: "URL をコピー" }),
+    );
+    expect(await navigator.clipboard.readText()).toBe(
+      "https://sumika.example/viewings/token-2",
+    );
+  },
+);
 
 test("選んだ URL だけを無効にする", async () => {
   const user = userEvent.setup();
