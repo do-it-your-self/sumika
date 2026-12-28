@@ -10,12 +10,17 @@ from app.objects.models import SceneObject
 
 
 class Memo(Base):
-    """内見のメモ：書いた人だけが見られる。サムネイルの中身は保存先にある。"""
+    """内見のメモ：書いた人か、同じ内見用の URL から開いた人だけが見られる。
+
+    サムネイルの中身は保存先にある。
+    """
 
     __tablename__ = "memos"
 
     id: Mapped[AutoId]
-    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
+    # 持ち主は、ログインした人か、内見用の URL。どちらか片方だけが入る
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+    viewing_link_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("viewing_links.id"))
     property_scan_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("property_scans.id"))
     object_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("objects.id"))
     strokes: Mapped[list[list[list[float]]]] = mapped_column(JSONB)

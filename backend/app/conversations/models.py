@@ -9,12 +9,17 @@ from app.database import AutoId, Base
 
 
 class Conversation(Base):
-    """会話：1 人が、1 つの物件について続けた、質問と答えのまとまり。"""
+    """会話：1 つの物件について続けた、質問と答えのまとまり。
+
+    ログインした人は何本でも持てる。内見用の URL では、1 つの URL に 1 つ。
+    """
 
     __tablename__ = "conversations"
 
     id: Mapped[AutoId]
-    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"))
+    # 持ち主は、ログインした人か、内見用の URL。どちらか片方だけが入る
+    user_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("users.id"))
+    viewing_link_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("viewing_links.id"))
     property_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("properties.id"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

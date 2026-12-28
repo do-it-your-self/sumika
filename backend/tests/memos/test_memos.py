@@ -7,12 +7,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
 from app.main import app
-from app.objects.models import SceneObject
 from app.properties.models import Property
 from app.uploads.storage import LocalFolder, get_upload_storage
 from tests.cognito_tokens import login_as
@@ -46,7 +44,7 @@ def memos(shown: Property) -> str:
 
 
 def write(client: TestClient, memos: str, headers: dict[str, str], **changes: Any) -> Any:
-    content = {**MEMO, "thumbnail": b64encode(JPEG).decode(), **changes}
+    content = {**MEMO, "splats": [[0, 0.6]], "thumbnail": b64encode(JPEG).decode(), **changes}
     return client.post(memos, json=content, headers=headers)
 
 
@@ -83,7 +81,7 @@ def test_memo_can_be_written_only_in_the_note(
 
 
 def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
-    memo = write(client, memos, WRITER, anchor=[50.0, 0.0, 0.0]).json()
+    memo = write(client, memos, WRITER, splats=[[3, 0.6]]).json()
 
     assert memo["object"] is None
 
@@ -102,28 +100,23 @@ def test_memo_on_the_glass_belongs_to_the_window(client: TestClient, memos: str)
     assert memo["anchor"] == pytest.approx([1.5, 0.5, 0.5])
 
 
-@pytest.mark.parametrize(("gap", "name"), [(0.05, "木"), (0.2, None)])
-def test_object_just_beside_the_point_is_chosen(
-    client: TestClient, memos: str, gap: float, name: str | None
+def test_memo_belongs_to_the_object_that_hid_the_ray(
+    client: TestClient, sample: SampleScan, memos: str
 ):
-    memo = write(client, memos, WRITER, anchor=[4.0 + gap, 0.5, 0.5]).json()
+    """札を立てる点が窓の箱の中でも、光線が木に当たっていれば、木のメモにする。"""
+    memo = write(client, memos, WRITER, splats=[[0, 0.1], [2, 0.6]]).json()
 
-    found = memo["object"] and memo["object"]["label"]["ja"]
-    assert found == name
+    assert memo["object"]["id"] == sample.tree.id
+    assert memo["anchor"] == ON_THE_WINDOW
 
 
-def test_smallest_object_around_the_point_is_chosen(
-    client: TestClient, session: Session, sample: SampleScan, memos: str
+def test_memo_of_a_circle_belongs_to_the_circled_object(
+    client: TestClient, sample: SampleScan, memos: str
 ):
-    query = select(SceneObject).where(SceneObject.scan_id == sample.scan.id)
-    _window, door, tree = session.scalars(query.order_by(SceneObject.local_id))
-    tree.box_min, tree.box_max = [0.0, 0.0, 0.0], [9.0, 9.0, 9.0]
-    door.box_min, door.box_max = [1.4, 0.4, 0.9], [1.6, 0.6, 1.1]
-    session.commit()
+    memo = write(client, memos, WRITER, splats=[[2, 0.6]], object_id=sample.door.id).json()
 
-    memo = write(client, memos, WRITER).json()
-
-    assert memo["object"]["id"] == door.id
+    assert memo["object"]["id"] == sample.door.id
+    assert write(client, memos, WRITER, object_id=0).status_code == 404
 
 
 def test_memo_is_only_for_its_writer(client: TestClient, memos: str, uploads: Path):

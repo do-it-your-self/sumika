@@ -28,7 +28,9 @@ test("はっきり見える粒を、表面とする", () => {
     { z: -2, opacity: 0.9 },
   ]);
 
-  expect(findVisibleSurface(splats, origin, [forward])?.z).toBeCloseTo(-2);
+  expect(findVisibleSurface(splats, origin, [forward])?.point.z).toBeCloseTo(
+    -2,
+  );
 });
 
 test("薄い粒は、重なって半分まで隠れた所を表面とする", () => {
@@ -37,7 +39,9 @@ test("薄い粒は、重なって半分まで隠れた所を表面とする", ()
     { z: -2, opacity: 0.3 },
   ]);
 
-  expect(findVisibleSurface(splats, origin, [forward])?.z).toBeCloseTo(-4);
+  expect(findVisibleSurface(splats, origin, [forward])?.point.z).toBeCloseTo(
+    -4,
+  );
 });
 
 test("後ろの粒と、光線から離れた粒は、表面としない", () => {
@@ -57,7 +61,22 @@ test("何本も調べるときは、先に並べた光線で見つかった表�
 
   const find = (directions: Vector3[]) =>
     findVisibleSurface(splats, origin, directions);
-  expect(find([up, forward, right])?.z).toBeCloseTo(-2);
-  expect(find([up, right, forward])?.x).toBeCloseTo(3);
+  expect(find([up, forward, right])?.point.z).toBeCloseTo(-2);
+  expect(find([up, right, forward])?.point.x).toBeCloseTo(3);
   expect(find([up])).toBeNull();
+});
+
+test("表面までに光線を遮った粒と、遮った量を返す。表面より後ろの粒は入れない", () => {
+  const splats = wallsAt([
+    { z: -5, opacity: 1 },
+    { z: -4, opacity: 0.5 },
+    { z: -2, opacity: 0.2 },
+  ]);
+
+  const covering = findVisibleSurface(splats, origin, [forward])?.splats ?? [];
+
+  expect(covering.map(([splat]) => splat)).toEqual([2, 1]);
+  expect(covering[0][1]).toBeCloseTo(0.2, 1);
+  // 手前で 2 割が隠れた残りの、半分
+  expect(covering[1][1]).toBeCloseTo(0.4, 1);
 });

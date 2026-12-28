@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import type { CircledPlace } from "../api";
 import { Handwriting } from "../handwriting/Handwriting";
 import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
@@ -13,6 +14,8 @@ interface MemoWriterProps {
   scene: SplatScene;
   /** 家の画面の上の線。囲みをメモにするときの、囲んだ線。囲まずに書くときは空 */
   firstStrokes: Stroke[];
+  /** メモにする囲み。囲まずに書くときは無い */
+  circled?: CircledPlace;
   creation: ReturnType<typeof useMemos>["creation"];
   onDraftChange: (hasDraft: boolean) => void;
   onClose: (isSaved: boolean) => void;
@@ -28,6 +31,7 @@ export function MemoWriter({
   propertyId,
   scene,
   firstStrokes,
+  circled,
   creation,
   onDraftChange,
   onClose,
@@ -56,11 +60,11 @@ export function MemoWriter({
   function save() {
     // ボタンが押せなくなる前に、もう一度押されることがある
     if (queryClient.isMutating({ mutationKey: CREATION_KEY })) return;
-    const memo = composeMemo(scene, {
-      strokes: firstStrokes,
-      text,
-      note_strokes: noteStrokes,
-    });
+    const memo = composeMemo(
+      scene,
+      { strokes: firstStrokes, text, note_strokes: noteStrokes },
+      circled,
+    );
     setIsOutsideHouse(!memo);
     if (!memo) return;
     creation.mutate(

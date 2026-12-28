@@ -17,6 +17,7 @@
   "include": [
     "src",
     "dev-server",
+    "worker",
     "tests",
     "vite.config.ts",
     "openapi-ts.config.ts"

@@ -1,0 +1,15 @@
+// 画面を Cloudflare Workers から配る設定。デプロイは .github/workflows/deploy.yml が行う
+{
+  "name": "sumika",
+  "main": "worker/relay-api.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist",
+    // /properties/1 のような、ファイルの無いアドレスでも、画面を返す
+    "not_found_handling": "single-page-application",
+    // API だけを中継のコードに渡す。ほかは、コードを通さずにファイルを返す
+    "run_worker_first": ["/api/*"]
+  }
+}

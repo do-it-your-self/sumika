@@ -98,7 +98,10 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
           onChange(!isBehindWall);
           return () => {};
         },
-        findSurface: () => surface,
+        findSurface: () => {
+          if (!surface) return null;
+          return { point: surface, splats: [[7, 0.6]] };
+        },
         capture: () => document.createElement("canvas"),
       }) as unknown as SplatScene,
   );
@@ -195,6 +198,8 @@ test("書いたメモを残すと、札が立つ。続けて押しても、残�
       text: "網戸を確かめる",
       note_strokes: [],
       anchor: [1, 1, 0],
+      splats: [[7, 0.6]],
+      object_id: null,
       viewpoint: VIEWPOINT,
       thumbnail: "AAAA",
     },

@@ -1,7 +1,7 @@
 """メモに、ノートの文字と、ノートの紙の手書きの列を足す。
 
 Revision ID: c41e7a90b2d5
-Revises: f2a86c13d9e4
+Revises: 9b3e6f2c84d1
 Create Date: 2026-12-28 23:40:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "c41e7a90b2d5"
-down_revision: str | Sequence[str] | None = "f2a86c13d9e4"
+down_revision: str | Sequence[str] | None = "9b3e6f2c84d1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

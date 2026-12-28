@@ -25,12 +25,14 @@ class LoginRequired(HTTPException):
         super().__init__(401, "ログインし直してください", headers={"WWW-Authenticate": "Bearer"})
 
 
+# リクエストの Authorization ヘッダー。無ければ None
+BearerCredentials = Annotated[
+    HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
+]
+
+
 def verify_access_token(
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))
-    ],
-    request: Request,
-    session: DatabaseSession,
+    credentials: BearerCredentials, request: Request, session: DatabaseSession
 ) -> dict[str, Any]:
     """トークンの署名、発行元、期限、種類、クライアントを確かめて、中身を返す。"""
     if credentials is None:

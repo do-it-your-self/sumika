@@ -1,11 +1,12 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import type { ChatQuestion } from "../api";
+import type { ChatQuestion, ConversationDetail } from "../api";
 import { type CircledView, screenOf } from "../circling/circled-view";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import {
   type Exchange,
   historyOf,
   receiveEvent,
+  restoreExchanges,
   startExchange,
 } from "./conversation";
 import { streamAnswer } from "./stream-answer";
@@ -26,11 +27,16 @@ export function useConversation(
   viewpointRef: RefObject<Viewpoint>,
   /** 次の質問に付ける、囲んだ画面 */
   circled: CircledView | null,
+  /** 続ける会話。無ければ、新しく始める */
+  saved: ConversationDetail | undefined,
 ): Conversation {
-  const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const [exchanges, setExchanges] = useState<Exchange[]>(() => {
+    if (saved) return restoreExchanges(saved);
+    return [];
+  });
   const answeringRef = useRef<AbortController | null>(null);
   // 答えが 1 つも残っていない間は無い
-  const conversationIdRef = useRef<number>(undefined);
+  const conversationIdRef = useRef(saved?.id);
 
   // 画面を離れたら、答えの残りを受け取らない
   useEffect(() => () => answeringRef.current?.abort(), []);

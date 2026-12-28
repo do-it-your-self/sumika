@@ -3,11 +3,10 @@ from typing import Annotated, Self
 
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
-from app.objects.schemas import LabelDetail
+from app.objects.schemas import CoveringSplats, LabelDetail, Position
 from app.viewing.schemas import Viewpoint
 
 Point = tuple[FiniteFloat, FiniteFloat]
-Position = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 Lines = list[Annotated[list[Point], Field(min_length=1)]]
 MAX_TEXT_LENGTH = 10_000
 
@@ -39,7 +38,16 @@ class MemoContent(BaseModel):
 
 
 class NewMemo(MemoContent):
-    anchor: Annotated[Position, Field(description="札を立てる、家の表面の点")]
+    # ノートの無い画面を開いたままの人からも、残せるようにする
+    text: NoteText = ""
+    note_strokes: NoteLines = []
+    anchor: Annotated[
+        Position, Field(description="書いた線の先か、画面の中央に見えている、家の表面の点")
+    ]
+    splats: CoveringSplats
+    object_id: Annotated[
+        int | None, Field(description="囲んだ物。囲まずに書いたときや、物でない所なら null")
+    ] = None
     thumbnail: Annotated[Base64Bytes, Field(description="書いたときの画面を縮めた JPEG の画像")]
 
     @model_validator(mode="after")
