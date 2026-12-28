@@ -13,11 +13,6 @@ resource "aws_lightsail_database" "main" {
   backup_retention_enabled = true
   publicly_accessible      = false
   final_snapshot_name      = "sumika-final"
-
-  # 消すと、自動のバックアップも消える
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 # 接続先の URL にそのまま書けるように、記号を使わない。state にも残るので、state のバケットは公開しない

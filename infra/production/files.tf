@@ -3,10 +3,6 @@
 # 開発用のキーで読めないように、名前は sumika-uploads- で始めない
 resource "aws_s3_bucket" "files" {
   bucket_prefix = "sumika-production-"
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_s3_bucket_public_access_block" "files" {
