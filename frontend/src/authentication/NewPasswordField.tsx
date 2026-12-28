@@ -4,7 +4,7 @@ import { TextField } from "../form-fields/TextField";
 export function NewPasswordField({ label }: { label: string }) {
   return (
     <TextField
-      label={`${label}（英小文字を含む 8 文字以上）`}
+      label={`${label}（英大文字・小文字・数字を含む 8 文字以上）`}
       name="password"
       type="password"
       autoComplete="new-password"
