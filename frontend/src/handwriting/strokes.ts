@@ -30,6 +30,12 @@ export function boundsOf(strokes: Stroke[]): Bounds {
   };
 }
 
+/** 線を囲む四角の真ん中。 */
+export function centerOf(strokes: Stroke[]): ScreenPoint {
+  const { left, top, width, height } = boundsOf(strokes);
+  return [left + width / 2, top + height / 2];
+}
+
 /** SVG の path の形にする。長さ 0 の線は canvas に描かれないので、点だけの線も見えるように、終わりを少し伸ばす。 */
 export function toPath(strokes: Stroke[]): string {
   return strokes

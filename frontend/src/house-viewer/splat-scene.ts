@@ -20,7 +20,7 @@ import { tintSplats } from "./tint-splats";
 import { ViewCulling } from "./view-culling";
 import type { Viewpoint } from "./viewpoint";
 import { ShapeCapture, type VisibleShape } from "./visible-shape";
-import { findVisibleSurface } from "./visible-surface";
+import { type CoveringSplat, findVisibleSurface } from "./visible-surface";
 
 /** false にすると、視界の外の粒も GPU に渡す。描き方に問題が出たときに切る */
 const USES_VIEW_CULLING = true;
@@ -52,6 +52,13 @@ const HIGHLIGHT_COLOR = new Color(0.1, 0.85, 1);
 export type ScreenPoint = [x: number, y: number];
 /** 家の中の位置。長さはメートル、y が上。 */
 export type HousePoint = [x: number, y: number, z: number];
+
+/** 画面に見えている、家の表面。 */
+export interface VisibleSurface {
+  point: HousePoint;
+  /** 表面までの間に光線を遮った粒。番号は、家のファイルでの並び順 */
+  splats: CoveringSplat[];
+}
 
 /** 家の Splat を、渡された視点から描く。 */
 export class SplatScene {
@@ -229,7 +236,7 @@ export class SplatScene {
    * 画面の上の位置に見えている、家の表面。先に並べた位置を優先し、空のように、
    * どの位置にも何も無ければ null。
    */
-  findSurface(points: ScreenPoint[]): HousePoint | null {
+  findSurface(points: ScreenPoint[]): VisibleSurface | null {
     if (!this.allSplats) return null;
     const origin = this.camera.position;
     const directions = points.map(([x, y]) =>
@@ -238,9 +245,9 @@ export class SplatScene {
         .sub(origin)
         .normalize(),
     );
-    return (
-      findVisibleSurface(this.allSplats, origin, directions)?.toArray() ?? null
-    );
+    const seen = findVisibleSurface(this.allSplats, origin, directions);
+    if (!seen) return null;
+    return { point: seen.point.toArray(), splats: seen.splats };
   }
 
   /** 家の中の位置が、画面のどこに、何 m 先に見えるか。後ろにあれば null。 */

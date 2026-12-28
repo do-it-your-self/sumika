@@ -11,7 +11,16 @@ const COORDINATES = Float32Array.from({ length: 0x10000 }, (_, half) =>
   fromHalf(half),
 );
 
-type Hit = { distance: number; opacity: number };
+type Hit = { splat: number; distance: number; opacity: number };
+
+/** 光線を遮った粒の番号と、遮った量。全部の粒で隠しきると、量の合計が 1 */
+export type CoveringSplat = [splat: number, amount: number];
+
+interface Surface {
+  point: Vector3;
+  /** 表面までの間に、光線を遮った粒 */
+  splats: CoveringSplat[];
+}
 
 /**
  * origin から directions のそれぞれへ向かう光線の先に、見えている表面。
@@ -21,12 +30,15 @@ export function findVisibleSurface(
   splats: PackedSplats,
   origin: Vector3,
   directions: Vector3[],
-): Vector3 | null {
+): Surface | null {
   const hits = findHits(splats, origin, directions);
   for (const [index, direction] of directions.entries()) {
-    const distance = hiddenDistance(hits[index]);
-    if (distance === null) continue;
-    return origin.clone().addScaledVector(direction, distance);
+    const hidden = hideRay(hits[index]);
+    if (!hidden) continue;
+    return {
+      point: origin.clone().addScaledVector(direction, hidden.distance),
+      splats: hidden.splats,
+    };
   }
   return null;
 }
@@ -66,7 +78,7 @@ function findHits(
         toCenter.set(x, y, z),
         direction,
       );
-      if (hit) hits[i].push(hit);
+      if (hit) hits[i].push({ splat, ...hit });
     }
   }
   return hits;
@@ -77,7 +89,7 @@ function hitSplat(
   { scales, quaternion, opacity }: ReturnType<typeof unpackSplat>,
   toCenter: Vector3,
   direction: Vector3,
-): Hit | null {
+): Omit<Hit, "splat"> | null {
   // 粒が半径 1 の球になる座標で求める
   const rotation = quaternion.clone().conjugate();
   const center = toCenter.clone().applyQuaternion(rotation).divide(scales);
@@ -89,15 +101,20 @@ function hitSplat(
 }
 
 /**
- * 半分まで隠れた所までの距離。どこまで行っても隠れなければ null。
+ * 半分まで隠れた所までの距離と、そこまでに遮った粒。どこまで行っても隠れなければ null。
  * 1 粒ずつは透けているので、描くときと同じように、手前から不透明度を重ねて決める。
  */
-function hiddenDistance(hits: Hit[]): number | null {
+function hideRay(
+  hits: Hit[],
+): { distance: number; splats: CoveringSplat[] } | null {
   hits.sort((a, b) => a.distance - b.distance);
+  const splats: CoveringSplat[] = [];
   let seen = 1;
-  for (const { distance, opacity } of hits) {
-    seen *= 1 - Math.min(opacity, 1);
-    if (seen <= 1 - HIDDEN) return distance;
+  for (const { splat, distance, opacity } of hits) {
+    const amount = seen * Math.min(opacity, 1);
+    splats.push([splat, amount]);
+    seen -= amount;
+    if (seen <= 1 - HIDDEN) return { distance, splats };
   }
   return null;
 }
