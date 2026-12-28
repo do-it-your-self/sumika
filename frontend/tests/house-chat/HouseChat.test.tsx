@@ -10,6 +10,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AnswerEvent, DocumentPage } from "../../src/api";
@@ -66,6 +67,9 @@ beforeEach(() => {
         circling={NOT_CIRCLING}
         onVisitObject={(id) => visited.push(id)}
         buttonPlace={buttonPlace}
+        hasNote={false}
+        isFront={false}
+        onFrontChange={() => {}}
       />
     </QueryClientProvider>,
     { wrapper: MemoryRouter },
@@ -308,6 +312,52 @@ test("ツールバーのボタンで、開いたりたたんだりする", async
   await user.click(chatButton());
   expect(chatButton().ariaPressed).toBe("false");
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+/** メモのノートを出している内見の、右の列と同じように、広げる方を覚える。 */
+function ChatBesideNote({ buttonPlace }: { buttonPlace: HTMLElement }) {
+  const [isFront, setIsFront] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsFront(false)}>
+        ノートを広げる
+      </button>
+      <HouseChat
+        propertyId={7}
+        viewpointRef={viewpointRef}
+        circling={NOT_CIRCLING}
+        onVisitObject={() => {}}
+        buttonPlace={buttonPlace}
+        hasNote
+        isFront={isFront}
+        onFrontChange={setIsFront}
+      />
+    </>
+  );
+}
+
+test("ノートを広げると、チャットは見出しだけになり、押すと広がる", async () => {
+  cleanup();
+  const buttonPlace = document.body.appendChild(document.createElement("div"));
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ChatBesideNote buttonPlace={buttonPlace} />
+    </QueryClientProvider>,
+    { wrapper: MemoryRouter },
+  );
+  await user.click(chatButton());
+  expect(screen.getByRole("textbox")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "ノートを広げる" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "チャットを広げる" }));
+  expect(screen.getByRole("textbox")).toBeTruthy();
+
+  // 見出しだけの間は、ツールバーのボタンを押しても閉じない
+  await user.click(screen.getByRole("button", { name: "ノートを広げる" }));
+  await user.click(chatButton());
+  expect(screen.getByRole("textbox")).toBeTruthy();
+  expect(chatButton().ariaPressed).toBe("true");
 });
 
 test("チャットが家を覆う狭い画面では、答えの物へ移ると、チャットをたたむ", async () => {

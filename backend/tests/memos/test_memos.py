@@ -1,4 +1,4 @@
-"""内見の途中で、手書きのメモを残し、見返し、消す。"""
+"""内見の途中で、メモを残し、見返し、消す。"""
 
 import json
 from base64 import b64encode
@@ -26,6 +26,8 @@ JPEG = b"\xff\xd8\xff..."
 ON_THE_WINDOW = [1.5, 0.5, 1.0]
 MEMO = {
     "strokes": [[[-0.1, 0.0], [0.1, 0.05]], [[0.0, 0.2]]],
+    "text": "## 窓\n- [ ] 網戸を確かめる",
+    "note_strokes": [[[0.1, 0.2], [0.3, 0.4]]],
     "anchor": ON_THE_WINDOW,
     "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},
 }
@@ -62,6 +64,20 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=writer)
     assert (thumbnail.content, thumbnail.headers["content-type"]) == (JPEG, "image/jpeg")
     assert thumbnail.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    "written",
+    [{"note_strokes": []}, {"text": ""}],
+    ids=["文字だけ", "ノートの手書きだけ"],
+)
+def test_memo_can_be_written_only_in_the_note(
+    client: TestClient, memos: str, written: dict[str, Any]
+):
+    response = write(client, memos, WRITER, strokes=[], **written)
+
+    assert response.status_code == 201
+    assert response.json()["strokes"] == []
 
 
 def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
@@ -111,8 +127,38 @@ def test_memo_is_only_for_its_writer(client: TestClient, memos: str, uploads: Pa
         thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=other)
         assert thumbnail.status_code == 404
         assert client.delete(f"/api/memos/{memo['id']}", headers=other).status_code == 404
+        rewritten = client.put(
+            f"/api/memos/{memo['id']}/note",
+            json={"text": "他の人の文", "note_strokes": []},
+            headers=other,
+        )
+        assert rewritten.status_code == 404
     assert client.get(memos, headers=WRITER).json() == [memo]
     assert saved_files(uploads) == [JPEG]
+
+
+def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER).json()
+    note = {"text": "書き直した文", "note_strokes": [[[0.5, 0.5]]]}
+
+    response = client.put(f"/api/memos/{memo['id']}/note", json=note, headers=WRITER)
+
+    assert response.status_code == 200
+    assert response.json() == {**memo, **note}
+    assert client.get(memos, headers=WRITER).json() == [{**memo, **note}]
+
+
+def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER, strokes=[]).json()
+
+    response = client.put(
+        f"/api/memos/{memo['id']}/note",
+        json={"text": " ", "note_strokes": []},
+        headers=WRITER,
+    )
+
+    assert response.status_code == 422
+    assert client.get(memos, headers=WRITER).json() == [memo]
 
 
 def test_memo_is_hidden_while_the_property_is_not_listed(
@@ -149,7 +195,12 @@ def test_own_memos_of_all_properties_are_listed_newest_first(
             "property_id": chosen.id,
             "property_name": chosen.name,
             "created_at": memo["created_at"],
-            "scene": {"object": memo["object"], "viewpoint": MEMO["viewpoint"]},
+            "scene": {
+                "object": memo["object"],
+                "text": MEMO["text"],
+                "note_strokes": MEMO["note_strokes"],
+                "viewpoint": MEMO["viewpoint"],
+            },
         }
         for memo, chosen in ((second, another), (first, shown))
     ]
@@ -182,7 +233,12 @@ def test_viewpoint_is_not_listed_after_the_house_is_replaced(
     session.commit()
 
     [listed] = client.get("/api/memos", headers=WRITER).json()
-    assert listed["scene"] == {"object": memo["object"], "viewpoint": None}
+    assert listed["scene"] == {
+        "object": memo["object"],
+        "text": MEMO["text"],
+        "note_strokes": MEMO["note_strokes"],
+        "viewpoint": None,
+    }
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
     assert thumbnail.content == JPEG
 
@@ -211,7 +267,9 @@ def test_thumbnail_in_another_storage_is_kept(
 @pytest.mark.parametrize(
     ("changes", "status"),
     [
-        ({"strokes": []}, 422),
+        ({"strokes": [], "text": " \n", "note_strokes": []}, 422),
+        ({"text": "あ" * 10_001}, 422),
+        ({"note_strokes": [[]]}, 422),
         ({"strokes": [[]]}, 422),
         ({"anchor": [0.0, 0.0]}, 422),
         ({"thumbnail": "これは画像ではない"}, 415),

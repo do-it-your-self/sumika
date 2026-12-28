@@ -80,7 +80,10 @@ export function listenToWalkKeys(
 
 /** 文字を打つ所。ここで押したキーでは歩かない。 */
 export function isTextField(target: EventTarget | null): boolean {
-  return target instanceof Element && target.matches("input, textarea");
+  return (
+    target instanceof Element &&
+    target.matches("input, textarea, [contenteditable=true]")
+  );
 }
 
 /** チャットの答えの一覧か、その中のボタンが、キーボードで選ばれた。 */

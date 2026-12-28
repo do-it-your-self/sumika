@@ -6,6 +6,7 @@ import type { ConversationDetail, DocumentPage } from "../api";
 import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
+import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
 import { ToolButton } from "../viewing/ToolButton";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
@@ -24,6 +25,11 @@ interface HouseChatProps {
   onVisitObject: (objectId: number) => void;
   /** 開閉のボタンを置く所（ツールバーの中） */
   buttonPlace: HTMLElement | null;
+  /** メモのノートが、同じ列に出ている */
+  hasNote: boolean;
+  /** ノートと両方を開いているときに、チャットの方を広げる */
+  isFront: boolean;
+  onFrontChange: (isFront: boolean) => void;
 }
 
 /**
@@ -38,6 +44,9 @@ export function HouseChat({
   circling,
   onVisitObject,
   buttonPlace,
+  hasNote,
+  isFront,
+  onFrontChange,
 }: HouseChatProps) {
   const conversation = useConversation(
     propertyId,
@@ -69,10 +78,31 @@ export function HouseChat({
   if (isOpen) panelRef = setNodeRef;
   else buttonRef = setNodeRef;
 
+  function open() {
+    setIsOpen(true);
+    onFrontChange(true);
+  }
+  function close() {
+    setIsOpen(false);
+    onFrontChange(false);
+  }
+  // ノートの下で見出しだけになっている間は、ボタンを押しても閉じずに広げる
+  const isCollapsed = hasNote && !isFront;
+  function toggle() {
+    if (isOpen && !isCollapsed) close();
+    else open();
+  }
+
   function visitObject(objectId: number) {
-    if (coversHouse()) setIsOpen(false);
+    if (coversHouse()) close();
     onVisitObject(objectId);
   }
+
+  // ノートがある列では、残りの高さを使う
+  let height =
+    "min-h-72 flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:flex-none short:h-full short:min-h-0 short:flex-none";
+  if (hasNote) height = "min-h-0 flex-1";
+  if (isCollapsed) height = "flex-none";
 
   return (
     <>
@@ -84,36 +114,48 @@ export function HouseChat({
         data-open={isOpen || undefined}
         data-droppable={active !== null || undefined}
         data-over={isOver || undefined}
-        className="pointer-events-auto flex min-h-72 w-full flex-1 flex-col rounded-2xl bg-panel shadow-md text-sm outline-accent data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid portrait:mt-auto portrait:h-[45dvh] portrait:max-w-md portrait:flex-none landscape:w-96 short:h-full short:min-h-0 short:w-88 short:flex-none"
+        className={`pointer-events-auto flex w-88 max-w-full flex-col rounded-2xl bg-panel shadow-md text-sm outline-accent data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid ${height}`}
       >
-        <button
-          type="button"
-          aria-label="チャットをたたむ"
-          title="チャットをたたむ"
-          onClick={() => setIsOpen(false)}
-          className="flex h-10 min-w-11 items-center justify-center self-end rounded-2xl px-3 hover:bg-foreground/10"
-        >
-          <Minus aria-hidden="true" className="size-5" />
-        </button>
-        <div className="min-h-0 flex-1">
-          <InquirySwitch
-            propertyId={propertyId}
-            isVisitor={isVisitor}
-            isInquiring={isInquiring}
-            onSwitch={setIsInquiring}
-          >
-            {(inquiryButton) => (
-              <ChatPanel
-                conversation={conversation}
-                circling={circling}
-                hasHistory={!isVisitor}
-                inquiryButton={inquiryButton}
-                inputRef={inputRef}
-                onVisitObject={visitObject}
-                onOpenPage={setOpenPage}
-              />
-            )}
-          </InquirySwitch>
+        {isCollapsed && (
+          <CollapsedHeader
+            icon={MessageCircle}
+            name="チャット"
+            onExpand={() => onFrontChange(true)}
+          />
+        )}
+        <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex items-center justify-between p-1.5">
+            <PanelTitle icon={MessageCircle} name="チャット" />
+            <button
+              type="button"
+              aria-label="チャットをたたむ"
+              title="チャットをたたむ"
+              onClick={close}
+              className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
+            >
+              <Minus aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1">
+            <InquirySwitch
+              propertyId={propertyId}
+              isVisitor={isVisitor}
+              isInquiring={isInquiring}
+              onSwitch={setIsInquiring}
+            >
+              {(inquiryButton) => (
+                <ChatPanel
+                  conversation={conversation}
+                  circling={circling}
+                  hasHistory={!isVisitor}
+                  inquiryButton={inquiryButton}
+                  inputRef={inputRef}
+                  onVisitObject={visitObject}
+                  onOpenPage={setOpenPage}
+                />
+              )}
+            </InquirySwitch>
+          </div>
         </div>
       </section>
       {buttonPlace &&
@@ -125,7 +167,7 @@ export function HouseChat({
             aria-pressed={isOpen}
             data-droppable={(!isOpen && active !== null) || undefined}
             data-over={(!isOpen && isOver) || undefined}
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={toggle}
           />,
           buttonPlace,
         )}

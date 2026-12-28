@@ -1067,13 +1067,28 @@ export type LevelInScene = {
 /**
  * MemoDetail
  *
- * 手書きのメモ。
+ * 残したメモ。
  */
 export type MemoDetail = {
     /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
      * Strokes
      *
-     * 手書きの線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
      */
     strokes: Array<Array<[
         number,
@@ -1108,6 +1123,29 @@ export type MemoDetail = {
 };
 
 /**
+ * MemoNote
+ *
+ * メモのノート。残した後も、書き直せる所。
+ */
+export type MemoNote = {
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
+};
+
+/**
  * MemoObject
  *
  * メモを書いた物。
@@ -1130,6 +1168,21 @@ export type MemoScene = {
      * 壁や床など、物でない所なら null
      */
     object: MemoObject | null;
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes: Array<Array<[
+        number,
+        number
+    ]>>;
     /**
      * 書いたときの視点。書いた後に、内見で見せる家が替わっていれば null
      */
@@ -1245,9 +1298,24 @@ export type NewInquiryMessage = {
  */
 export type NewMemo = {
     /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text?: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes?: Array<Array<[
+        number,
+        number
+    ]>>;
+    /**
      * Strokes
      *
-     * 手書きの線。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
+     * 家の画面の上の線（囲んだ線）。点は x と y で、画面の中央が 0、画面の高さが 1。y は下が正
      */
     strokes: Array<Array<[
         number,
@@ -1260,7 +1328,7 @@ export type NewMemo = {
     /**
      * Anchor
      *
-     * 書いた線の先に見えている、家の表面の点
+     * 書いた線の先か、画面の中央に見えている、家の表面の点
      */
     anchor: [
         number,
@@ -4569,6 +4637,48 @@ export type CreateMemoResponses = {
 };
 
 export type CreateMemoResponse = CreateMemoResponses[keyof CreateMemoResponses];
+
+export type UpdateMemoNoteData = {
+    body: MemoNote;
+    path: {
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/memos/{memo_id}/note';
+};
+
+export type UpdateMemoNoteErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * メモが大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateMemoNoteError = UpdateMemoNoteErrors[keyof UpdateMemoNoteErrors];
+
+export type UpdateMemoNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoDetail;
+};
+
+export type UpdateMemoNoteResponse = UpdateMemoNoteResponses[keyof UpdateMemoNoteResponses];
 
 export type ListOwnMemosData = {
     body?: never;

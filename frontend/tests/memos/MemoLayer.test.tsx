@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { EditorView } from "@codemirror/view";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,11 +17,16 @@ import type { Stroke } from "../../src/handwriting/strokes";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
 import { MemoLayer } from "../../src/memos/MemoLayer";
 import { createQueryClient } from "../../src/query-client";
+import { stubTextMeasurement } from "./stub-text-measurement";
+
+stubTextMeasurement();
 
 const VIEWPOINT = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const MEMO: MemoDetail = {
   id: 5,
   strokes: [[[0, 0]]],
+  text: "",
+  note_strokes: [],
   viewpoint: VIEWPOINT,
   anchor: [1, 1, 0],
   object: {
@@ -32,15 +39,24 @@ const MEMO: MemoDetail = {
 let surface: [number, number, number] | null;
 let memos: MemoDetail[];
 let sent: NewMemo[];
+/** 書き直しで送ったもの */
+let rewritten: { path: string; body: unknown }[];
+let deleted: string[];
 let isBroken: boolean;
 let isBehindWall: boolean;
+/** 作る返事を、呼ぶまで届けない */
+let holdCreation: boolean;
+let finishCreation: () => void;
 
 beforeEach(() => {
   surface = [1, 1, 0];
   memos = [];
   sent = [];
+  rewritten = [];
+  deleted = [];
   isBroken = false;
   isBehindWall = false;
+  holdCreation = false;
   vi.spyOn(window, "confirm").mockReturnValue(true);
   // jsdom は、大きさも、指を追うことも、canvas も持たない
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
@@ -57,9 +73,22 @@ beforeEach(() => {
       const request = input as Request;
       if (request.method === "GET") return Response.json(memos);
       if (isBroken) return Response.json({}, { status: 500 });
-      if (request.method === "DELETE")
+      const { pathname } = new URL(request.url);
+      if (request.method === "DELETE") {
+        deleted.push(pathname);
         return new Response(null, { status: 204 });
+      }
+      if (request.method === "PUT") {
+        const body = await request.json();
+        rewritten.push({ path: pathname, body });
+        return Response.json({ ...MEMO, ...body });
+      }
       sent.push(await request.json());
+      if (holdCreation) {
+        await new Promise<void>((resolve) => {
+          finishCreation = resolve;
+        });
+      }
       return Response.json(MEMO, { status: 201 });
     },
   });
@@ -71,6 +100,9 @@ afterEach(() => {
 
 function House({ circle = [] }: { circle?: Stroke[] }) {
   const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+  const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
+  const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
+  const [isNoteWide, setIsNoteWide] = useState(false);
   const [scene] = useState(
     () =>
       ({
@@ -105,9 +137,23 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
         propertyId={7}
         scene={scene}
         firstStrokes={firstStrokes}
-        onDraftChange={() => {}}
-        onWritingEnd={() => setFirstStrokes(undefined)}
+        onUnsavedChange={() => {}}
+        panel={{
+          place: notePlace,
+          isCollapsed: isNoteCollapsed,
+          isWide: isNoteWide,
+          onExpand: () => setIsNoteCollapsed(false),
+          onToggleWide: () => setIsNoteWide(!isNoteWide),
+        }}
       />
+      {/* 内見の画面で、ツールバーのペンをもう一度押すと、ノートが消える */}
+      <button type="button" onClick={() => setFirstStrokes(undefined)}>
+        ペンをやめる
+      </button>
+      <button type="button" onClick={() => setIsNoteCollapsed(true)}>
+        チャットを広げる
+      </button>
+      <div ref={setNotePlace} />
     </>
   );
 }
@@ -122,43 +168,45 @@ function openHouse(circle?: Stroke[]) {
 
 const button = (name: string) => screen.findByRole("button", { name });
 
-async function writeLine() {
-  fireEvent.click(await button("メモを書く"));
-  const paper = screen.getByRole("img", { name: "メモを書く所" });
-  fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
-  fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
+/** ノートの打つ欄。読み込みを待つ。 */
+async function editor(): Promise<EditorView> {
+  const view = EditorView.findFromDOM(
+    await screen.findByRole("textbox", { name: "メモ" }),
+  );
+  if (!view) throw new Error("打つ欄がありません");
+  return view;
 }
 
-test("囲んだ線から始めたメモは、何も書き足さなくても残せる", async () => {
-  const circle: Stroke = [
-    [0, 0],
-    [0.1, 0.1],
-  ];
-  openHouse([circle]);
+async function typeMemo(text: string) {
   fireEvent.click(await button("メモを書く"));
-  fireEvent.click(await button("残す"));
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 0, insert: text } }));
+}
 
-  await waitFor(() => expect(sent).toHaveLength(1));
-  expect(sent[0].strokes).toEqual([circle]);
-});
+/** 「手書き」に切り替えて、紙に線を 1 本引く。 */
+async function drawInNote() {
+  fireEvent.click(await button("メモを書く"));
+  fireEvent.click(await button("手書きする"));
+  const paper = screen.getByRole("img", { name: "ノートに手書きする所" });
+  fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
+  fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
+  fireEvent.lostPointerCapture(paper, { pointerId: 1 });
+}
 
-test("書いたメモを残すと、札が立つ。続けて押しても、残るのは 1 つ", async () => {
+/** 自動で残るのを待つ時間。打つ手が止まってから 0.8 秒で残し始める */
+const AUTO_SAVE = { timeout: 3000 };
+const mark = (name: string) => screen.findByRole("img", { name }, AUTO_SAVE);
+
+test("打つ手が止まると、自動で残して、チェックを出す", async () => {
   openHouse();
-  await writeLine();
-  const save = await button("残す");
-  // 1 回目で画面が変わる前に、2 回目が届く
-  save.click();
-  save.click();
+  await typeMemo("網戸を確かめる");
 
-  await button("棚のメモ");
+  await mark("残しました");
   expect(sent).toEqual([
     {
-      strokes: [
-        [
-          [0, 0],
-          [0.5, 0.25],
-        ],
-      ],
+      strokes: [],
+      text: "網戸を確かめる",
+      note_strokes: [],
       anchor: [1, 1, 0],
       splats: [[7, 0.6]],
       object_id: null,
@@ -168,28 +216,177 @@ test("書いたメモを残すと、札が立つ。続けて押しても、残�
   ]);
 });
 
-test("家の写っていない所に書いたメモは、送らずに知らせる", async () => {
-  surface = null;
+test("残した後に打ち足すと、同じメモを書き直す", async () => {
   openHouse();
-  await writeLine();
-  fireEvent.click(await button("残す"));
+  await typeMemo("網戸");
+  await mark("残しました");
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "家が写っていない所です",
-  );
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 2, insert: "を確かめる" } }));
+
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  expect(rewritten[0]).toEqual({
+    path: "/api/memos/5/note",
+    body: { text: "網戸を確かめる", note_strokes: [] },
+  });
+  expect(sent).toHaveLength(1);
+});
+
+test("作っている間に打ち足しても、メモは 1 つだけ作り、後から書き直す", async () => {
+  holdCreation = true;
+  openHouse();
+  await typeMemo("網戸");
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 2, insert: "を確かめる" } }));
+  // 次の保存を待つ時間が過ぎても、2 つ目は作らない
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(sent).toHaveLength(1);
+  act(() => finishCreation());
+
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  expect(sent).toHaveLength(1);
+});
+
+test("待っている途中でペンをやめても、残す", async () => {
+  openHouse();
+  await typeMemo("網戸");
+
+  fireEvent.click(await button("ペンをやめる"));
+
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+});
+
+test("何も書かずにペンをやめると、何も残さない", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+  await editor();
+
+  fireEvent.click(await button("ペンをやめる"));
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
   expect(sent).toEqual([]);
 });
 
-test("残せなかったときは、書いた線を消さずに知らせる", async () => {
+test("囲んだ線から始めたメモは、何も書かなくても残る", async () => {
+  const circle: Stroke = [
+    [0, 0],
+    [0.1, 0.1],
+  ];
+  openHouse([circle]);
+  fireEvent.click(await button("メモを書く"));
+
+  await mark("残しました");
+  expect(sent[0].strokes).toEqual([circle]);
+});
+
+test("ノートに手書きした線は、広げる前の紙の幅を 1 とした座標で残る", async () => {
+  openHouse();
+  await drawInNote();
+
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+  expect(sent[0].note_strokes).toEqual([
+    [
+      [0.2841, 0.142],
+      [0.4261, 0.2131],
+    ],
+  ]);
+});
+
+test("紙の幅より右に書いた線があると、紙はその幅を保つ", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+  fireEvent.click(await button("手書きする"));
+  const ink = screen.getByRole("img", { name: "ノートに手書きする所" });
+
+  fireEvent.pointerDown(ink, { pointerId: 1, clientX: 100, clientY: 50 });
+  fireEvent.pointerMove(ink, { pointerId: 1, clientX: 704, clientY: 50 });
+
+  // 手書きの面を包む枠の、外側が紙
+  expect(ink.parentElement?.parentElement?.style.minWidth).toBe("704px");
+});
+
+test("手書きを消して何も無くなると、残したメモも消す", async () => {
+  openHouse();
+  await drawInNote();
+  await mark("残しました");
+
+  fireEvent.click(await button("1 本消す"));
+
+  await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]), AUTO_SAVE);
+});
+
+test("残せなかったら、手で残すボタンと × を出し、押すと残る", async () => {
   isBroken = true;
   openHouse();
-  await writeLine();
+  await typeMemo("網戸");
+  await mark("残せませんでした");
+
+  isBroken = false;
   fireEvent.click(await button("残す"));
 
-  expect((await screen.findByRole("alert")).textContent).toContain(
-    "メモを残せませんでした",
-  );
-  expect((await button("残す")).hasAttribute("disabled")).toBe(false);
+  await mark("残しました");
+  expect(screen.queryByRole("button", { name: "残す" })).toBeNull();
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+});
+
+test("残せていないままペンをやめたら、後から送り直さない", async () => {
+  isBroken = true;
+  openHouse();
+  await typeMemo("網戸");
+  await mark("残せませんでした");
+
+  isBroken = false;
+  fireEvent.click(await button("ペンをやめる"));
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(sent).toEqual([]);
+});
+
+test("家の写っていない所では、送らずに理由を出す", async () => {
+  surface = null;
+  openHouse();
+  await typeMemo("網戸");
+
+  expect(
+    (await screen.findByRole("alert", {}, AUTO_SAVE)).textContent,
+  ).toContain("家が写っていない所です");
+  expect(sent).toEqual([]);
+});
+
+test("ノートは、横に広げたり戻したりできる", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+  const widen = await button("横に広げる");
+  expect(widen.ariaPressed).toBe("false");
+
+  fireEvent.click(widen);
+
+  expect((await button("横に広げる")).ariaPressed).toBe("true");
+});
+
+test("ノートを見出しだけにしても、書いたものは残り、押すと広がる", async () => {
+  openHouse();
+  await typeMemo("網戸");
+
+  fireEvent.click(await button("チャットを広げる"));
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  fireEvent.click(await button("メモを広げる"));
+
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+});
+
+test("札には、ノートの最初の行を出し、押すと全部を出す", async () => {
+  memos = [{ ...MEMO, text: "## 窓\n- [x] 網戸を確かめた" }];
+  openHouse();
+
+  const tag = await button("棚のメモ");
+  expect(tag.textContent).toBe("窓");
+
+  fireEvent.click(tag);
+  expect(tag.textContent).toContain("網戸を確かめた");
+  expect(screen.getByRole("img", { name: "済み" })).toBeTruthy();
 });
 
 test("壁の向こうにあるメモの札は、出さない", async () => {

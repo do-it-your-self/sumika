@@ -4,9 +4,11 @@ import { Link } from "react-router";
 import type { MemoScene, MemoSummary } from "../api";
 import { getMemoThumbnailOptions } from "../api/@tanstack/react-query.gen";
 import { describeTime } from "../describe-time";
+import { StrokesPicture } from "../handwriting/StrokesPicture";
 import { BlobImage } from "../photos/BlobImage";
 import { groupByProperty } from "../properties/group-by-property";
 import { linkToViewpoint } from "../viewing/viewpoint-in-link";
+import { MemoMarkdown } from "./MemoMarkdown";
 import { nameMemo } from "./memo-name";
 
 /** 物件ごとのメモの一覧。押すと、書いたときの視点から内見を始める。 */
@@ -82,6 +84,18 @@ function MemoSummaryBody({ memo, scene }: MemoSummaryBodyProps) {
       />
       <span className="grid gap-1 px-4 py-3">
         <span className="truncate">{nameMemo(scene.object)}</span>
+        {scene.text.trim() && (
+          // 長いメモは、はじめの数行だけを出す
+          <span className="wrap-break-word block max-h-24 overflow-hidden text-sm">
+            <MemoMarkdown text={scene.text} />
+          </span>
+        )}
+        {scene.note_strokes.length > 0 && (
+          <StrokesPicture
+            strokes={scene.note_strokes}
+            className="h-20 w-full"
+          />
+        )}
         <span className="text-sm text-foreground/70">
           {describeTime(memo.created_at)}
         </span>

@@ -188,6 +188,7 @@ def test_visitors_can_only_use_what_the_viewing_needs(client: TestClient, house:
         "getConversation",
         "listMemos",
         "createMemo",
+        "updateMemoNote",
         "listOwnMemos",
         "getMemoThumbnail",
         "deleteMemo",

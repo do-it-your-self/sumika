@@ -1,117 +1,97 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CircledPlace } from "../api";
+import { Handwriting } from "../handwriting/Handwriting";
 import type { Stroke } from "../handwriting/strokes";
-import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { composeMemo } from "./compose-memo";
-import { CREATION_KEY, type useMemos } from "./use-memos";
+import { MemoNote } from "./MemoNote";
+import type { NotePanel } from "./note-panel";
+import { SaveMark } from "./SaveMark";
+import { useAutoSave } from "./use-auto-save";
+import type { useMemos } from "./use-memos";
 
 interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
-  /** 書き始めから引いてある線。囲みをメモにするときの、囲んだ線 */
+  /** 家の画面の上の線。囲みをメモにするときの、囲んだ線。囲まずに書くときは空 */
   firstStrokes: Stroke[];
   /** メモにする囲み。囲まずに書くときは無い */
   circled?: CircledPlace;
-  creation: ReturnType<typeof useMemos>["creation"];
-  onDraftChange: (hasDraft: boolean) => void;
-  onClose: (isSaved: boolean) => void;
+  memos: ReturnType<typeof useMemos>;
+  /** 残せていない分があるかが変わったとき */
+  onUnsavedChange: (hasUnsaved: boolean) => void;
+  panel: NotePanel;
 }
 
-/** 止めた画面に手書きし、残すか、やめるかを選ぶ。 */
+/** 止めた画面の右のノートに書く。打つ手が止まるたびに、自動で残す。 */
 export function MemoWriter({
   propertyId,
   scene,
   firstStrokes,
   circled,
-  creation,
-  onDraftChange,
-  onClose,
+  memos: { creation, rewriting, deletion },
+  onUnsavedChange,
+  panel,
 }: MemoWriterProps) {
-  const queryClient = useQueryClient();
-  const [strokes, setStrokes] = useState(firstStrokes);
-  const [isOutsideHouse, setIsOutsideHouse] = useState(false);
+  const [text, setText] = useState("");
+  const [noteStrokes, setNoteStrokes] = useState<Stroke[]>([]);
+  const written = {
+    strokes: firstStrokes,
+    text,
+    note_strokes: noteStrokes,
+  };
+  const { state, save } = useAutoSave({
+    written,
+    create: async (content) => {
+      const memo = composeMemo(scene, content, circled);
+      if (!memo) return null;
+      const created = await creation.mutateAsync({
+        path: { property_id: propertyId },
+        body: memo,
+      });
+      return created.id;
+    },
+    rewrite: (id, { text, note_strokes }) =>
+      rewriting.mutateAsync({
+        path: { memo_id: id },
+        body: { text, note_strokes },
+      }),
+    remove: (id) => deletion.mutateAsync({ path: { memo_id: id } }),
+  });
 
-  // 前に残せなかったことを、書き始めに出さない
-  const { reset } = creation;
-  useEffect(() => reset(), [reset]);
-
-  function change(next: Stroke[]) {
-    // 送っている間に書き足すと、残らない線ができる
-    if (creation.isPending) return;
-    setStrokes(next);
-    onDraftChange(next.length > 0);
-    setIsOutsideHouse(false);
-  }
-
-  function save() {
-    // ボタンが押せなくなる前に、もう一度押されることがある
-    if (queryClient.isMutating({ mutationKey: CREATION_KEY })) return;
-    const memo = composeMemo(scene, strokes, circled);
-    setIsOutsideHouse(!memo);
-    if (!memo) return;
-    creation.mutate(
-      { path: { property_id: propertyId }, body: memo },
-      { onSuccess: () => onClose(true) },
-    );
-  }
-
-  let failure: string | undefined;
-  if (isOutsideHouse) {
-    failure = "家が写っていない所です。家に重ねて書いてください";
-  } else if (creation.isError) {
-    failure =
-      "メモを残せませんでした。通信の状態を確かめて、もう一度試してください";
-  }
-  const isEmpty = strokes.length === 0;
-  const isUntouchedCircle = !isEmpty && strokes === firstStrokes;
+  const isStuck = state === "failed" || state === "outside";
+  useEffect(() => onUnsavedChange(isStuck), [isStuck, onUnsavedChange]);
 
   return (
     <>
-      <WritingSurface
-        label="メモを書く所"
-        strokes={strokes}
-        onChange={change}
-      />
-      <div className="absolute top-28 left-4 grid max-w-[calc(100%-2rem)] justify-items-start gap-2 text-sm">
-        <div className="flex gap-1 rounded-full bg-panel shadow-md p-1">
-          <button
-            type="button"
-            disabled={isEmpty || creation.isPending}
-            onClick={save}
-            className="rounded-full bg-accent px-4 py-1.5 font-bold text-background disabled:opacity-60"
-          >
-            残す
-          </button>
-          <button
-            type="button"
-            disabled={isEmpty || creation.isPending}
-            onClick={() => change(strokes.slice(0, -1))}
-            className="px-3 disabled:opacity-60"
-          >
-            1 本消す
-          </button>
-          <button
-            type="button"
-            disabled={creation.isPending}
-            onClick={() => onClose(false)}
-            className="px-3 disabled:opacity-60"
-          >
-            やめる
-          </button>
-        </div>
-        {isUntouchedCircle && !failure && (
-          <p className="rounded-lg bg-panel shadow-md px-4 py-2">
-            このまま残すことも、書き足すこともできます
-          </p>
-        )}
-        {failure && (
-          <p role="alert" className="rounded-lg bg-panel shadow-md px-4 py-2">
-            {failure}
-          </p>
-        )}
+      {/* 囲んだ所は、どこのメモかが分かるように、家の上に残して見せる */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <svg
+          aria-hidden="true"
+          viewBox="-0.5 -0.5 1 1"
+          className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
+        >
+          <Handwriting strokes={firstStrokes} />
+        </svg>
       </div>
+      {panel.place &&
+        createPortal(
+          <MemoNote
+            panel={panel}
+            onTextChange={setText}
+            strokes={noteStrokes}
+            onStrokesChange={setNoteStrokes}
+          >
+            {state === "outside" && (
+              <p role="alert" className="text-alert">
+                家が写っていない所です。家の方を向いてから書いてください
+              </p>
+            )}
+            <SaveMark state={state} onSave={save} />
+          </MemoNote>,
+          panel.place,
+        )}
     </>
   );
 }

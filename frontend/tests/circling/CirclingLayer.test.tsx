@@ -122,6 +122,9 @@ function House() {
         circling={circling}
         onVisitObject={() => {}}
         buttonPlace={buttonPlace}
+        hasNote={false}
+        isFront={false}
+        onFrontChange={() => {}}
       />
       <div ref={setButtonPlace} />
     </PlaceDragging>

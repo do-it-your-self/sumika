@@ -5,10 +5,8 @@ import {
   deleteMemoMutation,
   listMemosOptions,
   listMemosQueryKey,
+  updateMemoNoteMutation,
 } from "../api/@tanstack/react-query.gen";
-
-/** メモを送っている間かを、ほかの送信と分けて調べるための印 */
-export const CREATION_KEY = ["createMemo"];
 
 /** 物件の家に、自分が残したメモ。 */
 export function useMemos(propertyId: number) {
@@ -18,21 +16,30 @@ export function useMemos(propertyId: number) {
     listMemosOptions({ path }),
   );
 
-  function update(change: (memos: MemoDetail[]) => MemoDetail[]) {
+  function change(next: (memos: MemoDetail[]) => MemoDetail[]) {
     queryClient.setQueryData<MemoDetail[]>(
       listMemosQueryKey({ path }),
-      (current = []) => change(current),
+      (current = []) => next(current),
     );
   }
   const creation = useMutation({
     ...createMemoMutation(),
-    mutationKey: CREATION_KEY,
-    onSuccess: (memo) => update((current) => [...current, memo]),
+    onSuccess: (memo) => change((current) => [...current, memo]),
+  });
+  const rewriting = useMutation({
+    ...updateMemoNoteMutation(),
+    onSuccess: (memo) =>
+      change((current) =>
+        current.map((one) => {
+          if (one.id === memo.id) return memo;
+          return one;
+        }),
+      ),
   });
   const deletion = useMutation({
     ...deleteMemoMutation(),
     onSuccess: (_, { path: { memo_id } }) =>
-      update((current) => current.filter(({ id }) => id !== memo_id)),
+      change((current) => current.filter(({ id }) => id !== memo_id)),
   });
-  return { memos, isLoadingError, creation, deletion };
+  return { memos, isLoadingError, creation, rewriting, deletion };
 }

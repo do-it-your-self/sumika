@@ -6,8 +6,8 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.memos.models import Memo
 from app.memos.ownership import OwnMemo, OwnMemos
-from app.memos.schemas import MemoDetail, MemoScene, MemoSummary, NewMemo
-from app.memos.writing import THUMBNAIL_TYPE, delete_memo, save_memo
+from app.memos.schemas import MemoDetail, MemoNote, MemoScene, MemoSummary, NewMemo
+from app.memos.writing import THUMBNAIL_TYPE, delete_memo, rewrite_note, save_memo
 from app.objects.models import SceneObject
 from app.scans.stored_files import ScanStorage
 from app.uploads.storage import UploadStorage
@@ -54,8 +54,20 @@ def create_memo(
     storage: UploadStorage,
     scan_storage: ScanStorage,
 ) -> MemoDetail:
-    """手書きのメモを残す。どの物に書いたかは、光線を遮った粒から決める。"""
+    """メモを残す。どの物に書いたかは、光線を遮った粒から決める。"""
     memo = save_memo(session, storage, scan_storage, owner, default_scan_of(chosen), content)
+    return MemoDetail.model_validate(memo)
+
+
+@router.put(
+    "/memos/{memo_id}/note",
+    operation_id="updateMemoNote",
+    max_body_size=MAX_MEMO_BYTES,
+    responses={413: {"model": ErrorMessage, "description": "メモが大きすぎる"}},
+)
+def update_memo_note(note: MemoNote, memo: OwnMemo, session: DatabaseSession) -> MemoDetail:
+    """残したメモのノートを書き直す。"""
+    rewrite_note(session, memo, note)
     return MemoDetail.model_validate(memo)
 
 
