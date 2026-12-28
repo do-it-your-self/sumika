@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Handwriting } from "../handwriting/Handwriting";
 import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
@@ -15,6 +16,11 @@ interface MemoWriterProps {
   creation: ReturnType<typeof useMemos>["creation"];
   onDraftChange: (hasDraft: boolean) => void;
   onClose: (isSaved: boolean) => void;
+  /** ノートを置く所（右の列） */
+  notePlace: HTMLElement | null;
+  /** ノートを見出しだけにしている */
+  isNoteCollapsed: boolean;
+  onExpandNote: () => void;
 }
 
 /** 止めた画面の右のノートに書き、残すか、やめるかを選ぶ。 */
@@ -25,6 +31,9 @@ export function MemoWriter({
   creation,
   onDraftChange,
   onClose,
+  notePlace,
+  isNoteCollapsed,
+  onExpandNote,
 }: MemoWriterProps) {
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
@@ -82,37 +91,42 @@ export function MemoWriter({
           <Handwriting strokes={firstStrokes} />
         </svg>
       </div>
-      <MemoNote
-        text={text}
-        onTextChange={(next) => write(next, noteStrokes)}
-        strokes={noteStrokes}
-        onStrokesChange={(next) => write(text, next)}
-        isSaving={creation.isPending}
-      >
-        {failure && (
-          <p role="alert" className="text-alert">
-            {failure}
-          </p>
+      {notePlace &&
+        createPortal(
+          <MemoNote
+            isCollapsed={isNoteCollapsed}
+            onExpand={onExpandNote}
+            onTextChange={(next) => write(next, noteStrokes)}
+            strokes={noteStrokes}
+            onStrokesChange={(next) => write(text, next)}
+            isSaving={creation.isPending}
+          >
+            {failure && (
+              <p role="alert" className="text-alert">
+                {failure}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={isEmpty || creation.isPending}
+                onClick={save}
+                className="flex-1 rounded-full bg-accent font-bold text-background leading-11 disabled:opacity-60"
+              >
+                残す
+              </button>
+              <button
+                type="button"
+                disabled={creation.isPending}
+                onClick={() => onClose(false)}
+                className="rounded-full bg-field px-5 leading-11 disabled:opacity-60"
+              >
+                やめる
+              </button>
+            </div>
+          </MemoNote>,
+          notePlace,
         )}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={isEmpty || creation.isPending}
-            onClick={save}
-            className="flex-1 rounded-full bg-accent font-bold text-background leading-11 disabled:opacity-60"
-          >
-            残す
-          </button>
-          <button
-            type="button"
-            disabled={creation.isPending}
-            onClick={() => onClose(false)}
-            className="rounded-full bg-field px-5 leading-11 disabled:opacity-60"
-          >
-            やめる
-          </button>
-        </div>
-      </MemoNote>
     </>
   );
 }

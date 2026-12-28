@@ -1,13 +1,23 @@
-import { type LucideIcon, PenLine, Type, Undo2 } from "lucide-react";
+import {
+  type LucideIcon,
+  NotebookPen,
+  PenLine,
+  Type,
+  Undo2,
+} from "lucide-react";
 import {
   type ComponentProps,
+  lazy,
   type ReactNode,
-  useEffect,
-  useRef,
+  Suspense,
   useState,
 } from "react";
 import type { Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
+import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
+
+// 打つ欄の部品（CodeMirror）は大きいので、ノートを開くときに読み込む
+const MarkdownEditor = lazy(() => import("./MarkdownEditor"));
 
 /** 文字の 1 行の高さ（leading-7）ごとに引く罫線 */
 const RULED_PAPER = {
@@ -16,8 +26,10 @@ const RULED_PAPER = {
 };
 
 interface MemoNoteProps {
-  /** Markdown の文字 */
-  text: string;
+  /** 見出しだけにして、下のチャットに場所を譲る */
+  isCollapsed: boolean;
+  onExpand: () => void;
+  /** 打った文字（Markdown）が変わったとき */
   onTextChange: (text: string) => void;
   /** 紙に手書きした線 */
   strokes: Stroke[];
@@ -29,11 +41,13 @@ interface MemoNoteProps {
 }
 
 /**
- * 画面の右に出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
+ * 右の列に出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
  * 「手書き」に切り替えると、上から線を書ける。
+ * 見出しだけにしている間も、書いたものは残る。
  */
 export function MemoNote({
-  text,
+  isCollapsed,
+  onExpand,
   onTextChange,
   strokes,
   onStrokesChange,
@@ -42,76 +56,71 @@ export function MemoNote({
 }: MemoNoteProps) {
   const [isPen, setIsPen] = useState(false);
 
-  // 開いたら、すぐに打ち始められる
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true });
-  }, []);
-
   let inkStyle = "pointer-events-none absolute inset-0";
   if (isPen) inkStyle = "absolute inset-0";
+  let height = "min-h-0 flex-1";
+  if (isCollapsed) height = "flex-none";
 
   return (
     <section
       id="memo-note"
       aria-label="メモのノート"
-      // 幅が足りない画面では、下の中央のツールバーの上で止める
-      className="absolute top-4 right-4 bottom-24 z-20 flex w-[min(22rem,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md xl:bottom-4"
+      className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md ${height}`}
     >
-      <div className="flex items-center gap-1 p-1.5">
-        <NoteButton
-          icon={Type}
-          label="文字を打つ"
-          aria-pressed={!isPen}
-          onClick={() => setIsPen(false)}
-        />
-        <NoteButton
-          icon={PenLine}
-          label="手書きする"
-          aria-pressed={isPen}
-          onClick={() => setIsPen(true)}
-        />
-        {isPen && (
-          <NoteButton
-            icon={Undo2}
-            label="1 本消す"
-            className="ml-auto"
-            disabled={strokes.length === 0 || isSaving}
-            onClick={() => onStrokesChange(strokes.slice(0, -1))}
-          />
-        )}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div
-          className="relative grid min-h-full px-4 text-base leading-7"
-          style={RULED_PAPER}
-        >
-          {/* 入力欄の高さを、打った文字の高さに合わせて伸ばすための、同じ文字の影 */}
-          <div
-            aria-hidden="true"
-            className="wrap-break-word invisible whitespace-pre-wrap [grid-area:1/1]"
-          >
-            {`${text}\n`}
-          </div>
-          <textarea
-            ref={inputRef}
-            aria-label="メモ"
-            value={text}
-            readOnly={isSaving}
-            onChange={({ target }) => onTextChange(target.value)}
-            className="wrap-break-word resize-none overflow-hidden bg-transparent outline-none [grid-area:1/1]"
-          />
-          <div className={inkStyle}>
-            <WritingSurface
-              label="ノートに手書きする所"
-              surface="paper"
-              strokes={strokes}
-              onChange={onStrokesChange}
+      {isCollapsed && (
+        <CollapsedHeader icon={NotebookPen} name="メモ" onExpand={onExpand} />
+      )}
+      <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center p-1.5">
+          <PanelTitle icon={NotebookPen} name="メモ" />
+          {/* 右に寄せるので、「1 本消す」が出ても、切り替えの 2 つは動かない */}
+          <div className="ml-auto flex gap-1">
+            {isPen && (
+              <NoteButton
+                icon={Undo2}
+                label="1 本消す"
+                disabled={strokes.length === 0 || isSaving}
+                onClick={() => onStrokesChange(strokes.slice(0, -1))}
+              />
+            )}
+            <NoteButton
+              icon={Type}
+              label="文字を打つ"
+              aria-pressed={!isPen}
+              onClick={() => setIsPen(false)}
+            />
+            <NoteButton
+              icon={PenLine}
+              label="手書きする"
+              aria-pressed={isPen}
+              onClick={() => setIsPen(true)}
             />
           </div>
         </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div
+            className="relative grid min-h-full text-base leading-7"
+            style={RULED_PAPER}
+          >
+            <Suspense fallback={<div />}>
+              <MarkdownEditor
+                label="メモ"
+                isReadOnly={isSaving}
+                onChange={onTextChange}
+              />
+            </Suspense>
+            <div className={inkStyle}>
+              <WritingSurface
+                label="ノートに手書きする所"
+                surface="paper"
+                strokes={strokes}
+                onChange={onStrokesChange}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="grid gap-2 p-3">{children}</div>
       </div>
-      <div className="grid gap-2 p-3">{children}</div>
     </section>
   );
 }

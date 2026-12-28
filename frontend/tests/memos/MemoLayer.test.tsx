@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { EditorView } from "@codemirror/view";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +17,9 @@ import type { Stroke } from "../../src/handwriting/strokes";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
 import { MemoLayer } from "../../src/memos/MemoLayer";
 import { createQueryClient } from "../../src/query-client";
+import { stubTextMeasurement } from "./stub-text-measurement";
+
+stubTextMeasurement();
 
 const VIEWPOINT = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const MEMO: MemoDetail = {
@@ -73,6 +78,8 @@ afterEach(() => {
 
 function House({ circle = [] }: { circle?: Stroke[] }) {
   const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+  const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
+  const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
   const [scene] = useState(
     () =>
       ({
@@ -106,7 +113,14 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
         firstStrokes={firstStrokes}
         onDraftChange={() => {}}
         onWritingEnd={() => setFirstStrokes(undefined)}
+        notePlace={notePlace}
+        isNoteCollapsed={isNoteCollapsed}
+        onExpandNote={() => setIsNoteCollapsed(false)}
       />
+      <button type="button" onClick={() => setIsNoteCollapsed(true)}>
+        チャットを広げる
+      </button>
+      <div ref={setNotePlace} />
     </>
   );
 }
@@ -121,11 +135,19 @@ function openHouse(circle?: Stroke[]) {
 
 const button = (name: string) => screen.findByRole("button", { name });
 
+/** ノートの打つ欄。読み込みを待つ。 */
+async function editor(): Promise<EditorView> {
+  const view = EditorView.findFromDOM(
+    await screen.findByRole("textbox", { name: "メモ" }),
+  );
+  if (!view) throw new Error("打つ欄がありません");
+  return view;
+}
+
 async function typeMemo(text: string) {
   fireEvent.click(await button("メモを書く"));
-  fireEvent.change(screen.getByRole("textbox", { name: "メモ" }), {
-    target: { value: text },
-  });
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 0, insert: text } }));
 }
 
 /** 「手書き」に切り替えて、紙に線を 1 本引く。 */
@@ -224,7 +246,18 @@ test("残せなかったときは、書いた文を消さずに知らせる", as
     "メモを残せませんでした",
   );
   expect((await button("残す")).hasAttribute("disabled")).toBe(false);
-  expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("網戸");
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+});
+
+test("ノートを見出しだけにしても、書いたものは残り、押すと広がる", async () => {
+  openHouse();
+  await typeMemo("網戸");
+
+  fireEvent.click(await button("チャットを広げる"));
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  fireEvent.click(await button("メモを広げる"));
+
+  expect((await editor()).state.doc.toString()).toBe("網戸");
 });
 
 test("札には、ノートの最初の行を出し、押すと全部を出す", async () => {

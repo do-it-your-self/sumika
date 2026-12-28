@@ -110,6 +110,10 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   const [chatButtonPlace, setChatButtonPlace] = useState<HTMLElement | null>(
     null,
   );
+  const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
+  // メモのノートとチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
+  const [isChatFront, setIsChatFront] = useState(false);
+  const hasNote = firstStrokes !== undefined;
   const isHeld = firstStrokes !== undefined || circling.isActive;
 
   function changeEyeHeight(next: number) {
@@ -129,6 +133,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
   function writeMemo(strokes: Stroke[]) {
     circling.finish();
     setFirstStrokes(strokes);
+    // あとから開いた方を広げる。チャットは、下で見出しだけになる
+    setIsChatFront(false);
   }
 
   function endMemo(isSaved: boolean) {
@@ -146,9 +152,8 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
 
   return (
     <PlaceDragging onDrop={circling.quote}>
-      {/* スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く。
-        右にメモのノートを出している間は、地図とチャットを、その左へ寄せる */}
-      <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)] sm:has-[#memo-note]:[--note-space:23rem]">
+      {/* スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く */}
+      <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)]">
         <ErrorBoundary fallback={<LoadFailure />}>
           <Suspense fallback={<LoadProgress />}>
             <HouseViewer
@@ -188,6 +193,9 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
                       firstStrokes={firstStrokes}
                       onDraftChange={setHasMemoDraft}
                       onWritingEnd={endMemo}
+                      notePlace={notePlace}
+                      isNoteCollapsed={isChatFront}
+                      onExpandNote={() => setIsChatFront(false)}
                     />
                   )}
                   {mapPlace &&
@@ -236,22 +244,29 @@ function House({ propertyId, viewing, savedQuality }: HouseProps) {
             この物の場所へ移れませんでした。
           </p>
         )}
-        {/* 右上のメニューの下に、地図とチャットを並べる。
+        {/* 右上のメニューの下に、地図、メモのノート、チャットを並べる。
+          ノートを出している間は、メニューを隠すので、上の端から使う。
           下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
-        <div className="pointer-events-none absolute top-28 right-[calc(var(--note-space,0rem)+1rem)] bottom-24 z-10 flex flex-col items-end gap-2 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start xl:bottom-4">
+        <div className="pointer-events-none absolute top-28 right-4 bottom-24 z-10 flex flex-col items-end gap-2 has-[#memo-note]:top-4 has-[#source-page]:z-30 portrait:top-40 portrait:left-4 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[#memo-note]:flex-col short:has-[#memo-note]:items-end xl:bottom-4">
           <div
             ref={setMapPlace}
             data-held={isHeld || undefined}
-            // 消すと、チャットの大きさが変わる
-            className="flex min-h-0 flex-col data-held:invisible portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+            data-note={hasNote || undefined}
+            // 囲んでいる間は、消すとチャットの大きさが変わるので、場所を残す。
+            // ノートを出している間は、場所もノートに譲る
+            className="flex min-h-0 flex-col data-held:invisible data-note:hidden portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
           />
+          <div ref={setNotePlace} className="contents" />
           <HouseChat
             propertyId={propertyId}
             viewpointRef={viewpointRef}
             circling={circling}
             onVisitObject={visitObject}
             buttonPlace={chatButtonPlace}
+            hasNote={hasNote}
+            isFront={isChatFront}
+            onFrontChange={setIsChatFront}
           />
         </div>
       </div>

@@ -12,15 +12,23 @@ interface MemoLayerProps {
   /** 書きかけの線があるかが変わったとき */
   onDraftChange: (hasDraft: boolean) => void;
   onWritingEnd: (isSaved: boolean) => void;
+  /** 書くノートを置く所（右の列） */
+  notePlace: HTMLElement | null;
+  /** ノートを見出しだけにしている */
+  isNoteCollapsed: boolean;
+  onExpandNote: () => void;
 }
 
-/** 家の表示に重ねる、手書きのメモ。書いて残すと、書いた所に札が立つ。 */
+/** 家の表示に重ねるメモ。右のノートで書いて残すと、書いた所に札が立つ。 */
 export function MemoLayer({
   propertyId,
   scene,
   firstStrokes,
   onDraftChange,
   onWritingEnd,
+  notePlace,
+  isNoteCollapsed,
+  onExpandNote,
 }: MemoLayerProps) {
   const { memos, isLoadingError, creation, deletion } = useMemos(propertyId);
 
@@ -33,6 +41,9 @@ export function MemoLayer({
         creation={creation}
         onDraftChange={onDraftChange}
         onClose={onWritingEnd}
+        notePlace={notePlace}
+        isNoteCollapsed={isNoteCollapsed}
+        onExpandNote={onExpandNote}
       />
     );
   }

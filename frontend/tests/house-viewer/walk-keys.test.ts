@@ -65,6 +65,13 @@ test("文字を打つ所で押したキーでは歩かない", () => {
 
   send("keydown", { code: "KeyW" }, document.body);
   expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
+
+  // メモのノートの打つ欄は、contenteditable
+  const note = document.createElement("div");
+  note.setAttribute("contenteditable", "true");
+  document.body.append(note);
+  send("keydown", { code: "KeyD" }, note);
+  expect(input).toEqual({ forward: 1, right: 0, turn: 0 });
 });
 
 test("チャットの答えをキーボードで読んでいる間は、矢印キーでは歩かない", () => {
