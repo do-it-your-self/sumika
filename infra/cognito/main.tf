@@ -8,7 +8,7 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
-  # 開発中は、大文字と数字を必須にしない。公開する前に必須にする。
+  # 公開の環境でも、大文字と数字を必須にしない。
   # 条件を変えたら、アカウントを作る画面の文も合わせる
   password_policy {
     minimum_length                   = 8
@@ -61,8 +61,7 @@ resource "aws_cognito_user_pool_client" "web" {
     "ALLOW_REFRESH_TOKEN_AUTH",
   ]
 
-  # 開発中に何度もログインし直さずに済むように、どれも Cognito の上限にする。
-  # 盗まれたトークンも長く使えてしまうので、公開する前に短くする
+  # 何度もログインし直さずに済むように、どれも Cognito の上限にする。公開の環境でも短くしない
   access_token_validity  = 24
   id_token_validity      = 24
   refresh_token_validity = 3650

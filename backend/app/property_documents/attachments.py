@@ -13,15 +13,16 @@ from app.uploads.document_paths import document_file_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
 
-# 画面でも、送る前に同じ大きさで断る（frontend/src/property-documents/choose-files.ts）
-MAX_FILE_BYTES = 100 * 1024 * 1024
+# 画面でも、送る前に同じ大きさで断る（frontend/src/property-documents/choose-files.ts）。
+# 公開の環境では Cloudflare が 100 MB を超えるリクエストを断るので、それより小さくする
+MAX_FILE_BYTES = 90 * 1024 * 1024
 
 
 def attach_file(
     session: Session, storage: LocalFolder | S3Bucket, document: PropertyDocument, file: UploadFile
 ) -> PropertyDocumentFile:
     if file.size > MAX_FILE_BYTES:
-        raise HTTPException(413, "ファイルは、1 つ 100 MB までにしてください")
+        raise HTTPException(413, "ファイルは、1 つ 90 MB までにしてください")
     content_type = detect_content_type(file.file)
     if content_type is None:
         raise HTTPException(415, "添えられるのは、PDF と画像（JPEG、PNG、WebP）だけです")
