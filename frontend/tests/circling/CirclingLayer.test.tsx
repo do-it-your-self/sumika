@@ -75,6 +75,8 @@ beforeEach(() => {
     </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
+  // チャットは、たたんだ状態で始まる
+  click("チャット");
 });
 afterEach(() => {
   cleanup();
@@ -84,6 +86,7 @@ afterEach(() => {
 
 function House() {
   const circling = useCircling();
+  const [buttonPlace, setButtonPlace] = useState<HTMLElement | null>(null);
   const [scene] = useState(
     () =>
       Object.assign(house, {
@@ -101,6 +104,10 @@ function House() {
       <button type="button" onClick={circling.start}>
         ペン
       </button>
+      {/* 画面では、ツールバーのペンをもう一度押すと呼ばれる */}
+      <button type="button" onClick={circling.finish}>
+        ペンをやめる
+      </button>
       {circling.isActive && (
         <CirclingLayer
           scanKey="sample"
@@ -113,9 +120,10 @@ function House() {
         propertyId={7}
         viewpointRef={{ current: ELSEWHERE }}
         circling={circling}
-        isHouseHeld={circling.isActive}
         onVisitObject={() => {}}
+        buttonPlace={buttonPlace}
       />
+      <div ref={setButtonPlace} />
     </PlaceDragging>
   );
 }
@@ -228,7 +236,7 @@ test("引用した囲みを、外すまで、質問に付けて送る", async ()
 test("歩いてから囲み直すと、前の囲みは残らない", async () => {
   await circleShelf();
   quote("棚");
-  click("囲み終える");
+  click("ペンをやめる");
 
   house.viewpoint = ELSEWHERE;
   click("ペン");
@@ -322,4 +330,14 @@ test("札をチャットへ運ぶと、質問に引用する。外に置くと�
 
   await dragTag("棚", [50, 50]);
   await waitFor(() => expect(attached()).toEqual(["棚を外す"]));
+});
+
+test("チャットをたたんでいるときは、ツールバーのボタンへ運ぶと、開いて引用する", async () => {
+  click("チャットをたたむ");
+  await circleShelf();
+
+  await dragTag("棚", [50, 50]);
+
+  await waitFor(() => expect(attached()).toEqual(["棚を外す"]));
+  expect(screen.getByRole("textbox")).toBeTruthy();
 });

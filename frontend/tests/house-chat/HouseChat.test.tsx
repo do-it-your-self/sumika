@@ -57,22 +57,27 @@ beforeEach(() => {
   });
   visited.length = 0;
   viewpointRef.current = START;
+  const buttonPlace = document.body.appendChild(document.createElement("div"));
   render(
     <QueryClientProvider client={createQueryClient()}>
       <HouseChat
         propertyId={7}
         viewpointRef={viewpointRef}
         circling={NOT_CIRCLING}
-        isHouseHeld={false}
         onVisitObject={(id) => visited.push(id)}
+        buttonPlace={buttonPlace}
       />
     </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
+  // たたんだ状態で始まるので、開いてから試す
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(chatButton());
 });
 
 afterEach(() => {
   cleanup();
+  document.body.replaceChildren();
   client.setConfig({ auth: undefined });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -292,9 +297,17 @@ test("チャットをたたんで開いても、会話が残る", async () => {
   expect(screen.queryByRole("textbox")).toBeNull();
 
   receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
-  await user.click(screen.getByRole("button", { name: "チャットを開く" }));
+  await user.click(chatButton());
 
   await screen.findByText("約 2.00 m です。");
+});
+
+test("ツールバーのボタンで、開いたりたたんだりする", async () => {
+  expect(chatButton().ariaPressed).toBe("true");
+
+  await user.click(chatButton());
+  expect(chatButton().ariaPressed).toBe("false");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 test("チャットが家を覆う狭い画面では、答えの物へ移ると、チャットをたたむ", async () => {
@@ -422,6 +435,10 @@ test("元のページを見られない人の札は、押せない", async () =>
 
   expect(screen.queryByRole("button", { name: /物件資料/ })).toBeNull();
 });
+
+function chatButton() {
+  return screen.getByRole<HTMLButtonElement>("button", { name: "チャット" });
+}
 
 function sendButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "送信" });

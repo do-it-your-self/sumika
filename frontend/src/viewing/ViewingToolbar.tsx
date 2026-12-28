@@ -1,73 +1,42 @@
-import {
-  type LucideIcon,
-  PenLine,
-  Rotate3d,
-  ShieldCheck,
-  Sofa,
-} from "lucide-react";
+import { PenLine, ShieldCheck, Sofa } from "lucide-react";
+import { ToolButton } from "./ToolButton";
 
 interface ViewingToolbarProps {
   /** ペンを使っている間は true。歩いている間は false */
   isPenChosen: boolean;
   onPenChange: (isPenChosen: boolean) => void;
+  /** チャットの開閉のボタンを置く所。ボタンは HouseChat が描く */
+  chatPlaceRef: (element: HTMLDivElement | null) => void;
 }
 
-/** 内見で使う道具を切り替える。 */
+/**
+ * 内見で使う道具を選ぶ。選べる道具は 1 つで、もう一度押すと、歩く状態に戻る。
+ * チャットは、道具と一緒に開いておけるので、仕切りの右に分けて置く。
+ */
 export function ViewingToolbar({
   isPenChosen,
   onPenChange,
+  chatPlaceRef,
 }: ViewingToolbarProps) {
   return (
     <div
       role="toolbar"
       aria-label="道具"
-      className="absolute top-16 left-4 flex text-sm rounded-full bg-panel shadow-md p-1"
+      className="absolute inset-x-0 bottom-4 z-10 mx-auto flex w-fit items-center gap-1 rounded-full bg-panel p-1.5 shadow-md"
     >
-      <ToolButton
-        icon={Rotate3d}
-        name="内見ビュー"
-        isChosen={!isPenChosen}
-        onClick={() => onPenChange(false)}
-      />
       <ToolButton
         icon={PenLine}
-        name="ペン質問・メモ"
-        isChosen={isPenChosen}
-        onClick={() => onPenChange(true)}
+        label="ペン質問・メモ"
+        aria-pressed={isPenChosen}
+        onClick={() => onPenChange(!isPenChosen)}
       />
-      <ToolButton icon={Sofa} name="壁紙・家具・カメラ" />
-      <ToolButton icon={ShieldCheck} name="防犯評価" />
+      <ToolButton icon={Sofa} label="壁紙・家具・カメラ" />
+      <ToolButton icon={ShieldCheck} label="防犯評価" />
+      <hr
+        aria-orientation="vertical"
+        className="mx-1 h-8 w-px border-0 bg-foreground/20"
+      />
+      <div ref={chatPlaceRef} />
     </div>
-  );
-}
-
-interface ToolButtonProps {
-  icon: LucideIcon;
-  name: string;
-  isChosen?: boolean;
-  /** まだ使えない道具では渡さない */
-  onClick?: () => void;
-}
-
-function ToolButton({ icon: Icon, name, isChosen, onClick }: ToolButtonProps) {
-  let title: string | undefined;
-  // 狭い画面では、まだ使えない道具はアイコンだけにする
-  let nameStyle = "";
-  if (!onClick) {
-    title = `${name}（準備中）`;
-    nameStyle = "max-lg:sr-only";
-  }
-  return (
-    <button
-      type="button"
-      title={title}
-      disabled={!onClick}
-      aria-pressed={isChosen}
-      onClick={onClick}
-      className="flex items-center gap-1.5 rounded-full px-3 leading-8 max-sm:px-2 enabled:hover:bg-foreground/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
-    >
-      <Icon aria-hidden="true" className="size-4" />
-      <span className={nameStyle}>{name}</span>
-    </button>
   );
 }

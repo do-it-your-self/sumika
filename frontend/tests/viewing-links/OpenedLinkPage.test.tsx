@@ -142,6 +142,7 @@ test("前に開いた人の会話を出し、続けて質問できる", async ()
   expect(screen.getByText("約 2 m です。")).toBeTruthy();
 
   const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "チャット" }));
   await user.type(screen.getByRole("textbox"), "高さは？{Enter}");
   const asked = await vi.waitUntil(() =>
     requests.find(({ url }) => url.includes("/chat")),

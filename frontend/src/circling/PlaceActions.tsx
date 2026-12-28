@@ -112,7 +112,7 @@ function PlaceTag({
   return (
     <li
       data-chosen={isChosen || undefined}
-      // 下に出る案内の文より手前に出す
+      // 左上のボタンより手前に出す
       className="pointer-events-auto absolute z-1 whitespace-nowrap rounded-md bg-panel shadow-md data-chosen:z-2"
       // 左上の道具に重ねると、押せなくなる
       style={{ translate: tagPosition(place.line, "10rem") }}

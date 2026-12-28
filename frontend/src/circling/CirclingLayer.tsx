@@ -60,13 +60,6 @@ export function CirclingLayer({
     setDrawing((lines) => lines.filter((one) => one !== line));
   }
 
-  let hint: string | undefined;
-  if (places.length === 0) {
-    hint = "質問したい物や、メモを残したい物を、ペンで囲んでください";
-  } else if (!chosen && !circling.quoted) {
-    hint = "囲んだ所を押すか、チャットへ運んでください";
-  }
-
   return (
     <>
       <WritingSurface
@@ -91,27 +84,13 @@ export function CirclingLayer({
         onWriteMemo={onWriteMemo}
         onRemove={circling.remove}
       />
-      <div className="absolute top-28 left-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center gap-2 text-sm">
-        <div className="flex rounded-full bg-panel p-1 shadow-md">
-          <button
-            type="button"
-            onClick={circling.finish}
-            className="rounded-full bg-accent px-4 py-1.5 font-bold text-background"
-          >
-            囲み終える
-          </button>
-          <button
-            type="button"
-            onClick={() => onWriteMemo()}
-            className="rounded-full px-3 hover:bg-foreground/10"
-          >
-            囲まずにメモを書く
-          </button>
-        </div>
-        {hint && (
-          <p className="rounded-lg bg-panel shadow-md px-4 py-2">{hint}</p>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => onWriteMemo()}
+        className="absolute top-28 left-4 rounded-full bg-panel px-4 text-sm leading-10 shadow-md hover:bg-field"
+      >
+        囲まずにメモを書く
+      </button>
     </>
   );
 }
