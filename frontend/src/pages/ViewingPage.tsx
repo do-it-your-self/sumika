@@ -169,13 +169,6 @@ function House({
     setIsNoteWide(false);
   }
 
-  function endMemo(isWritten: boolean) {
-    setHasUnsavedMemo(false);
-    setFirstStrokes(undefined);
-    // 何も書かずに閉じたら、書き始める前の、囲む画面に戻す
-    if (!isWritten) circling.start();
-  }
-
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
     circling.finish();
@@ -234,7 +227,6 @@ function House({
                       firstStrokes={firstStrokes}
                       circled={memoPlace}
                       onUnsavedChange={setHasUnsavedMemo}
-                      onWritingEnd={endMemo}
                       panel={{
                         place: notePlace,
                         isCollapsed: isChatFront,

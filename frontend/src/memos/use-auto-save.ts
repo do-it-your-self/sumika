@@ -16,7 +16,7 @@ interface AutoSaveOptions {
 }
 
 /**
- * 書いたメモを、打つ手が止まるたびと、閉じるときに残す。
+ * 書いたメモを、打つ手が止まるたびと、ノートが消えるときに残す。
  * 全部消したら、残したメモも消す。
  */
 export function useAutoSave(options: AutoSaveOptions) {
@@ -29,44 +29,34 @@ export function useAutoSave(options: AutoSaveOptions) {
   // 残せた内容と、そのメモの番号
   const stored = useRef<{ id: number | null; content?: Written }>({ id: null });
   // 保存は 1 つずつ。重なると、同じメモが 2 つできる
-  const queue = useRef(Promise.resolve(true));
-  const isGivenUp = useRef(false);
+  const queue = useRef(Promise.resolve());
 
   const save = useCallback(() => {
-    async function store(): Promise<boolean> {
+    async function store() {
       const { written, create, rewrite, remove } = latest.current;
       let { id } = stored.current;
-      const isStored = isSame(stored.current.content, written);
-      if (isGivenUp.current || isStored) return true;
+      if (isSame(stored.current.content, written)) return;
       try {
         if (isBlank(written)) {
           if (id !== null) await remove(id);
           stored.current = { id: null, content: written };
           setReport({ state: "untouched" });
-          return true;
+          return;
         }
         setReport({ state: "saving" });
         if (id === null) id = await create(written);
         else await rewrite(id, written);
         if (id === null) {
           setReport({ state: "outside" });
-          return false;
+          return;
         }
         stored.current = { id, content: written };
         setReport({ state: "saved", saved: written });
-        return true;
       } catch {
         setReport({ state: "failed" });
-        return false;
       }
     }
     queue.current = queue.current.then(store);
-    return queue.current;
-  }, []);
-
-  /** 残せていない分を、残さずに捨てる。 */
-  const giveUp = useCallback(() => {
-    isGivenUp.current = true;
   }, []);
 
   const { text, note_strokes } = options.written;
@@ -82,7 +72,7 @@ export function useAutoSave(options: AutoSaveOptions) {
     state = "saving";
   }
 
-  // 閉じるときは、待たずに残す。残せなかった分は、閉じる前に、消すかを聞いてある
+  // ノートが消えるときは、待たずに残す。残せなかった分は、消す前に、消すかを聞いてある
   const isStuck = useRef(false);
   isStuck.current = state === "failed" || state === "outside";
   useEffect(
@@ -92,7 +82,7 @@ export function useAutoSave(options: AutoSaveOptions) {
     [save],
   );
 
-  return { state, save, giveUp };
+  return { state, save };
 }
 
 function isSame(saved: Written | undefined, written: Written): boolean {

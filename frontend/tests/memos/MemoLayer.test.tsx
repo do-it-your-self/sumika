@@ -42,8 +42,6 @@ let sent: NewMemo[];
 /** 書き直しで送ったもの */
 let rewritten: { path: string; body: unknown }[];
 let deleted: string[];
-/** 閉じたときに届く、何か書いたかどうか */
-let closed: boolean[];
 let isBroken: boolean;
 let isBehindWall: boolean;
 /** 作る返事を、呼ぶまで届けない */
@@ -56,7 +54,6 @@ beforeEach(() => {
   sent = [];
   rewritten = [];
   deleted = [];
-  closed = [];
   isBroken = false;
   isBehindWall = false;
   holdCreation = false;
@@ -141,10 +138,6 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
         scene={scene}
         firstStrokes={firstStrokes}
         onUnsavedChange={() => {}}
-        onWritingEnd={(isWritten) => {
-          closed.push(isWritten);
-          setFirstStrokes(undefined);
-        }}
         panel={{
           place: notePlace,
           isCollapsed: isNoteCollapsed,
@@ -256,16 +249,6 @@ test("作っている間に打ち足しても、メモは 1 つだけ作り、�
   expect(sent).toHaveLength(1);
 });
 
-test("待っている途中で閉じても、残してから閉じる", async () => {
-  openHouse();
-  await typeMemo("網戸");
-
-  fireEvent.click(await button("閉じる"));
-
-  await waitFor(() => expect(closed).toEqual([true]));
-  expect(sent).toHaveLength(1);
-});
-
 test("待っている途中でペンをやめても、残す", async () => {
   openHouse();
   await typeMemo("網戸");
@@ -275,13 +258,14 @@ test("待っている途中でペンをやめても、残す", async () => {
   await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
 });
 
-test("何も書かずに閉じると、何も残さない", async () => {
+test("何も書かずにペンをやめると、何も残さない", async () => {
   openHouse();
   fireEvent.click(await button("メモを書く"));
+  await editor();
 
-  fireEvent.click(await button("閉じる"));
+  fireEvent.click(await button("ペンをやめる"));
 
-  await waitFor(() => expect(closed).toEqual([false]));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   expect(sent).toEqual([]);
 });
 
@@ -347,16 +331,17 @@ test("残せなかったら、手で残すボタンと × を出し、押すと�
   expect((await editor()).state.doc.toString()).toBe("網戸");
 });
 
-test("残せていないまま閉じるときは、消えることを確かめる", async () => {
+test("残せていないままペンをやめたら、後から送り直さない", async () => {
   isBroken = true;
   openHouse();
   await typeMemo("網戸");
   await mark("残せませんでした");
 
-  fireEvent.click(await button("閉じる"));
+  isBroken = false;
+  fireEvent.click(await button("ペンをやめる"));
 
-  await waitFor(() => expect(closed).toEqual([false]));
-  expect(window.confirm).toHaveBeenCalledWith("残せていない分は消えます。");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(sent).toEqual([]);
 });
 
 test("家の写っていない所では、送らずに理由を出す", async () => {

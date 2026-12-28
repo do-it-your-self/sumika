@@ -35,7 +35,7 @@ interface MemoNoteProps {
   /** 紙に手書きした線 */
   strokes: Stroke[];
   onStrokesChange: (strokes: Stroke[]) => void;
-  /** 紙の下に置くもの。自動保存の様子と、閉じるボタン */
+  /** 紙の下に置くもの。自動保存の様子 */
   children: ReactNode;
 }
 

@@ -15,8 +15,6 @@ interface MemoLayerProps {
   circled?: CircledPlace;
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
-  /** 書くのを閉じたとき。何も書かずに閉じたら false */
-  onWritingEnd: (isWritten: boolean) => void;
   panel: NotePanel;
 }
 
@@ -27,7 +25,6 @@ export function MemoLayer({
   firstStrokes,
   circled,
   onUnsavedChange,
-  onWritingEnd,
   panel,
 }: MemoLayerProps) {
   const stored = useMemos(propertyId);
@@ -42,7 +39,6 @@ export function MemoLayer({
         circled={circled}
         memos={stored}
         onUnsavedChange={onUnsavedChange}
-        onClose={onWritingEnd}
         panel={panel}
       />
     );

@@ -21,8 +21,6 @@ interface MemoWriterProps {
   memos: ReturnType<typeof useMemos>;
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
-  /** 閉じたとき。何も書かずに閉じたら false */
-  onClose: (isWritten: boolean) => void;
   panel: NotePanel;
 }
 
@@ -34,7 +32,6 @@ export function MemoWriter({
   circled,
   memos: { creation, rewriting, deletion },
   onUnsavedChange,
-  onClose,
   panel,
 }: MemoWriterProps) {
   const [text, setText] = useState("");
@@ -44,7 +41,7 @@ export function MemoWriter({
     text,
     note_strokes: noteStrokes,
   };
-  const { state, save, giveUp } = useAutoSave({
+  const { state, save } = useAutoSave({
     written,
     create: async (content) => {
       const memo = composeMemo(scene, content, circled);
@@ -65,20 +62,6 @@ export function MemoWriter({
 
   const isStuck = state === "failed" || state === "outside";
   useEffect(() => onUnsavedChange(isStuck), [isStuck, onUnsavedChange]);
-
-  async function close() {
-    if (isStuck) {
-      if (!window.confirm("残せていない分は消えます。")) return;
-      giveUp();
-      onClose(false);
-      return;
-    }
-    // 待っている途中なら、ここで残してから閉じる
-    if (!(await save())) return;
-    onClose(
-      firstStrokes.length > 0 || text.trim() !== "" || noteStrokes.length > 0,
-    );
-  }
 
   return (
     <>
@@ -105,16 +88,7 @@ export function MemoWriter({
                 家が写っていない所です。家の方を向いてから書いてください
               </p>
             )}
-            <div className="flex items-center justify-between gap-2">
-              <SaveMark state={state} onSave={save} />
-              <button
-                type="button"
-                onClick={close}
-                className="rounded-full bg-field px-5 leading-11"
-              >
-                閉じる
-              </button>
-            </div>
+            <SaveMark state={state} onSave={save} />
           </MemoNote>,
           panel.place,
         )}
