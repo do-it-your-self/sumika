@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
+import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import type { MemoScene, MemoSummary } from "../api";
 import { getMemoThumbnailOptions } from "../api/@tanstack/react-query.gen";
 import { describeTime } from "../describe-time";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
+import type { Viewpoint } from "../house-viewer/viewpoint";
 import { BlobImage } from "../photos/BlobImage";
 import { groupByProperty } from "../properties/group-by-property";
 import { linkToViewpoint } from "../viewing/viewpoint-in-link";
@@ -13,8 +15,20 @@ import { MemoMarkdown } from "./MemoMarkdown";
 import { MemoPictures } from "./MemoPictures";
 import { nameMemo } from "./memo-name";
 
+/** 書いた場所へのリンクを押したとき。event.preventDefault() すると、リンク先へ移らない */
+export type ShowPlace = (
+  event: MouseEvent,
+  propertyId: number,
+  viewpoint: Viewpoint,
+) => void;
+
+interface MemoListProps {
+  memos: MemoSummary[];
+  onShowPlace?: ShowPlace;
+}
+
 /** 物件ごとのメモの一覧。押すと、書いたときの視点から内見を始める。 */
-export function MemoList({ memos }: { memos: MemoSummary[] }) {
+export function MemoList({ memos, onShowPlace }: MemoListProps) {
   if (memos.length === 0) return <p>メモはまだありません</p>;
   return (
     <div className="grid gap-10">
@@ -24,7 +38,7 @@ export function MemoList({ memos }: { memos: MemoSummary[] }) {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {group.items.map((memo) => (
               <li key={memo.id}>
-                <MemoCard memo={memo} />
+                <MemoCard memo={memo} onShowPlace={onShowPlace} />
               </li>
             ))}
           </ul>
@@ -34,7 +48,12 @@ export function MemoList({ memos }: { memos: MemoSummary[] }) {
   );
 }
 
-function MemoCard({ memo }: { memo: MemoSummary }) {
+interface MemoCardProps {
+  memo: MemoSummary;
+  onShowPlace?: ShowPlace;
+}
+
+function MemoCard({ memo, onShowPlace }: MemoCardProps) {
   const { scene } = memo;
   if (!scene) {
     return (
@@ -56,13 +75,17 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
       </div>
     );
   }
+  const { viewpoint } = scene;
+  const show = (event: MouseEvent) =>
+    onShowPlace?.(event, memo.property_id, viewpoint);
   if (scene.has_edited_picture) {
     // 画像を切り替えるボタンは、リンクの中に置けない
     return (
       <div className="overflow-hidden rounded-lg border border-line bg-panel hover:border-accent">
         <MemoPictures memoId={memo.id} />
         <Link
-          to={linkToViewpoint(memo.property_id, scene.viewpoint)}
+          to={linkToViewpoint(memo.property_id, viewpoint)}
+          onClick={show}
           className="block"
         >
           <MemoWriting memo={memo} scene={scene} />
@@ -73,7 +96,8 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
   }
   return (
     <Link
-      to={linkToViewpoint(memo.property_id, scene.viewpoint)}
+      to={linkToViewpoint(memo.property_id, viewpoint)}
+      onClick={show}
       className="block overflow-hidden rounded-lg border border-line bg-panel hover:border-accent"
     >
       <MemoThumbnail memoId={memo.id} />
