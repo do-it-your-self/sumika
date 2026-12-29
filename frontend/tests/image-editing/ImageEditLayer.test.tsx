@@ -176,6 +176,17 @@ test("囲むまでは作れず、囲みを消すと、また作れなくなる",
   expect((await findButton("画像を作る")).disabled).toBe(true);
 });
 
+test("囲むまでは案内を出し、囲みを消すと、また出す", async () => {
+  openHouse();
+  const guide = () => screen.queryByText("変えたい場所をペンで囲んでください");
+  await instruct("壁を白く");
+  expect(guide()).not.toBeNull();
+  circle();
+  expect(guide()).toBeNull();
+  await press("囲みを消す");
+  expect(guide()).not.toBeNull();
+});
+
 test.each(["この画像に続けて指示する", "元の画像からやり直す"])(
   "「%s」のあとも、囲み直すまで作れない",
   async (next) => {

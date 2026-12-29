@@ -5,6 +5,7 @@ import { listScanObjectsOptions } from "../api/@tanstack/react-query.gen";
 import { boundsOf, type Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
+import { CircleGuide } from "./CircleGuide";
 import { FlowingLight } from "./FlowingLight";
 import { findCircledObject } from "./find-circled-object";
 
@@ -75,10 +76,7 @@ export function CirclingLayer({
         onStrokeEnd={circle}
       />
       <FlowingLight scene={scene} writing={drawing} />
-      {/* ツールバーの上に出す。下の所にも線を引けるように、操作は通す */}
-      <p className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-max rounded-full bg-panel px-4 text-sm leading-10 shadow-md motion-safe:animate-emerge">
-        メモを残したい場所をペンで囲んでください
-      </p>
+      <CircleGuide>メモを残したい場所をペンで囲んでください</CircleGuide>
     </>
   );
 }
