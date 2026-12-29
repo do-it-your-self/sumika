@@ -73,7 +73,7 @@ beforeEach(() => {
   });
 });
 
-function open(path = "/", isCompany = true) {
+function open(path = "/company", isCompany = true) {
   const queryClient = createQueryClient();
   // API が失敗したときに、間を空けずに試し直す
   queryClient.setDefaultOptions({
@@ -144,7 +144,7 @@ async function openConfirmation() {
   await seesStep("確認");
 }
 
-test("ホームから順に入力して登録すると、完了を知らせ、戻ったホームの一覧に出る", async () => {
+test("物件の管理から順に入力して登録すると、完了を知らせ、戻ったホームの一覧に出る", async () => {
   open();
   await openConfirmation();
   expect(screen.getByText("見本県見本市 1-2-3")).toBeTruthy();
@@ -170,6 +170,7 @@ test("一般ユーザーには登録のボタンを出さず、登録の画面�
   open("/properties/new", false);
 
   await screen.findByRole("link", { name: "物件一覧", current: "page" });
+  expect(screen.queryByRole("link", { name: "物件の管理" })).toBeNull();
   expect(screen.queryByRole("link", { name: "物件を登録する" })).toBeNull();
 });
 
