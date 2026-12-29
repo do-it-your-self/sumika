@@ -1,17 +1,15 @@
-import { Box, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Link } from "react-router";
 import type { LoggedInUser } from "../authentication/cognito";
+import { SumikaLogo } from "../sumika-logo/SumikaLogo";
 import { MyPageButton } from "./MyPageButton";
 
 /** ホーム画面の上の帯。検索とマイページは、ログインした人にだけ出す。 */
 export function HomeHeader({ user }: { user?: LoggedInUser | null }) {
   return (
     <header className="flex min-h-15 flex-wrap items-center justify-between gap-x-8 gap-y-3 border-line border-b bg-white px-4 py-2 sm:px-6">
-      <Link to="/" className="flex items-center gap-2 font-bold text-lg">
-        <span className="grid size-9 place-items-center rounded-xl bg-wood text-white">
-          <Box aria-hidden="true" className="size-5" />
-        </span>
-        sumika
+      <Link to="/">
+        <SumikaLogo className="h-10" />
       </Link>
       {user && (
         <>
