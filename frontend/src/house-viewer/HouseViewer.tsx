@@ -11,7 +11,7 @@ import { WalkControls } from "./WalkControls";
 interface HouseViewerProps {
   /** 家の Splat を受け取り始める。別の関数に替わると、家を読み直す */
   fetchSplat: FetchFile;
-  /** 家の最初の場所。目は DEFAULT_EYE_HEIGHT の高さ。別の所へ移ったあと、ここへ戻れる */
+  /** 家の最初の場所。目は DEFAULT_EYE_HEIGHT の高さ */
   start: Viewpoint;
   /** 描く粒の数の上限。替わると、読み込んだ家から粒を選び直す */
   maxSplats: number;
