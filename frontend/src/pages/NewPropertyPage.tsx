@@ -74,11 +74,11 @@ export function NewPropertyPage() {
     } else if (hasInput) {
       leaveDialogRef.current?.showModal();
     } else {
-      navigate("/");
+      navigate("/company");
     }
   }
 
-  let placeToReturn = "ホーム";
+  let placeToReturn = "物件の管理";
   if (step > 0) placeToReturn = STEPS[step - 1];
 
   if (registration.isSuccess)
@@ -93,9 +93,9 @@ export function NewPropertyPage() {
       </div>
       <LeaveDialog
         ref={leaveDialogRef}
-        question="登録をやめて、ホームへ戻りますか？"
-        to="/"
-        name="ホームへ戻る"
+        question="登録をやめて、物件の管理へ戻りますか？"
+        to="/company"
+        name="物件の管理へ戻る"
       />
       <div className="mx-auto w-full max-w-2xl">
         {registration.isPending && <RegistrationProgress />}
