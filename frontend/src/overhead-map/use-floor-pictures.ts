@@ -4,8 +4,7 @@ import { download, type FetchFile } from "../house-viewer/download";
 import { drawFloors, type FloorPicture } from "./draw-floors";
 
 export type FloorPicturesState =
-  /** percent は届いた割合。残りが分からない間は無い */
-  | { status: "loading"; percent?: number }
+  | { status: "loading" }
   | { status: "ready"; pictures: FloorPicture[] }
   | { status: "failed" };
 
@@ -31,10 +30,7 @@ export function useFloorPictures(
 
     const load = async () => {
       try {
-        const fileBytes = await download(fetchSplat, signal, (progress) =>
-          show({ status: "loading", percent: Math.round(progress * 100) }),
-        );
-        show(LOADING);
+        const fileBytes = await download(fetchSplat, signal);
         const splats = new PackedSplats({
           fileBytes,
           fileType: SplatFileType.PCSOGSZIP,
