@@ -265,12 +265,18 @@ test("待っている途中でペンをやめても、残す", async () => {
   await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
 });
 
-test("何も書かなくても、囲んだ所のメモは残る", async () => {
+test("何も書かなければ、待っても、ペンをやめても、残さない", async () => {
   openHouse();
   fireEvent.click(await button("メモを書く"));
+  await editor();
+  // 自動で残し始める 0.8 秒より長く待つ
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(sent).toEqual([]);
 
-  await mark("残しました");
-  expect(sent[0].strokes).toEqual([CIRCLED.line]);
+  fireEvent.click(await button("ペンをやめる"));
+
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(sent).toEqual([]);
 });
 
 test("ノートに手書きした線は、広げる前の紙の幅を 1 とした座標で残る", async () => {
@@ -299,16 +305,14 @@ test("紙の幅より右に書いた線があると、紙はその幅を保つ",
   expect(ink.parentElement?.parentElement?.style.minWidth).toBe("704px");
 });
 
-test("手書きを消しても、囲んだ所のメモは消さない", async () => {
+test("手書きを消して何も無くなると、残したメモも消す", async () => {
   openHouse();
   await drawInNote();
   await mark("残しました");
 
   fireEvent.click(await button("1 本消す"));
 
-  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
-  expect(rewritten[0].body).toEqual({ text: "", note_strokes: [] });
-  expect(deleted).toEqual([]);
+  await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]), AUTO_SAVE);
 });
 
 test("残せなかったら、手で残すボタンと × を出し、押すと残る", async () => {

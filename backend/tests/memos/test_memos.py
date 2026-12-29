@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from app.companies.models import Company
 from app.main import app
-from app.memos.models import Memo
 from app.properties.models import Property
 from app.uploads.storage import LocalFolder, get_upload_storage
 from tests.cognito_tokens import login_as
@@ -67,8 +66,15 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
     assert thumbnail.headers["cache-control"] == "no-store"
 
 
-def test_memo_cannot_be_written_without_a_circle(client: TestClient, memos: str):
-    response = write(client, memos, WRITER, strokes=[])
+@pytest.mark.parametrize(
+    "missing",
+    [{"strokes": []}, {"text": " \n", "note_strokes": []}],
+    ids=["囲みが無い", "ノートが空"],
+)
+def test_memo_needs_a_circle_and_something_written(
+    client: TestClient, memos: str, missing: dict[str, Any]
+):
+    response = write(client, memos, WRITER, **missing)
 
     assert response.status_code == 422
     assert client.get(memos, headers=WRITER).json() == []
@@ -142,13 +148,8 @@ def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
     assert client.get(memos, headers=WRITER).json() == [{**memo, **note}]
 
 
-def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(
-    client: TestClient, session: Session, memos: str
-):
-    """前に囲まずに残したメモは、線が無い。書き直しで、空にはできない。"""
+def test_note_of_a_memo_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
     memo = write(client, memos, WRITER).json()
-    session.get_one(Memo, memo["id"]).strokes = []
-    session.commit()
 
     response = client.put(
         f"/api/memos/{memo['id']}/note",
@@ -157,7 +158,7 @@ def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(
     )
 
     assert response.status_code == 422
-    assert client.get(memos, headers=WRITER).json() == [{**memo, "strokes": []}]
+    assert client.get(memos, headers=WRITER).json() == [memo]
 
 
 def test_memo_is_hidden_while_the_property_is_not_listed(

@@ -27,7 +27,7 @@ export function MemoWriter({
   propertyId,
   scene,
   circled,
-  memos: { creation, rewriting },
+  memos: { creation, rewriting, deletion },
   onUnsavedChange,
   panel,
 }: MemoWriterProps) {
@@ -53,6 +53,7 @@ export function MemoWriter({
         path: { memo_id: id },
         body: { text, note_strokes },
       }),
+    remove: (id) => deletion.mutateAsync({ path: { memo_id: id } }),
   });
 
   const isStuck = state === "failed" || state === "outside";

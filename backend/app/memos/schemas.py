@@ -53,9 +53,11 @@ class NewMemo(MemoContent):
     thumbnail: Annotated[Base64Bytes, Field(description="書いたときの画面を縮めた JPEG の画像")]
 
     @model_validator(mode="after")
-    def require_circle(self) -> Self:
+    def require_circle_and_note(self) -> Self:
         if not self.strokes:
             raise ValueError("メモを残したい場所を囲んでください")
+        if not (self.text.strip() or self.note_strokes):
+            raise ValueError("何か書いてから残してください")
         return self
 
 
