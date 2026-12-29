@@ -77,13 +77,13 @@ export function MemoWriter({
             onTextChange={setText}
             strokes={noteStrokes}
             onStrokesChange={setNoteStrokes}
+            saveMark={<SaveMark state={state} onSave={save} />}
           >
             {state === "outside" && (
-              <p role="alert" className="text-alert">
+              <p role="alert" className="p-3 text-alert">
                 家が写っていない所です。家の方を向いてから書いてください
               </p>
             )}
-            <SaveMark state={state} onSave={save} />
           </MemoNote>,
           panel.place,
         )}

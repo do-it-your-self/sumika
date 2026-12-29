@@ -16,7 +16,7 @@ import {
 } from "react";
 import { boundsOf, type Stroke } from "../handwriting/strokes";
 import { PAPER_UNIT, WritingSurface } from "../handwriting/WritingSurface";
-import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
+import { CollapsedHeader } from "../viewing/panel-header";
 import type { NotePanel } from "./note-panel";
 
 // 打つ欄の部品（CodeMirror）は大きいので、ノートを開くときに読み込む
@@ -35,7 +35,9 @@ interface MemoNoteProps {
   /** 紙に手書きした線 */
   strokes: Stroke[];
   onStrokesChange: (strokes: Stroke[]) => void;
-  /** 紙の下に置くもの。自動保存の様子 */
+  /** 見出しのアイコンの右に置くもの。自動保存の様子 */
+  saveMark: ReactNode;
+  /** 紙の下に置くもの。残せないわけ */
   children: ReactNode;
 }
 
@@ -49,6 +51,7 @@ export function MemoNote({
   onTextChange,
   strokes,
   onStrokesChange,
+  saveMark,
   children,
 }: MemoNoteProps) {
   const { isCollapsed, isWide, onExpand, onToggleWide } = panel;
@@ -78,7 +81,10 @@ export function MemoNote({
       )}
       <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center p-1.5">
-          <PanelTitle icon={NotebookPen} name="メモ" />
+          <span className="flex items-center gap-2 px-2.5">
+            <NotebookPen aria-hidden="true" className="size-5" />
+            {saveMark}
+          </span>
           {/* 右に寄せるので、「1 本消す」が出ても、右の 3 つは動かない */}
           <div className="ml-auto flex gap-1">
             {isPen && (
@@ -129,7 +135,7 @@ export function MemoNote({
             </div>
           </div>
         </div>
-        <div className="grid gap-2 p-3">{children}</div>
+        {children}
       </div>
     </section>
   );
