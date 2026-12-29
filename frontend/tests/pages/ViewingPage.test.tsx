@@ -133,6 +133,7 @@ function memoAt(propertyId: number, name: string, x: number) {
       object: { id: 3, label: { label_id: 1, name, ja: name, kind: "object" } },
       text: "",
       note_strokes: [],
+      images: [],
       has_edited_picture: false,
       viewpoint: { x, y: 1.5, z: 2, yaw: 0, pitch: 0 },
     },
