@@ -4,6 +4,11 @@
 @custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
 
 @theme {
+  /* サイト全体のフォント。ファイルは main.tsx で読み込む */
+  --font-sans:
+    "Zen Maru Gothic", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
   --color-background: #16171b;
   --color-foreground: #ffffff;
   --color-panel: #1f2228;
