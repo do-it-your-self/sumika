@@ -1013,9 +1013,9 @@ export type ImageEditRequest = {
     /**
      * Markup
      *
-     * 囲んだ線だけを描いた、picture と同じ大きさの透明な PNG。囲んだときだけ
+     * 囲んだ線だけを描いた、picture と同じ大きさの透明な PNG
      */
-    markup?: string | null;
+    markup: string;
     /**
      * Instruction
      */

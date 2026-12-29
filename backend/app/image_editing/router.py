@@ -29,10 +29,9 @@ class CheckedEdit:
 def check_edit(wanted: ImageEditRequest) -> CheckedEdit:
     """画像の種類と大きさを、OpenAI に送る前に確かめる。"""
     size = _size_of(wanted.picture, "JPEG", "画面の画像は、JPEG の画像にしてください")
-    if wanted.markup is not None:
-        markup_size = _size_of(wanted.markup, "PNG", "囲んだ線の画像は、PNG の画像にしてください")
-        if markup_size != size:
-            raise HTTPException(422, "囲んだ線の画像は、画面の画像と同じ大きさにしてください")
+    markup_size = _size_of(wanted.markup, "PNG", "囲んだ線の画像は、PNG の画像にしてください")
+    if markup_size != size:
+        raise HTTPException(422, "囲んだ線の画像は、画面の画像と同じ大きさにしてください")
     return CheckedEdit(wanted, size)
 
 

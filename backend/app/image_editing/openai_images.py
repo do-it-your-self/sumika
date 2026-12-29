@@ -21,9 +21,10 @@ TEMPORARY_CLIENT_ERRORS = (408, 429)
 
 FIXED_INSTRUCTION = """\
 部屋の写真を、次の「指示」のとおりに変えてください。
-指示された所のほかは、物の位置、形、色、明るさ、写す向きを変えないでください。"""
-MARKUP_INSTRUCTION = """
-重ねた黄色い線は、変える場所を示す目印です。線そのものは、画像に描かないでください。"""
+指示された所のほかは、物の位置、形、色、明るさ、写す向きを変えないでください。
+重ねた黄色い線は、変える物や面、物を置く場所を示す目印です。
+線が物や面の一部だけを囲んでいても、その物や面の全体を変えてください。
+線そのものは、画像に描かないでください。"""
 
 
 @cache
@@ -59,8 +60,7 @@ async def edit_image(
 def _body_of(wanted: ImageEditRequest, size: tuple[int, int]) -> dict[str, object]:
     # store は、JSON で送るときだけ指定できる
     width, height = size
-    prompt = FIXED_INSTRUCTION
-    body: dict[str, object] = {
+    return {
         "model": settings.image_edit_model,
         "quality": settings.image_edit_quality,
         # 高くすると、指示していない所まで変わることがある
@@ -69,12 +69,9 @@ def _body_of(wanted: ImageEditRequest, size: tuple[int, int]) -> dict[str, objec
         "output_format": "jpeg",
         "store": False,
         "images": [{"image_url": _data_url("image/jpeg", wanted.picture)}],
+        "markup": {"image_url": _data_url("image/png", wanted.markup)},
+        "prompt": f"{FIXED_INSTRUCTION}\n\n指示：{wanted.instruction}",
     }
-    if wanted.markup is not None:
-        prompt += MARKUP_INSTRUCTION
-        body["markup"] = {"image_url": _data_url("image/png", wanted.markup)}
-    body["prompt"] = f"{prompt}\n\n指示：{wanted.instruction}"
-    return body
 
 
 def _data_url(content_type: str, content: bytes) -> str:

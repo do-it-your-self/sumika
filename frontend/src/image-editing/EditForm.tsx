@@ -5,6 +5,8 @@ const MAX_INSTRUCTION_LENGTH = 500;
 interface EditFormProps {
   /** 変える前の画像の URL */
   picture: string;
+  /** 変える所を囲んである */
+  isCircled: boolean;
   isCreating: boolean;
   /** 前に作れなかった理由 */
   failure?: string;
@@ -14,6 +16,7 @@ interface EditFormProps {
 /** どう変えるかを打って、画像を作る欄。 */
 export function EditForm({
   picture,
+  isCircled,
   isCreating,
   failure,
   onCreate,
@@ -33,7 +36,9 @@ export function EditForm({
           alt="変える前の画像"
           className="h-16 max-w-32 shrink-0 rounded-lg object-contain"
         />
-        <p>変えたい所を、家の画面にペンで囲んで示せます</p>
+        <p>
+          変えたい所を、家の画面にペンで囲んでください。囲むと、画像を作れます
+        </p>
       </div>
       <textarea
         aria-label="どう変えるか"
@@ -61,7 +66,7 @@ export function EditForm({
       )}
       <button
         type="submit"
-        disabled={isCreating || instruction.trim() === ""}
+        disabled={isCreating || !isCircled || instruction.trim() === ""}
         className="h-11 rounded-lg bg-accent px-4 font-bold text-background disabled:opacity-60"
       >
         画像を作る

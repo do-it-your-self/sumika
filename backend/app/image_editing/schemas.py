@@ -16,9 +16,9 @@ class ImageEditRequest(BaseModel):
         Base64Bytes, Field(description="変える前の画像（JPEG）。作る画像も、同じ大きさになる")
     ]
     markup: Annotated[
-        Base64Bytes | None,
-        Field(description="囲んだ線だけを描いた、picture と同じ大きさの透明な PNG。囲んだときだけ"),
-    ] = None
+        Base64Bytes,
+        Field(description="囲んだ線だけを描いた、picture と同じ大きさの透明な PNG"),
+    ]
     instruction: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_INSTRUCTION_LENGTH),

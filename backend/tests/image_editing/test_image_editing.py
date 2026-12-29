@@ -35,6 +35,7 @@ def draw(format: str, mode: str = "RGB", size: tuple[int, int] = SIZE) -> str:
 
 PICTURE = draw("JPEG")
 MARKUP = draw("PNG", "RGBA")
+EDIT = {"picture": PICTURE, "markup": MARKUP, "instruction": INSTRUCTION}
 
 
 class FakeOpenAi:
@@ -77,7 +78,7 @@ def house(session: Session, sample: SampleScan, owner: Company) -> Property:
 
 
 def send(client: TestClient, house: Property, **changes: Any) -> httpx2.Response:
-    body = {"picture": PICTURE, "instruction": INSTRUCTION, **changes}
+    body = {**EDIT, **changes}
     headers = login_as("person-1")
     return client.post(f"/api/properties/{house.id}/image-edits", json=body, headers=headers)
 
@@ -88,7 +89,7 @@ def events_in(response: httpx2.Response) -> list[dict[str, Any]]:
     return [json.loads(line.removeprefix("data: ")) for line in data]
 
 
-def test_edited_picture_has_the_same_size_as_the_screen(
+def test_circled_screen_is_edited_in_the_same_size(
     client: TestClient, openai: FakeOpenAi, house: Property
 ):
     assert events_in(send(client, house)) == [{"type": "edited_image", "picture": CREATED}]
@@ -96,7 +97,7 @@ def test_edited_picture_has_the_same_size_as_the_screen(
     [request] = openai.requests
     prompt = request.pop("prompt")
     assert INSTRUCTION in prompt
-    assert "目印" not in prompt
+    assert "目印" in prompt
     assert request == {
         "model": "gpt-image-2.6-flare",
         "quality": "low",
@@ -105,16 +106,8 @@ def test_edited_picture_has_the_same_size_as_the_screen(
         "output_format": "jpeg",
         "store": False,
         "images": [{"image_url": f"data:image/jpeg;base64,{PICTURE}"}],
+        "markup": {"image_url": f"data:image/png;base64,{MARKUP}"},
     }
-
-
-def test_circled_lines_are_sent_as_markup(client: TestClient, openai: FakeOpenAi, house: Property):
-    events_in(send(client, house, markup=MARKUP))
-
-    [request] = openai.requests
-    assert request["markup"] == {"image_url": f"data:image/png;base64,{MARKUP}"}
-    assert "mask" not in request
-    assert "目印" in request["prompt"]
 
 
 @pytest.mark.parametrize(
@@ -184,6 +177,18 @@ def test_broken_request_is_refused(
     assert openai.requests == []
 
 
+def test_request_without_circled_lines_is_refused(
+    client: TestClient, openai: FakeOpenAi, house: Property
+):
+    body = {"picture": PICTURE, "instruction": INSTRUCTION}
+    response = client.post(
+        f"/api/properties/{house.id}/image-edits", json=body, headers=login_as("person-1")
+    )
+
+    assert response.status_code == 422
+    assert openai.requests == []
+
+
 def test_reason_is_told_without_an_api_key(client: TestClient, house: Property):
     response = send(client, house)
 
@@ -194,8 +199,7 @@ def test_reason_is_told_without_an_api_key(client: TestClient, house: Property):
 def test_only_viewers_of_the_house_can_edit(
     client: TestClient, session: Session, openai: FakeOpenAi, house: Property
 ):
-    body = {"picture": PICTURE, "instruction": INSTRUCTION}
-    anonymous = client.post(f"/api/properties/{house.id}/image-edits", json=body)
+    anonymous = client.post(f"/api/properties/{house.id}/image-edits", json=EDIT)
     assert anonymous.status_code == 401
 
     house.published = UNPUBLISHED["published"]

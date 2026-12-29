@@ -76,9 +76,9 @@ export function useImageEdits(propertyId: number, scene: SplatScene) {
     const original = base?.original ?? screen;
     const body: ImageEditRequest = {
       picture: base?.picture ?? screen.picture,
+      markup: drawMarkup(original, strokes),
       instruction,
     };
-    if (strokes.length > 0) body.markup = drawMarkup(original, strokes);
     const written = composeMemo(scene, {
       strokes,
       text: instruction,

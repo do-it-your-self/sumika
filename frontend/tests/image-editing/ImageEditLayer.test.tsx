@@ -163,12 +163,38 @@ const CIRCLE = [
 
 async function createPicture(text: string) {
   await instruct(text);
+  circle();
   await press("画像を作る");
   await screen.findByText(NOTICE);
 }
 
+test("囲むまでは作れず、囲みを消すと、また作れなくなる", async () => {
+  openHouse();
+  await instruct("壁を白く");
+  await screen.findByText(/ペンで囲んでください/);
+  expect((await findButton("画像を作る")).disabled).toBe(true);
+  circle();
+  expect((await findButton("画像を作る")).disabled).toBe(false);
+  await press("囲みを消す");
+  expect((await findButton("画像を作る")).disabled).toBe(true);
+});
+
+test.each(["この画像に続けて指示する", "元の画像からやり直す"])(
+  "「%s」のあとも、囲み直すまで作れない",
+  async (next) => {
+    openHouse();
+    await createPicture("壁を白く");
+    await press(next);
+    await instruct("壁を青く");
+    expect((await findButton("画像を作る")).disabled).toBe(true);
+    circle();
+    expect((await findButton("画像を作る")).disabled).toBe(false);
+  },
+);
+
 test("指示が空のときは作れず、500 文字までしか打てない", async () => {
   openHouse();
+  circle();
   expect((await findButton("画像を作る")).disabled).toBe(true);
   await instruct("  ");
   expect((await findButton("画像を作る")).disabled).toBe(true);
@@ -181,6 +207,7 @@ test("続けて 2 回押しても 1 回だけ送り、作成中はボタンを�
   holdEdit = true;
   openHouse();
   await instruct("壁を白く");
+  circle();
   const button = await findButton("画像を作る");
   // 1 回目の処理が画面に出る前に、2 回目を押す
   act(() => {
@@ -193,12 +220,14 @@ test("続けて 2 回押しても 1 回だけ送り、作成中はボタンを�
   await waitFor(() => expect(edits).toHaveLength(1));
   await act(async () => finishEdit());
   await screen.findByText(NOTICE);
-  expect(edits).toEqual([{ picture: "SCREEN", instruction: "壁を白く" }]);
+  expect(edits).toEqual([
+    { picture: "SCREEN", markup: "LINES", instruction: "壁を白く" },
+  ]);
   await screen.findByText("メモに残しました");
   expect(memos).toHaveLength(1);
 });
 
-test("囲むと、線だけの画像も送る。囲みは消せる", async () => {
+test("囲んだ線だけの画像も送る。囲みは消せる", async () => {
   openHouse();
   await instruct("ソファを置いて");
   circle();
@@ -239,7 +268,7 @@ test("作った画像を家の上に重ね、メモに残し、元の画像に�
   await screen.findByText("メモに残しました");
   expect(memos).toEqual([
     {
-      strokes: [],
+      strokes: [CIRCLE],
       text: "壁を白く",
       note_strokes: [],
       anchor: [1, 1, 0],
@@ -262,7 +291,6 @@ test("続けて指示すると作った画像を変え、メモの元の画像�
   openHouse();
   await createPicture("壁を白く");
   await press("この画像に続けて指示する");
-  circle();
   await createPicture("ソファを置いて");
 
   expect(edits[1]).toEqual({
@@ -282,13 +310,18 @@ test("元の画像からやり直すと、家の画面を変える", async () =>
   expect(overlay()).toBeUndefined();
   await createPicture("壁を青く");
 
-  expect(edits[1]).toEqual({ picture: "SCREEN", instruction: "壁を青く" });
+  expect(edits[1]).toEqual({
+    picture: "SCREEN",
+    markup: "LINES",
+    instruction: "壁を青く",
+  });
 });
 
 test("作成中に歩く状態に戻ると、メモにも残さない", async () => {
   holdEdit = true;
   openHouse();
   await instruct("壁を白く");
+  circle();
   await press("画像を作る");
   await waitFor(() => expect(edits).toHaveLength(1));
   await press("歩く");
@@ -324,6 +357,7 @@ test("API キーが無いときは、API が返した理由を出す", async () 
   vi.spyOn(console, "error").mockImplementation(() => {});
   openHouse();
   await instruct("壁を白く");
+  circle();
   await press("画像を作る");
 
   expect((await screen.findByRole("alert")).textContent).toBe(detail);

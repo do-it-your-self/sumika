@@ -106,6 +106,7 @@ export function ImageEditLayer({
             {screen && !isReviewing && (
               <EditForm
                 picture={toUrl(shown?.picture ?? screen.picture)}
+                isCircled={strokes.length > 0}
                 isCreating={isCreating}
                 failure={failure}
                 onCreate={createPicture}
