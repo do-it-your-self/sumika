@@ -1,10 +1,8 @@
 import type { NewMemo, NoteStroke } from "../api";
-import { centerOf, drawStrokes, type Stroke } from "../handwriting/strokes";
+import { centerOf, type Stroke } from "../handwriting/strokes";
 import type { SplatScene, VisibleSurface } from "../house-viewer/splat-scene";
+import { takeThumbnail } from "./circled-thumbnail";
 import type { PastedImage } from "./note-paper";
-
-/** サムネイルの縦の画素数 */
-const THUMBNAIL_HEIGHT = 360;
 
 /** 書いた人がノートに残すもの */
 export interface Written {
@@ -28,9 +26,6 @@ export function composeMemo(
   const seen = findSurfaceUnder(scene, strokes);
   if (!seen) return null;
 
-  const thumbnail = scene.capture(THUMBNAIL_HEIGHT);
-  drawStrokes(thumbnail, strokes);
-  const [, base64] = thumbnail.toDataURL("image/jpeg", 0.8).split(",");
   return {
     ...written,
     strokes,
@@ -38,7 +33,7 @@ export function composeMemo(
     splats: seen.splats,
     object_id: objectId,
     viewpoint: scene.viewpoint,
-    thumbnail: base64,
+    thumbnail: takeThumbnail(scene, strokes),
   };
 }
 

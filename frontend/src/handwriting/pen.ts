@@ -1,5 +1,5 @@
 import type { NoteStroke } from "../api";
-import { STROKE_WIDTH, type Stroke } from "./strokes";
+import { STROKE_WIDTH } from "./strokes";
 
 /** ノートに線を書くペン */
 export type Pen = Pick<NoteStroke, "color" | "width">;
@@ -29,9 +29,4 @@ export function widthOf(pen: Pen): number {
   return (
     PEN_WIDTHS.find(({ width }) => width === pen.width)?.value ?? STROKE_WIDTH
   );
-}
-
-/** 色と太さを持たない線（家の画面の囲み）を、ノートの線と同じ形にする。 */
-export function inDefaultPen(lines: Stroke[]): NoteStroke[] {
-  return lines.map((points) => ({ points, ...DEFAULT_PEN }));
 }

@@ -23,12 +23,15 @@ const PAPER_THEME = EditorView.theme({
 interface MarkdownEditorProps {
   /** 何を打つ欄か */
   label: string;
+  /** 開いたときに入っている文。後から替えても、欄は変わらない */
+  initialText: string;
   onChange: (text: string) => void;
 }
 
 /** 打ちながら整う Markdown の欄。開いたら、すぐに打ち始められる。 */
 export default function MarkdownEditor({
   label,
+  initialText,
   onChange,
 }: MarkdownEditorProps) {
   const placeRef = useRef<HTMLDivElement>(null);
@@ -36,10 +39,14 @@ export default function MarkdownEditor({
   // エディタは作り直さないので、最新の受け取り先を覚えておく
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const initialTextRef = useRef(initialText);
 
   useEffect(() => {
     const view = new EditorView({
       parent: placeRef.current ?? undefined,
+      doc: initialTextRef.current,
+      // 続きから打てるように、文の終わりから始める
+      selection: { anchor: initialTextRef.current.length },
       extensions: [
         history(),
         // 箇条書きの行で Enter を押すと、次の行にも記号が付く

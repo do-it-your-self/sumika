@@ -1,19 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
 import { MapPin } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import type { MemoScene, MemoSummary } from "../api";
-import { getMemoThumbnailOptions } from "../api/@tanstack/react-query.gen";
 import { describeTime } from "../describe-time";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
 import type { Viewpoint } from "../house-viewer/viewpoint";
-import { BlobImage } from "../photos/BlobImage";
 import { groupByProperty } from "../properties/group-by-property";
 import { linkToViewpoint } from "../viewing/viewpoint-in-link";
 import { MemoImage } from "./MemoImage";
 import { MemoMarkdown } from "./MemoMarkdown";
 import { MemoPictures } from "./MemoPictures";
+import { MemoThumbnail } from "./MemoThumbnail";
 import { nameMemo } from "./memo-name";
+
+/** 前に残したメモの画像は画面全体なので、切らずに出す */
+const THUMBNAIL_STYLE = "aspect-4/3 w-full bg-black object-contain";
 
 /** 書いた場所へのリンクを押したとき。event.preventDefault() すると、リンク先へ移らない */
 export type ShowPlace = (
@@ -67,7 +68,9 @@ function MemoCard({ memo, onShowPlace }: MemoCardProps) {
     return (
       <div className="overflow-hidden rounded-lg border border-line bg-panel">
         {scene.has_edited_picture && <MemoPictures memoId={memo.id} />}
-        {!scene.has_edited_picture && <MemoThumbnail memoId={memo.id} />}
+        {!scene.has_edited_picture && (
+          <MemoThumbnail memoId={memo.id} className={THUMBNAIL_STYLE} />
+        )}
         <MemoWriting memo={memo} scene={scene} />
         <p className="px-4 pb-3 text-sm text-foreground/70">
           内見で見せる家が替わったため、書いた場所へは戻れません
@@ -100,7 +103,7 @@ function MemoCard({ memo, onShowPlace }: MemoCardProps) {
       onClick={show}
       className="block overflow-hidden rounded-lg border border-line bg-panel hover:border-accent"
     >
-      <MemoThumbnail memoId={memo.id} />
+      <MemoThumbnail memoId={memo.id} className={THUMBNAIL_STYLE} />
       <MemoWriting memo={memo} scene={scene} />
       <PlaceLinkMark />
     </Link>
@@ -113,19 +116,6 @@ function PlaceLinkMark() {
       <MapPin aria-hidden="true" className="size-4 shrink-0" />
       書いた場所を 3D で見る
     </span>
-  );
-}
-
-function MemoThumbnail({ memoId }: { memoId: number }) {
-  const { data: thumbnail } = useQuery(
-    getMemoThumbnailOptions({ path: { memo_id: memoId } }),
-  );
-  return (
-    // 縦長の画面で書いたメモも、線が切れないように全体を出す
-    <BlobImage
-      image={thumbnail}
-      className="aspect-video w-full bg-black object-contain"
-    />
   );
 }
 
