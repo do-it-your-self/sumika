@@ -17,8 +17,6 @@ import { ImageEditLayer } from "../../src/image-editing/ImageEditLayer";
 import { createQueryClient } from "../../src/query-client";
 
 const VIEWPOINT = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
-const NOTICE =
-  "AI が作ったイメージです。実物の部屋や、物の大きさとは違うことがあります";
 
 let surface: [number, number, number] | null;
 let edits: ImageEditRequest[];
@@ -165,13 +163,12 @@ async function createPicture(text: string) {
   await instruct(text);
   circle();
   await press("画像を作る");
-  await screen.findByText(NOTICE);
+  await findButton("この画像に続けて指示する");
 }
 
 test("囲むまでは作れず、囲みを消すと、また作れなくなる", async () => {
   openHouse();
   await instruct("壁を白く");
-  await screen.findByText(/ペンで囲んでください/);
   expect((await findButton("画像を作る")).disabled).toBe(true);
   circle();
   expect((await findButton("画像を作る")).disabled).toBe(false);
@@ -219,7 +216,7 @@ test("続けて 2 回押しても 1 回だけ送り、作成中はボタンを�
   expect(button.disabled).toBe(true);
   await waitFor(() => expect(edits).toHaveLength(1));
   await act(async () => finishEdit());
-  await screen.findByText(NOTICE);
+  await findButton("この画像に続けて指示する");
   expect(edits).toEqual([
     { picture: "SCREEN", markup: "LINES", instruction: "壁を白く" },
   ]);
@@ -237,7 +234,7 @@ test("囲んだ線だけの画像も送る。囲みは消せる", async () => {
   circle();
   await press("画像を作る");
 
-  await screen.findByText(NOTICE);
+  await findButton("この画像に続けて指示する");
   expect(edits[0].markup).toBe("LINES");
   await waitFor(() => expect(memos).toHaveLength(1));
   expect(memos[0].strokes).toEqual([CIRCLE]);
@@ -252,7 +249,7 @@ test("パネルをたたんで囲め、広げると打った指示が残って�
   await press("壁紙・家具を広げる");
   await press("画像を作る");
 
-  await screen.findByText(NOTICE);
+  await findButton("この画像に続けて指示する");
   expect(edits[0]).toEqual({
     picture: "SCREEN",
     markup: "LINES",
@@ -335,7 +332,7 @@ test("作成中に歩く状態に戻ると、メモにも残さない", async ()
 test.each([
   ["busy", "混み合っていて"],
   ["timeout", "時間内に作り終わりませんでした"],
-  ["refused", "AI に断られました"],
+  ["refused", "この指示は受け付けられませんでした"],
   ["unavailable", "今は使えません"],
 ])("作れなかった理由（%s）を出し、指示と囲みを残す", async (reason, shown) => {
   answers = [failed(reason), created("NEW1")];
@@ -347,7 +344,7 @@ test.each([
   expect((await screen.findByRole("alert")).textContent).toContain(shown);
   expect(memos).toEqual([]);
   await press("画像を作る");
-  await screen.findByText(NOTICE);
+  await findButton("この画像に続けて指示する");
   expect(edits[1]).toEqual(edits[0]);
 });
 

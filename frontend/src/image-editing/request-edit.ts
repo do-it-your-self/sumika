@@ -9,8 +9,7 @@ import { client } from "../api/client.gen";
 const FAILURES: Record<ImageEditFailure["reason"], string> = {
   busy: "混み合っていて、作れませんでした。少し待ってから、もう一度作ってください",
   unavailable: "画像を作る機能を、今は使えません",
-  refused:
-    "この指示か画像では作れないと、AI に断られました。指示を変えてください",
+  refused: "この指示は受け付けられませんでした",
   timeout: "時間内に作り終わりませんでした。もう一度作ってください",
 };
 

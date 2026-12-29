@@ -30,16 +30,11 @@ export function EditForm({
 
   return (
     <form onSubmit={create} className="grid gap-3">
-      <div className="flex items-center gap-3">
-        <img
-          src={picture}
-          alt="変える前の画像"
-          className="h-16 max-w-32 shrink-0 rounded-lg object-contain"
-        />
-        <p>
-          変えたい所を、家の画面にペンで囲んでください。囲むと、画像を作れます
-        </p>
-      </div>
+      <img
+        src={picture}
+        alt="変える前の画像"
+        className="h-16 max-w-32 rounded-lg object-contain"
+      />
       <textarea
         aria-label="どう変えるか"
         placeholder="例：囲んだ所に、グレーの 2 人掛けソファを置いて"

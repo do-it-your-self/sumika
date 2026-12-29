@@ -31,9 +31,6 @@ export function EditResult({
           onChange={(version) => onOriginalShownChange(version === "original")}
         />
       </div>
-      <p>
-        AI が作ったイメージです。実物の部屋や、物の大きさとは違うことがあります
-      </p>
       <MemoMark state={edit.memoState} onSaveAgain={onSaveAgain} />
       <div className="grid gap-2">
         <button
