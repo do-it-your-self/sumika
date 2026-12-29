@@ -40,6 +40,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
       lookSensitivity: number;
       viewpointRef: { current: Viewpoint };
       destination?: Destination;
+      isHeld?: boolean;
       children: (scene: object, isSwitching: boolean) => ReactNode;
     }) => {
       const [splat, setSplat] = useState("");
@@ -57,6 +58,7 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
             {`${splat} x=${x}`}
             <span>{props.maxSplats} 粒まで</span>
             <span>感度 {props.lookSensitivity}</span>
+            <span>{props.isHeld && "止まっている"}</span>
             {splats && ` 光る粒=${splats}`}
           </p>
           {props.children({}, false)}
@@ -67,6 +69,15 @@ vi.mock("../../src/house-viewer/HouseViewer", async () => {
 });
 
 vi.mock("../../src/memos/MemoLayer", () => ({ MemoLayer: () => null }));
+vi.mock("../../src/image-editing/ImageEditLayer", () => ({
+  ImageEditLayer: (props: {
+    onUnsavedChange: (hasUnsaved: boolean) => void;
+  }) => (
+    <button type="button" onClick={() => props.onUnsavedChange(true)}>
+      画像を作るパネル
+    </button>
+  ),
+}));
 vi.mock("../../src/rooms/HouseMap", () => ({ HouseMap: () => null }));
 vi.mock("../../src/house-chat/HouseChat", () => ({
   HouseChat: (props: {
@@ -259,6 +270,81 @@ test("チャットで選んだ物が見える所へ移り、移れなければ�
   await userEvent.click(screen.getByRole("button", { name: /チャット/ }));
   await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("壁紙・家具を選ぶと視点が止まってパネルが開き、もう一度押すと歩ける", async () => {
+  open("/properties/7/viewing");
+  const tool = await screen.findByRole("button", {
+    name: "壁紙・家具・カメラ",
+  });
+  await screen.findByText("選んだ物件の家 x=1");
+
+  await userEvent.click(tool);
+  expect(screen.getByText("止まっている")).toBeTruthy();
+  expect(screen.getByText("画像を作るパネル")).toBeTruthy();
+
+  await userEvent.click(tool);
+  expect(screen.queryByText("止まっている")).toBeNull();
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
+});
+
+test("メモに残せなかった画像があれば、歩く状態に戻る前に確認する", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  open("/properties/7/viewing");
+  const tool = await screen.findByRole("button", {
+    name: "壁紙・家具・カメラ",
+  });
+  await userEvent.click(tool);
+  await userEvent.click(await screen.findByText("画像を作るパネル"));
+
+  await userEvent.click(tool);
+  expect(confirm).toHaveBeenCalledWith("残せていない分は消えます。");
+  expect(screen.getByText("画像を作るパネル")).toBeTruthy();
+
+  confirm.mockReturnValue(true);
+  await userEvent.click(tool);
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
+});
+
+test("壁紙・家具を開いていても、チャットで選んだ物の所へ移ると、閉じて歩ける", async () => {
+  answers["/api/objects/12"] = answerObject;
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
+  const confirm = vi.spyOn(window, "confirm");
+  open("/properties/7/viewing");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+  await screen.findByText("止まっている");
+
+  await userEvent.click(screen.getByRole("button", { name: "チャット 7" }));
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
+  expect(screen.queryByText("止まっている")).toBeNull();
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test("メモに残せなかった画像があれば、物の所へ移る前に確認し、キャンセルなら移らない", async () => {
+  const findObject = vi.fn(answerObject);
+  answers["/api/objects/12"] = findObject;
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  open("/properties/7/viewing");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+  await userEvent.click(await screen.findByText("画像を作るパネル"));
+  const chat = screen.getByRole("button", { name: "チャット 7" });
+
+  await userEvent.click(chat);
+  expect(confirm).toHaveBeenCalledWith("残せていない分は消えます。");
+  expect(screen.getByText("止まっている")).toBeTruthy();
+  expect(screen.getByText("画像を作るパネル")).toBeTruthy();
+  expect(findObject).not.toHaveBeenCalled();
+
+  confirm.mockReturnValue(true);
+  await userEvent.click(chat);
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
 });
 
 test("物を指すリンクで開くと、その物が見える所から始まり、物が光る", async () => {

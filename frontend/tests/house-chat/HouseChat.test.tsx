@@ -53,7 +53,7 @@ beforeEach(() => {
         viewpointRef={viewpointRef}
         onVisitObject={(id) => visited.push(id)}
         buttonPlace={buttonPlace}
-        hasNote={false}
+        hasToolPanel={false}
         isFront={false}
         onFrontChange={() => {}}
       />
@@ -313,7 +313,7 @@ function ChatBesideNote({ buttonPlace }: { buttonPlace: HTMLElement }) {
         viewpointRef={viewpointRef}
         onVisitObject={() => {}}
         buttonPlace={buttonPlace}
-        hasNote
+        hasToolPanel
         isFront={isFront}
         onFrontChange={setIsFront}
       />

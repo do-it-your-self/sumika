@@ -1,20 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { CircledPlace } from "../../src/api";
 import type {
   HousePoint,
   ScreenPoint,
   SplatScene,
 } from "../../src/house-viewer/splat-scene";
-import { composeMemo } from "../../src/memos/compose-memo";
+import { type Circled, composeMemo } from "../../src/memos/compose-memo";
 
 /** 真ん中は x が 0、書き始めは x が -0.2 の囲み */
-const CIRCLED: CircledPlace = {
-  line: [
-    [-0.2, 0],
-    [0.2, 0],
+const CIRCLED: Circled = {
+  strokes: [
+    [
+      [-0.2, 0],
+      [0.2, 0],
+    ],
   ],
-  object: { object_id: 3, name: "棚" },
+  objectId: 3,
 };
 const WRITTEN = { text: "網戸", note_strokes: [] };
 
@@ -50,7 +51,7 @@ test("札は、囲んだ所の真ん中に立て、囲んだ物のメモにす�
   expect(memo?.anchor).toEqual([0, 1, 0]);
   expect(memo?.splats).toEqual([[7, 0.6]]);
   expect(memo?.object_id).toBe(3);
-  expect(memo?.strokes).toEqual([CIRCLED.line]);
+  expect(memo?.strokes).toEqual(CIRCLED.strokes);
 });
 
 test("真ん中に家が無ければ、線の書き始めに立てる", () => {

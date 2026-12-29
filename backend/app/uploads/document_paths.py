@@ -13,5 +13,5 @@ def property_image_path(property_id: int, name: str) -> str:
     return f"documents/{property_id}/images/{name}"
 
 
-def memo_thumbnail_path(property_id: int, name: str) -> str:
+def memo_picture_path(property_id: int, name: str) -> str:
     return f"documents/{property_id}/memos/{name}"

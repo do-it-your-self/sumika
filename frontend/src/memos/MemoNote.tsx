@@ -73,6 +73,7 @@ export function MemoNote({
   return (
     <section
       id="memo-note"
+      data-tool-panel
       aria-label="メモのノート"
       className={`pointer-events-auto flex w-88 max-w-full basis-0 flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
     >

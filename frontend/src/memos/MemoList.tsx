@@ -9,6 +9,7 @@ import { BlobImage } from "../photos/BlobImage";
 import { groupByProperty } from "../properties/group-by-property";
 import { linkToViewpoint } from "../viewing/viewpoint-in-link";
 import { MemoMarkdown } from "./MemoMarkdown";
+import { MemoPictures } from "./MemoPictures";
 import { nameMemo } from "./memo-name";
 
 /** 物件ごとのメモの一覧。押すと、書いたときの視点から内見を始める。 */
@@ -45,10 +46,27 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
   if (!scene.viewpoint) {
     return (
       <div className="overflow-hidden rounded-lg border border-line bg-panel">
-        <MemoSummaryBody memo={memo} scene={scene} />
+        {scene.has_edited_picture && <MemoPictures memoId={memo.id} />}
+        {!scene.has_edited_picture && <MemoThumbnail memoId={memo.id} />}
+        <MemoWriting memo={memo} scene={scene} />
         <p className="px-4 pb-3 text-sm text-foreground/70">
           内見で見せる家が替わったため、書いた場所へは戻れません
         </p>
+      </div>
+    );
+  }
+  if (scene.has_edited_picture) {
+    // 画像を切り替えるボタンは、リンクの中に置けない
+    return (
+      <div className="overflow-hidden rounded-lg border border-line bg-panel hover:border-accent">
+        <MemoPictures memoId={memo.id} />
+        <Link
+          to={linkToViewpoint(memo.property_id, scene.viewpoint)}
+          className="block"
+        >
+          <MemoWriting memo={memo} scene={scene} />
+          <PlaceLinkMark />
+        </Link>
       </div>
     );
   }
@@ -57,49 +75,56 @@ function MemoCard({ memo }: { memo: MemoSummary }) {
       to={linkToViewpoint(memo.property_id, scene.viewpoint)}
       className="block overflow-hidden rounded-lg border border-line bg-panel hover:border-accent"
     >
-      <MemoSummaryBody memo={memo} scene={scene} />
-      <span className="flex items-center gap-1 px-4 pb-3 text-accent text-sm">
-        <MapPin aria-hidden="true" className="size-4 shrink-0" />
-        書いた場所を 3D で見る
-      </span>
+      <MemoThumbnail memoId={memo.id} />
+      <MemoWriting memo={memo} scene={scene} />
+      <PlaceLinkMark />
     </Link>
   );
 }
 
-interface MemoSummaryBodyProps {
+function PlaceLinkMark() {
+  return (
+    <span className="flex items-center gap-1 px-4 pb-3 text-accent text-sm">
+      <MapPin aria-hidden="true" className="size-4 shrink-0" />
+      書いた場所を 3D で見る
+    </span>
+  );
+}
+
+function MemoThumbnail({ memoId }: { memoId: number }) {
+  const { data: thumbnail } = useQuery(
+    getMemoThumbnailOptions({ path: { memo_id: memoId } }),
+  );
+  return (
+    // 縦長の画面で書いたメモも、線が切れないように全体を出す
+    <BlobImage
+      image={thumbnail}
+      className="aspect-video w-full bg-black object-contain"
+    />
+  );
+}
+
+interface MemoWritingProps {
   memo: MemoSummary;
   scene: MemoScene;
 }
 
-function MemoSummaryBody({ memo, scene }: MemoSummaryBodyProps) {
-  const { data: thumbnail } = useQuery(
-    getMemoThumbnailOptions({ path: { memo_id: memo.id } }),
-  );
+function MemoWriting({ memo, scene }: MemoWritingProps) {
   return (
-    <>
-      {/* 縦長の画面で書いたメモも、線が切れないように全体を出す */}
-      <BlobImage
-        image={thumbnail}
-        className="aspect-video w-full bg-black object-contain"
-      />
-      <span className="grid gap-1 px-4 py-3">
-        <span className="truncate">{nameMemo(scene.object)}</span>
-        {scene.text.trim() && (
-          // 長いメモは、はじめの数行だけを出す
-          <span className="wrap-break-word block max-h-24 overflow-hidden text-sm">
-            <MemoMarkdown text={scene.text} />
-          </span>
-        )}
-        {scene.note_strokes.length > 0 && (
-          <StrokesPicture
-            strokes={scene.note_strokes}
-            className="h-20 w-full"
-          />
-        )}
-        <span className="text-sm text-foreground/70">
-          {describeTime(memo.created_at)}
+    <span className="grid gap-1 px-4 py-3">
+      <span className="truncate">{nameMemo(scene.object)}</span>
+      {scene.text.trim() && (
+        // 長いメモは、はじめの数行だけを出す
+        <span className="wrap-break-word block max-h-24 overflow-hidden text-sm">
+          <MemoMarkdown text={scene.text} />
         </span>
+      )}
+      {scene.note_strokes.length > 0 && (
+        <StrokesPicture strokes={scene.note_strokes} className="h-20 w-full" />
+      )}
+      <span className="text-sm text-foreground/70">
+        {describeTime(memo.created_at)}
       </span>
-    </>
+    </span>
   );
 }

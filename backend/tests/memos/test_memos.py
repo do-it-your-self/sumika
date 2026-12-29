@@ -3,7 +3,7 @@
 import json
 from base64 import b64encode
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,6 +23,12 @@ WRITER = login_as("person-1")
 SOMEONE_ELSE = login_as("person-2")
 OWNER = login_as("company-1", groups=["company"])
 JPEG = b"\xff\xd8\xff..."
+ORIGINAL = b"\xff\xd8\xfforiginal"
+EDITED = b"\xff\xd8\xffedited"
+PICTURES = {
+    "original_picture": b64encode(ORIGINAL).decode(),
+    "edited_picture": b64encode(EDITED).decode(),
+}
 ON_THE_WINDOW = [1.5, 0.5, 1.0]
 MEMO = {
     "strokes": [[[-0.1, 0.0], [0.1, 0.05]], [[0.0, 0.2]]],
@@ -60,6 +66,7 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
     memo = response.json()
     assert {name: memo[name] for name in MEMO} == MEMO
     assert memo["object"]["label"]["ja"] == "窓"
+    assert memo["has_edited_picture"] is False
     assert client.get(memos, headers=writer).json() == [memo]
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=writer)
     assert (thumbnail.content, thumbnail.headers["content-type"]) == (JPEG, "image/jpeg")
@@ -199,6 +206,7 @@ def test_own_memos_of_all_properties_are_listed_newest_first(
                 "object": memo["object"],
                 "text": MEMO["text"],
                 "note_strokes": MEMO["note_strokes"],
+                "has_edited_picture": False,
                 "viewpoint": MEMO["viewpoint"],
             },
         }
@@ -237,6 +245,7 @@ def test_viewpoint_is_not_listed_after_the_house_is_replaced(
         "object": memo["object"],
         "text": MEMO["text"],
         "note_strokes": MEMO["note_strokes"],
+        "has_edited_picture": False,
         "viewpoint": None,
     }
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
@@ -247,6 +256,56 @@ def test_deleted_memo_leaves_nothing(client: TestClient, memos: str, uploads: Pa
     memo = write(client, memos, WRITER).json()
 
     assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 204
+
+    assert client.get(memos, headers=WRITER).json() == []
+    assert saved_files(uploads) == []
+
+
+def test_memo_of_an_edited_picture_keeps_both_pictures(
+    client: TestClient, session: Session, shown: Property, memos: str, uploads: Path
+):
+    memo = write(client, memos, WRITER, **PICTURES).json()
+    pictures = f"/api/memos/{memo['id']}/pictures"
+
+    assert memo["has_edited_picture"] is True
+    [listed] = client.get("/api/memos", headers=WRITER).json()
+    assert listed["scene"]["has_edited_picture"] is True
+    folder = uploads / "documents" / str(shown.id) / "memos"
+    assert sorted(path.read_bytes() for path in folder.iterdir()) == sorted(
+        [JPEG, ORIGINAL, EDITED]
+    )
+    for version, content in (("original", ORIGINAL), ("edited", EDITED)):
+        picture = client.get(f"{pictures}/{version}", headers=WRITER)
+        assert (picture.content, picture.headers["content-type"]) == (content, "image/jpeg")
+        assert picture.headers["cache-control"] == "no-store"
+        for other in (SOMEONE_ELSE, OWNER):
+            assert client.get(f"{pictures}/{version}", headers=other).status_code == 404
+        assert client.get(f"{pictures}/{version}").status_code == 401
+
+    assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 204
+    assert saved_files(uploads) == []
+
+
+def test_memo_without_an_edited_picture_has_no_pictures(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER).json()
+
+    response = client.get(f"/api/memos/{memo['id']}/pictures/edited", headers=WRITER)
+    assert response.status_code == 404
+
+
+def test_pictures_are_not_left_when_saving_fails(
+    client: TestClient, memos: str, uploads: Path, monkeypatch: pytest.MonkeyPatch
+):
+    save = LocalFolder.save
+
+    def fail_on_the_edited(storage: LocalFolder, path: str, content: BinaryIO, kind: str) -> None:
+        save(storage, path, content, kind)
+        if (uploads / path).read_bytes() == EDITED:
+            raise OSError("置けない")
+
+    monkeypatch.setattr(LocalFolder, "save", fail_on_the_edited)
+    with pytest.raises(OSError):
+        write(client, memos, WRITER, **PICTURES)
 
     assert client.get(memos, headers=WRITER).json() == []
     assert saved_files(uploads) == []
@@ -274,7 +333,11 @@ def test_thumbnail_in_another_storage_is_kept(
         ({"anchor": [0.0, 0.0]}, 422),
         ({"thumbnail": "これは画像ではない"}, 415),
         ({"thumbnail": b64encode(b"%PDF-1.7").decode()}, 415),
-        ({"thumbnail": "A" * 2_000_000}, 413),
+        ({"thumbnail": "A" * 13_000_000}, 413),
+        ({"original_picture": PICTURES["original_picture"]}, 422),
+        ({"edited_picture": PICTURES["edited_picture"]}, 422),
+        ({**PICTURES, "edited_picture": b64encode(b"%PDF-1.7").decode()}, 415),
+        ({**PICTURES, "original_picture": b64encode(JPEG + b"." * 4_000_000).decode()}, 413),
     ],
 )
 def test_broken_memo_is_refused(

@@ -1,5 +1,5 @@
 # デプロイのときに読む設定。api/ の下は、最後の名前のまま、API の環境変数になる。
-# ANTHROPIC_API_KEY と、ファイルを読み書きするキーは、infra/scripts/set_production_secrets.py で入れる
+# ANTHROPIC_API_KEY と OPENAI_API_KEY と、ファイルを読み書きするキーは、infra/scripts/set_production_secrets.py で入れる
 resource "aws_ssm_parameter" "database_url" {
   name = "/sumika/production/api/DATABASE_URL"
   type = "SecureString"

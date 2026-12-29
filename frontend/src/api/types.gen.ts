@@ -576,6 +576,24 @@ export type DocumentText = {
 };
 
 /**
+ * EditedImage
+ *
+ * 作った画像。
+ */
+export type EditedImage = {
+    /**
+     * Type
+     */
+    type?: 'edited_image';
+    /**
+     * Picture
+     *
+     * JPEG の画像を Base64 にしたもの
+     */
+    picture: string;
+};
+
+/**
  * ErrorMessage
  */
 export type ErrorMessage = {
@@ -956,6 +974,54 @@ export type HouseObject = {
     name: string;
 };
 
+export type ImageEditEvent = ({
+    type: 'edited_image';
+} & EditedImage) | ({
+    type: 'image_edit_failure';
+} & ImageEditFailure);
+
+/**
+ * ImageEditFailure
+ *
+ * 作れなかった。
+ */
+export type ImageEditFailure = {
+    /**
+     * Type
+     */
+    type?: 'image_edit_failure';
+    /**
+     * Reason
+     *
+     * busy は混雑で、少し待つと作れることがある。unavailable は、設定を直すまで作れない。refused は、AI が指示か画像を断った。timeout は、待つ時間の上限までに作り終わらなかった
+     */
+    reason: 'busy' | 'unavailable' | 'refused' | 'timeout';
+};
+
+/**
+ * ImageEditRequest
+ *
+ * 家の画面の、どこをどう変えるか。
+ */
+export type ImageEditRequest = {
+    /**
+     * Picture
+     *
+     * 変える前の画像（JPEG）。作る画像も、同じ大きさになる
+     */
+    picture: string;
+    /**
+     * Markup
+     *
+     * 囲んだ線だけを描いた、picture と同じ大きさの透明な PNG
+     */
+    markup: string;
+    /**
+     * Instruction
+     */
+    instruction: string;
+};
+
 /**
  * InquiryDetail
  *
@@ -1117,6 +1183,12 @@ export type MemoDetail = {
      */
     object: MemoObject | null;
     /**
+     * Has Edited Picture
+     *
+     * AI で変えた画像があるか。あれば、変える前と後の画像を読める
+     */
+    has_edited_picture: boolean;
+    /**
      * Created At
      */
     created_at: string;
@@ -1183,6 +1255,12 @@ export type MemoScene = {
         number,
         number
     ]>>;
+    /**
+     * Has Edited Picture
+     *
+     * AI で変えた画像があるか。あれば、変える前と後の画像を読める
+     */
+    has_edited_picture: boolean;
     /**
      * 書いたときの視点。書いた後に、内見で見せる家が替わっていれば null
      */
@@ -1356,6 +1434,18 @@ export type NewMemo = {
      * 書いたときの画面を縮めた JPEG の画像
      */
     thumbnail: string;
+    /**
+     * Original Picture
+     *
+     * AI で変える前の画面の JPEG の画像。変えた画像を残すときだけ
+     */
+    original_picture?: string | null;
+    /**
+     * Edited Picture
+     *
+     * AI で変えた JPEG の画像。original_picture と一緒に送る
+     */
+    edited_picture?: string | null;
 };
 
 /**
@@ -3812,6 +3902,54 @@ export type AskAboutHouseResponses = {
     200: unknown;
 };
 
+export type EditHouseImageData = {
+    body: ImageEditRequest;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/image-edits';
+};
+
+export type EditHouseImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * 画像が大きすぎる
+     */
+    413: ErrorMessage;
+    /**
+     * 画像の種類が違う
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * 画像を作る API キーが設定されていない
+     */
+    503: ErrorMessage;
+};
+
+export type EditHouseImageError = EditHouseImageErrors[keyof EditHouseImageErrors];
+
+export type EditHouseImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ListConversationsData = {
     body?: never;
     path?: never;
@@ -4618,7 +4756,7 @@ export type CreateMemoErrors = {
      */
     413: ErrorMessage;
     /**
-     * サムネイルが JPEG ではない
+     * サムネイルか画像が JPEG ではない
      */
     415: ErrorMessage;
     /**
@@ -4748,6 +4886,48 @@ export type GetMemoThumbnailResponses = {
 };
 
 export type GetMemoThumbnailResponse = GetMemoThumbnailResponses[keyof GetMemoThumbnailResponses];
+
+export type GetMemoPictureData = {
+    body?: never;
+    path: {
+        /**
+         * Version
+         */
+        version: 'original' | 'edited';
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/memos/{memo_id}/pictures/{version}';
+};
+
+export type GetMemoPictureErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMemoPictureError = GetMemoPictureErrors[keyof GetMemoPictureErrors];
+
+export type GetMemoPictureResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetMemoPictureResponse = GetMemoPictureResponses[keyof GetMemoPictureResponses];
 
 export type DeleteMemoData = {
     body?: never;

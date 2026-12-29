@@ -1,10 +1,13 @@
 import { PenLine, ShieldCheck, Sofa } from "lucide-react";
 import { ToolButton } from "./ToolButton";
 
+/** 家の画面を止めて使う道具。pen は「ペンメモ」、image は「壁紙・家具・カメラ」 */
+export type ViewingTool = "pen" | "image";
+
 interface ViewingToolbarProps {
-  /** ペンを使っている間は true。歩いている間は false */
-  isPenChosen: boolean;
-  onPenChange: (isPenChosen: boolean) => void;
+  /** 使っている道具。歩いている間は無い */
+  chosen?: ViewingTool;
+  onChoose: (tool?: ViewingTool) => void;
   /** チャットの開閉のボタンを置く所。ボタンは HouseChat が描く */
   chatPlaceRef: (element: HTMLDivElement | null) => void;
 }
@@ -14,10 +17,15 @@ interface ViewingToolbarProps {
  * チャットは、道具と一緒に開いておけるので、仕切りの右に分けて置く。
  */
 export function ViewingToolbar({
-  isPenChosen,
-  onPenChange,
+  chosen,
+  onChoose,
   chatPlaceRef,
 }: ViewingToolbarProps) {
+  function toggle(tool: ViewingTool) {
+    if (tool === chosen) onChoose();
+    else onChoose(tool);
+  }
+
   return (
     <div
       role="toolbar"
@@ -27,10 +35,15 @@ export function ViewingToolbar({
       <ToolButton
         icon={PenLine}
         label="ペンメモ"
-        aria-pressed={isPenChosen}
-        onClick={() => onPenChange(!isPenChosen)}
+        aria-pressed={chosen === "pen"}
+        onClick={() => toggle("pen")}
       />
-      <ToolButton icon={Sofa} label="壁紙・家具・カメラ" />
+      <ToolButton
+        icon={Sofa}
+        label="壁紙・家具・カメラ"
+        aria-pressed={chosen === "image"}
+        onClick={() => toggle("image")}
+      />
       <ToolButton icon={ShieldCheck} label="防犯評価" />
       <hr
         aria-orientation="vertical"

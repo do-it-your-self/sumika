@@ -52,6 +52,15 @@ class NewMemo(MemoContent):
     object_id: Annotated[int | None, Field(description="囲んだ物。物でない所なら null")] = None
     thumbnail: Annotated[Base64Bytes, Field(description="書いたときの画面を縮めた JPEG の画像")]
 
+    original_picture: Annotated[
+        Base64Bytes | None,
+        Field(description="AI で変える前の画面の JPEG の画像。変えた画像を残すときだけ"),
+    ] = None
+    edited_picture: Annotated[
+        Base64Bytes | None,
+        Field(description="AI で変えた JPEG の画像。original_picture と一緒に送る"),
+    ] = None
+
     @model_validator(mode="after")
     def require_circle_and_note(self) -> Self:
         if not self.strokes:
@@ -59,6 +68,17 @@ class NewMemo(MemoContent):
         if not (self.text.strip() or self.note_strokes):
             raise ValueError("何か書いてから残してください")
         return self
+
+    @model_validator(mode="after")
+    def require_both_pictures(self) -> Self:
+        if (self.original_picture is None) != (self.edited_picture is None):
+            raise ValueError("変える前と後の画像は、両方を送ってください")
+        return self
+
+
+HasEditedPicture = Annotated[
+    bool, Field(description="AI で変えた画像があるか。あれば、変える前と後の画像を読める")
+]
 
 
 class MemoObject(BaseModel):
@@ -76,6 +96,7 @@ class MemoDetail(MemoContent):
     id: int
     anchor: Annotated[Position, Field(description="札を立てる点")]
     object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
+    has_edited_picture: HasEditedPicture
     created_at: datetime
 
 
@@ -85,6 +106,7 @@ class MemoScene(BaseModel):
     object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
     text: NoteText
     note_strokes: NoteLines
+    has_edited_picture: HasEditedPicture
     viewpoint: Annotated[
         Viewpoint | None,
         Field(description="書いたときの視点。書いた後に、内見で見せる家が替わっていれば null"),

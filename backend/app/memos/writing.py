@@ -1,4 +1,4 @@
-"""メモを残す、書き直す、消す。サムネイルは保存先に、ほかは DB に入れる。"""
+"""メモを残す、書き直す、消す。サムネイルと画像は保存先に、ほかは DB に入れる。"""
 
 from datetime import UTC, datetime
 from io import BytesIO
@@ -14,12 +14,14 @@ from app.objects.models import SceneObject
 from app.objects.pointed_object import find_pointed_object
 from app.properties.models import PropertyScan
 from app.uploads.content_types import detect_content_type
-from app.uploads.document_paths import memo_thumbnail_path
+from app.uploads.document_paths import memo_picture_path
 from app.uploads.storage import LocalFolder, S3Bucket
 from app.uploads.storage_roots import ensure_storage_root
 from app.viewing.record_owner import RecordOwner
 
-THUMBNAIL_TYPE = "image/jpeg"
+PICTURE_TYPE = "image/jpeg"
+# AI で変える前と後の画像の、1 枚の上限
+MAX_PICTURE_BYTES = 4_000_000
 
 
 def save_memo(
@@ -30,9 +32,10 @@ def save_memo(
     seen: PropertyScan,
     content: NewMemo,
 ) -> Memo:
-    thumbnail = BytesIO(content.thumbnail)
-    if detect_content_type(thumbnail) != THUMBNAIL_TYPE:
+    if detect_content_type(BytesIO(content.thumbnail)) != PICTURE_TYPE:
         raise HTTPException(415, "サムネイルは、JPEG の画像にしてください")
+    for picture in (content.original_picture, content.edited_picture):
+        _check_picture(picture)
 
     seen_from = (content.viewpoint.x, content.viewpoint.y, content.viewpoint.z)
     scene_object, anchor = find_pointed_object(
@@ -41,29 +44,51 @@ def save_memo(
     if content.object_id is not None:
         # 囲みの札に出た物と、メモの物をそろえる
         scene_object = _find_circled_object(session, seen.scan_id, content.object_id)
-    path = memo_thumbnail_path(seen.property_id, uuid4().hex)
+    pictures = {
+        "thumbnail_path": content.thumbnail,
+        "original_picture_path": content.original_picture,
+        "edited_picture_path": content.edited_picture,
+    }
+    files = {
+        column: (memo_picture_path(seen.property_id, uuid4().hex), picture)
+        for column, picture in pictures.items()
+        if picture is not None
+    }
     memo = Memo(
         user_id=owner.user_id,
         viewing_link_id=owner.viewing_link_id,
         property_scan_id=seen.id,
         object=scene_object,
         anchor=anchor,
-        thumbnail_path=path,
         root=storage.location,
         created_at=datetime.now(UTC),
-        **content.model_dump(exclude={"thumbnail", "anchor", "splats", "object_id"}),
+        **{column: path for column, (path, _) in files.items()},
+        **content.model_dump(
+            include={"strokes", "text", "note_strokes", "viewpoint"},
+        ),
     )
     # 送るのに時間がかかることがある。その間、DB の接続をほかのリクエストに返しておく
     session.commit()
-    storage.save(path, thumbnail, THUMBNAIL_TYPE)
     try:
+        for path, picture in files.values():
+            storage.save(path, BytesIO(picture), PICTURE_TYPE)
         ensure_storage_root(session, storage)
         session.add(memo)
         session.commit()
     except Exception:
-        storage.delete(path)
+        for path, _ in files.values():
+            storage.delete(path)
         raise
     return memo
+
+
+def _check_picture(picture: bytes | None) -> None:
+    if picture is None:
+        return
+    if len(picture) > MAX_PICTURE_BYTES:
+        raise HTTPException(413, "画像が大きすぎます")
+    if detect_content_type(BytesIO(picture)) != PICTURE_TYPE:
+        raise HTTPException(415, "画像は、JPEG の画像にしてください")
 
 
 def _find_circled_object(session: Session, scan_id: int, object_id: int) -> SceneObject:
@@ -86,6 +111,8 @@ def rewrite_note(session: Session, memo: Memo, note: MemoNote) -> None:
 def delete_memo(session: Session, storage: LocalFolder | S3Bucket, memo: Memo) -> None:
     # ブランチの DB は main の DB のコピーなので、main の画像を指す行もある。それは消さない
     if memo.root == storage.location:
-        storage.delete(memo.thumbnail_path)
+        for path in (memo.thumbnail_path, memo.original_picture_path, memo.edited_picture_path):
+            if path is not None:
+                storage.delete(path)
     session.delete(memo)
     session.commit()

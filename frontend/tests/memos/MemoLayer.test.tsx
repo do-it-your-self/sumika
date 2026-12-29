@@ -32,6 +32,7 @@ const MEMO: MemoDetail = {
     id: 3,
     label: { label_id: 1, name: "shelf", ja: "棚", kind: "object" },
   },
+  has_edited_picture: false,
   created_at: "2026-01-01T00:00:00Z",
 };
 const CIRCLED: CircledPlace = {
@@ -385,6 +386,38 @@ test("札には、ノートの最初の行を出し、押すと全部を出す",
   fireEvent.click(tag);
   expect(tag.textContent).toContain("網戸を確かめた");
   expect(screen.getByRole("img", { name: "済み" })).toBeTruthy();
+});
+
+test("画像を変えたメモの札を押すと、作った画像と元の画像を見られる", async () => {
+  memos = [{ ...MEMO, text: "壁を白く", has_edited_picture: true }];
+  const read: string[] = [];
+  const { fetch: answer } = client.getConfig();
+  client.setConfig({
+    fetch: async (input, init) => {
+      const { pathname } = new URL((input as Request).url);
+      if (!pathname.includes("/pictures/"))
+        return answer?.(input, init) as never;
+      read.push(pathname);
+      return new Response("絵", { headers: { "Content-Type": "image/jpeg" } });
+    },
+  });
+  URL.createObjectURL = () => "blob:memo";
+  URL.revokeObjectURL = () => {};
+  openHouse();
+  const tag = await button("棚のメモ");
+  expect(tag.textContent).toBe("壁を白く");
+  expect(read).toEqual([]);
+
+  fireEvent.click(tag);
+  await screen.findByRole("img", { name: "AI が作ったイメージ" });
+  fireEvent.click(await button("元の画像"));
+  await screen.findByRole("img", { name: "元の画像" });
+  await waitFor(() =>
+    expect(read).toEqual([
+      "/api/memos/5/pictures/edited",
+      "/api/memos/5/pictures/original",
+    ]),
+  );
 });
 
 test("壁の向こうにあるメモの札は、出さない", async () => {

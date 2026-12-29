@@ -91,10 +91,12 @@ else {
     $env:SCAN_DATA_FOLDER = (Get-Worktree)[0].Substring("worktree ".Length) + "/data"
 }
 
-# Windows の環境変数に ANTHROPIC_API_KEY が残っていると、backend\.env の値より優先され、チャットが答えられなくなる。
+# Windows の環境変数に AI の API キーが残っていると、backend\.env の値より優先され、チャットなどが使えなくなる。
 # .env にキーがあるときは、そちらを使う
-if ((Test-Path "$folder\backend\.env") -and (Select-String -Path "$folder\backend\.env" -Pattern '^ANTHROPIC_API_KEY=\S' -Quiet)) {
-    Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+foreach ($name in "ANTHROPIC_API_KEY", "OPENAI_API_KEY") {
+    if ((Test-Path "$folder\backend\.env") -and (Select-String -Path "$folder\backend\.env" -Pattern "^$name=\S" -Quiet)) {
+        Remove-Item "Env:$name" -ErrorAction SilentlyContinue
+    }
 }
 
 # uvicorn の --reload は使わない。Windows では、再起動のたびに Ctrl+C が画面のサーバーにも届いて止まる

@@ -40,7 +40,14 @@ export function MemoWriter({
   const { state, save } = useAutoSave({
     written,
     create: async (content) => {
-      const memo = composeMemo(scene, circled, content);
+      const memo = composeMemo(
+        scene,
+        {
+          strokes: [circled.line],
+          objectId: circled.object?.object_id ?? null,
+        },
+        content,
+      );
       if (!memo) return null;
       const created = await creation.mutateAsync({
         path: { property_id: propertyId },

@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { expect, test } from "vitest";
-import { ViewingToolbar } from "../../src/viewing/ViewingToolbar";
+import { afterEach, expect, test } from "vitest";
+import {
+  type ViewingTool,
+  ViewingToolbar,
+} from "../../src/viewing/ViewingToolbar";
+
+afterEach(cleanup);
 
 function Toolbar() {
-  const [isPenChosen, setIsPenChosen] = useState(false);
+  const [chosen, setChosen] = useState<ViewingTool>();
   return (
     <ViewingToolbar
-      isPenChosen={isPenChosen}
-      onPenChange={setIsPenChosen}
+      chosen={chosen}
+      onChoose={setChosen}
       chatPlaceRef={() => {}}
     />
   );
@@ -20,7 +25,16 @@ const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>("button", { name });
 const isChosen = (name: string) => button(name).ariaPressed === "true";
 
-test("ペンは、もう一度押すと歩く状態に戻り、まだ使えない道具は選べない", async () => {
+test("ペンと壁紙・家具は、どちらか片方だけを選べる", async () => {
+  render(<Toolbar />);
+  await userEvent.click(button("ペンメモ"));
+  await userEvent.click(button("壁紙・家具・カメラ"));
+
+  expect(isChosen("ペンメモ")).toBe(false);
+  expect(isChosen("壁紙・家具・カメラ")).toBe(true);
+});
+
+test("道具は、もう一度押すと歩く状態に戻り、まだ使えない道具は選べない", async () => {
   render(<Toolbar />);
   expect(isChosen("ペンメモ")).toBe(false);
 
@@ -30,6 +44,9 @@ test("ペンは、もう一度押すと歩く状態に戻り、まだ使えな�
   await userEvent.click(button("ペンメモ"));
   expect(isChosen("ペンメモ")).toBe(false);
 
-  expect(button("壁紙・家具・カメラ").disabled).toBe(true);
+  await userEvent.click(button("壁紙・家具・カメラ"));
+  await userEvent.click(button("壁紙・家具・カメラ"));
+  expect(isChosen("壁紙・家具・カメラ")).toBe(false);
+
   expect(button("防犯評価").disabled).toBe(true);
 });

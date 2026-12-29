@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App";
@@ -23,6 +29,7 @@ const SCENE = {
   },
   text: "## 窓\n- 網戸を確かめる",
   note_strokes: [],
+  has_edited_picture: false,
   viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
 };
 const MEMO: MemoSummary = {
@@ -94,6 +101,22 @@ test("内見で見せる家が替わった後のメモは、サムネイルと�
   );
   expect(requested).toContain("/api/memos/5/thumbnail");
   expect(screen.queryByRole("link", { name: /棚のメモ/ })).toBeNull();
+});
+
+test("画像を変えたメモは、作った画像と元の画像を切り替えて見られる", async () => {
+  memos = [{ ...MEMO, scene: { ...SCENE, has_edited_picture: true } }];
+  openMemos();
+
+  const card = await screen.findByRole("link", { name: /棚のメモ/ });
+  expect(card.getAttribute("href")).toContain("/properties/7/viewing");
+  await waitFor(() =>
+    expect(requested).toContain("/api/memos/5/pictures/edited"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "元の画像" }));
+  await waitFor(() =>
+    expect(requested).toContain("/api/memos/5/pictures/original"),
+  );
+  expect(requested).not.toContain("/api/memos/5/thumbnail");
 });
 
 test("掲載が終わった物件のメモは、名前と日時だけを出し、開けない", async () => {

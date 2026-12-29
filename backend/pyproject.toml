@@ -8,6 +8,7 @@ dependencies = [
     # crt は、aws login で入った AWS の資格情報を読むのに要る
     "boto3[crt]>=1.45.7",
     "fastapi>=0.168.4",
+    "httpx2>=2.18.1",
     "pillow>=12",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",

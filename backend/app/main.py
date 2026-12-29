@@ -22,6 +22,7 @@ from app.errors import (
 from app.facts.router import router as facts_router
 from app.floor_plans.router import company_router as company_floor_plans_router
 from app.floor_plans.router import viewing_router as house_floor_plans_router
+from app.image_editing.router import router as image_editing_router
 from app.inquiries.router import company_router as company_inquiries_router
 from app.inquiries.router import viewing_router as viewing_inquiries_router
 from app.kinds.router import router as kinds_router
@@ -80,6 +81,7 @@ app.include_router(companies_router, prefix="/api")
 app.include_router(properties_router, prefix="/api")
 app.include_router(categories_router, prefix="/api")
 app.include_router(chat_router, prefix="/api")
+app.include_router(image_editing_router, prefix="/api")
 app.include_router(conversations_router, prefix="/api")
 app.include_router(viewing_router, prefix="/api")
 app.include_router(property_documents_router, prefix="/api")
