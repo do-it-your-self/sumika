@@ -26,13 +26,13 @@ const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>("button", { name });
 const isChosen = (name: string) => button(name).ariaPressed === "true";
 
-test("メモの一覧は、ペンメモのすぐ右に置く", () => {
+test("メモ一覧は、ペンメモのすぐ右に置く", () => {
   render(<Toolbar />);
   const names = screen
     .getAllByRole("button")
     .map((one) => one.getAttribute("aria-label"));
 
-  expect(names.slice(0, 2)).toEqual(["ペンメモ", "メモの一覧"]);
+  expect(names.slice(0, 2)).toEqual(["ペンメモ", "メモ一覧"]);
 });
 
 test("ペンと壁紙・家具は、どちらか片方だけを選べる", async () => {

@@ -43,7 +43,7 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
         icon={MessageSquareText}
         name="AIチャット履歴"
       />
-      <MenuLink to="/memos" icon={PenLine} name="メモの一覧" />
+      <MenuLink to="/memos" icon={PenLine} name="メモ一覧" />
       {isCompany && (
         <MenuLink to="/company" icon={Building2} name="物件の管理" />
       )}

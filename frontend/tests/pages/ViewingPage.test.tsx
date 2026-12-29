@@ -448,11 +448,11 @@ test("内見のメニューで視点の感度を変えると、すぐに効き�
 
 async function openMemoList() {
   await userEvent.click(
-    await screen.findByRole("button", { name: "メモの一覧" }),
+    await screen.findByRole("button", { name: "メモ一覧" }),
   );
 }
 
-test("内見のメモの一覧で、今いる家のメモを押すと、道具と一覧を閉じて、書いた視点へ移る", async () => {
+test("内見のメモ一覧で、今いる家のメモを押すと、道具と一覧を閉じて、書いた視点へ移る", async () => {
   answers["/api/memos"] = () => Response.json([memoAt(7, "棚", 9)]);
   open("/properties/7/viewing");
   await screen.findByText("選んだ物件の家 x=1");
@@ -469,7 +469,7 @@ test("内見のメモの一覧で、今いる家のメモを押すと、道具�
   expect(screen.queryByText("止まっている")).toBeNull();
 });
 
-test("内見のメモの一覧で、ほかの家のメモを押すと、その物件の内見に移る", async () => {
+test("内見のメモ一覧で、ほかの家のメモを押すと、その物件の内見に移る", async () => {
   answers["/api/memos"] = () => Response.json([memoAt(8, "窓", 4)]);
   answers["/api/properties/8/viewing"] = () => Response.json(VIEWING);
   answers["/api/properties/8/splat-location"] = () =>
@@ -484,7 +484,7 @@ test("内見のメモの一覧で、ほかの家のメモを押すと、その�
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("メモの一覧を開いている間は視点を止め、閉じると歩ける", async () => {
+test("メモ一覧を開いている間は視点を止め、閉じると歩ける", async () => {
   answers["/api/memos"] = () => Response.json([]);
   open("/properties/7/viewing");
   await screen.findByText("選んだ物件の家 x=1");
@@ -496,6 +496,23 @@ test("メモの一覧を開いている間は視点を止め、閉じると歩�
   await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText("止まっている")).toBeNull();
+});
+
+test("メモ一覧は、外の暗い所を押すと閉じ、中を押しても閉じない", async () => {
+  answers["/api/memos"] = () => Response.json([]);
+  open("/properties/7/viewing");
+  await openMemoList();
+  const empty = await screen.findByText("メモはまだありません");
+  const dialog = screen.getByRole("dialog");
+
+  await userEvent.click(empty);
+  // 中で押してから外で離すと、click は dialog に届く
+  fireEvent.pointerDown(empty);
+  fireEvent.click(dialog);
+  expect(screen.getByRole("dialog")).toBe(dialog);
+
+  await userEvent.click(dialog);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("メモに残せなかった画像があれば、一覧のメモへ移る前に確認し、キャンセルなら移らない", async () => {
