@@ -1328,7 +1328,7 @@ export type NewMemo = {
     /**
      * Anchor
      *
-     * 書いた線の先か、画面の中央に見えている、家の表面の点
+     * 囲んだ線の所に見えている、家の表面の点
      */
     anchor: [
         number,
@@ -1347,7 +1347,7 @@ export type NewMemo = {
     /**
      * Object Id
      *
-     * 囲んだ物。囲まずに書いたときや、物でない所なら null
+     * 囲んだ物。物でない所なら null
      */
     object_id?: number | null;
     /**

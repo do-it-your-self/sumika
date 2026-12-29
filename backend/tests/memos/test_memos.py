@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.companies.models import Company
 from app.main import app
+from app.memos.models import Memo
 from app.properties.models import Property
 from app.uploads.storage import LocalFolder, get_upload_storage
 from tests.cognito_tokens import login_as
@@ -66,18 +67,11 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
     assert thumbnail.headers["cache-control"] == "no-store"
 
 
-@pytest.mark.parametrize(
-    "written",
-    [{"note_strokes": []}, {"text": ""}],
-    ids=["文字だけ", "ノートの手書きだけ"],
-)
-def test_memo_can_be_written_only_in_the_note(
-    client: TestClient, memos: str, written: dict[str, Any]
-):
-    response = write(client, memos, WRITER, strokes=[], **written)
+def test_memo_cannot_be_written_without_a_circle(client: TestClient, memos: str):
+    response = write(client, memos, WRITER, strokes=[])
 
-    assert response.status_code == 201
-    assert response.json()["strokes"] == []
+    assert response.status_code == 422
+    assert client.get(memos, headers=WRITER).json() == []
 
 
 def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
@@ -148,8 +142,13 @@ def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
     assert client.get(memos, headers=WRITER).json() == [{**memo, **note}]
 
 
-def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
-    memo = write(client, memos, WRITER, strokes=[]).json()
+def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(
+    client: TestClient, session: Session, memos: str
+):
+    """前に囲まずに残したメモは、線が無い。書き直しで、空にはできない。"""
+    memo = write(client, memos, WRITER).json()
+    session.get_one(Memo, memo["id"]).strokes = []
+    session.commit()
 
     response = client.put(
         f"/api/memos/{memo['id']}/note",
@@ -158,7 +157,7 @@ def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(client: TestClient
     )
 
     assert response.status_code == 422
-    assert client.get(memos, headers=WRITER).json() == [memo]
+    assert client.get(memos, headers=WRITER).json() == [{**memo, "strokes": []}]
 
 
 def test_memo_is_hidden_while_the_property_is_not_listed(

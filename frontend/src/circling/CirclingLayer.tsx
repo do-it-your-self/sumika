@@ -17,8 +17,8 @@ interface CirclingLayerProps {
   scanKey: string;
   scene: SplatScene;
   circling: Circling;
-  /** place は、メモにする囲み。囲まずに書き始めるときは無い */
-  onWriteMemo: (place?: CircledPlace) => void;
+  /** place は、メモにする囲み */
+  onWriteMemo: (place: CircledPlace) => void;
 }
 
 /** 止めた画面に重ね、物をペンで囲む所。囲んだ所を押すと、質問かメモかを選べる。 */
@@ -84,13 +84,10 @@ export function CirclingLayer({
         onWriteMemo={onWriteMemo}
         onRemove={circling.remove}
       />
-      <button
-        type="button"
-        onClick={() => onWriteMemo()}
-        className="absolute top-28 left-4 rounded-full bg-panel px-4 text-sm leading-10 shadow-md hover:bg-field"
-      >
-        囲まずにメモを書く
-      </button>
+      {/* ツールバーの上に出す。下の所にも線を引けるように、操作は通す */}
+      <p className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-max rounded-full bg-panel px-4 text-sm leading-10 shadow-md">
+        メモを残したい場所をペンで囲んでください
+      </p>
     </>
   );
 }

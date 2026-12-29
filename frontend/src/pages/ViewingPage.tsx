@@ -11,7 +11,6 @@ import { PlaceDragging } from "../circling/PlaceDragging";
 import { usePlacesInLink } from "../circling/question-in-link";
 import { useCircling } from "../circling/use-circling";
 import { ErrorBoundary } from "../ErrorBoundary";
-import type { Stroke } from "../handwriting/strokes";
 import { HouseChat } from "../house-chat/HouseChat";
 import {
   atEyeHeight,
@@ -128,9 +127,7 @@ function House({
   const [lookSensitivity, chooseLookSensitivity] = useLookSensitivity();
   const { destination, isFailed, visit, goTo } = useObjectVisit();
   useObjectInLink(visit);
-  // 書いているメモの、最初の線。書いていない間は無い
-  const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
-  // 書いているメモの、もとの囲み。囲まずに書くときは無い
+  // 書いているメモの、もとの囲み。書いていない間は無い
   const [memoPlace, setMemoPlace] = useState<CircledPlace>();
   const [hasUnsavedMemo, setHasUnsavedMemo] = useState(false);
   const circling = useCircling();
@@ -142,8 +139,8 @@ function House({
   // メモのノートとチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  const hasNote = firstStrokes !== undefined;
-  const isHeld = firstStrokes !== undefined || circling.isActive;
+  const hasNote = memoPlace !== undefined;
+  const isHeld = hasNote || circling.isActive;
 
   function changeEyeHeight(next: number) {
     viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
@@ -155,14 +152,13 @@ function House({
     // 打ったばかりの分は、ノートを閉じるときに残る。残せなかった分があるときだけ聞く
     if (hasUnsavedMemo && !window.confirm("残せていない分は消えます。")) return;
     setHasUnsavedMemo(false);
-    setFirstStrokes(undefined);
+    setMemoPlace(undefined);
     if (isPenChosen) circling.start();
     else circling.finish();
   }
 
-  function writeMemo(strokes: Stroke[], place?: CircledPlace) {
+  function writeMemo(place: CircledPlace) {
     circling.finish();
-    setFirstStrokes(strokes);
     setMemoPlace(place);
     // あとから開いた方を広げる。チャットは、下で見出しだけになる
     setIsChatFront(false);
@@ -177,6 +173,10 @@ function House({
 
   // 右の列（地図、メモのノート、チャット）の左右と下の端
   let columnEdges = "right-4 bottom-24 portrait:left-4 xl:bottom-4";
+  // 囲んでいる間は、ツールバーの上に案内を出すので、重ならないように、その上で止める
+  if (circling.isActive) {
+    columnEdges = "right-4 bottom-36 portrait:left-4 xl:bottom-4";
+  }
   // 広げたノートとチャットは、左上の「戻る」の右から始める。
   // 下の中央を通るので、どの幅でもツールバーの上で止める
   if (hasNote && isNoteWide) {
@@ -207,10 +207,7 @@ function House({
                       scanKey={viewing.scan_key}
                       scene={scene}
                       circling={circling}
-                      onWriteMemo={(place) => {
-                        if (place) writeMemo([place.line], place);
-                        else writeMemo([]);
-                      }}
+                      onWriteMemo={writeMemo}
                     />
                   )}
                   {linked && askedPlaces && !isHeld && (
@@ -224,7 +221,6 @@ function House({
                     <MemoLayer
                       propertyId={propertyId}
                       scene={scene}
-                      firstStrokes={firstStrokes}
                       circled={memoPlace}
                       onUnsavedChange={setHasUnsavedMemo}
                       panel={{

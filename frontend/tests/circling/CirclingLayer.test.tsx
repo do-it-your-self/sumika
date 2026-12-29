@@ -38,7 +38,7 @@ const SHELF: ObjectSummary = {
 
 let house: { viewpoint: typeof START; canvas: { height: number } };
 let sent: ChatQuestion[];
-const writeMemo = vi.fn<(place?: CircledPlace) => void>();
+const writeMemo = vi.fn<(place: CircledPlace) => void>();
 
 beforeEach(() => {
   house = { viewpoint: START, canvas: { height: 1080 } };
@@ -293,10 +293,18 @@ test("メモを残すを選ぶと、その囲みからメモを書き始める",
   await circleShelf();
   click("棚");
   click("メモを残す");
-  expect(writeMemo.mock.calls[0][0]?.object?.name).toBe("棚");
+  expect(writeMemo.mock.calls[0][0].object?.name).toBe("棚");
+});
 
-  click("囲まずにメモを書く");
-  expect(writeMemo.mock.calls[1][0]).toBeUndefined();
+test("ペンを使っている間は、囲むように案内する", () => {
+  const guide = "メモを残したい場所をペンで囲んでください";
+  expect(screen.queryByText(guide)).toBeNull();
+
+  click("ペン");
+  expect(screen.getByText(guide)).toBeTruthy();
+
+  click("ペンをやめる");
+  expect(screen.queryByText(guide)).toBeNull();
 });
 
 test("引用から外しても、囲みは残る", async () => {

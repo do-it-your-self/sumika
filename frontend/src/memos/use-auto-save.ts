@@ -12,13 +12,9 @@ interface AutoSaveOptions {
   /** はじめて残し、メモの番号を返す。札を立てる所が無ければ null */
   create: (written: Written) => Promise<number | null>;
   rewrite: (id: number, written: Written) => Promise<unknown>;
-  remove: (id: number) => Promise<unknown>;
 }
 
-/**
- * 書いたメモを、打つ手が止まるたびと、ノートが消えるときに残す。
- * 全部消したら、残したメモも消す。
- */
+/** 書いたメモを、打つ手が止まるたびと、ノートが消えるときに残す。 */
 export function useAutoSave(options: AutoSaveOptions) {
   const [report, setReport] = useState<{
     state: SaveState;
@@ -33,16 +29,10 @@ export function useAutoSave(options: AutoSaveOptions) {
 
   const save = useCallback(() => {
     async function store() {
-      const { written, create, rewrite, remove } = latest.current;
+      const { written, create, rewrite } = latest.current;
       let { id } = stored.current;
       if (isSame(stored.current.content, written)) return;
       try {
-        if (isBlank(written)) {
-          if (id !== null) await remove(id);
-          stored.current = { id: null, content: written };
-          setReport({ state: "untouched" });
-          return;
-        }
         setReport({ state: "saving" });
         if (id === null) id = await create(written);
         else await rewrite(id, written);
@@ -91,8 +81,4 @@ function isSame(saved: Written | undefined, written: Written): boolean {
     saved.text === written.text &&
     saved.note_strokes === written.note_strokes
   );
-}
-
-function isBlank({ strokes, text, note_strokes }: Written): boolean {
-  return strokes.length === 0 && !text.trim() && note_strokes.length === 0;
 }
