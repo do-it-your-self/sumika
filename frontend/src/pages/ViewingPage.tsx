@@ -156,9 +156,13 @@ function House({
     setEyeHeight(next);
   }
 
-  function changeTool(next?: ViewingTool) {
+  function canDiscardUnsaved() {
     // 打ったばかりの分は、ノートを閉じるときに残る。残せなかった分があるときだけ聞く
-    if (hasUnsavedMemo && !window.confirm("残せていない分は消えます。")) return;
+    return !hasUnsavedMemo || window.confirm("残せていない分は消えます。");
+  }
+
+  function changeTool(next?: ViewingTool) {
+    if (!canDiscardUnsaved()) return;
     setHasUnsavedMemo(false);
     setFirstStrokes(undefined);
     if (next === "pen") circling.start();
@@ -179,6 +183,11 @@ function House({
 
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
+    if (isEditingImage) {
+      if (!canDiscardUnsaved()) return;
+      setHasUnsavedMemo(false);
+      setIsEditingImage(false);
+    }
     circling.finish();
     visit(objectId);
   }

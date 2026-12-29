@@ -306,6 +306,47 @@ test("メモに残せなかった画像があれば、歩く状態に戻る前�
   expect(screen.queryByText("画像を作るパネル")).toBeNull();
 });
 
+test("壁紙・家具を開いていても、チャットで選んだ物の所へ移ると、閉じて歩ける", async () => {
+  answers["/api/objects/12"] = answerObject;
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
+  const confirm = vi.spyOn(window, "confirm");
+  open("/properties/7/viewing");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+  await screen.findByText("止まっている");
+
+  await userEvent.click(screen.getByRole("button", { name: "チャット 7" }));
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
+  expect(screen.queryByText("止まっている")).toBeNull();
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+test("メモに残せなかった画像があれば、物の所へ移る前に確認し、キャンセルなら移らない", async () => {
+  const findObject = vi.fn(answerObject);
+  answers["/api/objects/12"] = findObject;
+  answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  open("/properties/7/viewing");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+  await userEvent.click(await screen.findByText("画像を作るパネル"));
+  const chat = screen.getByRole("button", { name: "チャット 7" });
+
+  await userEvent.click(chat);
+  expect(confirm).toHaveBeenCalledWith("残せていない分は消えます。");
+  expect(screen.getByText("止まっている")).toBeTruthy();
+  expect(screen.getByText("画像を作るパネル")).toBeTruthy();
+  expect(findObject).not.toHaveBeenCalled();
+
+  confirm.mockReturnValue(true);
+  await userEvent.click(chat);
+  await screen.findByText("選んだ物件の家 x=5 光る粒=0,3");
+  expect(screen.queryByText("画像を作るパネル")).toBeNull();
+});
+
 test("物を指すリンクで開くと、その物が見える所から始まり、物が光る", async () => {
   answers["/api/objects/12"] = answerObject;
   answers["/api/objects/12/splats"] = () => Response.json([0, 3]);
