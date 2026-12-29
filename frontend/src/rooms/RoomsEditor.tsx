@@ -1,7 +1,7 @@
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import type { RoomShape } from "../api";
+import { HouseLoading } from "../house-viewer/HouseLoading";
 import { LoadFailure } from "../house-viewer/LoadFailure";
-import { LoadProgress } from "../house-viewer/LoadProgress";
 import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
 import { DraftLine } from "../overhead-map/Corners";
 import {
@@ -212,7 +212,7 @@ export function RoomsEditor({
         data-house-picture
         className="relative h-[calc(100dvh-24rem)] min-h-80 overflow-hidden rounded-lg bg-panel text-foreground"
       >
-        {map.status === "loading" && <LoadProgress percent={map.percent} />}
+        {map.status === "loading" && <HouseLoading />}
         {map.status === "failed" && <LoadFailure />}
         {picture && (
           <OverheadMap

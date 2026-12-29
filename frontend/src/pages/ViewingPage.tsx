@@ -23,8 +23,8 @@ import {
   DEFAULT_EYE_HEIGHT,
   raise,
 } from "../house-viewer/eye-height";
+import { HouseLoading } from "../house-viewer/HouseLoading";
 import { LoadFailure } from "../house-viewer/LoadFailure";
-import { LoadProgress } from "../house-viewer/LoadProgress";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ImageEditLayer } from "../image-editing/ImageEditLayer";
 import { useLookSensitivity } from "../look-sensitivity/use-look-sensitivity";
@@ -83,7 +83,7 @@ export function Viewing({
   return (
     // data-light は、明るい画面の印（index.css と index.html）
     <main data-light className="relative h-dvh overflow-hidden text-foreground">
-      {isLoading && !viewing.isLoadingError && <LoadProgress />}
+      {isLoading && !viewing.isLoadingError && <HouseLoading />}
       {viewing.isLoadingError && (
         <ViewingFailure reason={viewing.error.detail} />
       )}
@@ -250,7 +250,7 @@ function House({
     // スマートフォンの幅では、スティックを、下の中央のツールバーより上に置く
     <div className="relative h-full max-sm:[--stick-bottom:6rem] portrait:has-[#house-chat[data-open]]:[--stick-bottom:calc(45dvh+7rem)]">
       <ErrorBoundary fallback={<LoadFailure />}>
-        <Suspense fallback={<LoadProgress />}>
+        <Suspense fallback={<HouseLoading />}>
           <HouseViewer
             fetchSplat={fetchHouse}
             start={start}
