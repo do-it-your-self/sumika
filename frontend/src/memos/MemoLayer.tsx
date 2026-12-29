@@ -1,5 +1,4 @@
 import type { CircledPlace } from "../api";
-import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoTags } from "./MemoTags";
 import { MemoWriter } from "./MemoWriter";
@@ -9,9 +8,7 @@ import { useMemos } from "./use-memos";
 interface MemoLayerProps {
   propertyId: number;
   scene: SplatScene;
-  /** 渡すと、その線から書き始める。書いていない間は無い */
-  firstStrokes?: Stroke[];
-  /** メモにする囲み。囲まずに書くときは無い */
+  /** 渡すと、その囲みのメモを書き始める。書いていない間は無い */
   circled?: CircledPlace;
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
@@ -22,7 +19,6 @@ interface MemoLayerProps {
 export function MemoLayer({
   propertyId,
   scene,
-  firstStrokes,
   circled,
   onUnsavedChange,
   panel,
@@ -30,12 +26,11 @@ export function MemoLayer({
   const stored = useMemos(propertyId);
   const { memos, isLoadingError, deletion } = stored;
 
-  if (firstStrokes) {
+  if (circled) {
     return (
       <MemoWriter
         scene={scene}
         propertyId={propertyId}
-        firstStrokes={firstStrokes}
         circled={circled}
         memos={stored}
         onUnsavedChange={onUnsavedChange}

@@ -26,6 +26,7 @@ OTHER_COMPANY = login_as("company-2", groups=["company"])
 PERSON = login_as("person-1")
 MEMO = {
     "strokes": [[[0.0, 0.0], [0.1, 0.1]]],
+    "text": "網戸を確かめる",
     "anchor": [1.5, 0.5, 1.0],
     "splats": [[2, 0.6]],
     "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},

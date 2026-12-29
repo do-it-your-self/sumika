@@ -1,26 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { Stroke } from "../../src/handwriting/strokes";
 import type {
   HousePoint,
   ScreenPoint,
   SplatScene,
 } from "../../src/house-viewer/splat-scene";
-import { composeMemo, type Written } from "../../src/memos/compose-memo";
+import { type Circled, composeMemo } from "../../src/memos/compose-memo";
 
-const STROKES: Stroke[] = [
-  [
-    [-0.2, 0],
-    [-0.1, 0],
+/** 真ん中は x が 0、書き始めは x が -0.2 の囲み */
+const CIRCLED: Circled = {
+  strokes: [
+    [
+      [-0.2, 0],
+      [0.2, 0],
+    ],
   ],
-  [
-    [0.1, 0],
-    [0.2, 0],
-  ],
-];
-
-const CIRCLED: Written = { strokes: STROKES, text: "", note_strokes: [] };
-const TYPED: Written = { strokes: [], text: "網戸", note_strokes: [] };
+  objectId: 3,
+};
+const WRITTEN = { text: "網戸", note_strokes: [] };
 
 beforeEach(() => {
   // jsdom は canvas を持たない
@@ -47,46 +44,22 @@ function sceneWith(surfaces: Record<number, HousePoint>) {
   } as unknown as SplatScene;
 }
 
-test("札は、書いた所の真ん中に立てる", () => {
+test("札は、囲んだ所の真ん中に立て、囲んだ物のメモにする", () => {
   const scene = sceneWith({ 0: [0, 1, 0], [-0.2]: [1, 1, 0] });
 
-  expect(composeMemo(scene, CIRCLED)?.anchor).toEqual([0, 1, 0]);
+  const memo = composeMemo(scene, CIRCLED, WRITTEN);
+  expect(memo?.anchor).toEqual([0, 1, 0]);
+  expect(memo?.splats).toEqual([[7, 0.6]]);
+  expect(memo?.object_id).toBe(3);
+  expect(memo?.strokes).toEqual(CIRCLED.strokes);
 });
 
 test("真ん中に家が無ければ、線の書き始めに立てる", () => {
-  const scene = sceneWith({ 0.1: [2, 1, 0] });
+  const scene = sceneWith({ [-0.2]: [2, 1, 0] });
 
-  expect(composeMemo(scene, CIRCLED)?.anchor).toEqual([2, 1, 0]);
+  expect(composeMemo(scene, CIRCLED, WRITTEN)?.anchor).toEqual([2, 1, 0]);
 });
 
-test("線を引いていないメモの札は、画面の中央に立てる", () => {
-  const scene = sceneWith({ 0: [0, 1, 0], 0.3: [3, 1, 0] });
-
-  expect(composeMemo(scene, TYPED)?.anchor).toEqual([0, 1, 0]);
-});
-
-test("中央に家が無ければ、その近くに立てる", () => {
-  const scene = sceneWith({ 0.3: [3, 1, 0] });
-
-  expect(composeMemo(scene, TYPED)?.anchor).toEqual([3, 1, 0]);
-});
-
-test("囲んでから書き足しても、囲んだ所の真ん中に立てる", () => {
-  const scene = sceneWith({ 0: [0, 1, 0], [-0.15]: [1, 1, 0] });
-  const [circle, added] = STROKES;
-
-  const circled = { line: circle, object: { object_id: 3, name: "棚" } };
-  const memo = composeMemo(
-    scene,
-    { ...CIRCLED, strokes: [circle, added] },
-    circled,
-  );
-  expect(memo?.anchor).toEqual([1, 1, 0]);
-  expect(memo?.splats).toEqual([[7, 0.6]]);
-  expect(memo?.object_id).toBe(3);
-  // 囲んだ線を消したら、残った線の真ん中にする
-  const rest = sceneWith({ 0.15: [2, 1, 0] });
-  const left = composeMemo(rest, { ...CIRCLED, strokes: [added] }, circled);
-  expect(left?.anchor).toEqual([2, 1, 0]);
-  expect(left?.object_id).toBeNull();
+test("囲んだ所に家が無ければ、残さない", () => {
+  expect(composeMemo(sceneWith({}), CIRCLED, WRITTEN)).toBeNull();
 });

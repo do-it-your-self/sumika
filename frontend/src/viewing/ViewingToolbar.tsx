@@ -1,7 +1,7 @@
 import { PenLine, ShieldCheck, Sofa } from "lucide-react";
 import { ToolButton } from "./ToolButton";
 
-/** 家の画面を止めて使う道具。pen は「ペン質問・メモ」、image は「壁紙・家具・カメラ」 */
+/** 家の画面を止めて使う道具。pen は「ペンメモ」、image は「壁紙・家具・カメラ」 */
 export type ViewingTool = "pen" | "image";
 
 interface ViewingToolbarProps {
@@ -34,7 +34,7 @@ export function ViewingToolbar({
     >
       <ToolButton
         icon={PenLine}
-        label="ペン質問・メモ"
+        label="ペンメモ"
         aria-pressed={chosen === "pen"}
         onClick={() => toggle("pen")}
       />

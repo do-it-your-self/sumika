@@ -47,13 +47,9 @@ class NewMemo(MemoContent):
     # ノートの無い画面を開いたままの人からも、残せるようにする
     text: NoteText = ""
     note_strokes: NoteLines = []
-    anchor: Annotated[
-        Position, Field(description="書いた線の先か、画面の中央に見えている、家の表面の点")
-    ]
+    anchor: Annotated[Position, Field(description="囲んだ線の所に見えている、家の表面の点")]
     splats: CoveringSplats
-    object_id: Annotated[
-        int | None, Field(description="囲んだ物。囲まずに書いたときや、物でない所なら null")
-    ] = None
+    object_id: Annotated[int | None, Field(description="囲んだ物。物でない所なら null")] = None
     thumbnail: Annotated[Base64Bytes, Field(description="書いたときの画面を縮めた JPEG の画像")]
 
     original_picture: Annotated[
@@ -66,8 +62,10 @@ class NewMemo(MemoContent):
     ] = None
 
     @model_validator(mode="after")
-    def require_something_written(self) -> Self:
-        if not (self.strokes or self.text.strip() or self.note_strokes):
+    def require_circle_and_note(self) -> Self:
+        if not self.strokes:
+            raise ValueError("メモを残したい場所を囲んでください")
+        if not (self.text.strip() or self.note_strokes):
             raise ValueError("何か書いてから残してください")
         return self
 

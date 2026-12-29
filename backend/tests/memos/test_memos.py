@@ -74,17 +74,17 @@ def test_written_memo_can_be_read_again(client: TestClient, memos: str, writer: 
 
 
 @pytest.mark.parametrize(
-    "written",
-    [{"note_strokes": []}, {"text": ""}],
-    ids=["文字だけ", "ノートの手書きだけ"],
+    "missing",
+    [{"strokes": []}, {"text": " \n", "note_strokes": []}],
+    ids=["囲みが無い", "ノートが空"],
 )
-def test_memo_can_be_written_only_in_the_note(
-    client: TestClient, memos: str, written: dict[str, Any]
+def test_memo_needs_a_circle_and_something_written(
+    client: TestClient, memos: str, missing: dict[str, Any]
 ):
-    response = write(client, memos, WRITER, strokes=[], **written)
+    response = write(client, memos, WRITER, **missing)
 
-    assert response.status_code == 201
-    assert response.json()["strokes"] == []
+    assert response.status_code == 422
+    assert client.get(memos, headers=WRITER).json() == []
 
 
 def test_memo_can_be_written_where_no_object_is(client: TestClient, memos: str):
@@ -155,8 +155,8 @@ def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
     assert client.get(memos, headers=WRITER).json() == [{**memo, **note}]
 
 
-def test_memo_without_a_circle_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
-    memo = write(client, memos, WRITER, strokes=[]).json()
+def test_note_of_a_memo_cannot_be_rewritten_to_nothing(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER).json()
 
     response = client.put(
         f"/api/memos/{memo['id']}/note",

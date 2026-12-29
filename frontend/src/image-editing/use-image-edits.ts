@@ -79,11 +79,11 @@ export function useImageEdits(propertyId: number, scene: SplatScene) {
       markup: drawMarkup(original, strokes),
       instruction,
     };
-    const written = composeMemo(scene, {
-      strokes,
-      text: instruction,
-      note_strokes: [],
-    });
+    const written = composeMemo(
+      scene,
+      { strokes, objectId: null },
+      { text: instruction, note_strokes: [] },
+    );
     const result = await requestEdit(propertyId, body, creating.signal);
     if (creating.signal.aborted) return;
     creatingRef.current = null;

@@ -1,9 +1,7 @@
-import { useDroppable } from "@dnd-kit/core";
 import { MessageCircle, Minus } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ConversationDetail, DocumentPage } from "../api";
-import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
 import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
@@ -20,7 +18,6 @@ interface HouseChatProps {
   savedConversation?: ConversationDetail;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
-  circling: Circling;
   /** 答えに出てきた物を選んだとき */
   onVisitObject: (objectId: number) => void;
   /** 開閉のボタンを置く所（ツールバーの中） */
@@ -41,7 +38,6 @@ export function HouseChat({
   isVisitor = false,
   savedConversation,
   viewpointRef,
-  circling,
   onVisitObject,
   buttonPlace,
   hasToolPanel,
@@ -51,32 +47,11 @@ export function HouseChat({
   const conversation = useConversation(
     propertyId,
     viewpointRef,
-    circling.quoted,
     savedConversation,
   );
   const [isOpen, setIsOpen] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
-
-  // 囲みを引用したら、続けて質問を書けるようにする
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { quoteCount } = circling;
-  const [lastQuoteCount, setLastQuoteCount] = useState(quoteCount);
-  if (quoteCount !== lastQuoteCount) {
-    setLastQuoteCount(quoteCount);
-    setIsOpen(true);
-    setIsInquiring(false);
-  }
-  useEffect(() => {
-    if (quoteCount > 0) inputRef.current?.focus({ preventScroll: true });
-  }, [quoteCount]);
-
-  // 囲みを置く所。開いている間はチャット、たたんでいる間はツールバーのボタン
-  const { setNodeRef, active, isOver } = useDroppable({ id: "house-chat" });
-  let panelRef: typeof setNodeRef | undefined;
-  let buttonRef: typeof setNodeRef | undefined;
-  if (isOpen) panelRef = setNodeRef;
-  else buttonRef = setNodeRef;
 
   function open() {
     setIsOpen(true);
@@ -98,23 +73,23 @@ export function HouseChat({
     onVisitObject(objectId);
   }
 
-  // パネルがある列では、残りの高さを使う
+  // パネルがある列では、残りの高さを使う。開くときは高さ 0 から伸びて、パネルに被さる
   let height =
     "min-h-72 flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:flex-none short:h-full short:min-h-0 short:flex-none";
-  if (hasToolPanel) height = "min-h-0 flex-1";
-  if (isCollapsed) height = "flex-none";
+  if (hasToolPanel) height = "min-h-0 grow basis-0 starting:grow-0";
+  if (isCollapsed) height = "min-h-14 grow-0 basis-0";
+  // 高さが変わる間は、中身を縮めずに下を切る。縮めると、入力欄の所にスクロールバーがちらつく
+  let bodyHeight = "min-h-0 motion-safe:animate-hold";
+  if (isCollapsed) bodyHeight = "min-h-80";
 
   return (
     <>
       <section
-        ref={panelRef}
         id="house-chat"
         aria-label="チャット"
         hidden={!isOpen}
         data-open={isOpen || undefined}
-        data-droppable={active !== null || undefined}
-        data-over={isOver || undefined}
-        className={`pointer-events-auto flex w-88 max-w-full flex-col rounded-2xl bg-panel shadow-md text-sm outline-accent data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid ${height}`}
+        className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
       >
         {isCollapsed && (
           <CollapsedHeader
@@ -123,50 +98,50 @@ export function HouseChat({
             onExpand={() => onFrontChange(true)}
           />
         )}
-        <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center justify-between p-1.5">
-            <PanelTitle icon={MessageCircle} name="チャット" />
-            <button
-              type="button"
-              aria-label="チャットをたたむ"
-              title="チャットをたたむ"
-              onClick={close}
-              className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
-            >
-              <Minus aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1">
-            <InquirySwitch
-              propertyId={propertyId}
-              isVisitor={isVisitor}
-              isInquiring={isInquiring}
-              onSwitch={setIsInquiring}
-            >
-              {(inquiryButton) => (
-                <ChatPanel
-                  conversation={conversation}
-                  circling={circling}
-                  hasHistory={!isVisitor}
-                  inquiryButton={inquiryButton}
-                  inputRef={inputRef}
-                  onVisitObject={visitObject}
-                  onOpenPage={setOpenPage}
-                />
-              )}
-            </InquirySwitch>
-          </div>
+        <div
+          hidden={isCollapsed}
+          className="flex items-center justify-between p-1.5"
+        >
+          <PanelTitle icon={MessageCircle} name="チャット" />
+          <button
+            type="button"
+            aria-label="チャットをたたむ"
+            title="チャットをたたむ"
+            onClick={close}
+            className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
+          >
+            <Minus aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+        {/* 見出しだけにするときは、枠が縮み終えるまで、中身を残す */}
+        <div
+          hidden={isCollapsed}
+          className={`flex-1 motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-150 ${bodyHeight}`}
+        >
+          <InquirySwitch
+            propertyId={propertyId}
+            isVisitor={isVisitor}
+            isInquiring={isInquiring}
+            onSwitch={setIsInquiring}
+          >
+            {(inquiryButton) => (
+              <ChatPanel
+                conversation={conversation}
+                hasHistory={!isVisitor}
+                inquiryButton={inquiryButton}
+                onVisitObject={visitObject}
+                onOpenPage={setOpenPage}
+              />
+            )}
+          </InquirySwitch>
         </div>
       </section>
       {buttonPlace &&
         createPortal(
           <ToolButton
-            ref={buttonRef}
             icon={MessageCircle}
             label="チャット"
             aria-pressed={isOpen}
-            data-droppable={(!isOpen && active !== null) || undefined}
-            data-over={(!isOpen && isOver) || undefined}
             onClick={toggle}
           />,
           buttonPlace,

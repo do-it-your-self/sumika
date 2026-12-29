@@ -1,8 +1,7 @@
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { Link } from "react-router";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
-import type { Circling } from "../circling/use-circling";
 import { Answer } from "./Answer";
 import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
@@ -14,13 +13,10 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 
 interface ChatPanelProps {
   conversation: Conversation;
-  circling: Circling;
   /** 過去の会話の画面を開けるか */
   hasHistory: boolean;
   /** 担当者への問い合わせに切り替えるボタン */
   inquiryButton: ReactNode;
-  /** 質問の入力欄 */
-  inputRef: RefObject<HTMLTextAreaElement | null>;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -28,10 +24,8 @@ interface ChatPanelProps {
 /** 質問と答えの一覧と、質問の入力欄。 */
 export function ChatPanel({
   conversation,
-  circling,
   hasHistory,
   inquiryButton,
-  inputRef,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -88,17 +82,7 @@ export function ChatPanel({
             <Examples onAsk={ask} />
           </>
         )}
-        {circling.quoted && (
-          <CircledPlaces
-            places={circling.quoted.places}
-            onRemove={circling.unquote}
-          />
-        )}
-        <QuestionForm
-          isAnswering={isAnswering}
-          inputRef={inputRef}
-          onAsk={ask}
-        />
+        <QuestionForm isAnswering={isAnswering} onAsk={ask} />
         <p className="text-foreground/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>

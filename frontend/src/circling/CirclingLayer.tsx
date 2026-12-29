@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CircledPlace } from "../api";
 import { listScanObjectsOptions } from "../api/@tanstack/react-query.gen";
 import { boundsOf, type Stroke } from "../handwriting/strokes";
@@ -7,8 +7,6 @@ import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { FlowingLight } from "./FlowingLight";
 import { findCircledObject } from "./find-circled-object";
-import { PlaceActions } from "./PlaceActions";
-import type { Circling } from "./use-circling";
 
 /** これより小さい線は、触れただけとみなす。画面の高さが 1 */
 const MIN_SIZE = 0.01;
@@ -16,46 +14,53 @@ const MIN_SIZE = 0.01;
 interface CirclingLayerProps {
   scanKey: string;
   scene: SplatScene;
-  circling: Circling;
-  /** place は、メモにする囲み。囲まずに書き始めるときは無い */
-  onWriteMemo: (place?: CircledPlace) => void;
+  /** place は、メモにする囲み */
+  onWriteMemo: (place: CircledPlace) => void;
 }
 
-/** 止めた画面に重ね、物をペンで囲む所。囲んだ所を押すと、質問かメモかを選べる。 */
+/** 止めた画面に重ね、物をペンで囲む所。囲むと、すぐに、その所のメモを開く。 */
 export function CirclingLayer({
   scanKey,
   scene,
-  circling,
   onWriteMemo,
 }: CirclingLayerProps) {
   const { data: objects = [] } = useQuery(
     listScanObjectsOptions({ path: { key: scanKey } }),
   );
   const [drawing, setDrawing] = useState<Stroke[]>([]);
-  const [chosen, setChosen] = useState<CircledPlace | null>(null);
-  let places: CircledPlace[] = [];
-  // 前に違う視点で囲んだ線は、今の画面とずれる
-  if (circling.view?.viewpoint === scene.viewpoint) {
-    places = circling.view.places;
-  }
+  // 囲んだ物を調べている間は true。その間に引いた線では、メモを開かない
+  const isFindingRef = useRef(false);
+  // 調べている間にペンをやめたら、メモを開かない
+  const isShownRef = useRef(false);
+  useEffect(() => {
+    isShownRef.current = true;
+    return () => {
+      isShownRef.current = false;
+    };
+  }, []);
 
-  async function addCircle(line: Stroke) {
+  async function circle(line: Stroke) {
     const { width, height } = boundsOf([line]);
-    if (Math.max(width, height) < MIN_SIZE) {
+    if (Math.max(width, height) < MIN_SIZE || isFindingRef.current) {
       stopDrawing(line);
       return;
     }
+    isFindingRef.current = true;
     const { viewpoint } = scene;
     const found = await findCircledObject(scene, scanKey, line, objects);
-    stopDrawing(line);
+    if (!isShownRef.current) return;
     // 待つ間に歩いていたら、線は今の画面とずれている
-    if (scene.viewpoint !== viewpoint) return;
+    if (scene.viewpoint !== viewpoint) {
+      isFindingRef.current = false;
+      stopDrawing(line);
+      return;
+    }
     let object: CircledPlace["object"] = null;
     if (found) object = { object_id: found.id, name: found.label.ja };
-    circling.add(scene, { line, object });
+    onWriteMemo({ line, object });
   }
 
-  /** 囲みになった線や、触れただけの線を、書いている線から外す。 */
+  /** メモにしない線を、書いている線から外す。 */
   function stopDrawing(line: Stroke) {
     setDrawing((lines) => lines.filter((one) => one !== line));
   }
@@ -64,33 +69,16 @@ export function CirclingLayer({
     <>
       <WritingSurface
         label="物を囲む所"
-        strokes={[...places.map(({ line }) => line), ...drawing]}
+        strokes={drawing}
         hidesStrokes
-        onChange={(strokes) => {
-          setChosen(null);
-          setDrawing(strokes.slice(places.length));
-        }}
-        onStrokeEnd={addCircle}
+        onChange={setDrawing}
+        onStrokeEnd={circle}
       />
-      <FlowingLight scene={scene} places={places} writing={drawing} />
-      <PlaceActions
-        places={places}
-        chosen={chosen}
-        onChoose={setChosen}
-        onAsk={(place) => {
-          setChosen(null);
-          circling.quote(place);
-        }}
-        onWriteMemo={onWriteMemo}
-        onRemove={circling.remove}
-      />
-      <button
-        type="button"
-        onClick={() => onWriteMemo()}
-        className="absolute top-28 left-4 rounded-full bg-panel px-4 text-sm leading-10 shadow-md hover:bg-field"
-      >
-        囲まずにメモを書く
-      </button>
+      <FlowingLight scene={scene} writing={drawing} />
+      {/* ツールバーの上に出す。下の所にも線を引けるように、操作は通す */}
+      <p className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-max rounded-full bg-panel px-4 text-sm leading-10 shadow-md motion-safe:animate-emerge">
+        メモを残したい場所をペンで囲んでください
+      </p>
     </>
   );
 }

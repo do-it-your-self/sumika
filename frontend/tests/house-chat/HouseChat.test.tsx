@@ -15,7 +15,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AnswerEvent, DocumentPage } from "../../src/api";
 import { client } from "../../src/api/client.gen";
-import type { Circling } from "../../src/circling/use-circling";
 import { HouseChat } from "../../src/house-chat/HouseChat";
 import { createQueryClient } from "../../src/query-client";
 
@@ -24,18 +23,6 @@ const requests: Request[] = [];
 const visited: number[] = [];
 const START = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const viewpointRef = { current: START };
-const NOT_CIRCLING: Circling = {
-  isActive: false,
-  view: null,
-  quoted: null,
-  quoteCount: 0,
-  start: () => {},
-  finish: () => {},
-  add: () => {},
-  remove: () => {},
-  quote: () => {},
-  unquote: () => {},
-};
 let answer: ReadableStreamDefaultController<Uint8Array>;
 
 beforeEach(() => {
@@ -64,7 +51,6 @@ beforeEach(() => {
       <HouseChat
         propertyId={7}
         viewpointRef={viewpointRef}
-        circling={NOT_CIRCLING}
         onVisitObject={(id) => visited.push(id)}
         buttonPlace={buttonPlace}
         hasToolPanel={false}
@@ -325,7 +311,6 @@ function ChatBesideNote({ buttonPlace }: { buttonPlace: HTMLElement }) {
       <HouseChat
         propertyId={7}
         viewpointRef={viewpointRef}
-        circling={NOT_CIRCLING}
         onVisitObject={() => {}}
         buttonPlace={buttonPlace}
         hasToolPanel

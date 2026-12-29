@@ -27,22 +27,22 @@ const isChosen = (name: string) => button(name).ariaPressed === "true";
 
 test("ペンと壁紙・家具は、どちらか片方だけを選べる", async () => {
   render(<Toolbar />);
-  await userEvent.click(button("ペン質問・メモ"));
+  await userEvent.click(button("ペンメモ"));
   await userEvent.click(button("壁紙・家具・カメラ"));
 
-  expect(isChosen("ペン質問・メモ")).toBe(false);
+  expect(isChosen("ペンメモ")).toBe(false);
   expect(isChosen("壁紙・家具・カメラ")).toBe(true);
 });
 
 test("道具は、もう一度押すと歩く状態に戻り、まだ使えない道具は選べない", async () => {
   render(<Toolbar />);
-  expect(isChosen("ペン質問・メモ")).toBe(false);
+  expect(isChosen("ペンメモ")).toBe(false);
 
-  await userEvent.click(button("ペン質問・メモ"));
-  expect(isChosen("ペン質問・メモ")).toBe(true);
+  await userEvent.click(button("ペンメモ"));
+  expect(isChosen("ペンメモ")).toBe(true);
 
-  await userEvent.click(button("ペン質問・メモ"));
-  expect(isChosen("ペン質問・メモ")).toBe(false);
+  await userEvent.click(button("ペンメモ"));
+  expect(isChosen("ペンメモ")).toBe(false);
 
   await userEvent.click(button("壁紙・家具・カメラ"));
   await userEvent.click(button("壁紙・家具・カメラ"));

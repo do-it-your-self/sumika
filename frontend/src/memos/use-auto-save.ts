@@ -17,7 +17,7 @@ interface AutoSaveOptions {
 
 /**
  * 書いたメモを、打つ手が止まるたびと、ノートが消えるときに残す。
- * 全部消したら、残したメモも消す。
+ * 何か書くまでは残さず、全部消したら、残したメモも消す。
  */
 export function useAutoSave(options: AutoSaveOptions) {
   const [report, setReport] = useState<{
@@ -93,6 +93,6 @@ function isSame(saved: Written | undefined, written: Written): boolean {
   );
 }
 
-function isBlank({ strokes, text, note_strokes }: Written): boolean {
-  return strokes.length === 0 && !text.trim() && note_strokes.length === 0;
+function isBlank({ text, note_strokes }: Written): boolean {
+  return !text.trim() && note_strokes.length === 0;
 }
