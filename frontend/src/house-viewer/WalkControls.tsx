@@ -1,10 +1,9 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { GroundMap } from "../ground/ground-map";
 import { Walker } from "../ground/walker";
 import type { Destination } from "./destination";
 import { listenToDrag } from "./drag";
 import { lookByDrag } from "./drag-look";
-import { DEFAULT_EYE_HEIGHT, raise } from "./eye-height";
 import { canCaptureMouse, listenToMouseLook } from "./mouse-look";
 import type { SplatScene } from "./splat-scene";
 import {
@@ -53,18 +52,13 @@ export function WalkControls({
   eyeHeightRef.current = eyeHeight;
   const sensitivityRef = useRef(lookSensitivity);
   sensitivityRef.current = lookSensitivity;
-  const walkerRef = useRef<Walker>(null);
   const stickRef = useRef(STANDING_STILL);
-  const [hasVisited, setHasVisited] = useState(
-    () => viewpointRef.current !== start,
-  );
 
   const ground = useMemo(() => new GroundMap(scene.splats), [scene]);
 
   useEffect(() => {
     let keys = STANDING_STILL;
     const walker = new Walker({ ground });
-    walkerRef.current = walker;
     if (viewpointRef.current === start) {
       walker.stand(start, eyeHeightRef.current);
     }
@@ -112,7 +106,6 @@ export function WalkControls({
   useEffect(() => {
     if (!destination) return;
     viewpointRef.current = destination.viewpoint;
-    setHasVisited(true);
 
     const stopHighlight = scene.highlight(destination.splats);
     const timer = setTimeout(stopHighlight, HIGHLIGHT_MS);
@@ -124,21 +117,6 @@ export function WalkControls({
 
   return (
     <div hidden={isHeld}>
-      {/* 別の階へ移ると、歩いては戻れない */}
-      {hasVisited && (
-        <button
-          type="button"
-          onClick={() => {
-            const returned = raise(start, eyeHeight - DEFAULT_EYE_HEIGHT);
-            viewpointRef.current = returned;
-            walkerRef.current?.stand(returned, eyeHeight);
-            setHasVisited(false);
-          }}
-          className="absolute top-16 right-4 portrait:top-28 rounded-full bg-panel shadow-md px-4 py-2.5 text-sm lg:landscape:top-4 lg:landscape:right-16"
-        >
-          最初の場所へ戻る
-        </button>
-      )}
       {/* 縦長の画面では、下に出したチャットの上に置く */}
       <div className="absolute bottom-[var(--stick-bottom,1.5rem)] left-6">
         <WalkStick
