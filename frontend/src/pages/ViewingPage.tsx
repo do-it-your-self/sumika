@@ -140,6 +140,8 @@ function House({
   useObjectInLink(visit);
   // 書いているメモの、もとの囲み。書いていない間は無い
   const [memoPlace, setMemoPlace] = useState<CircledPlace>();
+  // 札を押して開いたメモ
+  const [openedMemoId, setOpenedMemoId] = useState<number>();
   const [hasUnsavedMemo, setHasUnsavedMemo] = useState(false);
   // 画面を止めて、ペンで囲める間は true
   const [isCircling, setIsCircling] = useState(false);
@@ -153,7 +155,7 @@ function House({
   // 道具のパネル（メモのノートか、壁紙・家具）とチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  const hasNote = memoPlace !== undefined;
+  const hasNote = memoPlace !== undefined || openedMemoId !== undefined;
   const hasToolPanel = hasNote || isEditingImage;
   let tool: ViewingTool | undefined;
   if (hasNote || isCircling) tool = "pen";
@@ -173,13 +175,26 @@ function House({
   /** 道具を替える。残せていない分を消さないと答えられたら、替えずに false を返す */
   function changeTool(next?: ViewingTool) {
     if (!canDiscardUnsaved()) return false;
-    setHasUnsavedMemo(false);
-    setMemoPlace(undefined);
+    forgetNote();
     setIsCircling(next === "pen");
     setIsEditingImage(next === "image");
     // あとから開いた方を広げる
     if (next === "image") setIsChatFront(false);
     return true;
+  }
+
+  /** 残せていない分を聞かずに、ノートを閉じる */
+  function forgetNote() {
+    setHasUnsavedMemo(false);
+    setMemoPlace(undefined);
+    setOpenedMemoId(undefined);
+  }
+
+  function openMemo(memoId: number) {
+    setOpenedMemoId(memoId);
+    // あとから開いた方を広げる
+    setIsChatFront(false);
+    setIsNoteWide(false);
   }
 
   function writeMemo(place: CircledPlace) {
@@ -279,6 +294,10 @@ function House({
                     propertyId={propertyId}
                     scene={scene}
                     circled={memoPlace}
+                    openedId={openedMemoId}
+                    onOpen={openMemo}
+                    onClose={() => changeTool()}
+                    onDeleted={forgetNote}
                     onUnsavedChange={setHasUnsavedMemo}
                     panel={{
                       place: notePlace,

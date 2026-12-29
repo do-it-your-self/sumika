@@ -24,6 +24,10 @@ import { MAX_IMAGES, type PaperAction, type PaperHistory } from "./note-paper";
 
 interface MemoNoteProps {
   panel: NotePanel;
+  /** 見出しと紙の間に出す、囲んだ所の画像 */
+  picture: ReactNode;
+  /** 開いたときに打ってある文 */
+  initialText: string;
   /** 打った文字（Markdown）が変わったとき */
   onTextChange: (text: string) => void;
   /** 紙に手書きした線と、貼った画像 */
@@ -31,7 +35,7 @@ interface MemoNoteProps {
   onAction: (action: PaperAction) => void;
   /** 見出しの名前の右に置くもの。自動保存の様子 */
   saveMark: ReactNode;
-  /** 紙の下に置くもの。残せないわけ */
+  /** 紙の下に置くもの。残せないわけと、閉じる・消すボタン */
   children: ReactNode;
 }
 
@@ -42,6 +46,8 @@ interface MemoNoteProps {
  */
 export function MemoNote({
   panel,
+  picture,
+  initialText,
   onTextChange,
   history,
   onAction,
@@ -176,7 +182,9 @@ export function MemoNote({
         hidden={isCollapsed}
         className="flex min-h-0 flex-1 flex-col motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-150"
       >
+        {picture}
         <NotePaper
+          initialText={initialText}
           sheetRef={sheetRef}
           isPen={isPen}
           pen={pen}

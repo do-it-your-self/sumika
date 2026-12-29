@@ -24,6 +24,8 @@ interface NotePaperProps {
   onPenChange: (pen: Pen) => void;
   history: PaperHistory;
   onAction: (action: PaperAction) => void;
+  /** 開いたときに打ってある文 */
+  initialText: string;
   /** 打った文字（Markdown）が変わったとき */
   onTextChange: (text: string) => void;
 }
@@ -36,6 +38,7 @@ export function NotePaper({
   onPenChange,
   history,
   onAction,
+  initialText,
   onTextChange,
 }: NotePaperProps) {
   const { strokes, images } = history.present;
@@ -73,7 +76,11 @@ export function NotePaper({
           }}
         >
           <Suspense fallback={<div />}>
-            <MarkdownEditor label="メモ" onChange={onTextChange} />
+            <MarkdownEditor
+              label="メモ"
+              initialText={initialText}
+              onChange={onTextChange}
+            />
           </Suspense>
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
             <NoteImages

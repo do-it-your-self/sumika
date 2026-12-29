@@ -9,6 +9,8 @@ export type SaveState = "untouched" | "saving" | "saved" | "failed" | "outside";
 
 interface AutoSaveOptions {
   written: Written;
+  /** 前に残したメモを書き足すときの、番号と残してある内容 */
+  kept?: { id: number; content: Written };
   /** はじめて残し、メモの番号を返す。札を立てる所が無ければ null */
   create: (written: Written) => Promise<number | null>;
   /** saved は、残せている内容 */
@@ -18,7 +20,8 @@ interface AutoSaveOptions {
 
 /**
  * 書いたメモを、打つ手が止まるたびと、ノートが消えるときに残す。
- * 何か書くまでは残さず、全部消したら、残したメモも消す。
+ * 新しいメモは、何か書くまでは残さず、全部消したら、残したメモも消す。
+ * 前に残したメモは、空にしても消さない。discard で消す。
  */
 export function useAutoSave(options: AutoSaveOptions) {
   const [report, setReport] = useState<{
@@ -28,17 +31,24 @@ export function useAutoSave(options: AutoSaveOptions) {
   const latest = useRef(options);
   latest.current = options;
   // 残せた内容と、そのメモの番号
-  const stored = useRef<{ id: number | null; content?: Written }>({ id: null });
+  const stored = useRef<{ id: number | null; content?: Written }>(
+    options.kept ?? { id: null },
+  );
+  // 消した後は、残さない
+  const isDiscarded = useRef(false);
   // 保存は 1 つずつ。重なると、同じメモが 2 つできる
   const queue = useRef(Promise.resolve());
 
   const save = useCallback(() => {
     async function store() {
-      const { written, create, rewrite, remove } = latest.current;
+      const { written, kept, create, rewrite, remove } = latest.current;
       let { id } = stored.current;
+      if (isDiscarded.current) return;
       if (isSame(stored.current.content, written)) return;
       try {
         if (isBlank(written)) {
+          // 打ち直している途中で空になっても、前に残したメモは消さない
+          if (kept) return;
           if (id !== null) await remove(id);
           stored.current = { id: null, content: written };
           setReport({ state: "untouched" });
@@ -58,6 +68,21 @@ export function useAutoSave(options: AutoSaveOptions) {
       }
     }
     queue.current = queue.current.then(store);
+  }, []);
+
+  /** 残したメモがあれば消して、この先は残さない。消せなければ失敗する */
+  const discard = useCallback(async () => {
+    isDiscarded.current = true;
+    // 保存している途中なら、終わってから消す
+    await queue.current;
+    const { id } = stored.current;
+    if (id === null) return;
+    try {
+      await latest.current.remove(id);
+    } catch (error) {
+      isDiscarded.current = false;
+      throw error;
+    }
   }, []);
 
   const { text, note_strokes, images } = options.written;
@@ -83,7 +108,7 @@ export function useAutoSave(options: AutoSaveOptions) {
     [save],
   );
 
-  return { state, save };
+  return { state, save, discard };
 }
 
 function isSame(saved: Written | undefined, written: Written): boolean {

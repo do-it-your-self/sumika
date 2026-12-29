@@ -40,6 +40,7 @@ function sceneWith(surfaces: Record<number, HousePoint>) {
         .filter(Boolean)
         .map((point) => ({ point, splats: [[7, 0.6]] }))
         .at(0) ?? null,
+    canvas: document.createElement("canvas"),
     capture: () => document.createElement("canvas"),
   } as unknown as SplatScene;
 }

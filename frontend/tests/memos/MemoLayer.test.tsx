@@ -44,6 +44,9 @@ const CIRCLED: CircledPlace = {
   object: { object_id: 3, name: "棚" },
 };
 
+/** 家を描く canvas */
+const HOUSE_CANVAS = document.createElement("canvas");
+
 let surface: [number, number, number] | null;
 let memos: MemoDetail[];
 let sent: NewMemo[];
@@ -75,13 +78,22 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(
     "data:image/jpeg;base64,AAAA",
   );
+  // jsdom は、画面の上の要素も、受け取った画像の URL も持たない
+  document.elementFromPoint = () => null;
+  URL.createObjectURL = () => "blob:memo";
+  URL.revokeObjectURL = () => {};
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (input) => {
       const request = input as Request;
-      if (request.method === "GET") return Response.json(memos);
-      if (isBroken) return Response.json({}, { status: 500 });
       const { pathname } = new URL(request.url);
+      if (request.method === "GET") {
+        if (pathname.endsWith("/memos")) return Response.json(memos);
+        return new Response("絵", {
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      }
+      if (isBroken) return Response.json({}, { status: 500 });
       if (request.method === "DELETE") {
         deleted.push(pathname);
         return new Response(null, { status: 204 });
@@ -109,13 +121,14 @@ afterEach(() => {
 
 function House() {
   const [circled, setCircled] = useState<CircledPlace>();
+  const [openedId, setOpenedId] = useState<number>();
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
   const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
   const [scene] = useState(
     () =>
       ({
-        canvas: document.createElement("canvas"),
+        canvas: HOUSE_CANVAS,
         viewpoint: VIEWPOINT,
         onDraw: (listener: () => void) => {
           listener();
@@ -137,6 +150,10 @@ function House() {
         capture: () => document.createElement("canvas"),
       }) as unknown as SplatScene,
   );
+  function closeNote() {
+    setCircled(undefined);
+    setOpenedId(undefined);
+  }
   return (
     <>
       {/* 内見の画面で、囲みの「メモを残す」を押すと、ノートが出る */}
@@ -147,6 +164,10 @@ function House() {
         propertyId={7}
         scene={scene}
         circled={circled}
+        openedId={openedId}
+        onOpen={setOpenedId}
+        onClose={closeNote}
+        onDeleted={closeNote}
         onUnsavedChange={() => {}}
         panel={{
           place: notePlace,
@@ -157,7 +178,7 @@ function House() {
         }}
       />
       {/* 内見の画面で、ツールバーのペンをもう一度押すと、ノートが消える */}
-      <button type="button" onClick={() => setCircled(undefined)}>
+      <button type="button" onClick={closeNote}>
         ペンをやめる
       </button>
       <button type="button" onClick={() => setIsNoteCollapsed(true)}>
@@ -212,8 +233,7 @@ function stubImageReading() {
   vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
     fillRect: () => {},
     drawImage: () => {},
-    translate: () => {},
-    scale: () => {},
+    setTransform: () => {},
     stroke: () => {},
   } as unknown as CanvasRenderingContext2D);
 }
@@ -414,16 +434,20 @@ test("ノートを見出しだけにしても、書いたものは残り、押�
   expect((await editor()).state.doc.toString()).toBe("網戸");
 });
 
-test("札には、ノートの最初の行を出し、押すと全部を出す", async () => {
+test("札には囲んだ所の画像とノートの最初の行を出し、押すとノートに開く", async () => {
   memos = [{ ...MEMO, text: "## 窓\n- [x] 網戸を確かめた" }];
   openHouse();
 
   const tag = await button("棚のメモ");
   expect(tag.textContent).toBe("窓");
+  expect(tag.querySelector("img")?.getAttribute("alt")).toBe("囲んだ所");
 
   fireEvent.click(tag);
-  expect(tag.textContent).toContain("網戸を確かめた");
-  expect(screen.getByRole("img", { name: "済み" })).toBeTruthy();
+  expect((await editor()).state.doc.toString()).toBe(
+    "## 窓\n- [x] 網戸を確かめた",
+  );
+  // 開いている間は、札を出さない
+  expect(screen.queryByRole("button", { name: "棚のメモ" })).toBeNull();
 });
 
 test("画像を変えたメモの札を押すと、作った画像と元の画像を見られる", async () => {
@@ -470,15 +494,108 @@ test("壁の向こうにあるメモの札は、出さない", async () => {
   expect(tag.closest("[hidden]")).not.toBeNull();
 });
 
-test("札を押して、メモを消せる", async () => {
+test("札を押して開いたノートで、メモを消せる", async () => {
   memos = [MEMO];
   openHouse();
   fireEvent.click(await button("棚のメモ"));
   fireEvent.click(await button("メモを消す"));
 
-  await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "棚のメモ" })).toBeNull(),
-  );
+  await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]));
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "棚のメモ" })).toBeNull();
+});
+
+test("開いたメモに書き足すと、同じメモを書き直す", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  const view = await editor();
+
+  act(() => view.dispatch({ changes: { from: 2, insert: "を確かめる" } }));
+
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  expect(rewritten[0]).toEqual({
+    path: "/api/memos/5/note",
+    body: { text: "網戸を確かめる", note_strokes: [], images: [] },
+  });
+  expect(sent).toEqual([]);
+});
+
+test("開いたメモは、打ち直す途中で空になっても消さない", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  const view = await editor();
+
+  act(() => view.dispatch({ changes: { from: 0, to: 2 } }));
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+
+  expect(deleted).toEqual([]);
+  expect(rewritten).toEqual([]);
+});
+
+test("開いたメモに貼ってある画像は、ノートに出し、送り直さない", async () => {
+  const place = { id: "a", x: 0.1, y: 0.2, width: 0.5, ratio: 1 };
+  memos = [{ ...MEMO, images: [place] }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await screen.findByRole("img", { name: "貼った画像" });
+  const view = await editor();
+
+  act(() => view.dispatch({ changes: { from: 0, insert: "台所" } }));
+
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  expect(rewritten[0].body).toEqual({
+    text: "台所",
+    note_strokes: [],
+    images: [place],
+  });
+});
+
+test("マウスを捕まえて押すと、中央の点に重なる札のメモが開く", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  document.elementFromPoint = () =>
+    document.querySelector("[data-memo-id] button");
+  openHouse();
+  await button("棚のメモ");
+
+  // 捕まえていないマウスは、押した所の要素に届くので、中央の札は開かない
+  fireEvent.pointerDown(window, { button: 0 });
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+
+  Object.defineProperty(document, "pointerLockElement", {
+    configurable: true,
+    get: () => HOUSE_CANVAS,
+  });
+  fireEvent.pointerDown(window, { button: 0 });
+
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+  Reflect.deleteProperty(document, "pointerLockElement");
+});
+
+test("書いている間のノートには、囲んだ所の画像を出す", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+
+  const picture = await screen.findByRole("img", { name: "囲んだ所" });
+  expect(picture.getAttribute("src")).toBe("data:image/jpeg;base64,AAAA");
+  // まだ何も書いていないので、消すものが無い
+  expect(screen.queryByRole("button", { name: "メモを消す" })).toBeNull();
+});
+
+test("書き始めたメモを消すと、残した分も消してノートを閉じる", async () => {
+  openHouse();
+  await typeMemo("網戸");
+  await mark("残しました");
+
+  fireEvent.click(await button("メモを消す"));
+
+  await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]));
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  // 閉じるときに、送り直さない
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(sent).toHaveLength(1);
+  expect(rewritten).toEqual([]);
 });
 
 test("道具で色と太さを選んでから書くと、その色と太さで残る", async () => {

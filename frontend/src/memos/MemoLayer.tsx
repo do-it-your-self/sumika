@@ -3,6 +3,7 @@ import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoTags } from "./MemoTags";
 import { MemoWriter } from "./MemoWriter";
 import type { NotePanel } from "./note-panel";
+import { OpenedMemo } from "./OpenedMemo";
 import { useMemos } from "./use-memos";
 
 interface MemoLayerProps {
@@ -10,6 +11,14 @@ interface MemoLayerProps {
   scene: SplatScene;
   /** 渡すと、その囲みのメモを書き始める。書いていない間は無い */
   circled?: CircledPlace;
+  /** 渡すと、そのメモを開いて書き足せる */
+  openedId?: number;
+  /** 札を押したとき */
+  onOpen: (memoId: number) => void;
+  /** ノートの「閉じる」を押したとき */
+  onClose: () => void;
+  /** ノートのメモを消し終えたとき */
+  onDeleted: () => void;
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
   panel: NotePanel;
@@ -20,27 +29,20 @@ export function MemoLayer({
   propertyId,
   scene,
   circled,
-  onUnsavedChange,
-  panel,
+  openedId,
+  onOpen,
+  ...rest
 }: MemoLayerProps) {
   const stored = useMemos(propertyId);
-  const { memos, isLoadingError, deletion } = stored;
+  const { memos, isLoadingError } = stored;
+  const note = { propertyId, scene, memos: stored, ...rest };
 
-  if (circled) {
-    return (
-      <MemoWriter
-        scene={scene}
-        propertyId={propertyId}
-        circled={circled}
-        memos={stored}
-        onUnsavedChange={onUnsavedChange}
-        panel={panel}
-      />
-    );
-  }
+  if (circled) return <MemoWriter {...note} circled={circled} />;
+  const opened = memos.find(({ id }) => id === openedId);
+  if (opened) return <OpenedMemo key={opened.id} {...note} memo={opened} />;
   return (
     <>
-      <MemoTags scene={scene} memos={memos} deletion={deletion} />
+      <MemoTags scene={scene} memos={memos} onOpen={onOpen} />
       {isLoadingError && (
         <p
           role="alert"
