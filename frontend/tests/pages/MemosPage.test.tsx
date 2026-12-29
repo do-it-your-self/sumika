@@ -30,6 +30,7 @@ const SCENE = {
   text: "## 窓\n- 網戸を確かめる",
   note_strokes: [],
   has_edited_picture: false,
+  images: [],
   viewpoint: { x: 1, y: 1.5, z: -2, yaw: 0.5, pitch: 0 },
 };
 const MEMO: MemoSummary = {

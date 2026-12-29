@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { createPortal } from "react-dom";
 import type { CircledPlace } from "../api";
 import { Handwriting } from "../handwriting/Handwriting";
-import type { Stroke } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { composeMemo } from "./compose-memo";
 import { MemoNote } from "./MemoNote";
 import type { NotePanel } from "./note-panel";
+import { BLANK_PAPER, changePaper, type PastedImage } from "./note-paper";
 import { SaveMark } from "./SaveMark";
 import { useAutoSave } from "./use-auto-save";
 import type { useMemos } from "./use-memos";
@@ -32,10 +32,11 @@ export function MemoWriter({
   panel,
 }: MemoWriterProps) {
   const [text, setText] = useState("");
-  const [noteStrokes, setNoteStrokes] = useState<Stroke[]>([]);
+  const [history, dispatch] = useReducer(changePaper, BLANK_PAPER);
   const written = {
     text,
-    note_strokes: noteStrokes,
+    note_strokes: history.present.strokes,
+    images: history.present.images,
   };
   const { state, save } = useAutoSave({
     written,
@@ -55,10 +56,14 @@ export function MemoWriter({
       });
       return created.id;
     },
-    rewrite: (id, { text, note_strokes }) =>
+    rewrite: (id, { text, note_strokes, images }, saved) =>
       rewriting.mutateAsync({
         path: { memo_id: id },
-        body: { text, note_strokes },
+        body: {
+          text,
+          note_strokes,
+          images: withoutStored(images, saved?.images),
+        },
       }),
     remove: (id) => deletion.mutateAsync({ path: { memo_id: id } }),
   });
@@ -83,8 +88,8 @@ export function MemoWriter({
           <MemoNote
             panel={panel}
             onTextChange={setText}
-            strokes={noteStrokes}
-            onStrokesChange={setNoteStrokes}
+            history={history}
+            onAction={dispatch}
             saveMark={<SaveMark state={state} onSave={save} />}
           >
             {state === "outside" && (
@@ -97,4 +102,13 @@ export function MemoWriter({
         )}
     </>
   );
+}
+
+/** 前に残した画像は、中身を送り直さない。 */
+function withoutStored(images: PastedImage[], stored: PastedImage[] = []) {
+  const sent = new Set(stored.map(({ id }) => id));
+  return images.map(({ data, ...place }) => {
+    if (sent.has(place.id)) return place;
+    return { ...place, data };
+  });
 }

@@ -17,7 +17,7 @@ const CIRCLED: Circled = {
   ],
   objectId: 3,
 };
-const WRITTEN = { text: "網戸", note_strokes: [] };
+const WRITTEN = { text: "網戸", note_strokes: [], images: [] };
 
 beforeEach(() => {
   // jsdom は canvas を持たない

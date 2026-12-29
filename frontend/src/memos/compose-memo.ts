@@ -1,6 +1,7 @@
-import type { NewMemo } from "../api";
+import type { NewMemo, NoteStroke } from "../api";
 import { centerOf, drawStrokes, type Stroke } from "../handwriting/strokes";
 import type { SplatScene, VisibleSurface } from "../house-viewer/splat-scene";
+import type { PastedImage } from "./note-paper";
 
 /** サムネイルの縦の画素数 */
 const THUMBNAIL_HEIGHT = 360;
@@ -8,7 +9,8 @@ const THUMBNAIL_HEIGHT = 360;
 /** 書いた人がノートに残すもの */
 export interface Written {
   text: string;
-  note_strokes: Stroke[];
+  note_strokes: NoteStroke[];
+  images: PastedImage[];
 }
 
 /** 家の画面で囲んだ所。objectId は、囲んだ物。物でない所なら null */

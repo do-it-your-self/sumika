@@ -268,6 +268,7 @@ test("作った画像を家の上に重ね、メモに残し、元の画像に�
       strokes: [CIRCLE],
       text: "壁を白く",
       note_strokes: [],
+      images: [],
       anchor: [1, 1, 0],
       splats: [[7, 0.6]],
       object_id: null,

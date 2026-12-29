@@ -26,6 +26,7 @@ const MEMO: MemoDetail = {
   strokes: [[[0, 0]]],
   text: "",
   note_strokes: [],
+  images: [],
   viewpoint: VIEWPOINT,
   anchor: [1, 1, 0],
   object: {
@@ -103,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function House() {
@@ -191,14 +193,45 @@ async function typeMemo(text: string) {
   act(() => view.dispatch({ changes: { from: 0, insert: text } }));
 }
 
+/** 線を 1 本引く。 */
+function draw(paper: HTMLElement) {
+  fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
+  fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
+  fireEvent.lostPointerCapture(paper, { pointerId: 1 });
+}
+
+/** jsdom は画像を開けないので、横長の画像が開けたことにする。 */
+function stubImageReading() {
+  vi.stubGlobal("createImageBitmap", async () => ({
+    width: 400,
+    height: 200,
+    close: () => {},
+  }));
+  // 同じ canvas の偽物を、サムネイルに囲みの線を描くところでも使う
+  vi.stubGlobal("Path2D", class {});
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
+    fillRect: () => {},
+    drawImage: () => {},
+    translate: () => {},
+    scale: () => {},
+    stroke: () => {},
+  } as unknown as CanvasRenderingContext2D);
+}
+
+async function pasteImage() {
+  fireEvent.click(await button("メモを書く"));
+  await editor();
+  const file = new File(["x"], "kitchen.png", { type: "image/png" });
+  fireEvent.paste(screen.getByRole("region", { name: "メモのノート" }), {
+    clipboardData: { files: [file] },
+  });
+}
+
 /** 「手書き」に切り替えて、紙に線を 1 本引く。 */
 async function drawInNote() {
   fireEvent.click(await button("メモを書く"));
   fireEvent.click(await button("手書きする"));
-  const paper = screen.getByRole("img", { name: "ノートに手書きする所" });
-  fireEvent.pointerDown(paper, { pointerId: 1, clientX: 100, clientY: 50 });
-  fireEvent.pointerMove(paper, { pointerId: 1, clientX: 150, clientY: 75 });
-  fireEvent.lostPointerCapture(paper, { pointerId: 1 });
+  draw(screen.getByRole("img", { name: "ノートに手書きする所" }));
 }
 
 /** 自動で残るのを待つ時間。打つ手が止まってから 0.8 秒で残し始める */
@@ -215,6 +248,7 @@ test("打つ手が止まると、自動で残して、チェックを出す", as
       strokes: [CIRCLED.line],
       text: "網戸を確かめる",
       note_strokes: [],
+      images: [],
       anchor: [1, 1, 0],
       splats: [[7, 0.6]],
       object_id: 3,
@@ -235,7 +269,7 @@ test("残した後に打ち足すと、同じメモを書き直す", async () =>
   await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
   expect(rewritten[0]).toEqual({
     path: "/api/memos/5/note",
-    body: { text: "網戸を確かめる", note_strokes: [] },
+    body: { text: "網戸を確かめる", note_strokes: [], images: [] },
   });
   expect(sent).toHaveLength(1);
 });
@@ -286,10 +320,14 @@ test("ノートに手書きした線は、広げる前の紙の幅を 1 とし�
 
   await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
   expect(sent[0].note_strokes).toEqual([
-    [
-      [0.2841, 0.142],
-      [0.4261, 0.2131],
-    ],
+    {
+      points: [
+        [0.2841, 0.142],
+        [0.4261, 0.2131],
+      ],
+      color: "black",
+      width: "medium",
+    },
   ]);
 });
 
@@ -311,7 +349,7 @@ test("手書きを消して何も無くなると、残したメモも消す", as
   await drawInNote();
   await mark("残しました");
 
-  fireEvent.click(await button("1 本消す"));
+  fireEvent.click(await button("戻る"));
 
   await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]), AUTO_SAVE);
 });
@@ -441,4 +479,102 @@ test("札を押して、メモを消せる", async () => {
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: "棚のメモ" })).toBeNull(),
   );
+});
+
+test("道具で色と太さを選んでから書くと、その色と太さで残る", async () => {
+  openHouse();
+  fireEvent.click(await button("メモを書く"));
+  fireEvent.click(await button("手書きする"));
+  fireEvent.click(await button("赤"));
+  fireEvent.click(await button("太い線"));
+  draw(screen.getByRole("img", { name: "ノートに手書きする所" }));
+
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+  expect(sent[0].note_strokes).toMatchObject([
+    { color: "red", width: "thick" },
+  ]);
+});
+
+test("戻ると線が 1 本消え、進むと元に戻る", async () => {
+  openHouse();
+  await drawInNote();
+  draw(screen.getByRole("img", { name: "ノートに手書きする所" }));
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+  expect(sent[0].note_strokes).toHaveLength(2);
+
+  fireEvent.click(await button("戻る"));
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  fireEvent.click(await button("進む"));
+  await waitFor(() => expect(rewritten).toHaveLength(2), AUTO_SAVE);
+
+  expect(rewritten.map(({ body }) => body)).toMatchObject([
+    { note_strokes: [{}] },
+    { note_strokes: [{}, {}] },
+  ]);
+});
+
+test("貼った画像は中身ごと残し、次の保存では中身を送らない", async () => {
+  stubImageReading();
+  openHouse();
+  await pasteImage();
+
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+  const [image] = sent[0].images ?? [];
+  expect(image).toEqual({
+    id: expect.any(String),
+    x: 0.1,
+    y: 0.15,
+    width: 0.7,
+    ratio: 0.5,
+    data: "AAAA",
+  });
+
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 0, insert: "台所" } }));
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  const { data, ...place } = image;
+  expect(rewritten[0].body).toMatchObject({ images: [place] });
+  expect(JSON.stringify(rewritten[0].body)).not.toContain(data);
+});
+
+test("画像を掴んで動かすと、動かした先で残る", async () => {
+  stubImageReading();
+  openHouse();
+  await pasteImage();
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+
+  const picture = screen.getByRole("img", { name: "貼った画像" });
+  fireEvent.pointerDown(picture, { pointerId: 1, clientX: 10, clientY: 10 });
+  fireEvent.pointerMove(picture, {
+    pointerId: 1,
+    clientX: 45.2,
+    clientY: 80.4,
+  });
+  fireEvent.lostPointerCapture(picture, { pointerId: 1 });
+
+  await waitFor(() => expect(rewritten).toHaveLength(1), AUTO_SAVE);
+  const { images } = rewritten[0].body as { images: unknown[] };
+  expect(images).toMatchObject([{ x: 0.2, y: 0.35, width: 0.7 }]);
+});
+
+test("貼った画像を消して何も無くなると、残したメモも消す", async () => {
+  stubImageReading();
+  openHouse();
+  await pasteImage();
+  await mark("残しました");
+
+  fireEvent.click(await button("画像を消す"));
+
+  await waitFor(() => expect(deleted).toEqual(["/api/memos/5"]), AUTO_SAVE);
+});
+
+test("開けない画像は、貼らずに知らせる", async () => {
+  vi.stubGlobal("createImageBitmap", () => Promise.reject(new Error("broken")));
+  openHouse();
+  await pasteImage();
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "画像を読み込めませんでした",
+  );
+  expect(screen.queryByRole("img", { name: "貼った画像" })).toBeNull();
 });

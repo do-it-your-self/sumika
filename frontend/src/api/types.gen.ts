@@ -1147,10 +1147,11 @@ export type MemoDetail = {
      *
      * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
-    note_strokes: Array<Array<[
-        number,
-        number
-    ]>>;
+    note_strokes: Array<NoteStroke>;
+    /**
+     * Images
+     */
+    images: Array<NoteImagePlace>;
     /**
      * Strokes
      *
@@ -1211,10 +1212,11 @@ export type MemoNote = {
      *
      * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
-    note_strokes: Array<Array<[
-        number,
-        number
-    ]>>;
+    note_strokes: Array<NoteStroke>;
+    /**
+     * Images
+     */
+    images?: Array<NoteImage>;
 };
 
 /**
@@ -1251,10 +1253,11 @@ export type MemoScene = {
      *
      * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
-    note_strokes: Array<Array<[
-        number,
-        number
-    ]>>;
+    note_strokes: Array<NoteStroke>;
+    /**
+     * Images
+     */
+    images: Array<NoteImagePlace>;
     /**
      * Has Edited Picture
      *
@@ -1386,10 +1389,11 @@ export type NewMemo = {
      *
      * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
      */
-    note_strokes?: Array<Array<[
-        number,
-        number
-    ]>>;
+    note_strokes?: Array<NoteStroke>;
+    /**
+     * Images
+     */
+    images?: Array<NoteImage>;
     /**
      * Strokes
      *
@@ -1526,6 +1530,95 @@ export type NewPropertyScan = {
      * 内見で最初に見せるか
      */
     is_default: boolean;
+};
+
+/**
+ * NoteImage
+ *
+ * 書いた人が送る、ノートに貼った画像。
+ */
+export type NoteImage = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Ratio
+     *
+     * 高さ ÷ 幅
+     */
+    ratio: number;
+    /**
+     * Data
+     *
+     * JPEG の画像。貼ったときに送り、残した後は送らない
+     */
+    data?: string | null;
+};
+
+/**
+ * NoteImagePlace
+ *
+ * ノートに貼った画像の、紙の上の置き場所。長さの単位は、手書きの線と同じ。
+ */
+export type NoteImagePlace = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Width
+     */
+    width: number;
+    /**
+     * Ratio
+     *
+     * 高さ ÷ 幅
+     */
+    ratio: number;
+};
+
+/**
+ * NoteStroke
+ *
+ * ノートの紙に手書きした 1 本の線。
+ */
+export type NoteStroke = {
+    /**
+     * Points
+     */
+    points: Array<[
+        number,
+        number
+    ]>;
+    /**
+     * Color
+     */
+    color: 'black' | 'red' | 'blue' | 'green';
+    /**
+     * Width
+     */
+    width: 'thin' | 'medium' | 'thick';
 };
 
 /**
@@ -4802,6 +4895,10 @@ export type UpdateMemoNoteErrors = {
      */
     413: ErrorMessage;
     /**
+     * 画像が JPEG ではない
+     */
+    415: ErrorMessage;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -4928,6 +5025,48 @@ export type GetMemoPictureResponses = {
 };
 
 export type GetMemoPictureResponse = GetMemoPictureResponses[keyof GetMemoPictureResponses];
+
+export type GetMemoImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/memos/{memo_id}/images/{image_id}';
+};
+
+export type GetMemoImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMemoImageError = GetMemoImageErrors[keyof GetMemoImageErrors];
+
+export type GetMemoImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetMemoImageResponse = GetMemoImageResponses[keyof GetMemoImageResponses];
 
 export type DeleteMemoData = {
     body?: never;
