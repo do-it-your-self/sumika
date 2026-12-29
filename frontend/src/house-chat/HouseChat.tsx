@@ -89,7 +89,7 @@ export function HouseChat({
         aria-label="チャット"
         hidden={!isOpen}
         data-open={isOpen || undefined}
-        className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-300 ${height}`}
+        className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
       >
         {isCollapsed && (
           <CollapsedHeader
@@ -116,7 +116,7 @@ export function HouseChat({
         {/* 見出しだけにするときは、枠が縮み終えるまで、中身を残す */}
         <div
           hidden={isCollapsed}
-          className={`flex-1 motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-300 ${bodyHeight}`}
+          className={`flex-1 motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-150 ${bodyHeight}`}
         >
           <InquirySwitch
             propertyId={propertyId}

@@ -26,7 +26,7 @@
   --animate-sweep: sweep 1.2s ease-in-out infinite;
 
   /* ツールバーの上の案内と、チャットとメモのパネルが、少し下から、ふわっと出る */
-  --animate-emerge: emerge 0.2s ease-out;
+  --animate-emerge: emerge 0.12s ease-out;
 
   @keyframes emerge {
     from {
@@ -36,7 +36,7 @@
   }
 
   /* 動きの間だけ、中身の高さを保つ。長さは、パネルの高さが変わる時間にそろえる */
-  --animate-hold: hold 0.3s;
+  --animate-hold: hold 0.15s;
 
   @keyframes hold {
     from,

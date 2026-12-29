@@ -74,7 +74,7 @@ export function MemoNote({
     <section
       id="memo-note"
       aria-label="メモのノート"
-      className={`pointer-events-auto flex w-88 max-w-full basis-0 flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-300 ${height}`}
+      className={`pointer-events-auto flex w-88 max-w-full basis-0 flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
     >
       {isCollapsed && (
         <CollapsedHeader icon={NotebookPen} name="メモ" onExpand={onExpand} />
@@ -117,7 +117,7 @@ export function MemoNote({
       {/* 見出しだけにするときは、枠が縮み終えるまで、中身を残す */}
       <div
         hidden={isCollapsed}
-        className="flex min-h-0 flex-1 flex-col motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-300"
+        className="flex min-h-0 flex-1 flex-col motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-150"
       >
         <div className="min-h-0 flex-1 overflow-auto">
           <div
