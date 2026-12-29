@@ -85,7 +85,7 @@ export function CirclingLayer({
         onRemove={circling.remove}
       />
       {/* ツールバーの上に出す。下の所にも線を引けるように、操作は通す */}
-      <p className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto w-max rounded-full bg-panel px-4 text-sm leading-10 shadow-md">
+      <p className="pointer-events-none absolute inset-x-0 bottom-24 mx-auto flex w-max justify-center overflow-hidden whitespace-nowrap rounded-full bg-panel px-4 text-sm leading-10 shadow-md motion-safe:animate-emerge">
         メモを残したい場所をペンで囲んでください
       </p>
     </>
