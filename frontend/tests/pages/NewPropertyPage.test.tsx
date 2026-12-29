@@ -144,7 +144,7 @@ async function openConfirmation() {
   await seesStep("確認");
 }
 
-test("物件の管理から順に入力して登録すると、完了を知らせ、戻ったホームの一覧に出る", async () => {
+test("物件の管理から順に入力して登録すると、完了を知らせ、戻った物件の管理の一覧に出る", async () => {
   open();
   await openConfirmation();
   expect(screen.getByText("見本県見本市 1-2-3")).toBeTruthy();
@@ -161,7 +161,7 @@ test("物件の管理から順に入力して登録すると、完了を知ら�
     scans: [{ splat_file_id: 7, label: "家の中", is_default: true }],
   });
 
-  await user.click(screen.getByRole("link", { name: "ホームへ戻る" }));
+  await user.click(screen.getByRole("link", { name: "物件の管理へ戻る" }));
   await screen.findByRole("link", { name: /見本レジデンス 101/ });
 });
 
@@ -328,13 +328,13 @@ test("入力の途中で、別のタブから戻ったときの読み直しに�
   );
 });
 
-test("何も入力していなければ、最初の歩から、そのままホームへ戻る", async () => {
+test("何も入力していなければ、最初の歩から、そのまま物件の管理へ戻る", async () => {
   open("/properties/new");
   await seesStep("物件の情報");
 
   await back();
 
-  await screen.findByRole("heading", { name: "物件一覧" });
+  await screen.findByRole("heading", { name: "物件の管理" });
 });
 
 test("入力があれば、最初の歩から戻る前に確かめ、続けると入力が残る", async () => {
@@ -353,8 +353,10 @@ test("入力があれば、最初の歩から戻る前に確かめ、続ける�
   );
 
   await back();
-  await user.click(await screen.findByRole("link", { name: "ホームへ戻る" }));
-  await screen.findByRole("heading", { name: "物件一覧" });
+  await user.click(
+    await screen.findByRole("link", { name: "物件の管理へ戻る" }),
+  );
+  await screen.findByRole("heading", { name: "物件の管理" });
 });
 
 test("戻る矢印を 2 回続けて押しても、1 歩だけ戻る", async () => {

@@ -15,7 +15,7 @@ export function RegistrationComplete({
 
   return (
     <div className="grid gap-4">
-      <BackLink to="/" name="ホームへ戻る" />
+      <BackLink to="/company" name="物件の管理へ戻る" />
       <div className="mx-auto grid w-full max-w-2xl justify-items-center gap-6 rounded-2xl bg-panel px-4 py-16 text-center">
         <CircleCheck aria-hidden="true" className="size-12 text-accent" />
         <div className="grid gap-2">
