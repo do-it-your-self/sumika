@@ -25,24 +25,13 @@
   /* 残りの分からない待ちの間、バーの中を帯が流れる */
   --animate-sweep: sweep 1.2s ease-in-out infinite;
 
-  /* ツールバーの中央から出てくる案内。丸い形で上がりながら、左右に広がる */
-  --animate-emerge:
-    rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards,
-    widen 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.18s backwards;
+  /* ツールバーの上の案内が、少し下から、ふわっと出る */
+  --animate-emerge: emerge 0.2s ease-out;
 
-  @keyframes rise {
+  @keyframes emerge {
     from {
-      translate: 0 3.5rem;
-    }
-  }
-
-  /* 幅を変えるので、丸い端と影は途中も崩れない。終わりの値は、中身の幅より大きければよい */
-  @keyframes widen {
-    from {
-      max-width: 2.5rem;
-    }
-    to {
-      max-width: 22rem;
+      translate: 0 1rem;
+      opacity: 0;
     }
   }
 
