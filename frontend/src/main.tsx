@@ -3,6 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
+// サイト全体のフォント。使う太さだけを読み込む。指定は index.css の --font-sans
+import "@fontsource/zen-maru-gothic/400.css";
+import "@fontsource/zen-maru-gothic/700.css";
 import "./index.css";
 import { App } from "./App";
 import {
