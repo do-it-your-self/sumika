@@ -13,6 +13,7 @@ from botocore.config import Config as ClientConfig
 from fastapi.testclient import TestClient
 from jwt import PyJWKClient
 from moto import mock_aws
+from pydantic import SecretStr
 from sqlalchemy import Connection, create_engine, make_url, text
 from sqlalchemy.orm import Session
 
@@ -27,6 +28,8 @@ settings.database_url = development.set(database=f"{development.database}_test")
 settings.cognito_user_pool_id = "ap-northeast-1_TestPool"
 settings.cognito_web_client_id = "test-web-client"
 settings.development_login = False
+# .env にキーがあっても、本物の OpenAI には送らない
+settings.openai_api_key = SecretStr("")
 
 from app.authentication import access_token  # noqa: E402
 from app.companies.models import Company  # noqa: E402

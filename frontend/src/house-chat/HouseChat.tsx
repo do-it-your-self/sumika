@@ -25,9 +25,9 @@ interface HouseChatProps {
   onVisitObject: (objectId: number) => void;
   /** 開閉のボタンを置く所（ツールバーの中） */
   buttonPlace: HTMLElement | null;
-  /** メモのノートが、同じ列に出ている */
-  hasNote: boolean;
-  /** ノートと両方を開いているときに、チャットの方を広げる */
+  /** 道具のパネル（メモのノートなど）が、同じ列に出ている */
+  hasToolPanel: boolean;
+  /** パネルと両方を開いているときに、チャットの方を広げる */
   isFront: boolean;
   onFrontChange: (isFront: boolean) => void;
 }
@@ -44,7 +44,7 @@ export function HouseChat({
   circling,
   onVisitObject,
   buttonPlace,
-  hasNote,
+  hasToolPanel,
   isFront,
   onFrontChange,
 }: HouseChatProps) {
@@ -86,8 +86,8 @@ export function HouseChat({
     setIsOpen(false);
     onFrontChange(false);
   }
-  // ノートの下で見出しだけになっている間は、ボタンを押しても閉じずに広げる
-  const isCollapsed = hasNote && !isFront;
+  // パネルの下で見出しだけになっている間は、ボタンを押しても閉じずに広げる
+  const isCollapsed = hasToolPanel && !isFront;
   function toggle() {
     if (isOpen && !isCollapsed) close();
     else open();
@@ -98,10 +98,10 @@ export function HouseChat({
     onVisitObject(objectId);
   }
 
-  // ノートがある列では、残りの高さを使う
+  // パネルがある列では、残りの高さを使う
   let height =
     "min-h-72 flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:flex-none short:h-full short:min-h-0 short:flex-none";
-  if (hasNote) height = "min-h-0 flex-1";
+  if (hasToolPanel) height = "min-h-0 flex-1";
   if (isCollapsed) height = "flex-none";
 
   return (

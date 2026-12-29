@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     chat_whole_documents_length: NonNegativeInt = 20_000
     # 長い資料から探すときに、手がかりを聞くモデル。答える前に考えるのを、止められるものに限る
     chat_search_model: str = "claude-haiku-5-5"
+    # 無くても、内見の画像を変えるほかの API は動く
+    openai_api_key: SecretStr = SecretStr("")
+    image_edit_model: str = "gpt-image-2.6-flare"
+    # low、medium、high、xhigh、max。高いほど、費用と時間が増える
+    image_edit_quality: str = "low"
     # 防犯の指摘の重さを分ける高さ。地面か足場の上から、窓やドアの下端まで
     security_high_max_height_m: float = 1.0
     security_medium_max_height_m: float = 2.0

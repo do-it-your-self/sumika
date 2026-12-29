@@ -12,7 +12,7 @@ from app.objects.models import SceneObject
 class Memo(Base):
     """内見のメモ：書いた人か、同じ内見用の URL から開いた人だけが見られる。
 
-    サムネイルの中身は保存先にある。
+    サムネイルと画像の中身は保存先にある。
     """
 
     __tablename__ = "memos"
@@ -29,7 +29,14 @@ class Memo(Base):
     anchor: Mapped[list[float]] = mapped_column(JSONB)
     viewpoint: Mapped[dict[str, Any]] = mapped_column(JSONB)
     thumbnail_path: Mapped[str] = mapped_column(Text)
+    # AI で変えた画像を残したメモにだけ、両方が入る
+    original_picture_path: Mapped[str | None] = mapped_column(Text)
+    edited_picture_path: Mapped[str | None] = mapped_column(Text)
     root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     object: Mapped[SceneObject | None] = relationship()
+
+    @property
+    def has_edited_picture(self) -> bool:
+        return self.edited_picture_path is not None

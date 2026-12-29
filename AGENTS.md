@@ -59,7 +59,7 @@ Windows と PowerShell を使う。
 
 - 2 つはそろえる。画面だけ `true` だと API に断られ、API だけ `true` だと画面がログインを求める
 - `startup.bat` で起動するときは、`.env` に書いても、スクリプトが入れる値が優先される
-- `ANTHROPIC_API_KEY` は逆で、`backend\.env` にあれば、Windows の環境変数に同じ名前の値があっても、`.env` の値を使う
+- `ANTHROPIC_API_KEY` と `OPENAI_API_KEY` は逆で、`backend\.env` にあれば、Windows の環境変数に同じ名前の値があっても、`.env` の値を使う
 
 飛ばすのは、次の条件がそろったときだけ。
 
@@ -84,6 +84,15 @@ Windows と PowerShell を使う。
 発行した内見用の URL の先頭は、画面をビルドするときの環境変数 `VITE_PUBLIC_SITE_URL`（例：`https://sumika.example`）で決まる。
 入れないと、画面を開いているアドレスになる。開発では入れなくてよい。
 公開の環境では、デプロイのときに、`infra\production\terraform.tfvars` の `site_url` と同じ値が入る。
+
+## 画像を作る API のキー
+
+内見のツールバーの「壁紙・家具・カメラ」は、見ている画面の画像と指示の文を OpenAI に送り、変えた画像を作る。
+使うには、OpenAI の API キーを、`backend\.env` の `OPENAI_API_KEY` に書く。秘密なので、Git に入れない。無くても、ほかの機能は動く。
+
+- 作るたびに、費用がかかる。回数の上限は無いので、OpenAI の管理画面で、利用額の上限か通知を設定する
+- モデルと品質は、`IMAGE_EDIT_MODEL`（標準は `gpt-image-2.6-flare`）と `IMAGE_EDIT_QUALITY`（標準は `low`）で替えられる
+- 自動テストは、キーがあっても OpenAI には送らない
 
 ## スキャンの読み込み
 
@@ -136,7 +145,7 @@ uv run python scripts/upload_scan.py ..\data\scans\<家>\<撮影日>\<バージ�
 | --- | --- |
 | 資料のファイル | `documents/<物件 ID>/<資料 ID>/<ランダムな名前>` |
 | 物件の画像 | `documents/<物件 ID>/images/<ランダムな名前>` |
-| メモの画像 | `documents/<物件 ID>/memos/<ランダムな名前>` |
+| メモの画像（サムネイルと、AI で変える前と後の画像） | `documents/<物件 ID>/memos/<ランダムな名前>` |
 
 資料と物件の画像を小さくした絵は、元のファイルの隣に、名前の後ろへ `-thumbnail` を付けて置く。
 
@@ -212,8 +221,8 @@ terraform init
 terraform apply
 ```
 
-5. Claude の Console で、本番用の API キーを作り、月の利用額の上限を決める
-6. リポジトリの直下で、API のシークレットを AWS の Parameter Store に入れる。Claude のキーを貼り付ける。S3 のキーは自動で作られる
+5. Claude の Console と OpenAI の管理画面で、それぞれ本番用の API キーを作り、利用額の上限を決める。OpenAI では、組織の本人確認が要ることがある
+6. リポジトリの直下で、API のシークレットを AWS の Parameter Store に入れる。Claude のキーと OpenAI のキーを、順に貼り付ける。S3 のキーは自動で作られる。あとから片方だけを替えるときは、もう片方は何も貼り付けずに Enter を押す
 
 ```powershell
 uv run --no-project --with boto3 python infra/scripts/set_production_secrets.py

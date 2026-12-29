@@ -67,7 +67,7 @@ beforeEach(() => {
         circling={NOT_CIRCLING}
         onVisitObject={(id) => visited.push(id)}
         buttonPlace={buttonPlace}
-        hasNote={false}
+        hasToolPanel={false}
         isFront={false}
         onFrontChange={() => {}}
       />
@@ -328,7 +328,7 @@ function ChatBesideNote({ buttonPlace }: { buttonPlace: HTMLElement }) {
         circling={NOT_CIRCLING}
         onVisitObject={() => {}}
         buttonPlace={buttonPlace}
-        hasNote
+        hasToolPanel
         isFront={isFront}
         onFrontChange={setIsFront}
       />

@@ -31,7 +31,7 @@ from app.property_documents.thumbnails import thumbnail_path  # noqa: E402
 from app.settings import settings  # noqa: E402
 from app.uploads.document_paths import (  # noqa: E402
     document_file_path,
-    memo_thumbnail_path,
+    memo_picture_path,
     property_image_path,
 )
 from app.uploads.storage import get_s3_client  # noqa: E402
@@ -115,7 +115,7 @@ def find_moves(session: Session, bucket: str) -> Iterator[tuple[str, str, Update
     for memo, property_id in memos:
         old = memo.thumbnail_path
         if old.startswith(OLD_PREFIXES):
-            new = memo_thumbnail_path(property_id, name_of(old))
+            new = memo_picture_path(property_id, name_of(old))
             yield old, new, change(Memo, "thumbnail_path", memo.id, old, new)
 
 

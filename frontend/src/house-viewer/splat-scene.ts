@@ -272,11 +272,14 @@ export class SplatScene {
     return this.sightWatch.add(point, needsCheck, onChange);
   }
 
-  /** 今の画面を、縦 height px に縮めた絵にする。 */
-  capture(height: number): HTMLCanvasElement {
+  /** 今の画面を、縦 height px に縮めた絵にする。width を渡さなければ、縦横比は画面のまま。 */
+  capture(
+    height: number,
+    width = Math.round(height * this.camera.aspect),
+  ): HTMLCanvasElement {
     const picture = document.createElement("canvas");
     picture.height = height;
-    picture.width = Math.round(height * this.camera.aspect);
+    picture.width = width;
     // WebGL の絵は、描いた直後にしか読めない
     this.draw();
     picture

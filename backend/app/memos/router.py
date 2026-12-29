@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -7,19 +9,21 @@ from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.memos.models import Memo
 from app.memos.ownership import OwnMemo, OwnMemos
 from app.memos.schemas import MemoDetail, MemoNote, MemoScene, MemoSummary, NewMemo
-from app.memos.writing import THUMBNAIL_TYPE, delete_memo, rewrite_note, save_memo
+from app.memos.writing import PICTURE_TYPE, delete_memo, rewrite_note, save_memo
 from app.objects.models import SceneObject
 from app.scans.stored_files import ScanStorage
-from app.uploads.storage import UploadStorage
+from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
 from app.viewing.default_scan import default_scan_of
 from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import ViewableProperty
 
 router = APIRouter(responses=UNAUTHORIZED | NOT_FOUND)
 
-# サムネイルと、長い手書きの線が入る大きさ。
+# 長い手書きの線が入る大きさ
+MAX_NOTE_BYTES = 2_000_000
+# さらに、サムネイルと、AI で変える前と後の画像が入る大きさ。
 # ログインを確かめる前に本文を受け取るので、ログインしていない人が送れる大きさも、これで決まる
-MAX_MEMO_BYTES = 2_000_000
+MAX_MEMO_BYTES = 13_000_000
 
 
 @router.get("/properties/{property_id}/memos", operation_id="listMemos")
@@ -43,7 +47,7 @@ def list_memos(
     max_body_size=MAX_MEMO_BYTES,
     responses={
         413: {"model": ErrorMessage, "description": "メモが大きすぎる"},
-        415: {"model": ErrorMessage, "description": "サムネイルが JPEG ではない"},
+        415: {"model": ErrorMessage, "description": "サムネイルか画像が JPEG ではない"},
     },
 )
 def create_memo(
@@ -62,7 +66,7 @@ def create_memo(
 @router.put(
     "/memos/{memo_id}/note",
     operation_id="updateMemoNote",
-    max_body_size=MAX_MEMO_BYTES,
+    max_body_size=MAX_NOTE_BYTES,
     responses={413: {"model": ErrorMessage, "description": "メモが大きすぎる"}},
 )
 def update_memo_note(note: MemoNote, memo: OwnMemo, session: DatabaseSession) -> MemoDetail:
@@ -101,16 +105,40 @@ def list_own_memos(own: OwnMemos, session: DatabaseSession) -> list[MemoSummary]
     operation_id="getMemoThumbnail",
     response_class=Response,
     responses={
-        200: {"content": {THUMBNAIL_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
+        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
     },
 )
 def get_memo_thumbnail(memo: OwnMemo, storage: UploadStorage) -> Response:
     """メモを書いたときの画面。"""
+    return _send_picture(memo, memo.thumbnail_path, storage)
+
+
+@router.get(
+    "/memos/{memo_id}/pictures/{version}",
+    operation_id="getMemoPicture",
+    response_class=Response,
+    responses={
+        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+def get_memo_picture(
+    version: Literal["original", "edited"], memo: OwnMemo, storage: UploadStorage
+) -> Response:
+    """AI で変える前（original）か、変えた後（edited）の画像。"""
+    path = memo.edited_picture_path
+    if version == "original":
+        path = memo.original_picture_path
+    if path is None:
+        raise HTTPException(404, "このメモには、AI で変えた画像がありません")
+    return _send_picture(memo, path, storage)
+
+
+def _send_picture(memo: Memo, path: str, storage: LocalFolder | S3Bucket) -> Response:
     if memo.root != storage.location:
-        raise HTTPException(404, "サムネイルが、今の保存先にありません")
+        raise HTTPException(404, "画像が、今の保存先にありません")
     return Response(
-        storage.read(memo.thumbnail_path),
-        media_type=THUMBNAIL_TYPE,
+        storage.read(path),
+        media_type=PICTURE_TYPE,
         # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
         headers={"Cache-Control": "no-store"},
     )

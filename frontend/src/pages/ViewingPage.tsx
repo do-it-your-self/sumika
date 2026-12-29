@@ -20,6 +20,7 @@ import {
 } from "../house-viewer/eye-height";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import { ImageEditLayer } from "../image-editing/ImageEditLayer";
 import { useLookSensitivity } from "../look-sensitivity/use-look-sensitivity";
 import { MemoLayer } from "../memos/MemoLayer";
 import { useObjectInLink } from "../object-visit/object-in-link";
@@ -29,7 +30,7 @@ import { HouseMap } from "../rooms/HouseMap";
 import { fetchSplat } from "../viewing/fetch-splat";
 import { usePlaceToReturn } from "../viewing/place-to-return";
 import { ViewingMenu } from "../viewing/ViewingMenu";
-import { ViewingToolbar } from "../viewing/ViewingToolbar";
+import { type ViewingTool, ViewingToolbar } from "../viewing/ViewingToolbar";
 import { viewpointInLink } from "../viewing/viewpoint-in-link";
 import {
   DEFAULT_QUALITY,
@@ -134,30 +135,37 @@ function House({
   const [memoPlace, setMemoPlace] = useState<CircledPlace>();
   const [hasUnsavedMemo, setHasUnsavedMemo] = useState(false);
   const circling = useCircling();
+  const [isEditingImage, setIsEditingImage] = useState(false);
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
   const [chatButtonPlace, setChatButtonPlace] = useState<HTMLElement | null>(
     null,
   );
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
-  // メモのノートとチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
+  // 道具のパネル（メモのノートか、壁紙・家具）とチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
   const hasNote = firstStrokes !== undefined;
-  const isHeld = firstStrokes !== undefined || circling.isActive;
+  const hasToolPanel = hasNote || isEditingImage;
+  let tool: ViewingTool | undefined;
+  if (hasNote || circling.isActive) tool = "pen";
+  if (isEditingImage) tool = "image";
+  const isHeld = tool !== undefined;
 
   function changeEyeHeight(next: number) {
     viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
     setEyeHeight(next);
   }
 
-  function changePen(isPenChosen: boolean) {
-    if (isPenChosen === isHeld) return;
+  function changeTool(next?: ViewingTool) {
     // 打ったばかりの分は、ノートを閉じるときに残る。残せなかった分があるときだけ聞く
     if (hasUnsavedMemo && !window.confirm("残せていない分は消えます。")) return;
     setHasUnsavedMemo(false);
     setFirstStrokes(undefined);
-    if (isPenChosen) circling.start();
+    if (next === "pen") circling.start();
     else circling.finish();
+    setIsEditingImage(next === "image");
+    // あとから開いた方を広げる
+    if (next === "image") setIsChatFront(false);
   }
 
   function writeMemo(strokes: Stroke[], place?: CircledPlace) {
@@ -175,7 +183,7 @@ function House({
     visit(objectId);
   }
 
-  // 右の列（地図、メモのノート、チャット）の左右と下の端
+  // 右の列（地図、道具のパネル、チャット）の左右と下の端
   let columnEdges = "right-4 bottom-24 portrait:left-4 xl:bottom-4";
   // 広げたノートとチャットは、左上の「戻る」の右から始める。
   // 下の中央を通るので、どの幅でもツールバーの上で止める
@@ -220,7 +228,19 @@ function House({
                       places={askedPlaces}
                     />
                   )}
-                  {!circling.isActive && (
+                  {isEditingImage && (
+                    <ImageEditLayer
+                      propertyId={propertyId}
+                      scene={scene}
+                      onUnsavedChange={setHasUnsavedMemo}
+                      panel={{
+                        place: notePlace,
+                        isCollapsed: isChatFront,
+                        onExpand: () => setIsChatFront(false),
+                      }}
+                    />
+                  )}
+                  {!circling.isActive && !isEditingImage && (
                     <MemoLayer
                       propertyId={propertyId}
                       scene={scene}
@@ -269,8 +289,8 @@ function House({
         </ErrorBoundary>
         {/* 家を読み込んでいる間も、チャットを開けるように、家の表示の外に置く */}
         <ViewingToolbar
-          isPenChosen={isHeld}
-          onPenChange={changePen}
+          chosen={tool}
+          onChoose={changeTool}
           chatPlaceRef={setChatButtonPlace}
         />
         <PropertyBar name={viewing.property_name} isVisitor={isVisitor} />
@@ -282,20 +302,20 @@ function House({
             この物の場所へ移れませんでした。
           </p>
         )}
-        {/* 右上のメニューの下に、地図、メモのノート、チャットを並べる。
-          ノートを出している間は、メニューを隠すので、上の端から使う。
+        {/* 右上のメニューの下に、地図、道具のパネル、チャットを並べる。
+          道具のパネルを出している間は、メニューを隠すので、上の端から使う。
           下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
         <div
-          className={`pointer-events-none absolute top-28 z-10 flex flex-col items-end gap-2 has-[#memo-note]:top-4 has-[#source-page]:z-30 portrait:top-40 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[#memo-note]:flex-col short:has-[#memo-note]:items-end ${columnEdges}`}
+          className={`pointer-events-none absolute top-28 z-10 flex flex-col items-end gap-2 has-[[data-tool-panel]]:top-4 has-[#source-page]:z-30 portrait:top-40 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[[data-tool-panel]]:flex-col short:has-[[data-tool-panel]]:items-end ${columnEdges}`}
         >
           <div
             ref={setMapPlace}
             data-held={isHeld || undefined}
-            data-note={hasNote || undefined}
+            data-tool={hasToolPanel || undefined}
             // 囲んでいる間は、消すとチャットの大きさが変わるので、場所を残す。
-            // ノートを出している間は、場所もノートに譲る
-            className="flex min-h-0 flex-col data-held:invisible data-note:hidden portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
+            // 道具のパネルを出している間は、場所もパネルに譲る
+            className="flex min-h-0 flex-col data-held:invisible data-tool:hidden portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
           />
           <div ref={setNotePlace} className="contents" />
           <HouseChat
@@ -306,7 +326,7 @@ function House({
             circling={circling}
             onVisitObject={visitObject}
             buttonPlace={chatButtonPlace}
-            hasNote={hasNote}
+            hasToolPanel={hasToolPanel}
             isFront={isChatFront}
             onFrontChange={setIsChatFront}
           />

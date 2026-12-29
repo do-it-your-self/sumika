@@ -3,6 +3,7 @@ import type { MemoDetail } from "../api";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoMarkdown } from "./MemoMarkdown";
+import { MemoPictures } from "./MemoPictures";
 import { firstLineOf, nameMemo } from "./memo-name";
 import type { useMemos } from "./use-memos";
 
@@ -100,6 +101,11 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
           >
             <MemoFace memo={memo} isOpen={isOpen} />
           </button>
+          {isOpen && memo.has_edited_picture && (
+            <div className="w-64">
+              <MemoPictures memoId={memo.id} />
+            </div>
+          )}
           {isOpen && <DeleteMemoButton memo={memo} deletion={deletion} />}
         </div>
         <div className="h-4 w-0.5 bg-panel" />

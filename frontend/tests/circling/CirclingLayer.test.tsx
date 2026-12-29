@@ -122,7 +122,7 @@ function House() {
         circling={circling}
         onVisitObject={() => {}}
         buttonPlace={buttonPlace}
-        hasNote={false}
+        hasToolPanel={false}
         isFront={false}
         onFrontChange={() => {}}
       />
