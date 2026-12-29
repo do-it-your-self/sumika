@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { Link } from "react-router";
 import {
   getCurrentCompanyOptions,
   listCompanyPropertiesOptions,
@@ -23,6 +25,13 @@ export function CompanyPage() {
           <p className="wrap-anywhere text-foreground/70">{company?.name}</p>
         )}
       </div>
+      <Link
+        to="/properties/new"
+        className="flex items-center justify-center gap-2 rounded-2xl border-2 border-wood/50 border-dashed py-3 font-bold text-sm text-wood hover:border-wood hover:bg-panel"
+      >
+        <Plus aria-hidden="true" className="size-5" />
+        物件を登録する
+      </Link>
       {properties.isPending && <PropertyRowFrames isLoading />}
       {properties.isError && <PropertyListFailure />}
       {properties.isSuccess && <PropertyList properties={properties.data} />}

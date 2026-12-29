@@ -12,12 +12,10 @@ export function HomeLayout() {
     // data-light は、明るい画面の印（index.css と index.html）
     <div data-light className="flex min-h-dvh flex-col bg-paper text-ink">
       <HomeHeader user={user} />
-      <div className="flex flex-1 flex-col lg:flex-row">
-        {user && <HomeMenu isCompany={user.isCompany} />}
-        <main className="min-w-0 flex-1 p-4 sm:p-6">
-          <Outlet />
-        </main>
-      </div>
+      {user && <HomeMenu isCompany={user.isCompany} />}
+      <main className="min-w-0 flex-1 p-4 sm:p-6">
+        <Outlet />
+      </main>
     </div>
   );
 }
