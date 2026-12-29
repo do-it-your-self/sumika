@@ -14,10 +14,8 @@ import type { useMemos } from "./use-memos";
 interface MemoWriterProps {
   propertyId: number;
   scene: SplatScene;
-  /** 家の画面の上の線。囲みをメモにするときの、囲んだ線。囲まずに書くときは空 */
-  firstStrokes: Stroke[];
-  /** メモにする囲み。囲まずに書くときは無い */
-  circled?: CircledPlace;
+  /** メモにする囲み */
+  circled: CircledPlace;
   memos: ReturnType<typeof useMemos>;
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
@@ -28,7 +26,6 @@ interface MemoWriterProps {
 export function MemoWriter({
   propertyId,
   scene,
-  firstStrokes,
   circled,
   memos: { creation, rewriting, deletion },
   onUnsavedChange,
@@ -37,14 +34,13 @@ export function MemoWriter({
   const [text, setText] = useState("");
   const [noteStrokes, setNoteStrokes] = useState<Stroke[]>([]);
   const written = {
-    strokes: firstStrokes,
     text,
     note_strokes: noteStrokes,
   };
   const { state, save } = useAutoSave({
     written,
     create: async (content) => {
-      const memo = composeMemo(scene, content, circled);
+      const memo = composeMemo(scene, circled, content);
       if (!memo) return null;
       const created = await creation.mutateAsync({
         path: { property_id: propertyId },
@@ -72,7 +68,7 @@ export function MemoWriter({
           viewBox="-0.5 -0.5 1 1"
           className="absolute left-1/2 h-full -translate-x-1/2 overflow-visible"
         >
-          <Handwriting strokes={firstStrokes} />
+          <Handwriting strokes={[circled.line]} />
         </svg>
       </div>
       {panel.place &&
@@ -82,13 +78,13 @@ export function MemoWriter({
             onTextChange={setText}
             strokes={noteStrokes}
             onStrokesChange={setNoteStrokes}
+            saveMark={<SaveMark state={state} onSave={save} />}
           >
             {state === "outside" && (
-              <p role="alert" className="text-alert">
+              <p role="alert" className="p-3 text-alert">
                 家が写っていない所です。家の方を向いてから書いてください
               </p>
             )}
-            <SaveMark state={state} onSave={save} />
           </MemoNote>,
           panel.place,
         )}

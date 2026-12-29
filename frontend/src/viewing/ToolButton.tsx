@@ -23,7 +23,7 @@ export function ToolButton({
       title={title}
       disabled={!onClick}
       onClick={onClick}
-      className="grid size-14 place-content-center rounded-full outline-accent enabled:not-aria-pressed:hover:bg-foreground/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid"
+      className="grid size-14 place-content-center rounded-full outline-accent enabled:not-aria-pressed:hover:bg-foreground/10 disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-background"
       {...props}
     >
       <Icon aria-hidden="true" className="size-7" />

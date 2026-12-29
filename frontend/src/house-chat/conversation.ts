@@ -6,7 +6,6 @@ import type {
   CircledPlace,
   ConversationDetail,
 } from "../api";
-import type { CircledView } from "../circling/circled-view";
 
 export type { Basis };
 export type FailureReason = AnswerFailure["reason"];
@@ -21,10 +20,8 @@ export interface Paragraph {
 export interface Exchange {
   id: number;
   question: string;
-  /** 画面を囲んで質問したときの、囲んだ所。囲んでいなければ空 */
+  /** 前に画面を囲んで質問したときの、囲んだ所。囲んでいなければ空 */
   places: CircledPlace[];
-  /** もう一度質問するときに送る、囲んだ画面 */
-  circled: CircledView | null;
   paragraphs: Paragraph[];
   progress:
     | { type: "answering" }
@@ -35,16 +32,11 @@ export interface Exchange {
     | { type: "stopped" };
 }
 
-export function startExchange(
-  id: number,
-  question: string,
-  circled: CircledView | null,
-): Exchange {
+export function startExchange(id: number, question: string): Exchange {
   return {
     id,
     question,
-    places: circled?.places ?? [],
-    circled,
+    places: [],
     paragraphs: [],
     progress: { type: "answering" },
   };
@@ -55,7 +47,7 @@ export function restoreExchanges({ messages }: ConversationDetail): Exchange[] {
   const exchanges: Exchange[] = [];
   for (const message of messages) {
     if (message.role === "user") {
-      const exchange = startExchange(exchanges.length, message.body, null);
+      const exchange = startExchange(exchanges.length, message.body);
       exchanges.push({ ...exchange, places: message.circled ?? [] });
       continue;
     }

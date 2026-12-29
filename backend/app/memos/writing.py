@@ -76,7 +76,7 @@ def _find_circled_object(session: Session, scan_id: int, object_id: int) -> Scen
 
 def rewrite_note(session: Session, memo: Memo, note: MemoNote) -> None:
     """ノートを書き直す。家の画面の線と、札を立てる所と、画面の画像は変えない。"""
-    if not (memo.strokes or note.text.strip() or note.note_strokes):
+    if not (note.text.strip() or note.note_strokes):
         raise HTTPException(422, "何か書いてから残してください")
     memo.text = note.text
     memo.note_strokes = note.note_strokes

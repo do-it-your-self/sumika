@@ -1,6 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ChatQuestion, ConversationDetail } from "../api";
-import { type CircledView, screenOf } from "../circling/circled-view";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import {
   type Exchange,
@@ -25,8 +24,6 @@ export interface Conversation {
 export function useConversation(
   propertyId: number,
   viewpointRef: RefObject<Viewpoint>,
-  /** 次の質問に付ける、囲んだ画面 */
-  circled: CircledView | null,
   /** 続ける会話。無ければ、新しく始める */
   saved: ConversationDetail | undefined,
 ): Conversation {
@@ -41,27 +38,19 @@ export function useConversation(
   // 画面を離れたら、答えの残りを受け取らない
   useEffect(() => () => answeringRef.current?.abort(), []);
 
-  async function send(
-    earlier: Exchange[],
-    question: string,
-    circled: CircledView | null,
-  ) {
+  async function send(earlier: Exchange[], question: string) {
     // 続けて 2 回押されても、1 回だけ送る
     if (answeringRef.current) return;
     const answering = new AbortController();
     answeringRef.current = answering;
 
-    let exchange = startExchange(earlier.length, question, circled);
+    let exchange = startExchange(earlier.length, question);
     setExchanges([...earlier, exchange]);
     const body: ChatQuestion = {
       question,
       history: historyOf(earlier),
       viewpoint: viewpointRef.current,
     };
-    if (circled) {
-      body.viewpoint = circled.viewpoint;
-      body.screen = screenOf(circled);
-    }
     for await (const event of streamAnswer(
       propertyId,
       body,
@@ -94,10 +83,10 @@ export function useConversation(
   return {
     exchanges,
     isAnswering: last?.progress.type === "answering",
-    ask: (question) => send(exchanges, question, circled),
+    ask: (question) => send(exchanges, question),
     stop,
     askAgain: () => {
-      if (last) send(exchanges.slice(0, -1), last.question, last.circled);
+      if (last) send(exchanges.slice(0, -1), last.question);
     },
   };
 }

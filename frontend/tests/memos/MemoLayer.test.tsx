@@ -11,9 +11,8 @@ import {
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { MemoDetail, NewMemo } from "../../src/api";
+import type { CircledPlace, MemoDetail, NewMemo } from "../../src/api";
 import { client } from "../../src/api/client.gen";
-import type { Stroke } from "../../src/handwriting/strokes";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
 import { MemoLayer } from "../../src/memos/MemoLayer";
 import { createQueryClient } from "../../src/query-client";
@@ -34,6 +33,13 @@ const MEMO: MemoDetail = {
     label: { label_id: 1, name: "shelf", ja: "棚", kind: "object" },
   },
   created_at: "2026-01-01T00:00:00Z",
+};
+const CIRCLED: CircledPlace = {
+  line: [
+    [0, 0],
+    [0.1, 0.1],
+  ],
+  object: { object_id: 3, name: "棚" },
 };
 
 let surface: [number, number, number] | null;
@@ -98,8 +104,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function House({ circle = [] }: { circle?: Stroke[] }) {
-  const [firstStrokes, setFirstStrokes] = useState<Stroke[]>();
+function House() {
+  const [circled, setCircled] = useState<CircledPlace>();
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
   const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
@@ -130,13 +136,14 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
   );
   return (
     <>
-      <button type="button" onClick={() => setFirstStrokes(circle)}>
+      {/* 内見の画面で、囲みの「メモを残す」を押すと、ノートが出る */}
+      <button type="button" onClick={() => setCircled(CIRCLED)}>
         メモを書く
       </button>
       <MemoLayer
         propertyId={7}
         scene={scene}
-        firstStrokes={firstStrokes}
+        circled={circled}
         onUnsavedChange={() => {}}
         panel={{
           place: notePlace,
@@ -147,7 +154,7 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
         }}
       />
       {/* 内見の画面で、ツールバーのペンをもう一度押すと、ノートが消える */}
-      <button type="button" onClick={() => setFirstStrokes(undefined)}>
+      <button type="button" onClick={() => setCircled(undefined)}>
         ペンをやめる
       </button>
       <button type="button" onClick={() => setIsNoteCollapsed(true)}>
@@ -158,10 +165,10 @@ function House({ circle = [] }: { circle?: Stroke[] }) {
   );
 }
 
-function openHouse(circle?: Stroke[]) {
+function openHouse() {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <House circle={circle} />
+      <House />
     </QueryClientProvider>,
   );
 }
@@ -204,12 +211,12 @@ test("打つ手が止まると、自動で残して、チェックを出す", as
   await mark("残しました");
   expect(sent).toEqual([
     {
-      strokes: [],
+      strokes: [CIRCLED.line],
       text: "網戸を確かめる",
       note_strokes: [],
       anchor: [1, 1, 0],
       splats: [[7, 0.6]],
-      object_id: null,
+      object_id: 3,
       viewpoint: VIEWPOINT,
       thumbnail: "AAAA",
     },
@@ -258,27 +265,18 @@ test("待っている途中でペンをやめても、残す", async () => {
   await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
 });
 
-test("何も書かずにペンをやめると、何も残さない", async () => {
+test("何も書かなければ、待っても、ペンをやめても、残さない", async () => {
   openHouse();
   fireEvent.click(await button("メモを書く"));
   await editor();
+  // 自動で残し始める 0.8 秒より長く待つ
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  expect(sent).toEqual([]);
 
   fireEvent.click(await button("ペンをやめる"));
 
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(sent).toEqual([]);
-});
-
-test("囲んだ線から始めたメモは、何も書かなくても残る", async () => {
-  const circle: Stroke = [
-    [0, 0],
-    [0.1, 0.1],
-  ];
-  openHouse([circle]);
-  fireEvent.click(await button("メモを書く"));
-
-  await mark("残しました");
-  expect(sent[0].strokes).toEqual([circle]);
 });
 
 test("ノートに手書きした線は、広げる前の紙の幅を 1 とした座標で残る", async () => {

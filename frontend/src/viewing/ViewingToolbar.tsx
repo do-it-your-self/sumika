@@ -26,7 +26,7 @@ export function ViewingToolbar({
     >
       <ToolButton
         icon={PenLine}
-        label="ペン質問・メモ"
+        label="ペンメモ"
         aria-pressed={isPenChosen}
         onClick={() => onPenChange(!isPenChosen)}
       />

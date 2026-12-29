@@ -35,7 +35,9 @@ interface MemoNoteProps {
   /** 紙に手書きした線 */
   strokes: Stroke[];
   onStrokesChange: (strokes: Stroke[]) => void;
-  /** 紙の下に置くもの。自動保存の様子 */
+  /** 見出しの名前の右に置くもの。自動保存の様子 */
+  saveMark: ReactNode;
+  /** 紙の下に置くもの。残せないわけ */
   children: ReactNode;
 }
 
@@ -49,6 +51,7 @@ export function MemoNote({
   onTextChange,
   strokes,
   onStrokesChange,
+  saveMark,
   children,
 }: MemoNoteProps) {
   const { isCollapsed, isWide, onExpand, onToggleWide } = panel;
@@ -58,8 +61,8 @@ export function MemoNote({
 
   let inkStyle = "pointer-events-none absolute inset-0";
   if (isPen) inkStyle = "absolute inset-0";
-  let height = "min-h-0 flex-1";
-  if (isCollapsed) height = "flex-none";
+  let height = "min-h-0 grow";
+  if (isCollapsed) height = "min-h-14 grow-0";
   // 広げて右側に書いた線は、幅を戻しても、横にスクロールして見られる
   let inkWidth = 0;
   if (strokes.length > 0) {
@@ -71,46 +74,51 @@ export function MemoNote({
     <section
       id="memo-note"
       aria-label="メモのノート"
-      className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md ${height}`}
+      className={`pointer-events-auto flex w-88 max-w-full basis-0 flex-col overflow-hidden rounded-2xl bg-panel text-sm shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
     >
       {isCollapsed && (
         <CollapsedHeader icon={NotebookPen} name="メモ" onExpand={onExpand} />
       )}
-      <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
-        <div className="flex items-center p-1.5">
-          <PanelTitle icon={NotebookPen} name="メモ" />
-          {/* 右に寄せるので、「1 本消す」が出ても、右の 3 つは動かない */}
-          <div className="ml-auto flex gap-1">
-            {isPen && (
-              <NoteButton
-                icon={Undo2}
-                label="1 本消す"
-                disabled={strokes.length === 0}
-                onClick={() => onStrokesChange(strokes.slice(0, -1))}
-              />
-            )}
+      <div hidden={isCollapsed} className="flex items-center p-1.5">
+        <PanelTitle icon={NotebookPen} name="メモ" />
+        {saveMark}
+        {/* 右に寄せるので、「1 本消す」が出ても、右の 3 つは動かない */}
+        <div className="ml-auto flex gap-1">
+          {isPen && (
             <NoteButton
-              icon={Type}
-              label="文字を打つ"
-              aria-pressed={!isPen}
-              onClick={() => setIsPen(false)}
+              icon={Undo2}
+              label="1 本消す"
+              disabled={strokes.length === 0}
+              onClick={() => onStrokesChange(strokes.slice(0, -1))}
             />
-            <NoteButton
-              icon={PenLine}
-              label="手書きする"
-              aria-pressed={isPen}
-              onClick={() => setIsPen(true)}
-            />
-            {/* スマートフォンの幅では、広げる余地が無い */}
-            <NoteButton
-              icon={WidthIcon}
-              label="横に広げる"
-              aria-pressed={isWide}
-              onClick={onToggleWide}
-              className="max-sm:hidden"
-            />
-          </div>
+          )}
+          <NoteButton
+            icon={Type}
+            label="文字を打つ"
+            aria-pressed={!isPen}
+            onClick={() => setIsPen(false)}
+          />
+          <NoteButton
+            icon={PenLine}
+            label="手書きする"
+            aria-pressed={isPen}
+            onClick={() => setIsPen(true)}
+          />
+          {/* スマートフォンの幅では、広げる余地が無い */}
+          <NoteButton
+            icon={WidthIcon}
+            label="横に広げる"
+            aria-pressed={isWide}
+            onClick={onToggleWide}
+            className="max-sm:hidden"
+          />
         </div>
+      </div>
+      {/* 見出しだけにするときは、枠が縮み終えるまで、中身を残す */}
+      <div
+        hidden={isCollapsed}
+        className="flex min-h-0 flex-1 flex-col motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-150"
+      >
         <div className="min-h-0 flex-1 overflow-auto">
           <div
             className="relative grid min-h-full text-base leading-7"
@@ -129,7 +137,7 @@ export function MemoNote({
             </div>
           </div>
         </div>
-        <div className="grid gap-2 p-3">{children}</div>
+        {children}
       </div>
     </section>
   );
