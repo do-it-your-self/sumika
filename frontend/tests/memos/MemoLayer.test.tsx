@@ -423,6 +423,41 @@ test("ノートは、横に広げたり戻したりできる", async () => {
   expect((await button("横に広げる")).ariaPressed).toBe("true");
 });
 
+const OUTSIDE = "メモの外を押して閉じる";
+
+test("横に広げていなければ、ノートの外を押すと閉じて、打った分は残る", async () => {
+  openHouse();
+  await typeMemo("網戸");
+
+  fireEvent.click(await button(OUTSIDE));
+
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  await waitFor(() => expect(sent).toHaveLength(1), AUTO_SAVE);
+  expect(sent[0].text).toBe("網戸");
+});
+
+test("横に広げている間は、ノートの外を押して閉じられない", async () => {
+  openHouse();
+  await typeMemo("網戸");
+
+  fireEvent.click(await button("横に広げる"));
+
+  expect(screen.queryByRole("button", { name: OUTSIDE })).toBeNull();
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+});
+
+test("札から開いたメモも、ノートの外を押すと閉じる", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await editor();
+
+  fireEvent.click(await button(OUTSIDE));
+
+  expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
+  await button("棚のメモ");
+});
+
 test("ノートを見出しだけにしても、書いたものは残り、押すと広がる", async () => {
   openHouse();
   await typeMemo("網戸");

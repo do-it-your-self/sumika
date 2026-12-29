@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CircledPlace } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { MemoTags } from "./MemoTags";
@@ -15,7 +16,7 @@ interface MemoLayerProps {
   openedId?: number;
   /** 札を押したとき */
   onOpen: (memoId: number) => void;
-  /** ノートの「閉じる」を押したとき */
+  /** ノートの「閉じる」か、ノートの外の家の画面を押したとき */
   onClose: () => void;
   /** ノートのメモを消し終えたとき */
   onDeleted: () => void;
@@ -37,8 +38,28 @@ export function MemoLayer({
   const { memos } = stored;
   const note = { propertyId, scene, memos: stored, ...rest };
 
-  if (circled) return <MemoWriter {...note} circled={circled} />;
   const opened = memos.find(({ id }) => id === openedId);
-  if (opened) return <OpenedMemo key={opened.id} {...note} memo={opened} />;
+  let writing: ReactNode;
+  if (opened) {
+    writing = <OpenedMemo key={opened.id} {...note} memo={opened} />;
+  }
+  if (circled) writing = <MemoWriter {...note} circled={circled} />;
+  if (writing) {
+    return (
+      <>
+        {/* ノートを横に広げていない間は、家の画面を押すと閉じる。キーボードでは、ノートの「閉じる」を使う */}
+        {!rest.panel.isWide && (
+          <button
+            type="button"
+            aria-label="メモの外を押して閉じる"
+            tabIndex={-1}
+            onClick={rest.onClose}
+            className="absolute inset-0 cursor-pointer"
+          />
+        )}
+        {writing}
+      </>
+    );
+  }
   return <MemoTags scene={scene} memos={memos} onOpen={onOpen} />;
 }

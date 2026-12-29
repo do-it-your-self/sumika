@@ -43,7 +43,7 @@ export function ViewingToolbar({
       />
       <ToolButton
         icon={StickyNote}
-        label="メモの一覧"
+        label="メモ一覧"
         aria-haspopup="dialog"
         onClick={onOpenMemos}
       />

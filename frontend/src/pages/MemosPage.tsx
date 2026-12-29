@@ -4,7 +4,7 @@ import { OwnMemoList } from "../memos/OwnMemoList";
 export function MemosPage() {
   return (
     <div className="grid max-w-6xl gap-6">
-      <h1 className="font-bold text-2xl">メモの一覧</h1>
+      <h1 className="font-bold text-2xl">メモ一覧</h1>
       <OwnMemoList />
     </div>
   );

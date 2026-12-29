@@ -1,10 +1,15 @@
-import { MessageCircle, Minus } from "lucide-react";
+import { History, MessageCircle, Minus } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router";
 import type { ConversationDetail, DocumentPage } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
-import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
+import {
+  CollapsedHeader,
+  HEADER_BUTTON,
+  PanelTitle,
+} from "../viewing/panel-header";
 import { ToolButton } from "../viewing/ToolButton";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
@@ -52,6 +57,7 @@ export function HouseChat({
   const [isOpen, setIsOpen] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
+  const [inquiryPlace, setInquiryPlace] = useState<HTMLElement | null>(null);
 
   function open() {
     setIsOpen(true);
@@ -98,17 +104,27 @@ export function HouseChat({
             onExpand={() => onFrontChange(true)}
           />
         )}
-        <div
-          hidden={isCollapsed}
-          className="flex items-center justify-between p-1.5"
-        >
+        <div hidden={isCollapsed} className="flex items-center p-1.5">
           <PanelTitle icon={MessageCircle} name="チャット" />
+          {/* 内見用の URL から開いた人には、過去の会話の画面が無い */}
+          {!isVisitor && (
+            <Link
+              to="/conversations"
+              aria-label="過去の会話"
+              title="過去の会話"
+              className={HEADER_BUTTON}
+            >
+              <History aria-hidden="true" className="size-5" />
+            </Link>
+          )}
+          {/* 担当者への問い合わせのボタンは、InquirySwitch が描く */}
+          <div ref={setInquiryPlace} />
           <button
             type="button"
             aria-label="チャットをたたむ"
             title="チャットをたたむ"
             onClick={close}
-            className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
+            className={`ml-auto ${HEADER_BUTTON}`}
           >
             <Minus aria-hidden="true" className="size-5" />
           </button>
@@ -123,16 +139,13 @@ export function HouseChat({
             isVisitor={isVisitor}
             isInquiring={isInquiring}
             onSwitch={setIsInquiring}
+            buttonPlace={inquiryPlace}
           >
-            {(inquiryButton) => (
-              <ChatPanel
-                conversation={conversation}
-                hasHistory={!isVisitor}
-                inquiryButton={inquiryButton}
-                onVisitObject={visitObject}
-                onOpenPage={setOpenPage}
-              />
-            )}
+            <ChatPanel
+              conversation={conversation}
+              onVisitObject={visitObject}
+              onOpenPage={setOpenPage}
+            />
           </InquirySwitch>
         </div>
       </section>

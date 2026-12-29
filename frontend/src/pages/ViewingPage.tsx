@@ -235,8 +235,9 @@ function House({
 
   // 右の列（地図、道具のパネル、チャット）の左右と下の端
   let columnEdges = "right-4 bottom-24 portrait:left-4 xl:bottom-4";
-  // 囲んでいる間は、ツールバーの上に案内を出すので、重ならないように、その上で止める
-  if (isCircling) {
+  // 囲んでいる間は、ツールバーの上に案内を出すので、重ならないように、その上で止める。
+  // 壁紙・家具は、囲んだ後にパネルが動かないように、使っている間ずっと、その上で止める
+  if (isCircling || isEditingImage) {
     columnEdges = "right-4 bottom-36 portrait:left-4 xl:bottom-4";
   }
   // 広げたノートとチャットは、左上の「戻る」の右から始める。

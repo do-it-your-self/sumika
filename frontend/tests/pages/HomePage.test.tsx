@@ -89,6 +89,6 @@ test("カードを押すと詳細画面へ行ける。検索とお気に入り�
   expect(search).toHaveProperty("disabled", true);
   const favorites = screen.getByRole("button", { name: "お気に入り" });
   expect(favorites).toHaveProperty("disabled", true);
-  expect(screen.getByRole("link", { name: "メモの一覧" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "メモ一覧" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "物件の管理" })).toBeNull();
 });

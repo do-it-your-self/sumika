@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { CircleGuide } from "../circling/CircleGuide";
 import type { Stroke } from "../handwriting/strokes";
 import { WritingSurface } from "../handwriting/WritingSurface";
 import type { SplatScene } from "../house-viewer/splat-scene";
@@ -80,6 +81,9 @@ export function ImageEditLayer({
             >
               囲みを消す
             </button>
+          )}
+          {strokes.length === 0 && (
+            <CircleGuide>変えたい場所をペンで囲んでください</CircleGuide>
           )}
         </div>
       )}
