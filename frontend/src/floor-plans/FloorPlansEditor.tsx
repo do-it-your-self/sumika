@@ -6,8 +6,8 @@ import {
   getPlanCandidateImageOptions,
   getPlanCandidatePagesOptions,
 } from "../api/@tanstack/react-query.gen";
+import { HouseLoading } from "../house-viewer/HouseLoading";
 import { LoadFailure } from "../house-viewer/LoadFailure";
-import { LoadProgress } from "../house-viewer/LoadProgress";
 import { nameFloor } from "../overhead-map/name-floor";
 import { OverheadMap } from "../overhead-map/OverheadMap";
 import { SmallButton } from "../overhead-map/SmallButton";
@@ -203,7 +203,7 @@ export function FloorPlansEditor({
           </Frame>
         )}
         <Frame>
-          {map.status === "loading" && <LoadProgress percent={map.percent} />}
+          {map.status === "loading" && <HouseLoading />}
           {map.status === "failed" && <LoadFailure />}
           {picture && draft && (
             <PlanOnHouse

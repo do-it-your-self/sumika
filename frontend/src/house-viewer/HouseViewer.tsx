@@ -1,8 +1,8 @@
 import { type ReactNode, type RefObject, useRef } from "react";
 import type { Destination } from "./destination";
 import type { FetchFile } from "./download";
+import { HouseLoading } from "./HouseLoading";
 import { LoadFailure } from "./LoadFailure";
-import { LoadProgress } from "./LoadProgress";
 import type { SplatScene } from "./splat-scene";
 import { type SplatSceneState, useSplatScene } from "./use-splat-scene";
 import type { Viewpoint } from "./viewpoint";
@@ -81,7 +81,7 @@ function Overlay({
   children,
 }: OverlayProps) {
   if (house.status === "loading") {
-    return <LoadProgress percent={house.percent} />;
+    return <HouseLoading />;
   }
   if (house.status === "failed") return <LoadFailure />;
   return (

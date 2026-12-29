@@ -4,8 +4,7 @@ import { SplatScene } from "./splat-scene";
 import type { Viewpoint } from "./viewpoint";
 
 export type SplatSceneState =
-  /** percent は届いた割合。残りが分からない間は無い */
-  | { status: "loading"; percent?: number }
+  | { status: "loading" }
   /** isSwitching は、描く粒を選び直している間 */
   | { status: "ready"; scene: SplatScene; isSwitching: boolean }
   | { status: "failed" };
@@ -40,11 +39,7 @@ export function useSplatScene(
     const load = async () => {
       try {
         scene = new SplatScene(container);
-        const fileBytes = await download(fetchSplat, signal, (progress) =>
-          show({ status: "loading", percent: Math.round(progress * 100) }),
-        );
-        // 展開と並べ替えにかかる時間は分からない
-        show(LOADING);
+        const fileBytes = await download(fetchSplat, signal);
         await scene.load(fileBytes, start, firstMaxSplats);
         show({ status: "ready", scene, isSwitching: false });
       } catch (error) {
