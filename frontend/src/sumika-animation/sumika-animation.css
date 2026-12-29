@@ -1,0 +1,372 @@
+/*
+ * SumikaAnimation.tsx の動き。1 周は 4.4 秒。
+ * 文字が右下から順に出て、屋根が跳ね上がって閉まり、全体が消えて最初に戻る。
+ */
+.sumika-animation * {
+  animation-duration: 4.4s;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+.sumika-animation path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sumika-animation .sumika-letter {
+  stroke-width: 11;
+  opacity: 0;
+}
+.sumika-animation .sumika-underline {
+  stroke-width: 9;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.sumika-animation .sumika-s {
+  animation-name: sumika-move-s, sumika-fade-s;
+}
+.sumika-animation .sumika-u {
+  animation-name: sumika-move-u, sumika-fade-u;
+}
+.sumika-animation .sumika-m {
+  animation-name: sumika-move-m, sumika-fade-m;
+}
+.sumika-animation .sumika-i {
+  animation-name: sumika-move-i, sumika-fade-i;
+}
+.sumika-animation .sumika-k {
+  animation-name: sumika-move-k, sumika-fade-k;
+}
+.sumika-animation .sumika-a {
+  animation-name: sumika-move-a, sumika-fade-a;
+}
+.sumika-animation .sumika-underline {
+  animation-name: sumika-underline-draw;
+}
+.sumika-animation .sumika-roof {
+  stroke-width: 9;
+  opacity: 0;
+  transform-origin: 0 0;
+  animation-name: sumika-roof-turn, sumika-roof-fade;
+}
+@keyframes sumika-move-s {
+  0.00% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  10.91% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-s {
+  0.00% {
+    opacity: 0;
+  }
+  4.55% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-move-u {
+  0.00% {
+    transform: translate(14px, 8px);
+  }
+  3.18% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  14.09% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-u {
+  0.00% {
+    opacity: 0;
+  }
+  3.18% {
+    opacity: 0;
+  }
+  7.73% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-move-m {
+  0.00% {
+    transform: translate(14px, 8px);
+  }
+  6.36% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  17.27% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-m {
+  0.00% {
+    opacity: 0;
+  }
+  6.36% {
+    opacity: 0;
+  }
+  10.91% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-move-i {
+  0.00% {
+    transform: translate(14px, 8px);
+  }
+  9.55% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  20.45% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-i {
+  0.00% {
+    opacity: 0;
+  }
+  9.55% {
+    opacity: 0;
+  }
+  14.09% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-move-k {
+  0.00% {
+    transform: translate(14px, 8px);
+  }
+  12.73% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  23.64% {
+    transform: translate(0, 0);
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+  26.05% {
+    transform: translate(0, 2px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  28.77% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-k {
+  0.00% {
+    opacity: 0;
+  }
+  12.73% {
+    opacity: 0;
+  }
+  17.27% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-move-a {
+  0.00% {
+    transform: translate(14px, 8px);
+  }
+  15.91% {
+    transform: translate(14px, 8px);
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.3, 1);
+  }
+  25.00% {
+    transform: translate(0, 0);
+    animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+  26.05% {
+    transform: translate(0, 2px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  28.77% {
+    transform: translate(0, 0);
+  }
+  100.00% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes sumika-fade-a {
+  0.00% {
+    opacity: 0;
+  }
+  15.91% {
+    opacity: 0;
+  }
+  20.45% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@keyframes sumika-underline-draw {
+  0.00% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  0.91% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.25, 0.25, 0.55, 1);
+  }
+  24.09% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  81.82% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100.00% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes sumika-roof-turn {
+  0.00% {
+    transform: rotate(-2deg);
+  }
+  12.73% {
+    transform: rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.4, 1);
+  }
+  16.73% {
+    transform: rotate(-21deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1);
+  }
+  20.00% {
+    transform: rotate(-21deg);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  22.27% {
+    transform: rotate(-21deg);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.75);
+  }
+  25.00% {
+    transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1);
+  }
+  25.59% {
+    transform: rotate(3deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
+  }
+  28.00% {
+    transform: rotate(0deg);
+  }
+  100.00% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes sumika-roof-fade {
+  0.00% {
+    opacity: 0;
+  }
+  12.73% {
+    opacity: 0;
+    animation-timing-function: linear;
+  }
+  14.32% {
+    opacity: 1;
+  }
+  81.82% {
+    opacity: 1;
+    animation-timing-function: ease-in;
+  }
+  90.91% {
+    opacity: 0;
+  }
+  100.00% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* 動かさずに、組み上がった絵を出す */
+  .sumika-animation .sumika-letter,
+  .sumika-animation .sumika-underline,
+  .sumika-animation .sumika-roof {
+    animation: none;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}

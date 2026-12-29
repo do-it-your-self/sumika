@@ -1,3 +1,5 @@
+import { SumikaAnimation } from "../sumika-animation/SumikaAnimation";
+
 interface LoadProgressProps {
   /** 届いた割合（%）。残りが分からない間は渡さない */
   percent?: number;
@@ -6,7 +8,8 @@ interface LoadProgressProps {
 /** 家を読み込んでいる間の表示。枠いっぱいに出す。 */
 export function LoadProgress({ percent }: LoadProgressProps) {
   return (
-    <div className="absolute inset-0 grid place-content-center gap-4 bg-background">
+    <div className="absolute inset-0 grid place-content-center justify-items-center gap-4 bg-background text-foreground">
+      <SumikaAnimation />
       <p id="load-progress">家を読み込んでいます</p>
       <div
         role="progressbar"
