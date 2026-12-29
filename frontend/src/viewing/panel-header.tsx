@@ -5,6 +5,10 @@ interface PanelTitleProps {
   name: string;
 }
 
+/** パネルの見出しに置く、アイコンだけのボタンの見た目。 */
+export const HEADER_BUTTON =
+  "grid size-11 place-content-center rounded-full not-aria-pressed:hover:bg-foreground/10 aria-pressed:bg-accent aria-pressed:text-background";
+
 /** 右の列のパネルの名前。 */
 export function PanelTitle({ icon: Icon, name }: PanelTitleProps) {
   return (

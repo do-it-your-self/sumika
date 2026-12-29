@@ -1,5 +1,4 @@
-import { type ReactNode, useRef } from "react";
-import { Link } from "react-router";
+import { useRef } from "react";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
 import { Answer } from "./Answer";
@@ -13,10 +12,6 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 
 interface ChatPanelProps {
   conversation: Conversation;
-  /** 過去の会話の画面を開けるか */
-  hasHistory: boolean;
-  /** 担当者への問い合わせに切り替えるボタン */
-  inquiryButton: ReactNode;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -24,8 +19,6 @@ interface ChatPanelProps {
 /** 質問と答えの一覧と、質問の入力欄。 */
 export function ChatPanel({
   conversation,
-  hasHistory,
-  inquiryButton,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -69,24 +62,11 @@ export function ChatPanel({
         ))}
       </div>
       <div className="grid min-h-0 gap-3 overflow-y-auto p-4 pt-2">
-        {exchanges.length === 0 && (
-          <>
-            {hasHistory && (
-              <Link
-                to="/conversations"
-                className="justify-self-start leading-10 underline"
-              >
-                過去の会話を見る
-              </Link>
-            )}
-            <Examples onAsk={ask} />
-          </>
-        )}
+        {exchanges.length === 0 && <Examples onAsk={ask} />}
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
         <p className="text-foreground/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>
-        {inquiryButton}
       </div>
     </div>
   );

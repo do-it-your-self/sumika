@@ -116,6 +116,34 @@ test("答えを届いた所から出し、段落を書き終えたら根拠の�
   expect(visited).toEqual([12]);
 });
 
+test("過去の会話は、見出しのアイコンから開く", () => {
+  const link = screen.getByRole("link", { name: "過去の会話" });
+  expect(link.getAttribute("href")).toBe("/conversations");
+});
+
+test("内見用の URL から開いた人には、過去の会話のアイコンを出さない", () => {
+  cleanup();
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <HouseChat
+        isVisitor
+        propertyId={7}
+        viewpointRef={viewpointRef}
+        onVisitObject={() => {}}
+        buttonPlace={null}
+        hasToolPanel={false}
+        isFront={false}
+        onFrontChange={() => {}}
+      />
+    </QueryClientProvider>,
+    { wrapper: MemoryRouter },
+  );
+
+  expect(
+    screen.queryByRole("link", { name: "過去の会話", hidden: true }),
+  ).toBeNull();
+});
+
 test("AI が答えることを、質問する前も、答えのあとも知らせる", async () => {
   expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
 

@@ -54,20 +54,20 @@ afterEach(() => {
 
 function Chat({ isVisitor }: { isVisitor: boolean }) {
   const [isInquiring, setIsInquiring] = useState(false);
+  const [buttonPlace, setButtonPlace] = useState<HTMLElement | null>(null);
   return (
-    <InquirySwitch
-      propertyId={7}
-      isVisitor={isVisitor}
-      isInquiring={isInquiring}
-      onSwitch={setIsInquiring}
-    >
-      {(inquiryButton) => (
-        <>
-          <p>AI とのチャット</p>
-          {inquiryButton}
-        </>
-      )}
-    </InquirySwitch>
+    <>
+      <div ref={setButtonPlace} />
+      <InquirySwitch
+        propertyId={7}
+        isVisitor={isVisitor}
+        isInquiring={isInquiring}
+        onSwitch={setIsInquiring}
+        buttonPlace={buttonPlace}
+      >
+        <p>AI とのチャット</p>
+      </InquirySwitch>
+    </>
   );
 }
 
@@ -115,7 +115,7 @@ test("開いたときに、あとから届いた返信も出す", async () => {
   const reply = await screen.findByText("1 台分あります");
   expect(reply.closest("li")?.textContent).toContain("担当者");
 
-  // 返信があることは、次に書くまで、ボタンの文で分かる
+  // 返信があることは、次に書くまで、ボタンの名前で分かる
   await press("AI チャットに戻る");
   await press("担当者から返信があります");
   await user.type(input(), "ありがとうございます");
@@ -123,6 +123,18 @@ test("開いたときに、あとから届いた返信も出す", async () => {
   await waitFor(() => expect(input().value).toBe(""));
   await press("AI チャットに戻る");
   screen.getByRole("button", { name: "担当者とのやり取りを見る" });
+});
+
+test("問い合わせのボタンをもう一度押すと、AI とのチャットに戻る", async () => {
+  open();
+  await press("担当者に問い合わせる");
+  const pressed = screen.getByRole("button", { name: "担当者に問い合わせる" });
+  expect(pressed.ariaPressed).toBe("true");
+
+  await user.click(pressed);
+
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(pressed.ariaPressed).toBe("false");
 });
 
 test("送れなかったら、理由を出し、書いた文を残す", async () => {
