@@ -35,7 +35,7 @@ export function MemoLayer({
   ...rest
 }: MemoLayerProps) {
   const stored = useMemos(propertyId);
-  const { memos, isLoadingError } = stored;
+  const { memos } = stored;
   const note = { propertyId, scene, memos: stored, ...rest };
 
   const opened = memos.find(({ id }) => id === openedId);
@@ -61,17 +61,5 @@ export function MemoLayer({
       </>
     );
   }
-  return (
-    <>
-      <MemoTags scene={scene} memos={memos} onOpen={onOpen} />
-      {isLoadingError && (
-        <p
-          role="alert"
-          className="absolute top-28 portrait:top-56 left-4 rounded-lg bg-panel shadow-md px-4 py-2 text-sm"
-        >
-          残したメモを読み込めませんでした
-        </p>
-      )}
-    </>
-  );
+  return <MemoTags scene={scene} memos={memos} onOpen={onOpen} />;
 }

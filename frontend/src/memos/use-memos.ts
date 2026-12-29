@@ -12,9 +12,7 @@ import {
 export function useMemos(propertyId: number) {
   const path = { property_id: propertyId };
   const queryClient = useQueryClient();
-  const { data: memos = [], isLoadingError } = useQuery(
-    listMemosOptions({ path }),
-  );
+  const { data: memos = [] } = useQuery(listMemosOptions({ path }));
 
   function change(next: (memos: MemoDetail[]) => MemoDetail[]) {
     queryClient.setQueryData<MemoDetail[]>(
@@ -41,5 +39,5 @@ export function useMemos(propertyId: number) {
     onSuccess: (_, { path: { memo_id } }) =>
       change((current) => current.filter(({ id }) => id !== memo_id)),
   });
-  return { memos, isLoadingError, creation, rewriting, deletion };
+  return { memos, creation, rewriting, deletion };
 }
