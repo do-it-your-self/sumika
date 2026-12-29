@@ -1,6 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { lazy, Suspense, useCallback, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  type MouseEvent,
+  Suspense,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
 import type { CircledPlace, ConversationDetail, ViewingDetail } from "../api";
@@ -17,9 +25,11 @@ import {
 } from "../house-viewer/eye-height";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { LoadProgress } from "../house-viewer/LoadProgress";
+import type { Viewpoint } from "../house-viewer/viewpoint";
 import { ImageEditLayer } from "../image-editing/ImageEditLayer";
 import { useLookSensitivity } from "../look-sensitivity/use-look-sensitivity";
 import { MemoLayer } from "../memos/MemoLayer";
+import { MemoListDialog } from "../memos/MemoListDialog";
 import { useObjectInLink } from "../object-visit/object-in-link";
 import { useObjectVisit } from "../object-visit/use-object-visit";
 import { retryUnlessAnswered } from "../query-client";
@@ -44,7 +54,9 @@ const HouseViewer = lazy(() => import("../house-viewer/HouseViewer"));
 
 /** ログインした人が、選んだ物件の、家の中を歩く画面。 */
 export function ViewingPage() {
-  return <Viewing propertyId={Number(useParams().propertyId)} />;
+  const propertyId = Number(useParams().propertyId);
+  // メモの一覧からほかの物件へ移ったら、視点や道具の状態を作り直す
+  return <Viewing key={propertyId} propertyId={propertyId} />;
 }
 
 interface ViewingProps {
@@ -132,6 +144,7 @@ function House({
   // 画面を止めて、ペンで囲める間は true
   const [isCircling, setIsCircling] = useState(false);
   const [isEditingImage, setIsEditingImage] = useState(false);
+  const [isListingMemos, setIsListingMemos] = useState(false);
   const [mapPlace, setMapPlace] = useState<HTMLElement | null>(null);
   const [chatButtonPlace, setChatButtonPlace] = useState<HTMLElement | null>(
     null,
@@ -157,14 +170,16 @@ function House({
     return !hasUnsavedMemo || window.confirm("残せていない分は消えます。");
   }
 
+  /** 道具を替える。残せていない分を消さないと答えられたら、替えずに false を返す */
   function changeTool(next?: ViewingTool) {
-    if (!canDiscardUnsaved()) return;
+    if (!canDiscardUnsaved()) return false;
     setHasUnsavedMemo(false);
     setMemoPlace(undefined);
     setIsCircling(next === "pen");
     setIsEditingImage(next === "image");
     // あとから開いた方を広げる
     if (next === "image") setIsChatFront(false);
+    return true;
   }
 
   function writeMemo(place: CircledPlace) {
@@ -173,6 +188,23 @@ function House({
     // あとから開いた方を広げる。チャットは、下で見出しだけになる
     setIsChatFront(false);
     setIsNoteWide(false);
+  }
+
+  function showMemoPlace(
+    event: MouseEvent,
+    memoPropertyId: number,
+    viewpoint: Viewpoint,
+  ) {
+    // ほかの物件のメモは、リンクのまま、その物件の内見へ移る
+    if (memoPropertyId !== propertyId) {
+      if (!canDiscardUnsaved()) event.preventDefault();
+      return;
+    }
+    // 同じ家は、読み込み直さずに、書いた視点へ移る
+    event.preventDefault();
+    if (!changeTool()) return;
+    setIsListingMemos(false);
+    goTo(viewpoint);
   }
 
   function visitObject(objectId: number) {
@@ -212,7 +244,7 @@ function House({
             eyeHeight={eyeHeight}
             lookSensitivity={lookSensitivity}
             destination={destination}
-            isHeld={isHeld}
+            isHeld={isHeld || isListingMemos}
           >
             {(scene, isSwitching) => (
               <>
@@ -292,8 +324,15 @@ function House({
       <ViewingToolbar
         chosen={tool}
         onChoose={changeTool}
+        onOpenMemos={() => setIsListingMemos(true)}
         chatPlaceRef={setChatButtonPlace}
       />
+      {isListingMemos && (
+        <MemoListDialog
+          onClose={() => setIsListingMemos(false)}
+          onShowPlace={showMemoPlace}
+        />
+      )}
       <PropertyBar name={viewing.property_name} isVisitor={isVisitor} />
       {isFailed && (
         <p

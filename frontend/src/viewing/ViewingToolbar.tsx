@@ -1,4 +1,4 @@
-import { PenLine, ShieldCheck, Sofa } from "lucide-react";
+import { PenLine, ShieldCheck, Sofa, StickyNote } from "lucide-react";
 import { ToolButton } from "./ToolButton";
 
 /** 家の画面を止めて使う道具。pen は「ペンメモ」、image は「壁紙・家具・カメラ」 */
@@ -8,6 +8,8 @@ interface ViewingToolbarProps {
   /** 使っている道具。歩いている間は無い */
   chosen?: ViewingTool;
   onChoose: (tool?: ViewingTool) => void;
+  /** 残したメモの一覧を開く。道具ではないので、選んだ状態にはならない */
+  onOpenMemos: () => void;
   /** チャットの開閉のボタンを置く所。ボタンは HouseChat が描く */
   chatPlaceRef: (element: HTMLDivElement | null) => void;
 }
@@ -19,6 +21,7 @@ interface ViewingToolbarProps {
 export function ViewingToolbar({
   chosen,
   onChoose,
+  onOpenMemos,
   chatPlaceRef,
 }: ViewingToolbarProps) {
   function toggle(tool: ViewingTool) {
@@ -37,6 +40,12 @@ export function ViewingToolbar({
         label="ペンメモ"
         aria-pressed={chosen === "pen"}
         onClick={() => toggle("pen")}
+      />
+      <ToolButton
+        icon={StickyNote}
+        label="メモの一覧"
+        aria-haspopup="dialog"
+        onClick={onOpenMemos}
       />
       <ToolButton
         icon={Sofa}

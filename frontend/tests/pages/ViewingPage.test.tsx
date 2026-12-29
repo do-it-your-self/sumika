@@ -113,6 +113,32 @@ const VIEWING: ViewingDetail = {
   start: { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 },
 };
 
+// jsdom には、ダイアログを開け閉めする動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
+
+/** メモの一覧に出るメモ。name は、ペンで囲んだ物の名前 */
+function memoAt(propertyId: number, name: string, x: number) {
+  return {
+    id: propertyId,
+    property_id: propertyId,
+    property_name: `物件 ${propertyId}`,
+    created_at: "2026-01-01T00:00:00Z",
+    scene: {
+      object: { id: 3, label: { label_id: 1, name, ja: name, kind: "object" } },
+      text: "",
+      note_strokes: [],
+      has_edited_picture: false,
+      viewpoint: { x, y: 1.5, z: 2, yaw: 0, pitch: 0 },
+    },
+  };
+}
+
 const answerObject = () =>
   Response.json({
     box_min: [0, 0, 0],
@@ -417,4 +443,74 @@ test("内見のメニューで視点の感度を変えると、すぐに効き�
   cleanup();
   open("/properties/7/viewing");
   expect(await screen.findByText("感度 2.5")).toBeTruthy();
+});
+
+async function openMemoList() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "メモの一覧" }),
+  );
+}
+
+test("内見のメモの一覧で、今いる家のメモを押すと、道具と一覧を閉じて、書いた視点へ移る", async () => {
+  answers["/api/memos"] = () => Response.json([memoAt(7, "棚", 9)]);
+  open("/properties/7/viewing");
+  await screen.findByText("選んだ物件の家 x=1");
+  await userEvent.click(
+    screen.getByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+
+  await openMemoList();
+  await clickLink(/棚のメモ/);
+
+  // 一覧から移るときは、光らせる粒が無い
+  await screen.findByText(/選んだ物件の家 x=9/);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("止まっている")).toBeNull();
+});
+
+test("内見のメモの一覧で、ほかの家のメモを押すと、その物件の内見に移る", async () => {
+  answers["/api/memos"] = () => Response.json([memoAt(8, "窓", 4)]);
+  answers["/api/properties/8/viewing"] = () => Response.json(VIEWING);
+  answers["/api/properties/8/splat-location"] = () =>
+    Response.json({ url: null });
+  answers["/api/properties/8/splat"] = () => new Response("ほかの家");
+  open("/properties/7/viewing");
+
+  await openMemoList();
+  await clickLink(/窓のメモ/);
+
+  await screen.findByText("ほかの家 x=4");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("メモの一覧を開いている間は視点を止め、閉じると歩ける", async () => {
+  answers["/api/memos"] = () => Response.json([]);
+  open("/properties/7/viewing");
+  await screen.findByText("選んだ物件の家 x=1");
+
+  await openMemoList();
+  await screen.findByText("メモはまだありません");
+  expect(screen.getByText("止まっている")).toBeTruthy();
+
+  await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("止まっている")).toBeNull();
+});
+
+test("メモに残せなかった画像があれば、一覧のメモへ移る前に確認し、キャンセルなら移らない", async () => {
+  answers["/api/memos"] = () => Response.json([memoAt(7, "棚", 9)]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  open("/properties/7/viewing");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "壁紙・家具・カメラ" }),
+  );
+  await userEvent.click(await screen.findByText("画像を作るパネル"));
+
+  await openMemoList();
+  await clickLink(/棚のメモ/);
+
+  expect(confirm).toHaveBeenCalledWith("残せていない分は消えます。");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect(screen.getByText("画像を作るパネル")).toBeTruthy();
+  expect(screen.queryByText(/選んだ物件の家 x=9/)).toBeNull();
 });
