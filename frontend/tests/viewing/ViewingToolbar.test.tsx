@@ -22,13 +22,13 @@ const isChosen = (name: string) => button(name).ariaPressed === "true";
 
 test("ペンは、もう一度押すと歩く状態に戻り、まだ使えない道具は選べない", async () => {
   render(<Toolbar />);
-  expect(isChosen("ペン質問・メモ")).toBe(false);
+  expect(isChosen("ペンメモ")).toBe(false);
 
-  await userEvent.click(button("ペン質問・メモ"));
-  expect(isChosen("ペン質問・メモ")).toBe(true);
+  await userEvent.click(button("ペンメモ"));
+  expect(isChosen("ペンメモ")).toBe(true);
 
-  await userEvent.click(button("ペン質問・メモ"));
-  expect(isChosen("ペン質問・メモ")).toBe(false);
+  await userEvent.click(button("ペンメモ"));
+  expect(isChosen("ペンメモ")).toBe(false);
 
   expect(button("壁紙・家具・カメラ").disabled).toBe(true);
   expect(button("防犯評価").disabled).toBe(true);

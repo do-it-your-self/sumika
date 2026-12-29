@@ -9,12 +9,13 @@ import { PlaceLight } from "./PlaceLight";
 interface FlowingLightProps {
   scene: SplatScene;
   /** 囲み終えた所 */
-  places: CircledPlace[];
+  places?: CircledPlace[];
   /** 書いている途中の線 */
   writing?: Stroke[];
 }
 
 const NOTHING: Stroke[] = [];
+const NOWHERE: CircledPlace[] = [];
 
 /** 囲んだ所ごとの key。前の囲みを外しても、残りの光を最初からやり直さないようにする */
 const placeKeys = new WeakMap<CircledPlace, string>();
@@ -28,7 +29,7 @@ function keyOf(place: CircledPlace): string {
 /** 囲んだ線、その内側、囲んだ物を、流れる光で、家の表示いっぱいに重ねる。動きを減らす設定では、流れを止める。 */
 export function FlowingLight({
   scene,
-  places,
+  places = NOWHERE,
   writing = NOTHING,
 }: FlowingLightProps) {
   const containerRef = useRef<HTMLDivElement>(null);

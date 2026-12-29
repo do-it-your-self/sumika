@@ -1,9 +1,7 @@
-import { useDroppable } from "@dnd-kit/core";
 import { MessageCircle, Minus } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ConversationDetail, DocumentPage } from "../api";
-import type { Circling } from "../circling/use-circling";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
 import { CollapsedHeader, PanelTitle } from "../viewing/panel-header";
@@ -20,7 +18,6 @@ interface HouseChatProps {
   savedConversation?: ConversationDetail;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
-  circling: Circling;
   /** 答えに出てきた物を選んだとき */
   onVisitObject: (objectId: number) => void;
   /** 開閉のボタンを置く所（ツールバーの中） */
@@ -41,7 +38,6 @@ export function HouseChat({
   isVisitor = false,
   savedConversation,
   viewpointRef,
-  circling,
   onVisitObject,
   buttonPlace,
   hasNote,
@@ -51,32 +47,11 @@ export function HouseChat({
   const conversation = useConversation(
     propertyId,
     viewpointRef,
-    circling.quoted,
     savedConversation,
   );
   const [isOpen, setIsOpen] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
-
-  // 囲みを引用したら、続けて質問を書けるようにする
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const { quoteCount } = circling;
-  const [lastQuoteCount, setLastQuoteCount] = useState(quoteCount);
-  if (quoteCount !== lastQuoteCount) {
-    setLastQuoteCount(quoteCount);
-    setIsOpen(true);
-    setIsInquiring(false);
-  }
-  useEffect(() => {
-    if (quoteCount > 0) inputRef.current?.focus({ preventScroll: true });
-  }, [quoteCount]);
-
-  // 囲みを置く所。開いている間はチャット、たたんでいる間はツールバーのボタン
-  const { setNodeRef, active, isOver } = useDroppable({ id: "house-chat" });
-  let panelRef: typeof setNodeRef | undefined;
-  let buttonRef: typeof setNodeRef | undefined;
-  if (isOpen) panelRef = setNodeRef;
-  else buttonRef = setNodeRef;
 
   function open() {
     setIsOpen(true);
@@ -107,14 +82,11 @@ export function HouseChat({
   return (
     <>
       <section
-        ref={panelRef}
         id="house-chat"
         aria-label="チャット"
         hidden={!isOpen}
         data-open={isOpen || undefined}
-        data-droppable={active !== null || undefined}
-        data-over={isOver || undefined}
-        className={`pointer-events-auto flex w-88 max-w-full flex-col rounded-2xl bg-panel shadow-md text-sm outline-accent data-droppable:outline-3 data-droppable:outline-dashed data-over:outline-solid ${height}`}
+        className={`pointer-events-auto flex w-88 max-w-full flex-col rounded-2xl bg-panel shadow-md text-sm ${height}`}
       >
         {isCollapsed && (
           <CollapsedHeader
@@ -146,10 +118,8 @@ export function HouseChat({
               {(inquiryButton) => (
                 <ChatPanel
                   conversation={conversation}
-                  circling={circling}
                   hasHistory={!isVisitor}
                   inquiryButton={inquiryButton}
-                  inputRef={inputRef}
                   onVisitObject={visitObject}
                   onOpenPage={setOpenPage}
                 />
@@ -161,12 +131,9 @@ export function HouseChat({
       {buttonPlace &&
         createPortal(
           <ToolButton
-            ref={buttonRef}
             icon={MessageCircle}
             label="チャット"
             aria-pressed={isOpen}
-            data-droppable={(!isOpen && active !== null) || undefined}
-            data-over={(!isOpen && isOver) || undefined}
             onClick={toggle}
           />,
           buttonPlace,
