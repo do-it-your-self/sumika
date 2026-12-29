@@ -30,10 +30,14 @@ PICTURES = {
     "edited_picture": b64encode(EDITED).decode(),
 }
 ON_THE_WINDOW = [1.5, 0.5, 1.0]
+PICTURE = b"\xff\xd8\xff picture"
+IMAGE_ID = "0b6f7c1e-9d2a-4c59-a3b7-5e1f8a2d4c90"
+PLACE = {"id": IMAGE_ID, "x": 0.1, "y": 0.2, "width": 0.8, "ratio": 0.75}
+PASTED = {**PLACE, "data": b64encode(PICTURE).decode()}
 MEMO = {
     "strokes": [[[-0.1, 0.0], [0.1, 0.05]], [[0.0, 0.2]]],
     "text": "## 窓\n- [ ] 網戸を確かめる",
-    "note_strokes": [[[0.1, 0.2], [0.3, 0.4]]],
+    "note_strokes": [{"points": [[0.1, 0.2], [0.3, 0.4]], "color": "red", "width": "thick"}],
     "anchor": ON_THE_WINDOW,
     "viewpoint": {"x": 1.0, "y": 1.5, "z": 3.0, "yaw": 0.5, "pitch": -0.1},
 }
@@ -146,7 +150,10 @@ def test_memo_is_only_for_its_writer(client: TestClient, memos: str, uploads: Pa
 
 def test_note_of_a_memo_can_be_rewritten(client: TestClient, memos: str):
     memo = write(client, memos, WRITER).json()
-    note = {"text": "書き直した文", "note_strokes": [[[0.5, 0.5]]]}
+    note = {
+        "text": "書き直した文",
+        "note_strokes": [{"points": [[0.5, 0.5]], "color": "black", "width": "thin"}],
+    }
 
     response = client.put(f"/api/memos/{memo['id']}/note", json=note, headers=WRITER)
 
@@ -207,6 +214,7 @@ def test_own_memos_of_all_properties_are_listed_newest_first(
                 "text": MEMO["text"],
                 "note_strokes": MEMO["note_strokes"],
                 "has_edited_picture": False,
+                "images": [],
                 "viewpoint": MEMO["viewpoint"],
             },
         }
@@ -246,6 +254,7 @@ def test_viewpoint_is_not_listed_after_the_house_is_replaced(
         "text": MEMO["text"],
         "note_strokes": MEMO["note_strokes"],
         "has_edited_picture": False,
+        "images": [],
         "viewpoint": None,
     }
     thumbnail = client.get(f"/api/memos/{memo['id']}/thumbnail", headers=WRITER)
@@ -328,7 +337,11 @@ def test_thumbnail_in_another_storage_is_kept(
     [
         ({"strokes": [], "text": " \n", "note_strokes": []}, 422),
         ({"text": "あ" * 10_001}, 422),
-        ({"note_strokes": [[]]}, 422),
+        ({"note_strokes": [{"points": [], "color": "black", "width": "thin"}]}, 422),
+        ({"note_strokes": [{"points": [[0, 0]], "color": "pink", "width": "thin"}]}, 422),
+        ({"images": [PLACE]}, 422),
+        ({"images": [{**PASTED, "data": b64encode(b"%PDF-1.7").decode()}]}, 415),
+        ({"images": [PASTED] * 6}, 422),
         ({"strokes": [[]]}, 422),
         ({"anchor": [0.0, 0.0]}, 422),
         ({"thumbnail": "これは画像ではない"}, 415),
@@ -355,4 +368,63 @@ def test_viewpoint_must_be_finite(client: TestClient, memos: str, uploads: Path)
     content = json.dumps({**MEMO, "viewpoint": viewpoint, "thumbnail": b64encode(JPEG).decode()})
 
     assert client.post(memos, content=content, headers=WRITER).status_code == 422
+    assert saved_files(uploads) == []
+
+
+def image_of(client: TestClient, memo: dict[str, Any], headers: dict[str, str]) -> Any:
+    return client.get(f"/api/memos/{memo['id']}/images/{IMAGE_ID}", headers=headers)
+
+
+def rewrite(client: TestClient, memo: dict[str, Any], **note: Any) -> Any:
+    content = {"text": "", "note_strokes": [], **note}
+    return client.put(f"/api/memos/{memo['id']}/note", json=content, headers=WRITER)
+
+
+def test_memo_can_hold_only_a_pasted_image(client: TestClient, memos: str, uploads: Path):
+    response = write(client, memos, WRITER, text="", note_strokes=[], images=[PASTED])
+
+    assert response.status_code == 201
+    memo = response.json()
+    # 中身と保存先のパスは、返さない
+    assert memo["images"] == [PLACE]
+    assert client.get(memos, headers=WRITER).json() == [memo]
+    image = image_of(client, memo, WRITER)
+    assert (image.content, image.headers["content-type"]) == (PICTURE, "image/jpeg")
+    assert image_of(client, memo, SOMEONE_ELSE).status_code == 404
+    assert sorted(saved_files(uploads)) == sorted([JPEG, PICTURE])
+
+
+def test_pasted_image_can_be_moved_without_sending_it_again(client: TestClient, memos: str):
+    memo = write(client, memos, WRITER, images=[PASTED]).json()
+    moved = {**PLACE, "x": 0.4, "width": 0.5}
+
+    response = rewrite(client, memo, images=[moved])
+
+    assert response.json()["images"] == [moved]
+    assert image_of(client, memo, WRITER).content == PICTURE
+
+
+def test_removed_image_leaves_no_file(client: TestClient, memos: str, uploads: Path):
+    memo = write(client, memos, WRITER, images=[PASTED]).json()
+
+    assert rewrite(client, memo, text="画像は外した").status_code == 200
+
+    assert image_of(client, memo, WRITER).status_code == 404
+    assert saved_files(uploads) == [JPEG]
+
+
+def test_image_without_its_content_is_refused(client: TestClient, memos: str, uploads: Path):
+    memo = write(client, memos, WRITER).json()
+
+    assert rewrite(client, memo, images=[PLACE]).status_code == 422
+
+    assert client.get(memos, headers=WRITER).json() == [memo]
+    assert saved_files(uploads) == [JPEG]
+
+
+def test_deleted_memo_leaves_no_image(client: TestClient, memos: str, uploads: Path):
+    memo = write(client, memos, WRITER, images=[PASTED]).json()
+
+    assert client.delete(f"/api/memos/{memo['id']}", headers=WRITER).status_code == 204
+
     assert saved_files(uploads) == []

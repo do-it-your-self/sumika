@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { MemoDetail } from "../api";
+import { inDefaultPen } from "../handwriting/pen";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
 import type { SplatScene } from "../house-viewer/splat-scene";
+import { MemoImage } from "./MemoImage";
 import { MemoMarkdown } from "./MemoMarkdown";
 import { MemoPictures } from "./MemoPictures";
 import { firstLineOf, nameMemo } from "./memo-name";
@@ -115,7 +117,7 @@ function MemoTag({ scene, memo, isOpen, onToggle, deletion }: MemoTagProps) {
 }
 
 /**
- * 札の中身。閉じている間は、ノートの最初の行を出し、文字が無ければ手書きの絵を出す。
+ * 札の中身。閉じている間は、ノートの最初の行を出し、文字が無ければ手書きの絵か、貼った画像を出す。
  * 開くと、書いたものを全部出す。
  */
 function MemoFace({ memo, isOpen }: { memo: MemoDetail; isOpen: boolean }) {
@@ -127,7 +129,17 @@ function MemoFace({ memo, isOpen }: { memo: MemoDetail; isOpen: boolean }) {
       );
     }
     let strokes = memo.note_strokes;
-    if (strokes.length === 0) strokes = memo.strokes;
+    const [image] = memo.images;
+    if (strokes.length === 0 && image) {
+      return (
+        <MemoImage
+          memoId={memo.id}
+          imageId={image.id}
+          className="h-10 w-16 object-cover"
+        />
+      );
+    }
+    if (strokes.length === 0) strokes = inDefaultPen(memo.strokes);
     return <StrokesPicture strokes={strokes} className="h-10 w-16" />;
   }
   return (
@@ -137,11 +149,22 @@ function MemoFace({ memo, isOpen }: { memo: MemoDetail; isOpen: boolean }) {
           <MemoMarkdown text={memo.text} />
         </span>
       )}
+      {memo.images.map(({ id }) => (
+        <MemoImage
+          key={id}
+          memoId={memo.id}
+          imageId={id}
+          className="w-52 rounded"
+        />
+      ))}
       {memo.note_strokes.length > 0 && (
         <StrokesPicture strokes={memo.note_strokes} className="h-32 w-52" />
       )}
       {memo.strokes.length > 0 && (
-        <StrokesPicture strokes={memo.strokes} className="h-32 w-52" />
+        <StrokesPicture
+          strokes={inDefaultPen(memo.strokes)}
+          className="h-32 w-52"
+        />
       )}
     </span>
   );

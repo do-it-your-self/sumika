@@ -12,7 +12,7 @@ from app.objects.models import SceneObject
 class Memo(Base):
     """内見のメモ：書いた人か、同じ内見用の URL から開いた人だけが見られる。
 
-    サムネイルと画像の中身は保存先にある。
+    サムネイル、AI で変えた画像、ノートに貼った画像の中身は、保存先にある。
     """
 
     __tablename__ = "memos"
@@ -25,7 +25,9 @@ class Memo(Base):
     object_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("objects.id"))
     strokes: Mapped[list[list[list[float]]]] = mapped_column(JSONB)
     text: Mapped[str] = mapped_column(Text, server_default="")
-    note_strokes: Mapped[list[list[list[float]]]] = mapped_column(JSONB, server_default="[]")
+    note_strokes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    # ノートに貼った画像。置き場所と、保存先のパス
+    images: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     anchor: Mapped[list[float]] = mapped_column(JSONB)
     viewpoint: Mapped[dict[str, Any]] = mapped_column(JSONB)
     thumbnail_path: Mapped[str] = mapped_column(Text)

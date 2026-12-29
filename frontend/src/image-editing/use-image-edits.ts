@@ -82,7 +82,7 @@ export function useImageEdits(propertyId: number, scene: SplatScene) {
     const written = composeMemo(
       scene,
       { strokes, objectId: null },
-      { text: instruction, note_strokes: [] },
+      { text: instruction, note_strokes: [], images: [] },
     );
     const result = await requestEdit(propertyId, body, creating.signal);
     if (creating.signal.aborted) return;

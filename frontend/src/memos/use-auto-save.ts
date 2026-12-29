@@ -11,7 +11,8 @@ interface AutoSaveOptions {
   written: Written;
   /** はじめて残し、メモの番号を返す。札を立てる所が無ければ null */
   create: (written: Written) => Promise<number | null>;
-  rewrite: (id: number, written: Written) => Promise<unknown>;
+  /** saved は、残せている内容 */
+  rewrite: (id: number, written: Written, saved?: Written) => Promise<unknown>;
   remove: (id: number) => Promise<unknown>;
 }
 
@@ -45,7 +46,7 @@ export function useAutoSave(options: AutoSaveOptions) {
         }
         setReport({ state: "saving" });
         if (id === null) id = await create(written);
-        else await rewrite(id, written);
+        else await rewrite(id, written, stored.current.content);
         if (id === null) {
           setReport({ state: "outside" });
           return;
@@ -59,12 +60,12 @@ export function useAutoSave(options: AutoSaveOptions) {
     queue.current = queue.current.then(store);
   }, []);
 
-  const { text, note_strokes } = options.written;
+  const { text, note_strokes, images } = options.written;
   // biome-ignore lint/correctness/useExhaustiveDependencies: 書いた内容が変わるたびに、待ち直す
   useEffect(() => {
     const timer = setTimeout(save, WAIT_MS);
     return () => clearTimeout(timer);
-  }, [text, note_strokes, save]);
+  }, [text, note_strokes, images, save]);
 
   let { state } = report;
   // 打ち足した分は、まだ残っていない
@@ -89,10 +90,11 @@ function isSame(saved: Written | undefined, written: Written): boolean {
   return (
     saved !== undefined &&
     saved.text === written.text &&
-    saved.note_strokes === written.note_strokes
+    saved.note_strokes === written.note_strokes &&
+    saved.images === written.images
   );
 }
 
-function isBlank({ text, note_strokes }: Written): boolean {
-  return !text.trim() && note_strokes.length === 0;
+function isBlank({ text, note_strokes, images }: Written): boolean {
+  return !text.trim() && note_strokes.length === 0 && images.length === 0;
 }

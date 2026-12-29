@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
@@ -7,8 +8,11 @@ from app.objects.schemas import CoveringSplats, LabelDetail, Position
 from app.viewing.schemas import Viewpoint
 
 Point = tuple[FiniteFloat, FiniteFloat]
-Lines = list[Annotated[list[Point], Field(min_length=1)]]
+Line = Annotated[list[Point], Field(min_length=1)]
+Lines = list[Line]
 MAX_TEXT_LENGTH = 10_000
+# 1 つのメモに貼れる画像の数
+MAX_IMAGES = 5
 
 ScreenLines = Annotated[
     Lines,
@@ -18,8 +22,18 @@ ScreenLines = Annotated[
     ),
 ]
 NoteText = Annotated[str, Field(max_length=MAX_TEXT_LENGTH, description="ノートに書いた Markdown")]
+
+
+class NoteStroke(BaseModel):
+    """ノートの紙に手書きした 1 本の線。"""
+
+    points: Line
+    color: Literal["black", "red", "blue", "green"]
+    width: Literal["thin", "medium", "thick"]
+
+
 NoteLines = Annotated[
-    Lines,
+    list[NoteStroke],
     Field(
         description="ノートの紙に手書きした線。点は x と y で、紙の左上が 0、"
         "長さの 1 は、横に広げる前の紙の幅（352 px）",
@@ -27,11 +41,31 @@ NoteLines = Annotated[
 ]
 
 
+class NoteImagePlace(BaseModel):
+    """ノートに貼った画像の、紙の上の置き場所。長さの単位は、手書きの線と同じ。"""
+
+    id: UUID
+    x: FiniteFloat
+    y: FiniteFloat
+    width: Annotated[FiniteFloat, Field(gt=0)]
+    ratio: Annotated[FiniteFloat, Field(gt=0, description="高さ ÷ 幅")]
+
+
+class NoteImage(NoteImagePlace):
+    """書いた人が送る、ノートに貼った画像。"""
+
+    data: Annotated[
+        Base64Bytes | None,
+        Field(description="JPEG の画像。貼ったときに送り、残した後は送らない"),
+    ] = None
+
+
 class MemoNote(BaseModel):
     """メモのノート。残した後も、書き直せる所。"""
 
     text: NoteText
     note_strokes: NoteLines
+    images: Annotated[list[NoteImage], Field(max_length=MAX_IMAGES)] = []
 
 
 class MemoContent(MemoNote):
@@ -65,7 +99,7 @@ class NewMemo(MemoContent):
     def require_circle_and_note(self) -> Self:
         if not self.strokes:
             raise ValueError("メモを残したい場所を囲んでください")
-        if not (self.text.strip() or self.note_strokes):
+        if not (self.text.strip() or self.note_strokes or self.images):
             raise ValueError("何か書いてから残してください")
         return self
 
@@ -94,6 +128,7 @@ class MemoDetail(MemoContent):
     """残したメモ。"""
 
     id: int
+    images: list[NoteImagePlace]
     anchor: Annotated[Position, Field(description="札を立てる点")]
     object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
     has_edited_picture: HasEditedPicture
@@ -106,6 +141,7 @@ class MemoScene(BaseModel):
     object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
     text: NoteText
     note_strokes: NoteLines
+    images: list[NoteImagePlace]
     has_edited_picture: HasEditedPicture
     viewpoint: Annotated[
         Viewpoint | None,

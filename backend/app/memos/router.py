@@ -1,4 +1,5 @@
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
@@ -19,8 +20,8 @@ from app.viewing.viewable_properties import ViewableProperty
 
 router = APIRouter(responses=UNAUTHORIZED | NOT_FOUND)
 
-# 長い手書きの線が入る大きさ
-MAX_NOTE_BYTES = 2_000_000
+# 長い手書きの線と、一度に貼る 5 枚の画像（画面が縮めたもの）が入る大きさ
+MAX_NOTE_BYTES = 4_000_000
 # さらに、サムネイルと、AI で変える前と後の画像が入る大きさ。
 # ログインを確かめる前に本文を受け取るので、ログインしていない人が送れる大きさも、これで決まる
 MAX_MEMO_BYTES = 13_000_000
@@ -67,11 +68,16 @@ def create_memo(
     "/memos/{memo_id}/note",
     operation_id="updateMemoNote",
     max_body_size=MAX_NOTE_BYTES,
-    responses={413: {"model": ErrorMessage, "description": "メモが大きすぎる"}},
+    responses={
+        413: {"model": ErrorMessage, "description": "メモが大きすぎる"},
+        415: {"model": ErrorMessage, "description": "画像が JPEG ではない"},
+    },
 )
-def update_memo_note(note: MemoNote, memo: OwnMemo, session: DatabaseSession) -> MemoDetail:
+def update_memo_note(
+    note: MemoNote, memo: OwnMemo, session: DatabaseSession, storage: UploadStorage
+) -> MemoDetail:
     """残したメモのノートを書き直す。"""
-    rewrite_note(session, memo, note)
+    rewrite_note(session, storage, memo, note)
     return MemoDetail.model_validate(memo)
 
 
@@ -131,6 +137,22 @@ def get_memo_picture(
     if path is None:
         raise HTTPException(404, "このメモには、AI で変えた画像がありません")
     return _send_picture(memo, path, storage)
+
+
+@router.get(
+    "/memos/{memo_id}/images/{image_id}",
+    operation_id="getMemoImage",
+    response_class=Response,
+    responses={
+        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+def get_memo_image(image_id: UUID, memo: OwnMemo, storage: UploadStorage) -> Response:
+    """ノートに貼った画像。"""
+    for image in memo.images:
+        if image["id"] == str(image_id):
+            return _send_picture(memo, image["path"], storage)
+    raise HTTPException(404, "画像が見つかりません")
 
 
 def _send_picture(memo: Memo, path: str, storage: LocalFolder | S3Bucket) -> Response:

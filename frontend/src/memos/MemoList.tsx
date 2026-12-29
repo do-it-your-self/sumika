@@ -10,6 +10,7 @@ import type { Viewpoint } from "../house-viewer/viewpoint";
 import { BlobImage } from "../photos/BlobImage";
 import { groupByProperty } from "../properties/group-by-property";
 import { linkToViewpoint } from "../viewing/viewpoint-in-link";
+import { MemoImage } from "./MemoImage";
 import { MemoMarkdown } from "./MemoMarkdown";
 import { MemoPictures } from "./MemoPictures";
 import { nameMemo } from "./memo-name";
@@ -141,6 +142,18 @@ function MemoWriting({ memo, scene }: MemoWritingProps) {
         // 長いメモは、はじめの数行だけを出す
         <span className="wrap-break-word block max-h-24 overflow-hidden text-sm">
           <MemoMarkdown text={scene.text} />
+        </span>
+      )}
+      {scene.images.length > 0 && (
+        <span className="flex gap-1">
+          {scene.images.map(({ id }) => (
+            <MemoImage
+              key={id}
+              memoId={memo.id}
+              imageId={id}
+              className="h-14 w-auto rounded"
+            />
+          ))}
         </span>
       )}
       {scene.note_strokes.length > 0 && (
