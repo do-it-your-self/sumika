@@ -7,18 +7,10 @@
   animation-iteration-count: infinite;
   animation-timing-function: linear;
 }
-.sumika-animation path {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .sumika-animation .sumika-letter {
-  stroke-width: 11;
   opacity: 0;
 }
 .sumika-animation .sumika-underline {
-  stroke-width: 9;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }
@@ -44,7 +36,6 @@
   animation-name: sumika-underline-draw;
 }
 .sumika-animation .sumika-roof {
-  stroke-width: 9;
   opacity: 0;
   transform-origin: 0 0;
   animation-name: sumika-roof-turn, sumika-roof-fade;

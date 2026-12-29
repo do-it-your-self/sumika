@@ -1,0 +1,14 @@
+/* SumikaShapes.tsx の線の描き方。色は、置いた所の文字の色になる */
+.sumika-shapes path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sumika-shapes .sumika-letter {
+  stroke-width: 11;
+}
+.sumika-shapes .sumika-underline,
+.sumika-shapes .sumika-roof {
+  stroke-width: 9;
+}
