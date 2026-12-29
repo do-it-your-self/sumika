@@ -1,4 +1,5 @@
 import { type SubmitEvent, useState } from "react";
+import { SendButton } from "../send-button/SendButton";
 
 const MAX_INSTRUCTION_LENGTH = 500;
 
@@ -35,17 +36,23 @@ export function EditForm({
         alt="変える前の画像"
         className="h-16 max-w-32 rounded-lg object-contain"
       />
-      <textarea
-        aria-label="どう変えるか"
-        placeholder="例：囲んだ所に、グレーの 2 人掛けソファを置いて"
-        rows={2}
-        maxLength={MAX_INSTRUCTION_LENGTH}
-        readOnly={isCreating}
-        value={instruction}
-        onChange={(event) => setInstruction(event.target.value)}
-        // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
-        className="field-sizing-content max-h-40 min-h-16 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60 read-only:opacity-60"
-      />
+      <div className="flex items-end gap-2">
+        <textarea
+          aria-label="どう変えるか"
+          placeholder="例：囲んだ所に、グレーの 2 人掛けソファを置いて"
+          rows={2}
+          maxLength={MAX_INSTRUCTION_LENGTH}
+          readOnly={isCreating}
+          value={instruction}
+          onChange={(event) => setInstruction(event.target.value)}
+          // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
+          className="field-sizing-content max-h-40 min-h-16 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60 read-only:opacity-60"
+        />
+        <SendButton
+          label="画像を作る"
+          disabled={isCreating || !isCircled || instruction.trim() === ""}
+        />
+      </div>
       {failure && !isCreating && (
         <p role="alert" className="text-alert">
           {failure}
@@ -59,13 +66,6 @@ export function EditForm({
           </div>
         </div>
       )}
-      <button
-        type="submit"
-        disabled={isCreating || !isCircled || instruction.trim() === ""}
-        className="h-11 rounded-lg bg-accent px-4 font-bold text-background disabled:opacity-60"
-      >
-        画像を作る
-      </button>
     </form>
   );
 }

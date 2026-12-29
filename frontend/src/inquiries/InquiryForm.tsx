@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { type SubmitEvent, useRef, useState } from "react";
 import { readReason } from "../property-documents/explain-failure";
+import { SendButton } from "../send-button/SendButton";
 
 interface InquiryFormProps {
   /** 入力欄の名前 */
@@ -45,13 +46,10 @@ export function InquiryForm({ label, action, onSend }: InquiryFormProps) {
           // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
           className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60"
         />
-        <button
-          type="submit"
+        <SendButton
+          label={action}
           disabled={sending.isPending || body.trim() === ""}
-          className="h-11 rounded-lg bg-accent px-4 font-bold text-background text-sm disabled:opacity-60"
-        >
-          {action}
-        </button>
+        />
       </div>
       {sending.isError && (
         <p role="alert" className="text-alert text-sm">

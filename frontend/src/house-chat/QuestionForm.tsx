@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type SubmitEvent, useState } from "react";
+import { SendButton } from "../send-button/SendButton";
 
 interface QuestionFormProps {
   /** 前の質問に答えている間は送れない */
@@ -31,13 +32,7 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
         // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
         className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60"
       />
-      <button
-        type="submit"
-        disabled={!canSend}
-        className="h-11 rounded-lg bg-accent px-4 font-bold text-background disabled:opacity-60"
-      >
-        送信
-      </button>
+      <SendButton label="送信" disabled={!canSend} />
     </form>
   );
 }
