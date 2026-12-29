@@ -25,13 +25,23 @@
   /* 残りの分からない待ちの間、バーの中を帯が流れる */
   --animate-sweep: sweep 1.2s ease-in-out infinite;
 
-  /* ツールバーの上の案内が、少し下から、ふわっと出る */
+  /* ツールバーの上の案内と、チャットとメモのパネルが、少し下から、ふわっと出る */
   --animate-emerge: emerge 0.2s ease-out;
 
   @keyframes emerge {
     from {
       translate: 0 1rem;
       opacity: 0;
+    }
+  }
+
+  /* 動きの間だけ、中身の高さを保つ。長さは、パネルの高さが変わる時間にそろえる */
+  --animate-hold: hold 0.3s;
+
+  @keyframes hold {
+    from,
+    to {
+      min-height: 20rem;
     }
   }
 

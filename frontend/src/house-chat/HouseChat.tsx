@@ -73,11 +73,14 @@ export function HouseChat({
     onVisitObject(objectId);
   }
 
-  // ノートがある列では、残りの高さを使う
+  // ノートがある列では、残りの高さを使う。開くときは高さ 0 から伸びて、ノートに被さる
   let height =
     "min-h-72 flex-1 portrait:mt-auto portrait:h-[45dvh] portrait:flex-none short:h-full short:min-h-0 short:flex-none";
-  if (hasNote) height = "min-h-0 flex-1";
-  if (isCollapsed) height = "flex-none";
+  if (hasNote) height = "min-h-0 grow basis-0 starting:grow-0";
+  if (isCollapsed) height = "min-h-14 grow-0 basis-0";
+  // 高さが変わる間は、中身を縮めずに下を切る。縮めると、入力欄の所にスクロールバーがちらつく
+  let bodyHeight = "min-h-0 motion-safe:animate-hold";
+  if (isCollapsed) bodyHeight = "min-h-80";
 
   return (
     <>
@@ -86,7 +89,7 @@ export function HouseChat({
         aria-label="チャット"
         hidden={!isOpen}
         data-open={isOpen || undefined}
-        className={`pointer-events-auto flex w-88 max-w-full flex-col rounded-2xl bg-panel shadow-md text-sm ${height}`}
+        className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-300 ${height}`}
       >
         {isCollapsed && (
           <CollapsedHeader
@@ -95,37 +98,42 @@ export function HouseChat({
             onExpand={() => onFrontChange(true)}
           />
         )}
-        <div hidden={isCollapsed} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center justify-between p-1.5">
-            <PanelTitle icon={MessageCircle} name="チャット" />
-            <button
-              type="button"
-              aria-label="チャットをたたむ"
-              title="チャットをたたむ"
-              onClick={close}
-              className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
-            >
-              <Minus aria-hidden="true" className="size-5" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1">
-            <InquirySwitch
-              propertyId={propertyId}
-              isVisitor={isVisitor}
-              isInquiring={isInquiring}
-              onSwitch={setIsInquiring}
-            >
-              {(inquiryButton) => (
-                <ChatPanel
-                  conversation={conversation}
-                  hasHistory={!isVisitor}
-                  inquiryButton={inquiryButton}
-                  onVisitObject={visitObject}
-                  onOpenPage={setOpenPage}
-                />
-              )}
-            </InquirySwitch>
-          </div>
+        <div
+          hidden={isCollapsed}
+          className="flex items-center justify-between p-1.5"
+        >
+          <PanelTitle icon={MessageCircle} name="チャット" />
+          <button
+            type="button"
+            aria-label="チャットをたたむ"
+            title="チャットをたたむ"
+            onClick={close}
+            className="grid size-11 place-content-center rounded-full hover:bg-foreground/10"
+          >
+            <Minus aria-hidden="true" className="size-5" />
+          </button>
+        </div>
+        {/* 見出しだけにするときは、枠が縮み終えるまで、中身を残す */}
+        <div
+          hidden={isCollapsed}
+          className={`flex-1 motion-safe:transition-[display] motion-safe:transition-discrete motion-safe:duration-300 ${bodyHeight}`}
+        >
+          <InquirySwitch
+            propertyId={propertyId}
+            isVisitor={isVisitor}
+            isInquiring={isInquiring}
+            onSwitch={setIsInquiring}
+          >
+            {(inquiryButton) => (
+              <ChatPanel
+                conversation={conversation}
+                hasHistory={!isVisitor}
+                inquiryButton={inquiryButton}
+                onVisitObject={visitObject}
+                onOpenPage={setOpenPage}
+              />
+            )}
+          </InquirySwitch>
         </div>
       </section>
       {buttonPlace &&
