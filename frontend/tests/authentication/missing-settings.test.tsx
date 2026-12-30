@@ -32,7 +32,7 @@ function open(path: string) {
   );
 }
 
-test.each(["/login", "/signup", "/reset-password", "/memos"])(
+test.each(["/login", "/signup", "/reset-password", "/company"])(
   "%s を開くと、足りない設定の名前と、書く場所を知らせる",
   async (path) => {
     open(path);

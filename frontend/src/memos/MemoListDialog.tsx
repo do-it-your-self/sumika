@@ -8,7 +8,7 @@ interface MemoListDialogProps {
   onShowPlace: ShowPlace;
 }
 
-/** 内見を離れずに、残したメモを見返すダイアログ。中身は、ホームの「メモ一覧」と同じ。 */
+/** 内見を離れずに、残したメモを見返すダイアログ。すべての物件のメモを出す。 */
 export function MemoListDialog({ onClose, onShowPlace }: MemoListDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   // 中で押してから外で離したときに、閉じないようにする

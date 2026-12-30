@@ -1,6 +1,6 @@
 import { MapPin } from "lucide-react";
 import type { MouseEvent } from "react";
-import { Link } from "react-router";
+import { Link, type LinkProps } from "react-router";
 import type { MemoScene, MemoSummary } from "../api";
 import { describeTime } from "../describe-time";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
@@ -36,25 +36,42 @@ export function MemoList({ memos, onShowPlace }: MemoListProps) {
       {groupByProperty(memos).map((group) => (
         <section key={group.propertyId} className="grid gap-3">
           <h2 className="wrap-anywhere font-bold">{group.propertyName}</h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {group.items.map((memo) => (
-              <li key={memo.id}>
-                <MemoCard memo={memo} onShowPlace={onShowPlace} />
-              </li>
-            ))}
-          </ul>
+          <MemoGrid memos={group.items} onShowPlace={onShowPlace} />
         </section>
       ))}
     </div>
   );
 }
 
+interface MemoGridProps extends MemoListProps {
+  /** 内見を開くリンクに持たせる state */
+  linkState?: LinkProps["state"];
+}
+
+/** メモのカードを並べる。 */
+export function MemoGrid({ memos, onShowPlace, linkState }: MemoGridProps) {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {memos.map((memo) => (
+        <li key={memo.id}>
+          <MemoCard
+            memo={memo}
+            onShowPlace={onShowPlace}
+            linkState={linkState}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface MemoCardProps {
   memo: MemoSummary;
   onShowPlace?: ShowPlace;
+  linkState?: LinkProps["state"];
 }
 
-function MemoCard({ memo, onShowPlace }: MemoCardProps) {
+function MemoCard({ memo, onShowPlace, linkState }: MemoCardProps) {
   const { scene } = memo;
   if (!scene) {
     return (
@@ -88,6 +105,7 @@ function MemoCard({ memo, onShowPlace }: MemoCardProps) {
         <MemoPictures memoId={memo.id} />
         <Link
           to={linkToViewpoint(memo.property_id, viewpoint)}
+          state={linkState}
           onClick={show}
           className="block"
         >
@@ -100,6 +118,7 @@ function MemoCard({ memo, onShowPlace }: MemoCardProps) {
   return (
     <Link
       to={linkToViewpoint(memo.property_id, viewpoint)}
+      state={linkState}
       onClick={show}
       className="block overflow-hidden rounded-lg border border-line bg-panel hover:border-accent"
     >

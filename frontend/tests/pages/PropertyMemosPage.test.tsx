@@ -7,20 +7,12 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { App } from "../../src/App";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import type { MemoSummary } from "../../src/api";
 import { client } from "../../src/api/client.gen";
+import { PropertyMemosPage } from "../../src/pages/PropertyMemosPage";
 import { createQueryClient } from "../../src/query-client";
-
-vi.mock("../../src/authentication/cognito", () => ({
-  getLoggedInUser: async () => ({
-    email: "person@example.com",
-    isCompany: false,
-  }),
-  logOut: vi.fn(),
-}));
 
 const SCENE = {
   object: {
@@ -64,11 +56,22 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/** 開いた内見が、どこへ戻るかを出す。 */
+function Opened() {
+  return <p>戻り先 {useLocation().state?.returnPath}</p>;
+}
+
 function openMemos() {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter initialEntries={["/memos"]}>
-        <App />
+      <MemoryRouter initialEntries={["/company/properties/7/memos"]}>
+        <Routes>
+          <Route
+            path="/company/properties/:propertyId/memos"
+            element={<PropertyMemosPage />}
+          />
+          <Route path="/properties/:propertyId/viewing" element={<Opened />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -124,9 +127,8 @@ test("掲載が終わった物件のメモは、名前と日時だけを出し�
   memos = [{ ...MEMO, scene: null }];
   openMemos();
 
-  await screen.findByRole("heading", { name: "見本レジデンス 101" });
   expect(
-    screen.getByText("物件の掲載が終わったため、見られません"),
+    await screen.findByText("物件の掲載が終わったため、見られません"),
   ).toBeTruthy();
   expect(screen.getByText(/^2026\/01\/01/)).toBeTruthy();
   expect(requested).not.toContain("/api/memos/5/thumbnail");
@@ -138,4 +140,20 @@ test("メモがまだ無ければ、そう知らせる", async () => {
   openMemos();
 
   await screen.findByText("メモはまだありません");
+});
+
+test("ほかの物件のメモは出さない", async () => {
+  memos = [{ ...MEMO, property_id: 8 }];
+  openMemos();
+
+  await screen.findByText("メモはまだありません");
+});
+
+test("メモから開いた内見は、物件の詳細のメモへ戻る", async () => {
+  memos = [MEMO];
+  openMemos();
+
+  fireEvent.click(await screen.findByRole("link", { name: /棚のメモ/ }));
+
+  await screen.findByText("戻り先 /company/properties/7/memos");
 });
