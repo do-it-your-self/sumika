@@ -123,7 +123,7 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
   useObjectInLink(visit);
   // 書いているメモの、もとの囲み。書いていない間は無い
   const [memoPlace, setMemoPlace] = useState<CircledPlace>();
-  // 札を押して開いたメモ
+  // 付箋を押して開いたメモ
   const [openedMemoId, setOpenedMemoId] = useState<number>();
   const [hasUnsavedMemo, setHasUnsavedMemo] = useState(false);
   // 画面を止めて、ペンで囲める間は true
@@ -138,7 +138,7 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
   // 道具のパネル（メモのノートか、壁紙・家具）とチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  // 右の列のノートは、ペンで囲んで書くメモ。札から開いたメモは、札のある所に出す
+  // 右の列のノートは、ペンで囲んで書くメモ。付箋から開いたメモは、付箋のある所に出す
   const hasNote = memoPlace !== undefined;
   const isMemoOpen = openedMemoId !== undefined;
   const hasToolPanel = hasNote || isEditingImage;

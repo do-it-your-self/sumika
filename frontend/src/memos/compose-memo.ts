@@ -17,7 +17,7 @@ export interface Circled {
   objectId: number | null;
 }
 
-/** 囲みと、ノートに書いたものと、今の画面から、残すメモを作る。札を立てる所に家が無ければ null。 */
+/** 囲みと、ノートに書いたものと、今の画面から、残すメモを作る。付箋を貼る所に家が無ければ null。 */
 export function composeMemo(
   scene: SplatScene,
   { strokes, objectId }: Circled,
@@ -37,7 +37,7 @@ export function composeMemo(
   };
 }
 
-/** 札を立てる所。囲みの真ん中か、そこに家が無ければ、線の書き始めの下にある家の表面。 */
+/** 付箋を貼る所。囲みの真ん中か、そこに家が無ければ、線の書き始めの下にある家の表面。 */
 function findSurfaceUnder(
   scene: SplatScene,
   strokes: Stroke[],

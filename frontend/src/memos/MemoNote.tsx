@@ -43,7 +43,7 @@ interface MemoNoteProps {
 }
 
 /**
- * 右の列か、札のある所に浮いたダイアログに出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
+ * 右の列か、付箋のある所に浮いたダイアログに出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
  * 画像を貼り、「手書き」に切り替えると、上から線を書ける。
  * 見出しだけにしている間も、書いたものは残る。
  */
@@ -82,7 +82,7 @@ export function MemoNote({
   let frame = `w-88 max-w-full basis-0 rounded-2xl shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`;
   let role: "dialog" | undefined;
   if (isFloating) {
-    // 札の所で大きくなっていたメモが、そのまま書けるようになったように見せる
+    // 付箋が、その場所で大きくなったように見せる
     frame =
       "size-full rounded-3xl shadow-2xl motion-safe:transition-[scale] motion-safe:duration-150 starting:scale-90";
     role = "dialog";

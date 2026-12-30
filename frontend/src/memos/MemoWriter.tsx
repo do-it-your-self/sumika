@@ -19,7 +19,7 @@ const PICTURE_STYLE =
   "mx-auto mb-2 h-30 w-40 shrink-0 rounded-lg object-contain short:h-18 short:w-24";
 /** 浮いたダイアログでは、囲んだ所を大きく出す */
 const FLOATING_PICTURE_STYLE =
-  "mb-2 h-56 w-full shrink-0 bg-black object-contain short:h-20";
+  "mb-2 h-44 w-full shrink-0 bg-black object-contain short:h-20";
 
 /** 新しく書くなら囲み、書き足すなら残したメモと、貼ってある画像 */
 type Subject =

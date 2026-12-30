@@ -7,7 +7,7 @@ const REACH = 2.5;
 const HIDDEN = 0.5;
 
 /** 中心の座標は 16 ビットの小数で入っている。1 つずつ計算すると遅いので、全部の値を先に求めておく */
-const COORDINATES = Float32Array.from({ length: 0x10000 }, (_, half) =>
+export const COORDINATES = Float32Array.from({ length: 0x10000 }, (_, half) =>
   fromHalf(half),
 );
 
