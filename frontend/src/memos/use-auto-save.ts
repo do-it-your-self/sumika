@@ -4,14 +4,14 @@ import type { Written } from "./compose-memo";
 /** 打つ手が止まってから、残し始めるまで（ミリ秒） */
 const WAIT_MS = 800;
 
-/** 保存の様子。outside は、札を立てる家の表面が画面に無くて、残せなかった */
+/** 保存の様子。outside は、付箋を貼る家の表面が画面に無くて、残せなかった */
 export type SaveState = "untouched" | "saving" | "saved" | "failed" | "outside";
 
 interface AutoSaveOptions {
   written: Written;
   /** 前に残したメモを書き足すときの、番号と残してある内容 */
   kept?: { id: number; content: Written };
-  /** はじめて残し、メモの番号を返す。札を立てる所が無ければ null */
+  /** はじめて残し、メモの番号を返す。付箋を貼る所が無ければ null */
   create: (written: Written) => Promise<number | null>;
   /** saved は、残せている内容 */
   rewrite: (id: number, written: Written, saved?: Written) => Promise<unknown>;

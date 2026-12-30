@@ -71,7 +71,7 @@ function editingLines(view: EditorView): Set<number> {
   return lines;
 }
 
-/** 見出し、太字、箇条書き、チェックを整える飾りを作る。札や一覧の表示と同じ書き方だけを扱う。 */
+/** 見出し、太字、箇条書き、チェックを整える飾りを作る。一覧の表示と同じ書き方だけを扱う。 */
 function decorate(view: EditorView): DecorationSet {
   const { doc } = view.state;
   const editing = editingLines(view);

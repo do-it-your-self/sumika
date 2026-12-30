@@ -2,7 +2,7 @@ import { Square, SquareCheck } from "lucide-react";
 
 /**
  * ノートに書いた Markdown を、見出し、箇条書き、チェック、太字の形で出す。
- * 札のボタンや、一覧のリンクの中にも置けるように、span だけで作る。
+ * 一覧のリンクの中にも置けるように、span だけで作る。
  */
 export function MemoMarkdown({ text }: { text: string }) {
   return (

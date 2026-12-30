@@ -1,4 +1,4 @@
-/** 囲んだ所を切り抜いた、メモのサムネイル。札、メモの一覧、ノートに同じ画像を出す。 */
+/** 囲んだ所を切り抜いた、メモのサムネイル。付箋、メモの一覧、ノートに同じ画像を出す。 */
 
 import { boundsOf, INK, type Stroke, toPath } from "../handwriting/strokes";
 import type { SplatScene } from "../house-viewer/splat-scene";

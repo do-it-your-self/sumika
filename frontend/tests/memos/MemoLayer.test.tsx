@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { CircledPlace, MemoDetail, NewMemo } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import type { SplatScene } from "../../src/house-viewer/splat-scene";
+import type { StickyNote } from "../../src/house-viewer/sticky-notes";
 import { MemoLayer } from "../../src/memos/MemoLayer";
 import { createQueryClient } from "../../src/query-client";
 import { stubTextMeasurement } from "./stub-text-measurement";
@@ -58,8 +59,18 @@ let isBehindWall: boolean;
 /** 作る返事を、呼ぶまで届けない */
 let holdCreation: boolean;
 let finishCreation: () => void;
+/** 描き直しを待っているもの */
+const drawListeners = new Set<() => void>();
+/** 貼ってある付箋と、中身を書いた付箋と、縁を強調した付箋の番号 */
+let stuck: StickyNote[];
+let written: number[];
+let outlined: number | null;
 
 beforeEach(() => {
+  drawListeners.clear();
+  stuck = [];
+  written = [];
+  outlined = null;
   surface = [1, 1, 0];
   memos = [];
   sent = [];
@@ -130,9 +141,19 @@ function House() {
       ({
         canvas: HOUSE_CANVAS,
         viewpoint: VIEWPOINT,
+        radiansPerPixel: 0.001,
+        stick: (notes: StickyNote[]) => {
+          stuck = notes;
+          return new Map(notes.map(({ id, point }) => [id, point]));
+        },
+        writeOnNote: (id: number) => written.push(id),
+        outlineNote: (id: number | null) => {
+          outlined = id;
+        },
         onDraw: (listener: () => void) => {
+          drawListeners.add(listener);
           listener();
-          return () => {};
+          return () => drawListeners.delete(listener);
         },
         locate: () => ({ at: [0, 0], distance: 2 }),
         watchSight: (
@@ -230,8 +251,11 @@ function stubImageReading() {
   }));
   // 同じ canvas の偽物を、サムネイルに囲みの線を描くところでも使う
   vi.stubGlobal("Path2D", class {});
+  Object.assign(document, { fonts: { load: async () => [] } });
   vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue({
     fillRect: () => {},
+    fillText: () => {},
+    measureText: () => ({ width: 0 }),
     drawImage: () => {},
     setTransform: () => {},
     stroke: () => {},
@@ -446,7 +470,7 @@ test("横に広げている間は、ノートの外を押して閉じられな�
   expect((await editor()).state.doc.toString()).toBe("網戸");
 });
 
-test("札から開いたメモも、ノートの外を押すと閉じる", async () => {
+test("付箋から開いたメモも、ノートの外を押すと閉じる", async () => {
   memos = [{ ...MEMO, text: "網戸" }];
   openHouse();
   fireEvent.click(await button("棚のメモ"));
@@ -469,23 +493,51 @@ test("ノートを見出しだけにしても、書いたものは残り、押�
   expect((await editor()).state.doc.toString()).toBe("網戸");
 });
 
-test("札には囲んだ所の画像とノートの最初の行を出し、押すとノートに開く", async () => {
+test("メモは、書いた所に、中身を書いた付箋で貼り、押すとノートに開く", async () => {
   memos = [{ ...MEMO, text: "## 窓\n- [x] 網戸を確かめた" }];
   openHouse();
+  const note = await button("棚のメモ");
+  expect(stuck).toMatchObject([
+    { id: 5, point: MEMO.anchor, seenFrom: VIEWPOINT },
+  ]);
+  await waitFor(() => expect(written).toEqual([5]));
 
-  const tag = await button("棚のメモ");
-  expect(tag.textContent).toBe("窓");
-  expect(tag.querySelector("img")?.getAttribute("alt")).toBe("囲んだ所");
-
-  fireEvent.click(tag);
+  fireEvent.click(note);
   expect((await editor()).state.doc.toString()).toBe(
     "## 窓\n- [x] 網戸を確かめた",
   );
-  // 開いている間は、札を出さない
+  // 開いている間も、付箋は貼ったままで、もう一度は押せない
+  expect(stuck).toHaveLength(1);
   expect(screen.queryByRole("button", { name: "棚のメモ" })).toBeNull();
 });
 
-test("画像を変えたメモの札を押すと、作った画像と元の画像を見られる", async () => {
+test("開いたメモを書き直すと、貼り直さずに、付箋の中身を書き直す", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await waitFor(() => expect(written).toEqual([5]));
+  const before = stuck;
+
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 2, insert: "を確かめる" } }));
+
+  await waitFor(() => expect(written).toEqual([5, 5]), AUTO_SAVE);
+  expect(stuck).toBe(before);
+});
+
+test("囲んで書いている間は、囲んだ所の画像に写らないように、付箋を外す", async () => {
+  memos = [MEMO];
+  openHouse();
+  await button("棚のメモ");
+
+  fireEvent.click(await button("メモを書く"));
+  expect(stuck).toEqual([]);
+
+  fireEvent.click(await button("ペンをやめる"));
+  expect(stuck).toHaveLength(1);
+});
+
+test("画像を変えたメモは、付箋に作った画像を出し、押すと元の画像も見られる", async () => {
   memos = [{ ...MEMO, text: "壁を白く", has_edited_picture: true }];
   const read: string[] = [];
   const { fetch: answer } = client.getConfig();
@@ -498,38 +550,30 @@ test("画像を変えたメモの札を押すと、作った画像と元の画�
       return new Response("絵", { headers: { "Content-Type": "image/jpeg" } });
     },
   });
-  URL.createObjectURL = () => "blob:memo";
-  URL.revokeObjectURL = () => {};
+  // 付箋に描けるようにする
+  stubImageReading();
   openHouse();
-  const tag = await button("棚のメモ");
-  expect(tag.textContent).toBe("壁を白く");
-  expect(read).toEqual([]);
+  const note = await button("棚のメモ");
+  await waitFor(() => expect(read).toEqual(["/api/memos/5/pictures/edited"]));
 
-  fireEvent.click(tag);
+  fireEvent.click(note);
   await screen.findByRole("img", { name: "AI が作ったイメージ" });
   fireEvent.click(await button("元の画像"));
   await screen.findByRole("img", { name: "元の画像" });
-  await waitFor(() =>
-    expect(read).toEqual([
-      "/api/memos/5/pictures/edited",
-      "/api/memos/5/pictures/original",
-    ]),
-  );
+  await waitFor(() => expect(read).toContain("/api/memos/5/pictures/original"));
 });
 
-test("壁の向こうにあるメモの札は、出さない", async () => {
+test("壁の向こうにあるメモの付箋は、押せない", async () => {
   memos = [MEMO];
   isBehindWall = true;
   openHouse();
 
-  const tag = await screen.findByRole("button", {
-    name: "棚のメモ",
-    hidden: true,
-  });
-  expect(tag.closest("[hidden]")).not.toBeNull();
+  await waitFor(() => expect(stuck).toHaveLength(1));
+  const note = document.querySelector<HTMLElement>("[data-memo-id='5']");
+  expect(note?.hidden).toBe(true);
 });
 
-test("札を押して開いたノートで、メモを消せる", async () => {
+test("付箋を押して開いたノートで、メモを消せる", async () => {
   memos = [MEMO];
   openHouse();
   fireEvent.click(await button("棚のメモ"));
@@ -587,14 +631,13 @@ test("開いたメモに貼ってある画像は、ノートに出し、送り�
   });
 });
 
-test("マウスを捕まえて押すと、中央の点に重なる札のメモが開く", async () => {
+test("マウスを捕まえて押すと、中央の点に重なる付箋のメモが開く", async () => {
+  stubPointer(true);
   memos = [{ ...MEMO, text: "網戸" }];
-  document.elementFromPoint = () =>
-    document.querySelector("[data-memo-id] button");
   openHouse();
-  await button("棚のメモ");
+  aimAt(await button("棚のメモ"));
 
-  // 捕まえていないマウスは、押した所の要素に届くので、中央の札は開かない
+  // 捕まえていないマウスは、押した所の要素に届くので、中央の付箋は開かない
   fireEvent.pointerDown(window, { button: 0 });
   expect(screen.queryByRole("textbox", { name: "メモ" })).toBeNull();
 
@@ -729,4 +772,91 @@ test("開けない画像は、貼らずに知らせる", async () => {
     "画像を読み込めませんでした",
   );
   expect(screen.queryByRole("img", { name: "貼った画像" })).toBeNull();
+});
+
+/** 中央の点が、この付箋を指しているようにする。null なら、どの付箋も指さない。 */
+function aimAt(note: Element | null) {
+  document.elementFromPoint = () => note;
+  act(() => {
+    for (const draw of drawListeners) draw();
+  });
+}
+
+/** 指す機器を、マウス（fine）か指（それ以外）にする。打つ欄の部品も matchMedia を使う。 */
+function stubPointer(isFine: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: isFine && query === "(pointer: fine)",
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+test("中央の点を付箋に合わせると、開かずに、縁を強調する", async () => {
+  stubPointer(true);
+  memos = [MEMO];
+  openHouse();
+
+  aimAt(await button("棚のメモ"));
+  expect(outlined).toBe(5);
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  aimAt(null);
+  expect(outlined).toBeNull();
+});
+
+test("マウスのカーソルを重ねた付箋も、縁を強調し、開くと強調をやめる", async () => {
+  memos = [MEMO];
+  openHouse();
+  const note = await button("棚のメモ");
+
+  fireEvent.pointerEnter(note, { pointerType: "mouse" });
+  expect(outlined).toBe(5);
+  fireEvent.pointerLeave(note, { pointerType: "mouse" });
+  expect(outlined).toBeNull();
+
+  fireEvent.pointerEnter(note, { pointerType: "mouse" });
+  fireEvent.click(note);
+  await editor();
+  expect(outlined).toBeNull();
+});
+
+test("指で操作する端末では、付箋が中央にあっても強調しない", async () => {
+  stubPointer(false);
+  memos = [MEMO];
+  openHouse();
+
+  aimAt(await button("棚のメモ"));
+
+  expect(outlined).toBeNull();
+});
+
+test("付箋から開いたメモは、浮いたダイアログに出し、Esc で閉じる", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await editor();
+  const dialog = screen.getByRole("dialog", { name: "メモのノート" });
+  // 右の列のノートと違い、横に広げる操作は無い
+  expect(screen.queryByRole("button", { name: "横に広げる" })).toBeNull();
+
+  // 日本語の変換をやめる Esc と、チャットなど、ほかの部品での Esc では閉じない
+  fireEvent.keyDown(dialog, { key: "Escape", isComposing: true });
+  fireEvent.keyDown(await button("チャットを広げる"), { key: "Escape" });
+  screen.getByRole("dialog", { name: "メモのノート" });
+
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "メモのノート" })).toBeNull();
+});
+
+test("押したボタンが押せなくなって選択が外れても、Esc で閉じる", async () => {
+  memos = [MEMO];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await editor();
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
+
+  expect(screen.queryByRole("dialog", { name: "メモのノート" })).toBeNull();
 });

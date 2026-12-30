@@ -15,6 +15,7 @@ import {
 } from "three";
 import { OcclusionCulling } from "./occlusion-culling";
 import { SightWatch } from "./sight-watch";
+import { type StickyNote, StickyNotes } from "./sticky-notes";
 import { type ThinnedSplats, thinSplats } from "./thin-splats";
 import { tintSplats } from "./tint-splats";
 import { ViewCulling } from "./view-culling";
@@ -45,6 +46,8 @@ const SIGHT_MARGIN = 0.2;
 const SURFACE_DEPTH = 0.2;
 /** 手前がこれより濃く隠れていたら、見えないとみなす */
 const HIDDEN_ALPHA = 0.5;
+/** これより遠い付箋には、影を付けない（メートル）。離れると見分けられない */
+const SHADOW_DISTANCE = 6;
 /** 光らせる色。木や壁に多い暖かい色に紛れない水色 */
 const HIGHLIGHT_COLOR = new Color(0.1, 0.85, 1);
 
@@ -67,6 +70,8 @@ export class SplatScene {
   private readonly spark: SparkRenderer;
   private readonly scene = new Scene();
   private shown?: Viewpoint;
+  /** 視点が同じでも、描き直す。spark.dirty は、点が見えるかを調べる描画でも消えるので、使えない */
+  private isStale = false;
   private readonly drawListeners = new Set<() => void>();
   // 5 cm 先から 100 m 先までを描く
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 100);
@@ -81,6 +86,8 @@ export class SplatScene {
   private readonly viewCulling: ViewCulling;
   private readonly occlusionCulling: OcclusionCulling;
   private readonly shapeCapture: ShapeCapture;
+  private readonly stickyNotes = new StickyNotes();
+  private stopWatchingNotes: (() => void)[] = [];
   private house?: SplatMesh;
   /** 描く粒。数の上限より多い家では、減らしてある */
   private drawn?: ThinnedSplats;
@@ -115,7 +122,7 @@ export class SplatScene {
       renderer: this.renderer,
       maxStdDev: MAX_STD_DEV,
     });
-    this.scene.add(this.spark);
+    this.scene.add(this.spark, this.stickyNotes.group);
     this.viewCulling = new ViewCulling(this.spark, this.camera);
     const { backgroundColor } = getComputedStyle(container);
     this.scene.background = new Color(backgroundColor);
@@ -184,6 +191,32 @@ export class SplatScene {
     return () => change([]);
   }
 
+  /** 家の表面に貼った付箋を、notes に貼り替える。それぞれの真ん中の位置を、番号ごとに返す。 */
+  stick(notes: StickyNote[]): Map<number, HousePoint> {
+    for (const stop of this.stopWatchingNotes) stop();
+    const stuck = this.stickyNotes.place(notes, this.splats);
+    this.stopWatchingNotes = stuck.map(({ center, showShadow }) =>
+      this.watchSight(center, SHADOW_DISTANCE, (isVisible) => {
+        showShadow(isVisible);
+        this.isStale = true;
+      }),
+    );
+    this.isStale = true;
+    return new Map(stuck.map(({ id, center }) => [id, center]));
+  }
+
+  /** 貼ってある付箋の紙に、中身を書く。face は、透明な紙に描いたもの。 */
+  writeOnNote(id: number, face: HTMLCanvasElement): void {
+    this.stickyNotes.write(id, face);
+    this.isStale = true;
+  }
+
+  /** 付箋 1 枚の縁を、黒い線で強調する。null なら、どれも強調しない。 */
+  outlineNote(id: number | null): void {
+    this.stickyNotes.outline(id);
+    this.isStale = true;
+  }
+
   /**
    * advance を毎フレーム呼び、返ってきた視点から描く。advance には、前のフレーム
    * からの秒数を渡す。返した関数で止める。
@@ -198,9 +231,11 @@ export class SplatScene {
       const resized = this.fitToDisplay();
       this.sightWatch.update(viewpoint, now);
       // 見える物が変わらない間は描かない。描き続けると、止まっていても GPU を使い切る
-      if (viewpoint === this.shown && !resized && !this.spark.dirty) return;
+      const isSame = viewpoint === this.shown && !resized;
+      if (isSame && !this.spark.dirty && !this.isStale) return;
 
       this.shown = viewpoint;
+      this.isStale = false;
       this.draw();
       for (const listener of this.drawListeners) listener();
     });
@@ -298,7 +333,10 @@ export class SplatScene {
     );
     if (!drawn || !shown) return null;
     const chosen = drawn.findKept(splats).map((splat) => splat + shown.base);
+    // 選んだ粒の形だけを取り出すので、付箋は写さない
+    this.stickyNotes.group.visible = false;
     const shape = this.shapeCapture.capture(scene, camera, chosen);
+    this.stickyNotes.group.visible = true;
     this.draw();
     return shape;
   }
@@ -309,6 +347,7 @@ export class SplatScene {
     this.viewCulling.dispose();
     this.occlusionCulling.dispose();
     this.shapeCapture.dispose();
+    this.stickyNotes.dispose();
     this.spark.dispose();
     this.renderer.dispose();
     // ガベージコレクションを待たずに、GPU のメモリーを解放する
