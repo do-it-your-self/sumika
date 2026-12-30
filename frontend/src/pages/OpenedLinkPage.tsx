@@ -23,13 +23,7 @@ function LinkViewing({ token }: { token: string }) {
   return (
     <QueryClientProvider client={queryClient}>
       {!opened && <PasswordForm token={token} onOpen={setOpened} />}
-      {opened && (
-        <Viewing
-          propertyId={opened.propertyId}
-          isVisitor
-          savedConversation={opened.savedConversation}
-        />
-      )}
+      {opened && <Viewing propertyId={opened.propertyId} isVisitor />}
     </QueryClientProvider>
   );
 }

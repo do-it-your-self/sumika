@@ -8,7 +8,7 @@ interface SceneLinkProps {
   children: ReactNode;
 }
 
-/** 会話に出てきた場面から、内見を始めるリンク。 */
+/** 内見を、決まった場所から始めるリンク。 */
 export function SceneLink({ to, state, children }: SceneLinkProps) {
   return (
     <Link

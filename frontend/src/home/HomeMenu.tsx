@@ -3,7 +3,6 @@ import {
   Heart,
   LayoutGrid,
   type LucideIcon,
-  MessageSquareText,
   PenLine,
 } from "lucide-react";
 import { NavLink } from "react-router";
@@ -27,11 +26,6 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
         <Heart aria-hidden="true" className="size-5" />
         お気に入り
       </button>
-      <MenuLink
-        to="/conversations"
-        icon={MessageSquareText}
-        name="AIチャット履歴"
-      />
       <MenuLink to="/memos" icon={PenLine} name="メモ一覧" />
       {isCompany && (
         <MenuLink to="/company" icon={Building2} name="物件の管理" />

@@ -1,5 +1,6 @@
 """チャットの API が受け取る質問と、少しずつ返す答えの形。"""
 
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -40,18 +41,12 @@ QuestionText = Annotated[
 ]
 
 
-class ChatTurn(BaseModel):
+@dataclass(frozen=True)
+class ChatTurn:
     """前の質問と、その答え。"""
 
-    model_config = ConfigDict(extra="forbid")
-
-    question: QuestionText
-    answer: Annotated[
-        str,
-        StringConstraints(min_length=1, max_length=16000),
-        AfterValidator(_refuse_lone_surrogate),
-        Field(description="answer_end で受け取った answer"),
-    ]
+    question: str
+    answer: str
 
 
 CircleLine = Annotated[
@@ -87,14 +82,11 @@ class CircledScreen(BaseModel):
 
 
 class ChatQuestion(BaseModel):
-    """家についての質問。続けて質問するときは、それまでのやり取りも送る。"""
+    """家についての質問。"""
 
     model_config = ConfigDict(extra="forbid")
 
     question: QuestionText
-    history: Annotated[
-        list[ChatTurn], Field(description="古い順。AI には、新しいものから決まった数だけを送る")
-    ] = []
     viewpoint: Annotated[
         Viewpoint | None,
         Field(
@@ -216,18 +208,11 @@ class AnswerBasis(BaseModel):
     basis: Basis
 
 
-class ConversationSaved(BaseModel):
-    """質問と答えを、会話に残した。answer_end の直前に届く。"""
-
-    type: Literal["conversation_saved"] = "conversation_saved"
-    conversation_id: Annotated[int, Field(description="続けて質問するときに送る")]
-
-
 class AnswerEnd(BaseModel):
     """答えの終わり。"""
 
     type: Literal["answer_end"] = "answer_end"
-    answer: Annotated[str, Field(description="続けて質問するときに、history に入れて送る答え")]
+    answer: Annotated[str, Field(description="答えの全文")]
 
 
 class AnswerFailure(BaseModel):
@@ -246,6 +231,6 @@ class AnswerFailure(BaseModel):
 
 
 type AnswerEvent = Annotated[
-    AnswerText | AnswerBasis | ConversationSaved | AnswerEnd | AnswerFailure,
+    AnswerText | AnswerBasis | AnswerEnd | AnswerFailure,
     Field(discriminator="type"),
 ]

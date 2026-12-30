@@ -2,7 +2,7 @@ import asyncio
 import json
 import threading
 from base64 import b64encode
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,12 +21,14 @@ from app.chat.prompt import CITATION_REMINDER
 from app.chat.router import collect_evidence
 from app.chat.schemas import ChatQuestion
 from app.companies.models import Company
+from app.conversations.models import Conversation, Message
 from app.database import get_session
 from app.main import app
 from app.properties.models import Property
 from app.property_documents.models import PropertyDocument
 from app.rooms.models import Room
 from app.settings import settings
+from app.users.current_user import find_or_create_user
 from tests.cognito_tokens import login_as
 from tests.fake_ai import (
     FakeAi,
@@ -49,9 +51,6 @@ CHAT = f"/api/properties/{PROPERTY_ID}/chat"
 
 # 中身は読まれないので、JPEG だと分かる先頭だけを持つ
 PICTURE = b"\xff\xd8\xff\xe0"
-
-# 会話に入れて送れる、一番長い質問と答え
-LONGEST_TURN = {"question": "あ" * 1000, "answer": "あ" * 16000}
 
 
 @pytest.fixture
@@ -96,6 +95,30 @@ def evidence(client: TestClient, session: Session, sample: SampleScan) -> Eviden
     return found
 
 
+@pytest.fixture
+def earlier(session: Session) -> Callable[[list[tuple[str, str]]], None]:
+    """前の質問と答えを、person-1 の会話に残す。"""
+
+    def keep(turns: list[tuple[str, str]]) -> None:
+        now = datetime.now(UTC)
+        conversation = Conversation(
+            user_id=find_or_create_user("person-1", session).id,
+            property_id=PROPERTY_ID,
+            started_at=now,
+        )
+        session.add(conversation)
+        session.flush()
+        for question, answer in turns:
+            for role, body in (("user", question), ("assistant", answer)):
+                session.add(
+                    Message(conversation_id=conversation.id, role=role, body=body, created_at=now)
+                )
+                session.flush()
+        session.commit()
+
+    return keep
+
+
 def ask(client: TestClient, **body: Any) -> list[dict[str, Any]]:
     response = client.post(CHAT, json={"question": "窓の幅は？", **body})
     assert response.status_code == 200
@@ -113,10 +136,7 @@ def test_answer_tells_what_each_paragraph_is_based_on(
         text_block("\n\n【一般", "知識】給湯器の寿命は 10 年ほどです。"),
     )
 
-    *answer, saved, end = ask(client)
-
-    assert saved["type"] == "conversation_saved"
-    assert [*answer, end] == [
+    assert ask(client) == [
         {"type": "answer_text", "paragraph": 0, "text": "給湯器は"},
         {"type": "answer_text", "paragraph": 0, "text": "2020 年のものです。"},
         {
@@ -152,16 +172,17 @@ def test_answer_tells_what_each_paragraph_is_based_on(
 
 
 def test_ai_receives_the_evidence_and_the_conversation_so_far(
-    client: TestClient, ai: FakeAi, evidence: Evidence, monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    ai: FakeAi,
+    evidence: Evidence,
+    earlier: Callable[[list[tuple[str, str]]], None],
+    monkeypatch: pytest.MonkeyPatch,
 ):
     monkeypatch.setattr(settings, "chat_model", "another-model")
     ai.will_answer(text_block("はい。"))
 
-    history = [
-        {"question": "窓の幅は？", "answer": "約 2.00 m です。"},
-        {"question": "ドアは？", "answer": "分かりません。"},
-    ]
-    ask(client, question="  高さは？\n", history=history)
+    earlier([("窓の幅は？", "約 2.00 m です。"), ("ドアは？", "分かりません。")])
+    ask(client, question="  高さは？\n")
 
     [request] = ai.requests
     assert request["model"] == "another-model"
@@ -268,15 +289,18 @@ def circle_screen(*object_ids: int | None, picture: bytes = PICTURE) -> dict[str
 
 
 def test_ai_sees_the_circled_screen_and_the_names_of_the_objects(
-    client: TestClient, ai: FakeAi, sample: SampleScan
+    client: TestClient,
+    ai: FakeAi,
+    sample: SampleScan,
+    earlier: Callable[[list[tuple[str, str]]], None],
 ):
     """窓は、測った値と同じ名前で呼ぶ。物でない所には、名前が無い。"""
     ai.will_answer(text_block("【画面】白い窓です。"))
 
+    earlier([("窓の幅は？", "約 2.00 m です。")])
     basis, *_ = ask(
         client,
         question="これは何？",
-        history=[{"question": "窓の幅は？", "answer": "約 2.00 m です。"}],
         screen=circle_screen(sample.window.id, None),
     )
 
@@ -330,7 +354,7 @@ def test_document_is_told_even_when_the_ai_forgets_to_cite(
 ):
     ai.will_answer(text_block("【資料", " 12】2020 年に交換しています。"))
 
-    *answer, _, end = ask(client)
+    *answer, end = ask(client)
 
     assert [*answer, end] == [
         {
@@ -447,7 +471,7 @@ def test_answer_is_returned_while_the_ai_is_still_writing(evidence: Evidence):
         ai = FakeAi()
         ai.respond = lambda: httpx2.Response(200, content=write_slowly())
         question = ChatQuestion(question="窓の幅は？")
-        async for event in answer_question(ai.client(), evidence, question, []):
+        async for event in answer_question(ai.client(), evidence, question, [], []):
             received.append(event.type)
 
     asyncio.run(receive())
@@ -532,16 +556,6 @@ def test_answer_without_an_end_is_told(
         pytest.param({"question": "あ" * 1001}, ["body", "question"], id="too-long"),
         pytest.param({"question": "幅は\ud800"}, ["body", "question"], id="lone-surrogate"),
         pytest.param({"question": "幅は\0"}, ["body", "question"], id="nul"),
-        pytest.param(
-            {"question": "幅は？", "history": [{"question": "高さは？", "answer": "\ud800"}]},
-            ["body", "history", 0, "answer"],
-            id="lone-surrogate-in-history",
-        ),
-        pytest.param(
-            {"question": "幅は？", "history": [{"question": "高さは？", "answer": "あ" * 16001}]},
-            ["body", "history", 0, "answer"],
-            id="too-long-answer-in-history",
-        ),
     ],
 )
 def test_invalid_question_is_refused_before_asking_the_ai(
@@ -568,6 +582,7 @@ def test_only_the_latest_turns_are_sent_to_the_ai(
     client: TestClient,
     ai: FakeAi,
     evidence: Evidence,
+    earlier: Callable[[list[tuple[str, str]]], None],
     monkeypatch: pytest.MonkeyPatch,
     limit: int | None,
     sent: range,
@@ -576,7 +591,8 @@ def test_only_the_latest_turns_are_sent_to_the_ai(
         monkeypatch.setattr(settings, "chat_history_turns", limit)
     ai.will_answer(text_block("はい。"))
 
-    ask(client, history=[{"question": f"質問 {n}", "answer": f"答え {n}"} for n in range(12)])
+    earlier([(f"質問 {n}", f"答え {n}") for n in range(12)])
+    ask(client)
 
     [request] = ai.requests
     texts = [
@@ -589,14 +605,6 @@ def test_only_the_latest_turns_are_sent_to_the_ai(
     assert texts == [*earlier, "窓の幅は？", CITATION_REMINDER]
     # 送る会話を減らしても、根拠の文書は最初に置く
     assert request["messages"][0]["content"][0]["type"] == "document"
-
-
-def test_longest_conversation_is_accepted(client: TestClient, ai: FakeAi, sample: SampleScan):
-    ai.will_answer(text_block("はい。"))
-
-    answer = ask(client, question="あ" * 1000, history=[LONGEST_TURN] * 10)
-
-    assert answer[-1]["type"] == "answer_end"
 
 
 def test_broken_text_from_the_ai_is_not_reported_as_an_invalid_question(

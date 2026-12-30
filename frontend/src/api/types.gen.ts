@@ -34,7 +34,7 @@ export type AnswerEnd = {
     /**
      * Answer
      *
-     * 続けて質問するときに、history に入れて送る答え
+     * 答えの全文
      */
     answer: string;
 };
@@ -44,8 +44,6 @@ export type AnswerEvent = ({
 } & AnswerText) | ({
     type: 'answer_basis';
 } & AnswerBasis) | ({
-    type: 'conversation_saved';
-} & ConversationSaved) | ({
     type: 'answer_end';
 } & AnswerEnd) | ({
     type: 'answer_failure';
@@ -83,12 +81,6 @@ export type AnswerMessage = {
      * Role
      */
     role: 'assistant';
-    /**
-     * Body
-     *
-     * 答えの全文。続けて質問するときに送る
-     */
-    body: string;
     /**
      * Paragraphs
      */
@@ -226,21 +218,35 @@ export type CategoryDetail = {
 };
 
 /**
+ * ChatMessagePage
+ *
+ * 質問と答えの、ひと区切り。
+ */
+export type ChatMessagePage = {
+    /**
+     * Messages
+     *
+     * 古い順
+     */
+    messages: Array<QuestionMessage | AnswerMessage>;
+    /**
+     * Has Earlier
+     *
+     * これより前のものがあるか
+     */
+    has_earlier: boolean;
+};
+
+/**
  * ChatQuestion
  *
- * 家についての質問。続けて質問するときは、それまでのやり取りも送る。
+ * 家についての質問。
  */
 export type ChatQuestion = {
     /**
      * Question
      */
     question: string;
-    /**
-     * History
-     *
-     * 古い順。AI には、新しいものから決まった数だけを送る
-     */
-    history?: Array<ChatTurn>;
     /**
      * 質問したときの視点。画面を囲んだ質問では、囲んだときの視点。会話に残し、答えには使わない
      */
@@ -249,24 +255,6 @@ export type ChatQuestion = {
      * 画面を囲んで質問するときだけ送る
      */
     screen?: CircledScreen | null;
-};
-
-/**
- * ChatTurn
- *
- * 前の質問と、その答え。
- */
-export type ChatTurn = {
-    /**
-     * Question
-     */
-    question: string;
-    /**
-     * Answer
-     *
-     * answer_end で受け取った answer
-     */
-    answer: string;
 };
 
 /**
@@ -381,84 +369,6 @@ export type CompanyDetail = {
      * Name
      */
     name: string;
-};
-
-/**
- * ConversationDetail
- *
- * 会話の中身。
- */
-export type ConversationDetail = {
-    /**
-     * Id
-     */
-    id: number;
-    /**
-     * Property Id
-     */
-    property_id: number;
-    /**
-     * Property Name
-     */
-    property_name: string;
-    /**
-     * Started At
-     */
-    started_at: string;
-    /**
-     * Messages
-     *
-     * 古い順
-     */
-    messages: Array<QuestionMessage | AnswerMessage>;
-};
-
-/**
- * ConversationSaved
- *
- * 質問と答えを、会話に残した。answer_end の直前に届く。
- */
-export type ConversationSaved = {
-    /**
-     * Type
-     */
-    type?: 'conversation_saved';
-    /**
-     * Conversation Id
-     *
-     * 続けて質問するときに送る
-     */
-    conversation_id: number;
-};
-
-/**
- * ConversationSummary
- *
- * 一覧に出す会話。
- */
-export type ConversationSummary = {
-    /**
-     * Id
-     */
-    id: number;
-    /**
-     * Property Id
-     */
-    property_id: number;
-    /**
-     * Property Name
-     */
-    property_name: string;
-    /**
-     * Started At
-     */
-    started_at: string;
-    /**
-     * First Question
-     *
-     * 物件の掲載が終わっていて、中身を読めないときは null
-     */
-    first_question?: string | null;
 };
 
 /**
@@ -2395,13 +2305,9 @@ export type QuestionMessage = {
      */
     body: string;
     /**
-     * 質問したときの視点。残っていないか、家のスキャンが替わったら null
-     */
-    viewpoint: Viewpoint | null;
-    /**
      * Circled
      *
-     * 画面を囲んだ所。線は、viewpoint から見た画面での位置。囲んでいなければ null
+     * 画面を囲んだ所。囲んでいなければ null
      */
     circled: Array<CircledPlace> | null;
 };
@@ -3948,14 +3854,7 @@ export type AskAboutHouseData = {
          */
         property_id: number;
     };
-    query?: {
-        /**
-         * Conversation Id
-         *
-         * 続ける会話。conversation_saved で受け取る。無ければ、新しく始める
-         */
-        conversation_id?: number | null;
-    };
+    query?: never;
     url: '/api/properties/{property_id}/chat';
 };
 
@@ -3969,7 +3868,7 @@ export type AskAboutHouseErrors = {
      */
     404: ErrorMessage;
     /**
-     * 画面の絵や会話が大きすぎる
+     * 画面の絵が大きすぎる
      */
     413: ErrorMessage;
     /**
@@ -4043,46 +3942,26 @@ export type EditHouseImageResponses = {
     200: unknown;
 };
 
-export type ListConversationsData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/conversations';
-};
-
-export type ListConversationsErrors = {
-    /**
-     * ログインしていない
-     */
-    401: ErrorMessage;
-};
-
-export type ListConversationsError = ListConversationsErrors[keyof ListConversationsErrors];
-
-export type ListConversationsResponses = {
-    /**
-     * Response Listconversations
-     *
-     * Successful Response
-     */
-    200: Array<ConversationSummary>;
-};
-
-export type ListConversationsResponse = ListConversationsResponses[keyof ListConversationsResponses];
-
-export type GetConversationData = {
+export type ListChatMessagesData = {
     body?: never;
     path: {
         /**
-         * Conversation Id
+         * Property Id
          */
-        conversation_id: number;
+        property_id: number;
     };
-    query?: never;
-    url: '/api/conversations/{conversation_id}';
+    query?: {
+        /**
+         * Before
+         *
+         * この ID より前のものを返す。無ければ、一番新しいものから
+         */
+        before?: number | null;
+    };
+    url: '/api/properties/{property_id}/chat-messages';
 };
 
-export type GetConversationErrors = {
+export type ListChatMessagesErrors = {
     /**
      * ログインしていない
      */
@@ -4097,16 +3976,16 @@ export type GetConversationErrors = {
     422: HttpValidationError;
 };
 
-export type GetConversationError = GetConversationErrors[keyof GetConversationErrors];
+export type ListChatMessagesError = ListChatMessagesErrors[keyof ListChatMessagesErrors];
 
-export type GetConversationResponses = {
+export type ListChatMessagesResponses = {
     /**
      * Successful Response
      */
-    200: ConversationDetail;
+    200: ChatMessagePage;
 };
 
-export type GetConversationResponse = GetConversationResponses[keyof GetConversationResponses];
+export type ListChatMessagesResponse = ListChatMessagesResponses[keyof ListChatMessagesResponses];
 
 export type ListListedPropertiesData = {
     body?: never;

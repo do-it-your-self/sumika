@@ -6,7 +6,7 @@ import pytest
 
 from app.chat import section_search
 from app.chat.evidence import Evidence, HouseDocument
-from app.chat.schemas import ChatQuestion
+from app.chat.schemas import ChatQuestion, ChatTurn
 from app.chat.section_search import narrow_down
 from app.chat.sections import MAX_SECTION_LENGTH, split_into_sections
 from app.settings import settings
@@ -32,8 +32,14 @@ def every_document_is_long(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "chat_whole_documents_length", 10)
 
 
-def search(ai: FakeAi, question: str, evidence: Evidence = EVIDENCE, **body: Any) -> Evidence:
-    return asyncio.run(narrow_down(ai.client(), evidence, ChatQuestion(question=question, **body)))
+def search(
+    ai: FakeAi,
+    question: str,
+    evidence: Evidence = EVIDENCE,
+    history: list[ChatTurn] | None = None,
+) -> Evidence:
+    asked = ChatQuestion(question=question)
+    return asyncio.run(narrow_down(ai.client(), evidence, asked, history or []))
 
 
 def bodies(evidence: Evidence) -> dict[int, str]:
@@ -102,10 +108,7 @@ def test_ai_is_asked_with_the_headings_and_the_last_turns(
 ):
     monkeypatch.setattr(settings, "chat_search_model", "another-model")
     ai.will_suggest([], [])
-    history = [
-        {"question": f"質問 {number}", "answer": f"答え {number}" + "あ" * 1000}
-        for number in range(3)
-    ]
+    history = [ChatTurn(f"質問 {number}", f"答え {number}" + "あ" * 1000) for number in range(3)]
 
     search(ai, "それはいつ？", history=history)
 

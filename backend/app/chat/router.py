@@ -23,22 +23,25 @@ from app.chat.schemas import (
     AnswerEvent,
     AnswerText,
     ChatQuestion,
+    ChatTurn,
     CircledPlace,
-    ConversationSaved,
 )
 from app.chat.section_search import narrow_down
+from app.conversations.own_messages import read_history
 from app.conversations.recording import AnswerRecord, Recorder
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.scans.models import Scan
+from app.settings import settings
 from app.uploads.content_types import detect_content_type
 from app.viewing.default_scan import default_scan_of
+from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import ViewableProperty, is_owner
 from app.viewing.viewer import CurrentViewer, find_viewer
 
 router = APIRouter()
 
-# 画面の絵と、長い会話が入る大きさ
+# 画面の絵が入る大きさ
 MAX_QUESTION_BYTES = 4_000_000
 
 
@@ -51,6 +54,12 @@ def collect_evidence(
     documents = read_documents(session, chosen, can_open_files=is_owner(viewer, chosen, session))
     measurements = describe_measurements(session, scan) + describe_rooms(session, shown)
     return Evidence(documents, measurements)
+
+
+def collect_history(
+    chosen: ViewableProperty, owner: CurrentRecordOwner, session: DatabaseSession
+) -> list[ChatTurn]:
+    return read_history(session, owner, chosen.id, settings.chat_history_turns)
 
 
 @dataclass(frozen=True)
@@ -86,7 +95,7 @@ def check_question(
     responses={
         **UNAUTHORIZED,
         **NOT_FOUND,
-        413: {"model": ErrorMessage, "description": "画面の絵や会話が大きすぎる"},
+        413: {"model": ErrorMessage, "description": "画面の絵が大きすぎる"},
         415: {"model": ErrorMessage, "description": "画面の絵が JPEG ではない"},
         503: {"model": ErrorMessage, "description": "チャットの API キーが設定されていない"},
     },
@@ -94,6 +103,7 @@ def check_question(
 async def ask_about_house(
     checked: Annotated[CheckedQuestion, Depends(check_question)],
     evidence: Annotated[Evidence, Depends(collect_evidence)],
+    history: Annotated[list[ChatTurn], Depends(collect_history)],
     recorder: Recorder,
     client: Annotated[AsyncAnthropic, Depends(get_ai_client)],
 ) -> AsyncIterator[AnswerEvent]:
@@ -106,13 +116,12 @@ async def ask_about_house(
     question, circled = checked.question, checked.circled
     asked_at = datetime.now(UTC)
     record = AnswerRecord()
-    relevant = await narrow_down(client, evidence, question)
-    async for event in answer_question(client, relevant, question, circled):
+    relevant = await narrow_down(client, evidence, question, history)
+    async for event in answer_question(client, relevant, question, history, circled):
         if isinstance(event, (AnswerText, AnswerBasis)):
             record.add(event)
         if isinstance(event, AnswerEnd):
-            conversation_id = await run_in_threadpool(
+            await run_in_threadpool(
                 recorder.record, question, circled, asked_at, event.answer, record
             )
-            yield ConversationSaved(conversation_id=conversation_id)
         yield event
