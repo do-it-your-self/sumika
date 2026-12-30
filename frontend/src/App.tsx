@@ -3,13 +3,13 @@ import { RequireCompany } from "./authentication/RequireCompany";
 import { RequireLogin } from "./authentication/RequireLogin";
 import { SkipIfLoggedIn } from "./authentication/SkipIfLoggedIn";
 import { HomeLayout } from "./home/HomeLayout";
+import { ChatPage } from "./pages/ChatPage";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
 import { CompanyPropertyPage } from "./pages/CompanyPropertyPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
-import { InquiriesPage } from "./pages/InquiriesPage";
 import { ListedPropertyPage } from "./pages/ListedPropertyPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemosPage } from "./pages/MemosPage";
@@ -41,6 +41,11 @@ export function App() {
           />
           <Route element={<RequireCompany />}>
             <Route path="/properties/new" element={<NewPropertyPage />} />
+            {/* 会社のチャット */}
+            <Route path="/chat" element={<CompanyLayout />}>
+              <Route index element={<ChatPage />} />
+              <Route path=":propertyId" element={<ChatPage />} />
+            </Route>
             {/* 物件の管理 */}
             <Route path="/company" element={<CompanyLayout />}>
               <Route index element={<CompanyPage />} />
@@ -66,7 +71,6 @@ export function App() {
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />
                 <Route path="viewing-links" element={<ViewingLinksPage />} />
-                <Route path="inquiries" element={<InquiriesPage />} />
                 <Route path="documents">
                   <Route index element={<PropertyDocumentsPage />} />
                   <Route path="new" element={<NewDocumentPage />} />

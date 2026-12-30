@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { InquiryRoom } from "../../src/api";
+import { client } from "../../src/api/client.gen";
+import { HomeMenu } from "../../src/home/HomeMenu";
+import { ChatPage } from "../../src/pages/ChatPage";
+import { createQueryClient } from "../../src/query-client";
+
+const TIME = "2026-01-01T00:00:00Z";
+const user = userEvent.setup();
+let rooms: InquiryRoom[];
+let sent: [string, string][];
+
+function room(property_id: number, unanswered_count: number): InquiryRoom {
+  const body = `質問 ${property_id}`;
+  return {
+    property_id,
+    property_name: `物件 ${property_id}`,
+    messages: [{ id: property_id, sender: "viewer", body, created_at: TIME }],
+    unanswered_count,
+    can_reply: true,
+  };
+}
+
+beforeEach(() => {
+  sent = [];
+  rooms = [room(7, 2), room(8, 1)];
+  client.setConfig({
+    baseUrl: "http://localhost",
+    fetch: async (input) => {
+      const request = input as Request;
+      const { pathname } = new URL(request.url);
+      if (request.method === "GET") {
+        expect(pathname).toBe("/api/companies/me/inquiry-rooms");
+        return Response.json(rooms);
+      }
+      const { body } = await request.json();
+      sent.push([pathname, body]);
+      const reply = {
+        id: 100,
+        sender: "company" as const,
+        body,
+        created_at: TIME,
+      };
+      rooms = [
+        {
+          ...rooms[0],
+          messages: [...rooms[0].messages, reply],
+          unanswered_count: 1,
+        },
+        rooms[1],
+      ];
+      return Response.json(reply, { status: 201 });
+    },
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function open(path: string) {
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <HomeMenu isCompany />
+        <Routes>
+          <Route path="/chat" element={<ChatPage />} />
+          <Route path="/chat/:propertyId" element={<ChatPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function menuLink() {
+  return screen.getByRole("link", { name: /^チャット/ });
+}
+
+test("物件を選んで返信すると、やり取りに足し、メニューの件数を減らす", async () => {
+  open("/chat");
+  const list = await screen.findByRole("list", { name: "物件の一覧" });
+  expect(menuLink().textContent).toBe("チャット未返信 3");
+  expect(screen.queryByRole("textbox")).toBeNull();
+
+  await user.click(within(list).getByRole("link", { name: /物件 7/ }));
+  await user.type(screen.getByRole("textbox"), "はい");
+  const button = screen.getByRole("button", { name: "返信する" });
+  button.click();
+  button.click();
+
+  const log = screen.getByRole("log");
+  await waitFor(() =>
+    expect(within(log).getAllByRole("listitem")).toHaveLength(2),
+  );
+  expect(sent).toEqual([
+    ["/api/companies/me/properties/7/inquiry-replies", "はい"],
+  ]);
+  await waitFor(() => expect(menuLink().textContent).toBe("チャット未返信 2"));
+});
+
+test("返信を読める人がいない物件には、返信を書けない", async () => {
+  rooms = [{ ...room(7, 0), can_reply: false }];
+  open("/chat/7");
+
+  expect(await screen.findByText(/返信しても相手は読めません/)).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("一般ユーザーのメニューには、チャットを出さない", () => {
+  render(
+    <MemoryRouter>
+      <HomeMenu isCompany={false} />
+    </MemoryRouter>,
+  );
+  expect(screen.queryByRole("link", { name: /^チャット/ })).toBeNull();
+});

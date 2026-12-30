@@ -1,11 +1,15 @@
 import {
   Building2,
+  Headset,
   Heart,
   LayoutGrid,
   type LucideIcon,
   PenLine,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { NavLink } from "react-router";
+import { UnansweredCount } from "../company-chat/UnansweredCount";
+import { useInquiryRooms } from "../company-chat/use-inquiry-rooms";
 
 const ITEM_STYLE = "flex items-center gap-2 rounded-full px-3 leading-9";
 
@@ -26,6 +30,7 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
         <Heart aria-hidden="true" className="size-5" />
         お気に入り
       </button>
+      {isCompany && <ChatLink />}
       <MenuLink to="/memos" icon={PenLine} name="メモ一覧" />
       {isCompany && (
         <MenuLink to="/company" icon={Building2} name="物件の管理" />
@@ -34,13 +39,26 @@ export function HomeMenu({ isCompany }: { isCompany: boolean }) {
   );
 }
 
+/** 会社の「チャット」。まだ返信していない問い合わせの数を添える。 */
+function ChatLink() {
+  const rooms = useInquiryRooms();
+  const unanswered =
+    rooms.data?.reduce((sum, room) => sum + room.unanswered_count, 0) ?? 0;
+  return (
+    <MenuLink to="/chat" icon={Headset} name="チャット">
+      <UnansweredCount count={unanswered} />
+    </MenuLink>
+  );
+}
+
 interface MenuLinkProps {
   to: string;
   icon: LucideIcon;
   name: string;
+  children?: ReactNode;
 }
 
-function MenuLink({ to, icon: Icon, name }: MenuLinkProps) {
+function MenuLink({ to, icon: Icon, name, children }: MenuLinkProps) {
   return (
     <NavLink
       to={to}
@@ -48,6 +66,7 @@ function MenuLink({ to, icon: Icon, name }: MenuLinkProps) {
     >
       <Icon aria-hidden="true" className="size-5" />
       {name}
+      {children}
     </NavLink>
   );
 }

@@ -30,7 +30,12 @@ beforeEach(() => {
       const { url, headers } = input as Request;
       const { pathname } = new URL(url);
       tokens[pathname] = headers.get("Authorization");
-      if (pathname === "/api/properties") return Response.json([]);
+      if (
+        pathname === "/api/properties" ||
+        pathname === "/api/companies/me/inquiry-rooms"
+      ) {
+        return Response.json([]);
+      }
       return Response.json({ id: 1, name: "見本不動産" });
     },
   });

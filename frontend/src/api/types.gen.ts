@@ -933,28 +933,6 @@ export type ImageEditRequest = {
 };
 
 /**
- * InquiryDetail
- *
- * 会社に届いた問い合わせ。
- */
-export type InquiryDetail = {
-    /**
-     * Id
-     */
-    id: number;
-    /**
-     * 問い合わせた人が開いた、内見用の URL。ログインした人なら null
-     */
-    viewing_link: ViewingLinkDetail | null;
-    /**
-     * Messages
-     *
-     * 古い順
-     */
-    messages: Array<InquiryMessageDetail>;
-};
-
-/**
  * InquiryMessageDetail
  *
  * 問い合わせの文か、担当者の返信。
@@ -978,6 +956,40 @@ export type InquiryMessageDetail = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * InquiryRoom
+ *
+ * 1 つの物件に届いた問い合わせと返信。人ごとには分けない。
+ */
+export type InquiryRoom = {
+    /**
+     * Property Id
+     */
+    property_id: number;
+    /**
+     * Property Name
+     */
+    property_name: string;
+    /**
+     * Messages
+     *
+     * 古い順
+     */
+    messages: Array<InquiryMessageDetail>;
+    /**
+     * Unanswered Count
+     *
+     * まだ返信していない問い合わせの数
+     */
+    unanswered_count: number;
+    /**
+     * Can Reply
+     *
+     * 返信を読める人がいる。無効にした内見用の URL の人は読めない
+     */
+    can_reply: boolean;
 };
 
 /**
@@ -5691,19 +5703,14 @@ export type SendInquiryMessageResponses = {
 
 export type SendInquiryMessageResponse = SendInquiryMessageResponses[keyof SendInquiryMessageResponses];
 
-export type ListInquiriesData = {
+export type ListInquiryRoomsData = {
     body?: never;
-    path: {
-        /**
-         * Property Id
-         */
-        property_id: number;
-    };
+    path?: never;
     query?: never;
-    url: '/api/companies/me/properties/{property_id}/inquiries';
+    url: '/api/companies/me/inquiry-rooms';
 };
 
-export type ListInquiriesErrors = {
+export type ListInquiryRoomsErrors = {
     /**
      * ログインしていない
      */
@@ -5716,35 +5723,31 @@ export type ListInquiriesErrors = {
      * 指定したものが無い
      */
     404: ErrorMessage;
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
 };
 
-export type ListInquiriesError = ListInquiriesErrors[keyof ListInquiriesErrors];
+export type ListInquiryRoomsError = ListInquiryRoomsErrors[keyof ListInquiryRoomsErrors];
 
-export type ListInquiriesResponses = {
+export type ListInquiryRoomsResponses = {
     /**
-     * Response Listinquiries
+     * Response Listinquiryrooms
      *
      * Successful Response
      */
-    200: Array<InquiryDetail>;
+    200: Array<InquiryRoom>;
 };
 
-export type ListInquiriesResponse = ListInquiriesResponses[keyof ListInquiriesResponses];
+export type ListInquiryRoomsResponse = ListInquiryRoomsResponses[keyof ListInquiryRoomsResponses];
 
 export type ReplyToInquiryData = {
     body: NewInquiryMessage;
     path: {
         /**
-         * Inquiry Id
+         * Property Id
          */
-        inquiry_id: number;
+        property_id: number;
     };
     query?: never;
-    url: '/api/companies/me/inquiries/{inquiry_id}/replies';
+    url: '/api/companies/me/properties/{property_id}/inquiry-replies';
 };
 
 export type ReplyToInquiryErrors = {
