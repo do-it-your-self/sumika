@@ -12,13 +12,13 @@ import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
 import { ListedPropertyPage } from "./pages/ListedPropertyPage";
 import { LoginPage } from "./pages/LoginPage";
-import { MemosPage } from "./pages/MemosPage";
 import { NewDocumentPage } from "./pages/NewDocumentPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenedLinkPage } from "./pages/OpenedLinkPage";
 import { PropertyDocumentsPage } from "./pages/PropertyDocumentsPage";
 import { PropertyInformationPage } from "./pages/PropertyInformationPage";
+import { PropertyMemosPage } from "./pages/PropertyMemosPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { SecurityNotesPage } from "./pages/SecurityNotesPage";
 import { SignUpPage } from "./pages/SignUpPage";
@@ -34,7 +34,6 @@ export function App() {
       <Route element={<HomeLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route element={<RequireLogin />}>
-          <Route path="/memos" element={<MemosPage />} />
           <Route
             path="/properties/:propertyId"
             element={<ListedPropertyPage />}
@@ -71,6 +70,7 @@ export function App() {
                 <Route path="floor-plans" element={<FloorPlansPage />} />
                 <Route path="security" element={<SecurityNotesPage />} />
                 <Route path="viewing-links" element={<ViewingLinksPage />} />
+                <Route path="memos" element={<PropertyMemosPage />} />
                 <Route path="documents">
                   <Route index element={<PropertyDocumentsPage />} />
                   <Route path="new" element={<NewDocumentPage />} />
