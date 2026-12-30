@@ -135,12 +135,10 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
     null,
   );
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
-  // 中央の点を合わせたメモと、札から開いたメモを、浮かせて出す所
-  const [floatingPlace, setFloatingPlace] = useState<HTMLElement | null>(null);
   // 道具のパネル（メモのノートか、壁紙・家具）とチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  // 右の列のノートは、ペンで囲んで書くメモ。札から開いたメモは、浮いたダイアログに出す
+  // 右の列のノートは、ペンで囲んで書くメモ。札から開いたメモは、札のある所に出す
   const hasNote = memoPlace !== undefined;
   const isMemoOpen = openedMemoId !== undefined;
   const hasToolPanel = hasNote || isEditingImage;
@@ -270,7 +268,6 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
                     circled={memoPlace}
                     openedId={openedMemoId}
                     onOpen={setOpenedMemoId}
-                    floatingPlace={floatingPlace}
                     onClose={() => changeTool()}
                     onDeleted={forgetNote}
                     onUnsavedChange={setHasUnsavedMemo}
@@ -363,11 +360,6 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
           onFrontChange={setIsChatFront}
         />
       </div>
-      {/* 浮いたメモは、ほかの部品の上に出す。下のツールバーには重ねない */}
-      <div
-        ref={setFloatingPlace}
-        className="pointer-events-none absolute inset-x-4 top-4 bottom-24 z-20 flex items-center justify-center"
-      />
     </div>
   );
 }

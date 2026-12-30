@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import type { CSSProperties } from "react";
 import type { MemoDetail } from "../api";
 import { getMemoPictureOptions } from "../api/@tanstack/react-query.gen";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
@@ -9,34 +8,23 @@ import { MemoMarkdown } from "./MemoMarkdown";
 import { MemoThumbnail } from "./MemoThumbnail";
 import { nameMemo } from "./memo-name";
 
-/** 札の中心が、画面の中央に出すメモの中心から、どれだけ離れているか（px） */
-export interface GrowFrom {
-  x: number;
-  y: number;
-}
-
-const PICTURE_STYLE = "h-80 w-full shrink-0 bg-black object-contain short:h-24";
+const PICTURE_STYLE = "h-80 w-full shrink-0 bg-black object-contain";
 
 interface MemoPreviewProps {
   memo: MemoDetail;
-  from: GrowFrom;
+  /** false の間は、縮んで消える */
+  isShown: boolean;
+  onOpen: () => void;
 }
 
-/**
- * 中央の点を札に合わせている間に、そのメモを大きく出す。読むだけで、書き足すのは札を押して開く。
- * 下の札を中央の点で指したままにするので、押す操作は受けない。
- */
-export function MemoPreview({ memo, from }: MemoPreviewProps) {
-  const style = {
-    "--grow-x": `${from.x}px`,
-    "--grow-y": `${from.y}px`,
-  } as CSSProperties;
-
+/** 札が、その場所で大きくなったメモ。読むだけで、どこを押しても開いて書き足せる。 */
+export function MemoPreview({ memo, isShown, onOpen }: MemoPreviewProps) {
   return (
     <section
       aria-label="メモのプレビュー"
-      style={style}
-      className="pointer-events-none flex max-h-full w-[min(40rem,100%)] flex-col overflow-hidden rounded-3xl bg-panel shadow-2xl motion-safe:animate-grow"
+      data-memo-id={memo.id}
+      hidden={!isShown}
+      className="pointer-events-auto relative flex max-h-[48rem] w-[min(40rem,80vw)] flex-col overflow-hidden rounded-3xl bg-panel shadow-2xl motion-safe:transition-[display,scale,opacity] motion-safe:transition-discrete motion-safe:duration-200 starting:scale-20 starting:opacity-0 [&[hidden]]:pointer-events-none [&[hidden]]:scale-20 [&[hidden]]:opacity-0"
     >
       {memo.has_edited_picture && <EditedPicture memoId={memo.id} />}
       {!memo.has_edited_picture && (
@@ -65,9 +53,14 @@ export function MemoPreview({ memo, from }: MemoPreviewProps) {
           <StrokesPicture strokes={memo.note_strokes} className="h-40 w-full" />
         )}
       </div>
-      <p className="shrink-0 px-5 pb-4 text-foreground/70 text-sm">
+      {/* ボタンを、メモの全体に広げる */}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="shrink-0 px-5 pb-4 text-left text-foreground/70 text-sm after:absolute after:inset-0"
+      >
         クリックで編集
-      </p>
+      </button>
     </section>
   );
 }

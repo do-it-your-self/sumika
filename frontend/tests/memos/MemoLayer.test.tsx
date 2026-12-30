@@ -60,10 +60,13 @@ let holdCreation: boolean;
 let finishCreation: () => void;
 /** 今の視点と、描き直しを待っているもの */
 let viewpoint: typeof VIEWPOINT;
+/** 目からメモまでの距離（m） */
+let distance: number;
 const drawListeners = new Set<() => void>();
 
 beforeEach(() => {
   viewpoint = VIEWPOINT;
+  distance = 2;
   drawListeners.clear();
   surface = [1, 1, 0];
   memos = [];
@@ -130,7 +133,6 @@ function House() {
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
   const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  const [floatingPlace, setFloatingPlace] = useState<HTMLElement | null>(null);
   const [scene] = useState(
     () =>
       ({
@@ -143,7 +145,7 @@ function House() {
           listener();
           return () => drawListeners.delete(listener);
         },
-        locate: () => ({ at: [0, 0], distance: 2 }),
+        locate: () => ({ at: [0, 0], distance }),
         watchSight: (
           _point: unknown,
           _maxDistance: number,
@@ -178,7 +180,6 @@ function House() {
         onClose={closeNote}
         onDeleted={closeNote}
         onUnsavedChange={() => {}}
-        floatingPlace={floatingPlace}
         panel={{
           place: notePlace,
           isCollapsed: isNoteCollapsed,
@@ -195,7 +196,6 @@ function House() {
         チャットを広げる
       </button>
       <div ref={setNotePlace} />
-      <div ref={setFloatingPlace} />
     </>
   );
 }
@@ -763,11 +763,11 @@ function stubPointer(isFine: boolean) {
 
 const preview = () =>
   screen.queryByRole("region", { name: "メモのプレビュー" });
-/** 大きく出すまでの時間より長く待つ */
+/** 大きくなるまでの時間より長く待つ */
 const waitPastPreview = () =>
   new Promise((resolve) => setTimeout(resolve, 500));
 
-test("中央の点を札に合わせると、そのメモを大きく出し、外すと消す", async () => {
+test("中央の点を札に合わせると、その場所で大きくなり、外すと札に戻る", async () => {
   stubPointer(true);
   memos = [{ ...MEMO, text: "網戸を確かめる" }];
   openHouse();
@@ -780,7 +780,7 @@ test("中央の点を札に合わせると、そのメモを大きく出し、�
   await waitFor(() => expect(preview()).toBeNull());
 });
 
-test("指で操作する端末では、札が中央にあっても大きく出さない", async () => {
+test("指で操作する端末では、札が中央にあっても大きくしない", async () => {
   stubPointer(false);
   memos = [MEMO];
   openHouse();
@@ -800,12 +800,27 @@ test("札から開いたメモは、浮いたダイアログに出し、Esc で�
   // 右の列のノートと違い、横に広げる操作は無い
   expect(screen.queryByRole("button", { name: "横に広げる" })).toBeNull();
 
+  // 日本語の変換をやめる Esc と、チャットなど、ほかの部品での Esc では閉じない
+  fireEvent.keyDown(dialog, { key: "Escape", isComposing: true });
+  fireEvent.keyDown(await button("チャットを広げる"), { key: "Escape" });
+  screen.getByRole("dialog", { name: "メモのノート" });
+
   fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "メモのノート" })).toBeNull();
+});
+
+test("押したボタンが押せなくなって選択が外れても、Esc で閉じる", async () => {
+  memos = [MEMO];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await editor();
+
+  fireEvent.keyDown(document.body, { key: "Escape" });
 
   expect(screen.queryByRole("dialog", { name: "メモのノート" })).toBeNull();
 });
 
-test("閉じたメモは、視点を動かすまで大きく出し直さない", async () => {
+test("閉じたメモは、視点を動かすまで大きくし直さない", async () => {
   stubPointer(true);
   memos = [MEMO];
   openHouse();
@@ -820,4 +835,40 @@ test("閉じたメモは、視点を動かすまで大きく出し直さない",
   aimAt(null);
   aimAt(await button("棚のメモ"));
   await screen.findByRole("region", { name: "メモのプレビュー" });
+});
+
+test("大きくなったメモは、家の中の物と同じように、近づくと大きく、離れると小さくなる", async () => {
+  stubPointer(true);
+  memos = [MEMO];
+  openHouse();
+  const tag = await button("棚のメモ");
+  aimAt(tag);
+  const shown = await screen.findByRole("region", { name: "メモのプレビュー" });
+  // 札と同じ所に置き、倍率は、札の場所と一緒に決める
+  const place = shown.closest<HTMLElement>("[style*='--memo-scale']");
+  expect(place?.contains(tag)).toBe(true);
+  const scaleFrom = (meters: number) => {
+    distance = meters;
+    aimAt(tag);
+    return Number(place?.style.getPropertyValue("--memo-scale"));
+  };
+
+  expect(scaleFrom(2)).toBe(1);
+  expect(scaleFrom(1.6)).toBeCloseTo(1.25);
+  expect(scaleFrom(2.5)).toBeCloseTo(0.8);
+  // 遠くでも読めて、目の前でも画面に収まる大きさで止める
+  expect(scaleFrom(5)).toBe(0.7);
+  expect(scaleFrom(0.5)).toBe(1.5);
+});
+
+test("大きくなったメモを押すと、書き足せる", async () => {
+  stubPointer(true);
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  aimAt(await button("棚のメモ"));
+
+  fireEvent.click(await button("クリックで編集"));
+
+  expect((await editor()).state.doc.toString()).toBe("網戸");
+  expect(preview()).toBeNull();
 });

@@ -43,7 +43,7 @@ interface MemoNoteProps {
 }
 
 /**
- * 右の列か、画面の中央に浮いたダイアログに出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
+ * 右の列か、札のある所に浮いたダイアログに出すノート。同じ紙に、キーボードで文字（Markdown）を打ち、
  * 画像を貼り、「手書き」に切り替えると、上から線を書ける。
  * 見出しだけにしている間も、書いたものは残る。
  */
@@ -79,10 +79,12 @@ export function MemoNote({
   if (isFull) pasteLabel = `画像は ${MAX_IMAGES} 枚まで`;
   let height = "min-h-0 grow";
   if (isCollapsed) height = "min-h-14 grow-0";
-  let frame = `w-88 max-w-full basis-0 rounded-2xl shadow-md motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`;
+  let frame = `w-88 max-w-full basis-0 rounded-2xl shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`;
   let role: "dialog" | undefined;
   if (isFloating) {
-    frame = "h-[min(46rem,100%)] w-[min(40rem,100%)] rounded-3xl shadow-2xl";
+    // 札の所で大きくなっていたメモが、そのまま書けるようになったように見せる
+    frame =
+      "size-full rounded-3xl shadow-2xl motion-safe:transition-[scale] motion-safe:duration-150 starting:scale-90";
     role = "dialog";
   }
 
@@ -90,6 +92,19 @@ export function MemoNote({
   useEffect(() => {
     if (isFloating) noteRef.current?.focus({ preventScroll: true });
   }, [isFloating]);
+  useEffect(() => {
+    if (!onEscape) return;
+    function closeByKey({ key, isComposing, target }: KeyboardEvent) {
+      // 日本語の変換をやめる Esc では閉じない
+      if (key !== "Escape" || isComposing) return;
+      // 押したボタンが押せなくなると、何も選んでいない状態（body）になる。
+      // チャットなど、ほかの部品を使っているときの Esc では閉じない
+      const isInNote = noteRef.current?.contains(target as Node);
+      if (isInNote || target === document.body) onEscape?.();
+    }
+    document.addEventListener("keydown", closeByKey);
+    return () => document.removeEventListener("keydown", closeByKey);
+  }, [onEscape]);
 
   /** 紙の見えている所の上の端。長さの単位は、手書きの線と同じ */
   function visibleTop(): number {
@@ -147,11 +162,7 @@ export function MemoNote({
       aria-label="メモのノート"
       role={role}
       tabIndex={-1}
-      onKeyDown={(event) => {
-        // 打つ欄などが使った Esc では閉じない
-        if (event.key === "Escape" && !event.defaultPrevented) onEscape?.();
-      }}
-      className={`pointer-events-auto flex flex-col overflow-hidden bg-panel text-sm outline-none motion-safe:animate-emerge ${frame}`}
+      className={`pointer-events-auto flex flex-col overflow-hidden bg-panel text-sm outline-none ${frame}`}
       onPasteCapture={(event) => take(event, event.clipboardData)}
       onDropCapture={(event) => take(event, event.dataTransfer)}
       onDragOver={(event) => {

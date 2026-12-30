@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CircledPlace } from "../api";
+import type { CircledPlace, MemoDetail } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import { type ClosedMemo, MemoTags } from "./MemoTags";
 import { MemoWriter } from "./MemoWriter";
@@ -23,12 +23,10 @@ interface MemoLayerProps {
   /** 残せていない分があるかが変わったとき */
   onUnsavedChange: (hasUnsaved: boolean) => void;
   panel: NotePanel;
-  /** 中央の点を合わせたメモと、札から開いたメモを、浮かせて出す所 */
-  floatingPlace: HTMLElement | null;
 }
 
 /**
- * 家の表示に重ねるメモ。ペンで囲んで書くと右のノートに、札から開くと画面の中央に浮いたダイアログに出る。
+ * 家の表示に重ねるメモ。ペンで囲んで書くと右のノートに、札から開くと札のある所に浮いたダイアログに出る。
  * 書くと自動で残り、書いた所に札が立つ。
  */
 export function MemoLayer({
@@ -37,13 +35,13 @@ export function MemoLayer({
   circled,
   openedId,
   onOpen,
-  floatingPlace,
   ...rest
 }: MemoLayerProps) {
   const stored = useMemos(propertyId);
   const { memos } = stored;
   const note = { propertyId, scene, memos: stored, ...rest };
-  // 閉じたメモは、視点を動かすまで、大きく出し直さない
+  const [floatingPlace, setFloatingPlace] = useState<HTMLElement | null>(null);
+  // 閉じたメモは、視点を動かすまで、大きくし直さない
   const [closed, setClosed] = useState<ClosedMemo>();
 
   if (circled) {
@@ -72,8 +70,14 @@ export function MemoLayer({
     };
     return (
       <>
-        {/* 後ろの家を少し暗くして、メモが浮いて見えるようにする */}
-        <CloseArea onClose={close} className="bg-black/40" />
+        <CloseArea onClose={close} />
+        <div className="pointer-events-none absolute inset-x-4 top-4 bottom-24 z-20">
+          <div
+            ref={setFloatingPlace}
+            className="absolute flex h-[min(40rem,100%)] w-[min(40rem,100%)] items-center justify-center"
+            style={placeOnTag(scene, opened)}
+          />
+        </div>
         <OpenedMemo
           key={memoId}
           {...note}
@@ -86,31 +90,32 @@ export function MemoLayer({
   }
 
   return (
-    <MemoTags
-      scene={scene}
-      memos={memos}
-      onOpen={onOpen}
-      previewPlace={floatingPlace}
-      closed={closed}
-    />
+    <MemoTags scene={scene} memos={memos} onOpen={onOpen} closed={closed} />
   );
 }
 
+/**
+ * 開いたメモの中心を、大きくしていたときと同じ、札の所に合わせる。はみ出すときは、画面の中に寄せる。
+ * 置ける所は、下をツールバーの分だけ空けているので、画面の中央は、その中央より 2.5rem 下になる。
+ */
+function placeOnTag(scene: SplatScene, { anchor }: MemoDetail) {
+  const { clientHeight } = scene.canvas;
+  const [x, y] = scene.locate(anchor)?.at ?? [0, 0];
+  return {
+    left: `clamp(0px, 50% + ${x * clientHeight}px - min(20rem, 50%), 100% - min(40rem, 100%))`,
+    top: `clamp(0px, 50% + 2.5rem + ${y * clientHeight}px - 4.5rem - min(20rem, 50%), 100% - min(40rem, 100%))`,
+  };
+}
+
 /** ノートの外の家の画面。押すと閉じる。 */
-function CloseArea({
-  onClose,
-  className = "",
-}: {
-  onClose: () => void;
-  className?: string;
-}) {
+function CloseArea({ onClose }: { onClose: () => void }) {
   return (
     <button
       type="button"
       aria-label="メモの外を押して閉じる"
       tabIndex={-1}
       onClick={onClose}
-      className={`absolute inset-0 cursor-pointer ${className}`}
+      className="absolute inset-0 cursor-pointer"
     />
   );
 }

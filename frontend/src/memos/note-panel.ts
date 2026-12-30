@@ -2,7 +2,7 @@
 export interface NotePanel {
   /** ノートを置く所 */
   place: HTMLElement | null;
-  /** 右の列ではなく、画面の中央に浮いたダイアログにする。残したメモを開くときに使う */
+  /** 右の列ではなく、札のある所に浮いたダイアログにする。残したメモを開くときに使う */
   isFloating?: boolean;
   /** 見出しだけにして、下のチャットに場所を譲る */
   isCollapsed: boolean;

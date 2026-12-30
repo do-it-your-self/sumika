@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import type { MemoDetail } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
-import { type GrowFrom, MemoPreview } from "./MemoPreview";
+import { MemoPreview } from "./MemoPreview";
 import { MemoThumbnail } from "./MemoThumbnail";
 import { firstLineOf, nameMemo } from "./memo-name";
 
 /** これより遠い札は出さない（m）。別の部屋の札で、画面が埋まらないようにする */
 const VISIBLE_DISTANCE = 6;
-/** 中央の点が札に重なってから、大きく出すまで（ミリ秒）。通り過ぎただけでは出さない */
-const PREVIEW_DELAY = 250;
-/** 中央の点が札から外れてから、大きく出したメモを消すまで（ミリ秒）。手ぶれでは消さない */
-const LEAVE_DELAY = 300;
+/** 中央の点が札に重なってから、大きくするまで（ミリ秒）。通り過ぎただけでは大きくしない */
+const EXPAND_DELAY = 250;
+/** 中央の点が外れてから、札に戻すまで（ミリ秒）。手ぶれでは戻さない */
+const SHRINK_DELAY = 300;
+/** 大きくしたメモを、等倍で出す距離（m）。家の中の物と同じように、近づくと大きく、離れると小さく見える */
+const FULL_SIZE_DISTANCE = 2;
+/** 離れても文字を読め、近づいても画面に収まる倍率 */
+const MIN_SCALE = 0.7;
+const MAX_SCALE = 1.5;
 
 /** 閉じたメモと、閉じたときの視点 */
 export interface ClosedMemo {
@@ -24,29 +28,20 @@ interface MemoTagsProps {
   scene: SplatScene;
   memos: MemoDetail[];
   onOpen: (memoId: number) => void;
-  /** 中央の点を合わせたメモを、大きく出す所 */
-  previewPlace: HTMLElement | null;
-  /** 閉じたばかりのメモ。視点が変わるまでは、大きく出し直さない */
+  /** 閉じたばかりのメモ。視点が変わるまでは、大きくし直さない */
   closed?: ClosedMemo;
 }
 
 /**
  * メモを書いた所に立てる札。囲んだ所の画像と、ノートの最初の行を出し、押すとノートを開く。
- * マウスを使う端末では、画面の中央の点を札に重ねるとメモを大きく出し、押すと開く。
+ * マウスを使う端末では、画面の中央の点を札に重ねると、その場所で大きくなり、押すと開く。
  */
-export function MemoTags({
-  scene,
-  memos,
-  onOpen,
-  previewPlace,
-  closed,
-}: MemoTagsProps) {
+export function MemoTags({ scene, memos, onOpen, closed }: MemoTagsProps) {
   const [aimedId, setAimedId] = useState<number | null>(null);
   const aimedRef = useRef(aimedId);
   aimedRef.current = aimedId;
   const aim = useCallback(() => setAimedId(findAimed(scene.canvas)), [scene]);
-  const preview = usePreview(scene, aimedId, previewPlace, closed);
-  const previewed = memos.find(({ id }) => id === preview?.memoId);
+  const expandedId = useExpanded(scene, aimedId, closed);
 
   useEffect(() => {
     // 捕まえたマウスにはカーソルが無いので、押した所ではなく、中央の点が指す札を開く
@@ -67,64 +62,44 @@ export function MemoTags({
           scene={scene}
           memo={memo}
           isAimed={memo.id === aimedId}
+          isExpanded={memo.id === expandedId}
           onOpen={() => onOpen(memo.id)}
           onPlaced={aim}
         />
       ))}
-      {/* 中央の点。指で操作する端末では、札を直接押すので出さない。大きく出したメモの上にも出す */}
+      {/* 中央の点。指で操作する端末では、札を直接押すので出さない */}
       <span
         aria-hidden="true"
-        className="-translate-1/2 absolute top-1/2 left-1/2 z-30 hidden size-1.5 rounded-full bg-white pointer-fine:block ring-1 ring-black/60"
+        className="-translate-1/2 absolute top-1/2 left-1/2 z-20 hidden size-1.5 rounded-full bg-white pointer-fine:block ring-1 ring-black/60"
       />
-      {previewed &&
-        preview &&
-        previewPlace &&
-        createPortal(
-          <MemoPreview
-            key={previewed.id}
-            memo={previewed}
-            from={preview.from}
-          />,
-          previewPlace,
-        )}
     </div>
   );
 }
 
-interface Preview {
-  memoId: number;
-  from: GrowFrom;
-}
-
-/** 中央の点を合わせ続けた札のメモ。指で操作する端末には中央の点が無いので、出さない */
-function usePreview(
+/** 中央の点を合わせ続けて、大きくしたメモ。指で操作する端末には中央の点が無いので、大きくしない */
+function useExpanded(
   scene: SplatScene,
   aimedId: number | null,
-  place: HTMLElement | null,
   closed?: ClosedMemo,
-) {
-  const [preview, setPreview] = useState<Preview>();
+): number | null {
+  const [expandedId, setExpandedId] = useState<number | null>(null);
 
   useEffect(() => {
     if (window.matchMedia?.("(pointer: fine)").matches !== true) return;
-    if (aimedId === null) {
-      const leaving = setTimeout(() => setPreview(undefined), LEAVE_DELAY);
-      return () => clearTimeout(leaving);
-    }
     if (
+      aimedId !== null &&
       aimedId === closed?.memoId &&
       isSameView(scene.viewpoint, closed.viewpoint)
     ) {
       return;
     }
-    const aiming = setTimeout(
-      () => setPreview({ memoId: aimedId, from: measureFrom(aimedId, place) }),
-      PREVIEW_DELAY,
-    );
-    return () => clearTimeout(aiming);
-  }, [scene, aimedId, place, closed]);
+    let delay = EXPAND_DELAY;
+    if (aimedId === null) delay = SHRINK_DELAY;
+    const timer = setTimeout(() => setExpandedId(aimedId), delay);
+    return () => clearTimeout(timer);
+  }, [scene, aimedId, closed]);
 
-  return preview;
+  return expandedId;
 }
 
 function isSameView(one: Viewpoint, other: Viewpoint): boolean {
@@ -132,16 +107,10 @@ function isSameView(one: Viewpoint, other: Viewpoint): boolean {
   return keys.every((key) => Math.abs(one[key] - other[key]) < 0.01);
 }
 
-/** 札の中心が、大きく出す所の中心から、どれだけ離れているか。 */
-function measureFrom(memoId: number, place: HTMLElement | null): GrowFrom {
-  const tag = document.querySelector(`[data-memo-id="${memoId}"]`);
-  if (!tag || !place) return { x: 0, y: 0 };
-  const from = tag.getBoundingClientRect();
-  const to = place.getBoundingClientRect();
-  return {
-    x: from.x + from.width / 2 - (to.x + to.width / 2),
-    y: from.y + from.height / 2 - (to.y + to.height / 2),
-  };
+/** 離れた所のメモを、大きくしたときの倍率。 */
+function scaleAt(distance: number): number {
+  const scale = FULL_SIZE_DISTANCE / distance;
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
 /** 画面の中央の点に重なる札のメモ。無ければ null */
@@ -161,14 +130,26 @@ interface MemoTagProps {
   memo: MemoDetail;
   /** 中央の点が重なっている */
   isAimed: boolean;
+  /** その場所で大きくしている */
+  isExpanded: boolean;
   onOpen: () => void;
   /** 札の場所や、出すかどうかが変わったとき */
   onPlaced: () => void;
 }
 
-function MemoTag({ scene, memo, isAimed, onOpen, onPlaced }: MemoTagProps) {
+function MemoTag({
+  scene,
+  memo,
+  isAimed,
+  isExpanded,
+  onOpen,
+  onPlaced,
+}: MemoTagProps) {
   const tagRef = useRef<HTMLDivElement>(null);
   const title = firstLineOf(memo.text);
+  // 縮んで戻る動きを見せるため、1 度大きくしたら、部品を残しておく
+  const [wasExpanded, setWasExpanded] = useState(false);
+  if (isExpanded && !wasExpanded) setWasExpanded(true);
 
   // 歩くたびに動くので、React を通さずに、描き直しと同時に動かす
   useEffect(() => {
@@ -185,6 +166,7 @@ function MemoTag({ scene, memo, isAimed, onOpen, onPlaced }: MemoTagProps) {
         const [x, y] = seen.at;
         tag.hidden = false;
         tag.style.translate = `${x * clientHeight}px ${y * clientHeight}px`;
+        tag.style.setProperty("--memo-scale", `${scaleAt(seen.distance)}`);
       }
       onPlaced();
     };
@@ -204,11 +186,9 @@ function MemoTag({ scene, memo, isAimed, onOpen, onPlaced }: MemoTagProps) {
   }, [scene, memo.anchor, onPlaced]);
 
   let layer = "";
+  if (isAimed || isExpanded) layer = "z-10";
   let ring = "";
-  if (isAimed) {
-    layer = "z-10";
-    ring = "pointer-fine:ring-2 pointer-fine:ring-accent";
-  }
+  if (isAimed) ring = "pointer-fine:ring-2 pointer-fine:ring-accent";
 
   return (
     <div
@@ -239,6 +219,12 @@ function MemoTag({ scene, memo, isAimed, onOpen, onPlaced }: MemoTagProps) {
           <div className="w-0.5 bg-panel" />
         </div>
       </div>
+      {/* 札の真ん中から広がるように、中心を札に合わせる */}
+      {wasExpanded && (
+        <div className="-top-18 -translate-1/2 absolute left-0 scale-(--memo-scale)">
+          <MemoPreview memo={memo} isShown={isExpanded} onOpen={onOpen} />
+        </div>
+      )}
     </div>
   );
 }
