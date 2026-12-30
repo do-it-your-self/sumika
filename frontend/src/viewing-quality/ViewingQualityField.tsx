@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { MAX_SPLATS, QUALITIES } from "./quality";
 import { useChooseQuality, useViewingQuality } from "./use-viewing-quality";
 
@@ -6,16 +5,12 @@ import { useChooseQuality, useViewingQuality } from "./use-viewing-quality";
 export function ViewingQualityField() {
   const saved = useViewingQuality();
   const choose = useChooseQuality();
-  const hintId = useId();
   let shown = saved.data;
   if (choose.isPending) shown = choose.variables;
 
   return (
-    <fieldset disabled={!saved.data} aria-describedby={hintId}>
+    <fieldset disabled={!saved.data}>
       <legend className="font-bold">内見の品質</legend>
-      <p id={hintId} className="mt-1 text-ink/70 text-sm">
-        動きが重いときは、低くしてください。
-      </p>
       <div className="mt-3 grid gap-2">
         {QUALITIES.map(({ value, label }) => (
           <label
