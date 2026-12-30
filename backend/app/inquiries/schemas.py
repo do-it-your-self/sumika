@@ -3,8 +3,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.viewing_links.schemas import ViewingLinkDetail
-
 
 class NewInquiryMessage(BaseModel):
     """送る文。"""
@@ -27,14 +25,13 @@ class InquiryMessageDetail(BaseModel):
     created_at: datetime
 
 
-class InquiryDetail(BaseModel):
-    """会社に届いた問い合わせ。"""
+class InquiryRoom(BaseModel):
+    """1 つの物件に届いた問い合わせと返信。人ごとには分けない。"""
 
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    viewing_link: Annotated[
-        ViewingLinkDetail | None,
-        Field(description="問い合わせた人が開いた、内見用の URL。ログインした人なら null"),
-    ]
+    property_id: int
+    property_name: str
     messages: Annotated[list[InquiryMessageDetail], Field(description="古い順")]
+    unanswered_count: Annotated[int, Field(description="まだ返信していない問い合わせの数")]
+    can_reply: Annotated[
+        bool, Field(description="返信を読める人がいる。無効にした内見用の URL の人は読めない")
+    ]

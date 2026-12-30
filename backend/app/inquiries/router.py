@@ -1,14 +1,20 @@
-from typing import Annotated
+from collections import defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.companies.current_company import CurrentCompany
 from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED, ErrorMessage
+from app.inquiries.addressee import (
+    can_be_read,
+    choose_addressee,
+    find_unanswered,
+    latest_received,
+)
 from app.inquiries.models import Inquiry, InquiryMessage
-from app.inquiries.schemas import InquiryDetail, InquiryMessageDetail, NewInquiryMessage
+from app.inquiries.schemas import InquiryMessageDetail, InquiryRoom, NewInquiryMessage
 from app.inquiries.sending import add_message, send_inquiry
 from app.properties.models import Property
 from app.property_documents.ownership import OwnProperty
@@ -48,48 +54,62 @@ def send_inquiry_message(
     return InquiryMessageDetail.model_validate(send_inquiry(session, chosen, owner, new.body))
 
 
-@company_router.get("/properties/{property_id}/inquiries", operation_id="listInquiries")
-def list_inquiries(own_property: OwnProperty, session: DatabaseSession) -> list[InquiryDetail]:
-    """物件に届いた問い合わせを、最後に文が届いた順に返す。無効にした URL のものも入る。"""
-    last_received = (
-        select(func.max(InquiryMessage.id))
-        .where(InquiryMessage.inquiry_id == Inquiry.id, InquiryMessage.sender == "viewer")
-        .scalar_subquery()
-    )
-    inquiries = session.scalars(
-        select(Inquiry)
-        .options(selectinload(Inquiry.messages), selectinload(Inquiry.viewing_link))
-        .where(Inquiry.property_id == own_property.id)
-        .order_by(last_received.desc())
-    )
-    return [InquiryDetail.model_validate(inquiry) for inquiry in inquiries]
-
-
-def find_own_inquiry(inquiry_id: int, company: CurrentCompany, session: DatabaseSession) -> Inquiry:
-    found = session.scalar(
-        select(Inquiry)
+@company_router.get("/inquiry-rooms", operation_id="listInquiryRooms")
+def list_inquiry_rooms(company: CurrentCompany, session: DatabaseSession) -> list[InquiryRoom]:
+    """問い合わせが届いた物件ごとに、やり取りを返す。最後に文が届いた物件から並べる。"""
+    rows = session.execute(
+        select(Inquiry, Property.name)
         .join(Property, Inquiry.property_id == Property.id)
-        .where(Inquiry.id == inquiry_id, Property.company_id == company.id)
+        .options(selectinload(Inquiry.messages), selectinload(Inquiry.viewing_link))
+        .where(Property.company_id == company.id)
     )
-    if found is None:
-        raise HTTPException(404, "問い合わせが見つかりません")
-    return found
+    names: dict[int, str] = {}
+    inquiries: dict[int, list[Inquiry]] = defaultdict(list)
+    for inquiry, name in rows:
+        names[inquiry.property_id] = name
+        inquiries[inquiry.property_id].append(inquiry)
+    newest_first = sorted(
+        inquiries, key=lambda property_id: latest_received(inquiries[property_id]), reverse=True
+    )
+    return [
+        _describe_room(property_id, names[property_id], inquiries[property_id])
+        for property_id in newest_first
+    ]
+
+
+def _describe_room(property_id: int, name: str, inquiries: list[Inquiry]) -> InquiryRoom:
+    messages = sorted(
+        (message for inquiry in inquiries for message in inquiry.messages),
+        key=lambda message: message.id,
+    )
+    return InquiryRoom(
+        property_id=property_id,
+        property_name=name,
+        messages=[InquiryMessageDetail.model_validate(message) for message in messages],
+        unanswered_count=len(find_unanswered(inquiries)),
+        can_reply=any(can_be_read(inquiry) for inquiry in inquiries),
+    )
 
 
 @company_router.post(
-    "/inquiries/{inquiry_id}/replies",
+    "/properties/{property_id}/inquiry-replies",
     operation_id="replyToInquiry",
     status_code=201,
     responses={409: {"model": ErrorMessage, "description": "内見用の URL が無効"}},
 )
 def reply_to_inquiry(
-    new: NewInquiryMessage,
-    inquiry: Annotated[Inquiry, Depends(find_own_inquiry)],
-    session: DatabaseSession,
+    new: NewInquiryMessage, own_property: OwnProperty, session: DatabaseSession
 ) -> InquiryMessageDetail:
-    """問い合わせに返信する。"""
-    link = inquiry.viewing_link
-    if link is not None and link.disabled_at is not None:
+    """物件の問い合わせに返信する。まだ返信していない人がいれば、その中で最後に送った人に届ける。"""
+    inquiries = session.scalars(
+        select(Inquiry)
+        .options(selectinload(Inquiry.messages), selectinload(Inquiry.viewing_link))
+        .where(Inquiry.property_id == own_property.id)
+    ).all()
+    if not inquiries:
+        raise HTTPException(404, "問い合わせが見つかりません")
+    addressee = choose_addressee(inquiries)
+    if addressee is None:
         # 送れたように見えて、相手に届かないことを防ぐ
         raise HTTPException(409, "内見用の URL が無効なので、返信しても相手は読めません")
-    return InquiryMessageDetail.model_validate(add_message(session, inquiry, "company", new.body))
+    return InquiryMessageDetail.model_validate(add_message(session, addressee, "company", new.body))

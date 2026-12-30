@@ -699,7 +699,8 @@ test("会社の登録が済んでいなければ、API が返した理由をす�
   open("/company");
 
   expect((await screen.findByText(detail)).role).toBe("alert");
-  expect(api).toHaveBeenCalledTimes(1);
+  const paths = api.mock.calls.map(([{ url }]) => new URL(url).pathname);
+  expect(paths.filter((path) => path === "/api/companies/me")).toHaveLength(1);
 });
 
 test("会社を確かめる API が一度失敗しても、試し直して会社名を出す", async () => {
@@ -784,7 +785,6 @@ test("物件の管理のカードを押すと、公開していない物件も�
     ["資料", "/company/properties/7/documents"],
     ["防犯", "/company/properties/7/security"],
     ["内見用の URL", "/company/properties/7/viewing-links"],
-    ["問い合わせ", "/company/properties/7/inquiries"],
   ]);
   expect(scrollIntoView).not.toHaveBeenCalled();
 });

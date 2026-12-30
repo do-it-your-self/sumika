@@ -51,27 +51,27 @@ def read(client: TestClient, house: Property, viewer: dict[str, str]) -> list[tu
     return [(message["sender"], message["body"]) for message in response.json()]
 
 
-def received(client: TestClient, house: Property) -> list[dict[str, Any]]:
-    response = client.get(f"/api/companies/me/properties/{house.id}/inquiries", headers=OWNER)
+def rooms(client: TestClient, headers: dict[str, str] = OWNER) -> list[dict[str, Any]]:
+    response = client.get("/api/companies/me/inquiry-rooms", headers=headers)
     assert response.status_code == 200
     return response.json()
 
 
-def reply(
-    client: TestClient, inquiry: dict[str, Any], headers: dict[str, str] = OWNER, body: str = "はい"
-):
-    address = f"/api/companies/me/inquiries/{inquiry['id']}/replies"
+def reply(client: TestClient, house: Property, headers: dict[str, str] = OWNER, body: str = "はい"):
+    address = f"/api/companies/me/properties/{house.id}/inquiry-replies"
     return client.post(address, json={"body": body}, headers=headers)
 
 
+def texts(room: dict[str, Any]) -> list[str]:
+    return [message["body"] for message in room["messages"]]
+
+
 def test_visitor_and_company_continue_one_inquiry(client: TestClient, house: Property):
-    link = issue(client, house)
-    visitor = open_link(link)
+    visitor = open_link(issue(client, house))
 
     assert read(client, house, visitor) == []
     assert send(client, house, visitor, "  駐車場は\nありますか？ ").status_code == 201
-    [inquiry] = received(client, house)
-    assert reply(client, inquiry, body="1 台分あります").status_code == 201
+    assert reply(client, house, body="1 台分あります").status_code == 201
     send(client, house, visitor, "ありがとうございます")
 
     messages = [
@@ -80,17 +80,15 @@ def test_visitor_and_company_continue_one_inquiry(client: TestClient, house: Pro
         ("viewer", "ありがとうございます"),
     ]
     assert read(client, house, visitor) == messages
-    [inquiry] = received(client, house)
-    assert [(row["sender"], row["body"]) for row in inquiry["messages"]] == messages
-    assert inquiry["viewing_link"] == link
+    [room] = rooms(client)
+    assert [(row["sender"], row["body"]) for row in room["messages"]] == messages
+    assert (room["property_id"], room["property_name"]) == (house.id, house.name)
 
 
 def test_people_who_logged_in_can_inquire_too(client: TestClient, house: Property):
     send(client, house, PERSON)
-    [inquiry] = received(client, house)
-    reply(client, inquiry)
+    reply(client, house)
 
-    assert inquiry["viewing_link"] is None
     assert read(client, house, PERSON) == [("viewer", "質問です"), ("company", "はい")]
 
 
@@ -108,14 +106,20 @@ def test_inquiries_of_others_cannot_be_read(client: TestClient, house: Property)
 def test_only_the_owner_can_see_received_inquiries_and_reply(client: TestClient, house: Property):
     visitor = open_link(issue(client, house))
     send(client, house, visitor)
-    [inquiry] = received(client, house)
-    address = f"/api/companies/me/properties/{house.id}/inquiries"
 
-    for headers, status in ((OTHER_COMPANY, 404), (PERSON, 403), (visitor, 401)):
-        assert client.get(address, headers=headers).status_code == status
-        assert reply(client, inquiry, headers).status_code == status
+    assert rooms(client, OTHER_COMPANY) == []
+    assert reply(client, house, OTHER_COMPANY).status_code == 404
+    for headers, status in ((PERSON, 403), (visitor, 401)):
+        response = client.get("/api/companies/me/inquiry-rooms", headers=headers)
+        assert response.status_code == status
+        assert reply(client, house, headers).status_code == status
 
     assert read(client, house, visitor) == [("viewer", "質問です")]
+
+
+def test_there_is_nothing_to_reply_to_without_an_inquiry(client: TestClient, house: Property):
+    assert rooms(client) == []
+    assert reply(client, house).status_code == 404
 
 
 def test_inquiries_are_kept_apart_by_house(
@@ -128,41 +132,60 @@ def test_inquiries_are_kept_apart_by_house(
     send(client, other, PERSON, "2 軒目")
 
     assert read(client, house, PERSON) == [("viewer", "1 軒目")]
-    [of_other] = received(client, other)
-    assert [message["body"] for message in of_other["messages"]] == ["2 軒目"]
+    # 最後に文が届いた物件が先
+    assert [(room["property_id"], texts(room)) for room in rooms(client)] == [
+        (other.id, ["2 軒目"]),
+        (house.id, ["1 軒目"]),
+    ]
     # URL から開いた人は、掲載中でも、ほかの物件には問い合わせられない
     assert send(client, other, visitor).status_code == 404
     assert send(client, hidden, PERSON).status_code == 404
     assert send(client, hidden, open_link(issue(client, hidden))).status_code == 201
 
 
-def test_company_can_still_read_inquiries_of_a_disabled_link(client: TestClient, house: Property):
+def test_reply_goes_to_the_latest_person_who_is_still_waiting(client: TestClient, house: Property):
+    send(client, house, PERSON, "A です")
+    send(client, house, OTHER_PERSON, "B です")
+
+    [room] = rooms(client)
+    assert (texts(room), room["unanswered_count"]) == (["A です", "B です"], 2)
+
+    reply(client, house, body="B さんへ")
+    reply(client, house, body="A さんへ")
+    assert read(client, house, OTHER_PERSON)[-1] == ("company", "B さんへ")
+    assert read(client, house, PERSON)[-1] == ("company", "A さんへ")
+    assert rooms(client)[0]["unanswered_count"] == 0
+
+    # 全員に返信した後は、最後に文を送った人に届ける
+    reply(client, house, body="追記です")
+    assert read(client, house, OTHER_PERSON)[-1] == ("company", "追記です")
+
+
+def test_disabled_link_is_read_but_not_replied_to(client: TestClient, house: Property):
     link = issue(client, house)
     send(client, house, open_link(link))
-    disabled = disable(client, link)
+    disable(client, link)
 
     assert send(client, house, open_link(link)).status_code == 404
-    [inquiry] = received(client, house)
-    assert inquiry["viewing_link"] == disabled
-    assert [message["body"] for message in inquiry["messages"]] == ["質問です"]
+    [room] = rooms(client)
+    assert (texts(room), room["unanswered_count"], room["can_reply"]) == (["質問です"], 0, False)
     # 相手が読めない返信は、送らせない
-    assert reply(client, inquiry).status_code == 409
-    assert received(client, house) == [inquiry]
+    assert reply(client, house).status_code == 409
+    assert rooms(client) == [room]
 
 
-def test_the_latest_inquiry_comes_first(client: TestClient, house: Property):
-    send(client, house, PERSON)
-    send(client, house, OTHER_PERSON)
-    second, first = received(client, house)
-    # 返信しても、順番は変わらない
-    reply(client, first)
-    assert [row["id"] for row in received(client, house)] == [second["id"], first["id"]]
+def test_reply_skips_a_disabled_link(client: TestClient, house: Property):
+    link = issue(client, house)
+    send(client, house, PERSON, "A です")
+    send(client, house, open_link(link), "URL からです")
+    disable(client, link)
 
-    send(client, house, PERSON, "続きです")
-    assert [row["id"] for row in received(client, house)] == [first["id"], second["id"]]
+    assert rooms(client)[0]["unanswered_count"] == 1
+    assert reply(client, house).status_code == 201
+    assert read(client, house, PERSON)[-1] == ("company", "はい")
 
 
 @pytest.mark.parametrize("body", ["", " \n ", "あ" * 2001, "a\0b"])
 def test_unusable_text_is_refused(client: TestClient, house: Property, body: str):
     assert send(client, house, PERSON, body).status_code == 422
-    assert received(client, house) == []
+    assert rooms(client) == []
