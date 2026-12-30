@@ -2,6 +2,10 @@ import { useLayoutEffect, useRef } from "react";
 import { SumikaShapes } from "../sumika-logo/SumikaShapes";
 import "./sumika-animation.css";
 
+// 読み込みの表示は、段階が進むと作り直される。続きから流すため、最初に出た時刻を引き継ぐ
+let shownCount = 0;
+let startedAt: number | undefined;
+
 /**
  * SUMIKA の文字と屋根が組み上がる動きを繰り返す。地は塗らず、線は置いた所の文字の色になる。
  * 飾りなので読み上げない。何を待っているかは、呼ぶ側が文で伝える。
@@ -9,11 +13,19 @@ import "./sumika-animation.css";
 export function SumikaAnimation() {
   const svgRef = useRef<SVGSVGElement>(null);
 
-  // 読み込みの表示は、段階が進むと作り直される。ページを開いた時を始まりにして、続きから流す
   useLayoutEffect(() => {
+    shownCount += 1;
+    startedAt ??= performance.now();
     // テストの環境（jsdom）には、getAnimations が無い
     const animations = svgRef.current?.getAnimations?.({ subtree: true }) ?? [];
-    for (const animation of animations) animation.startTime = 0;
+    for (const animation of animations) animation.startTime = startedAt;
+    return () => {
+      shownCount -= 1;
+      // 作り直しでは、次の表示がすぐに出る。出なければ読み込みは終わりなので、時刻を忘れる
+      queueMicrotask(() => {
+        if (shownCount === 0) startedAt = undefined;
+      });
+    };
   }, []);
 
   return (
