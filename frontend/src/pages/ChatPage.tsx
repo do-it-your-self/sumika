@@ -13,7 +13,7 @@ export function ChatPage() {
   );
 
   return (
-    <div className="grid h-[calc(100dvh-10.5rem)] min-h-96 max-w-6xl grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_1fr]">
+    <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 max-w-6xl grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_1fr]">
       <div
         data-chosen={propertyId !== undefined}
         className="flex min-h-0 min-w-0 flex-col gap-4 data-[chosen=true]:max-md:hidden"
