@@ -1,17 +1,23 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { useFollowEnd } from "../../src/house-chat/use-follow-end";
 
 const HEIGHT = 100;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /** 高さ 100 の一覧。中身の高さと、質問の数を変えられる。 */
 function openList() {
   const list = document.createElement("div");
   const listRef = { current: list };
-  Object.defineProperty(list, "clientHeight", { value: HEIGHT });
+  Object.defineProperty(list, "clientHeight", {
+    value: HEIGHT,
+    configurable: true,
+  });
 
   function show(contentHeight: number, questions: number, earlier = 0) {
     Object.defineProperty(list, "scrollHeight", {
@@ -66,4 +72,23 @@ test("上に前の分が足されたら、読んでいた所を動かさない",
   list.scrollTop = 30;
   change(800, 0, 2);
   expect(list.scrollTop).toBe(330);
+});
+
+test("一覧が縮んでも、一番下にいたら、一番下のままにする", () => {
+  let resize = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const { list, change } = openList();
+  change(500, 1);
+  Object.defineProperty(list, "clientHeight", { value: 60 });
+  resize();
+  expect(list.scrollTop).toBe(440);
 });
