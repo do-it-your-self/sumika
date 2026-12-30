@@ -31,14 +31,10 @@ export function PropertyCardFrames({ isLoading }: PropertyFramesProps) {
   );
 }
 
-/** 物件の管理に並べる行の、中身の無い枠組み。 */
-export function PropertyRowFrames({ isLoading }: PropertyFramesProps) {
+/** 物件の管理に並べる行の、中身の無い枠組み。読み込んでいる間に出す。 */
+export function PropertyRowFrames() {
   return (
-    <ul
-      aria-hidden="true"
-      data-loading={isLoading}
-      className="grid gap-4 data-loading:motion-safe:animate-pulse"
-    >
+    <ul aria-hidden="true" className="grid gap-4 motion-safe:animate-pulse">
       {["1", "2", "3"].map((key) => (
         <li
           key={key}

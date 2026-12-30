@@ -4,30 +4,30 @@ import { PropertyThumbnail } from "../property-images/PropertyThumbnail";
 import { CategoryBadges } from "./CategoryBadges";
 import { DealTypeBadge } from "./DealTypeBadge";
 import { describePrice } from "./describe-property";
-import { PropertyRowFrames } from "./PropertyFrames";
+import { NewPropertyLink } from "./NewPropertyLink";
 import { PublicationSwitch } from "./PublicationSwitch";
 
 interface PropertyListProps {
   properties: PropertyDetail[];
 }
 
-/** 会社の物件の一覧。カードを押すと、その物件の詳細画面を開く。 */
+/** 会社の物件の一覧。カードを押すと、その物件の詳細画面を開く。末尾から、物件を登録できる。 */
 export function PropertyList({ properties }: PropertyListProps) {
-  if (properties.length === 0) {
-    return (
-      <>
-        {/* 見た目は枠組みだけにして、読み上げでは、物件が無いことを伝える */}
-        <p className="sr-only">登録した物件はまだありません</p>
-        <PropertyRowFrames />
-      </>
-    );
-  }
   return (
-    <ul className="grid gap-4">
-      {properties.map((property) => (
-        <PropertyRow key={property.id} property={property} />
-      ))}
-    </ul>
+    <>
+      {properties.length === 0 && (
+        <p className="sr-only">登録した物件はまだありません</p>
+      )}
+      {/* auto-rows-fr で、登録の枠を、物件のカードと同じ高さにする */}
+      <ul className="grid auto-rows-fr gap-4">
+        {properties.map((property) => (
+          <PropertyRow key={property.id} property={property} />
+        ))}
+        <li>
+          <NewPropertyLink />
+        </li>
+      </ul>
+    </>
   );
 }
 
