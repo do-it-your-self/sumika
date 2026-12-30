@@ -17,6 +17,9 @@ import type { useMemos } from "./use-memos";
 /** ノートの上に出す画像の大きさ。前に残したメモの画像は画面全体なので、切らずに出す */
 const PICTURE_STYLE =
   "mx-auto mb-2 h-30 w-40 shrink-0 rounded-lg object-contain short:h-18 short:w-24";
+/** 浮いたダイアログでは、囲んだ所を大きく出す */
+const FLOATING_PICTURE_STYLE =
+  "mb-2 h-56 w-full shrink-0 bg-black object-contain short:h-20";
 
 /** 新しく書くなら囲み、書き足すなら残したメモと、貼ってある画像 */
 type Subject =
@@ -129,19 +132,25 @@ export function MemoWriter({
     }
   }
 
+  let pictureStyle = PICTURE_STYLE;
+  let onEscape: (() => void) | undefined;
+  if (panel.isFloating) {
+    pictureStyle = FLOATING_PICTURE_STYLE;
+    onEscape = onClose;
+  }
   let picture: ReactNode = null;
   if (shot) {
     picture = (
       <img
         src={`data:image/jpeg;base64,${shot}`}
         alt="囲んだ所"
-        className={PICTURE_STYLE}
+        className={pictureStyle}
       />
     );
   }
   if (opened) {
     picture = (
-      <MemoThumbnail memoId={opened.memo.id} className={PICTURE_STYLE} />
+      <MemoThumbnail memoId={opened.memo.id} className={pictureStyle} />
     );
   }
   if (opened?.memo.has_edited_picture) {
@@ -174,6 +183,7 @@ export function MemoWriter({
             history={history}
             onAction={dispatch}
             saveMark={<SaveMark state={state} onSave={save} />}
+            onEscape={onEscape}
           >
             {state === "outside" && (
               <p role="alert" className="p-3 text-alert">

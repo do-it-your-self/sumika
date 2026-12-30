@@ -135,15 +135,19 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
     null,
   );
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
+  // 中央の点を合わせたメモと、札から開いたメモを、浮かせて出す所
+  const [floatingPlace, setFloatingPlace] = useState<HTMLElement | null>(null);
   // 道具のパネル（メモのノートか、壁紙・家具）とチャットは、右の列に積む。両方を開いているときは、片方だけを広げる
   const [isChatFront, setIsChatFront] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
-  const hasNote = memoPlace !== undefined || openedMemoId !== undefined;
+  // 右の列のノートは、ペンで囲んで書くメモ。札から開いたメモは、浮いたダイアログに出す
+  const hasNote = memoPlace !== undefined;
+  const isMemoOpen = openedMemoId !== undefined;
   const hasToolPanel = hasNote || isEditingImage;
   let tool: ViewingTool | undefined;
   if (hasNote || isCircling) tool = "pen";
   if (isEditingImage) tool = "image";
-  const isHeld = tool !== undefined;
+  const isHeld = tool !== undefined || isMemoOpen;
 
   function changeEyeHeight(next: number) {
     viewpointRef.current = raise(viewpointRef.current, next - eyeHeight);
@@ -173,13 +177,6 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
     setOpenedMemoId(undefined);
   }
 
-  function openMemo(memoId: number) {
-    setOpenedMemoId(memoId);
-    // あとから開いた方を広げる
-    setIsChatFront(false);
-    setIsNoteWide(false);
-  }
-
   function writeMemo(place: CircledPlace) {
     setIsCircling(false);
     setMemoPlace(place);
@@ -207,9 +204,9 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
 
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
-    if (isEditingImage) {
+    if (isEditingImage || isMemoOpen) {
       if (!canDiscardUnsaved()) return;
-      setHasUnsavedMemo(false);
+      forgetNote();
       setIsEditingImage(false);
     }
     setIsCircling(false);
@@ -272,7 +269,8 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
                     scene={scene}
                     circled={memoPlace}
                     openedId={openedMemoId}
-                    onOpen={openMemo}
+                    onOpen={setOpenedMemoId}
+                    floatingPlace={floatingPlace}
                     onClose={() => changeTool()}
                     onDeleted={forgetNote}
                     onUnsavedChange={setHasUnsavedMemo}
@@ -365,6 +363,11 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
           onFrontChange={setIsChatFront}
         />
       </div>
+      {/* 浮いたメモは、ほかの部品の上に出す。下のツールバーには重ねない */}
+      <div
+        ref={setFloatingPlace}
+        className="pointer-events-none absolute inset-x-4 top-4 bottom-24 z-20 flex items-center justify-center"
+      />
     </div>
   );
 }

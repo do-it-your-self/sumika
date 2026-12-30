@@ -40,6 +40,17 @@
     }
   }
 
+  /* 札を中央の点で指すと、そのメモが札の位置から広がって、画面の中央に出る */
+  --animate-grow: grow 0.2s ease-out;
+
+  @keyframes grow {
+    from {
+      translate: var(--grow-x) var(--grow-y);
+      scale: 0.25;
+      opacity: 0;
+    }
+  }
+
   /* 動きの間だけ、中身の高さを保つ。長さは、パネルの高さが変わる時間にそろえる */
   --animate-hold: hold 0.15s;
 

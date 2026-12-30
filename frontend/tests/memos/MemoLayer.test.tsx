@@ -58,8 +58,13 @@ let isBehindWall: boolean;
 /** 作る返事を、呼ぶまで届けない */
 let holdCreation: boolean;
 let finishCreation: () => void;
+/** 今の視点と、描き直しを待っているもの */
+let viewpoint: typeof VIEWPOINT;
+const drawListeners = new Set<() => void>();
 
 beforeEach(() => {
+  viewpoint = VIEWPOINT;
+  drawListeners.clear();
   surface = [1, 1, 0];
   memos = [];
   sent = [];
@@ -125,14 +130,18 @@ function House() {
   const [notePlace, setNotePlace] = useState<HTMLElement | null>(null);
   const [isNoteCollapsed, setIsNoteCollapsed] = useState(false);
   const [isNoteWide, setIsNoteWide] = useState(false);
+  const [floatingPlace, setFloatingPlace] = useState<HTMLElement | null>(null);
   const [scene] = useState(
     () =>
       ({
         canvas: HOUSE_CANVAS,
-        viewpoint: VIEWPOINT,
+        get viewpoint() {
+          return viewpoint;
+        },
         onDraw: (listener: () => void) => {
+          drawListeners.add(listener);
           listener();
-          return () => {};
+          return () => drawListeners.delete(listener);
         },
         locate: () => ({ at: [0, 0], distance: 2 }),
         watchSight: (
@@ -169,6 +178,7 @@ function House() {
         onClose={closeNote}
         onDeleted={closeNote}
         onUnsavedChange={() => {}}
+        floatingPlace={floatingPlace}
         panel={{
           place: notePlace,
           isCollapsed: isNoteCollapsed,
@@ -185,6 +195,7 @@ function House() {
         チャットを広げる
       </button>
       <div ref={setNotePlace} />
+      <div ref={setFloatingPlace} />
     </>
   );
 }
@@ -729,4 +740,84 @@ test("開けない画像は、貼らずに知らせる", async () => {
     "画像を読み込めませんでした",
   );
   expect(screen.queryByRole("img", { name: "貼った画像" })).toBeNull();
+});
+
+/** 中央の点が、この札を指しているようにする。null なら、どの札も指さない。 */
+function aimAt(tag: Element | null) {
+  document.elementFromPoint = () => tag;
+  act(() => {
+    for (const draw of drawListeners) draw();
+  });
+}
+
+/** 指す機器を、マウス（fine）か指（それ以外）にする。打つ欄の部品も matchMedia を使う。 */
+function stubPointer(isFine: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: isFine && query === "(pointer: fine)",
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+const preview = () =>
+  screen.queryByRole("region", { name: "メモのプレビュー" });
+/** 大きく出すまでの時間より長く待つ */
+const waitPastPreview = () =>
+  new Promise((resolve) => setTimeout(resolve, 500));
+
+test("中央の点を札に合わせると、そのメモを大きく出し、外すと消す", async () => {
+  stubPointer(true);
+  memos = [{ ...MEMO, text: "網戸を確かめる" }];
+  openHouse();
+
+  aimAt(await button("棚のメモ"));
+  const shown = await screen.findByRole("region", { name: "メモのプレビュー" });
+  expect(shown.textContent).toContain("網戸を確かめる");
+
+  aimAt(null);
+  await waitFor(() => expect(preview()).toBeNull());
+});
+
+test("指で操作する端末では、札が中央にあっても大きく出さない", async () => {
+  stubPointer(false);
+  memos = [MEMO];
+  openHouse();
+
+  aimAt(await button("棚のメモ"));
+  await waitPastPreview();
+
+  expect(preview()).toBeNull();
+});
+
+test("札から開いたメモは、浮いたダイアログに出し、Esc で閉じる", async () => {
+  memos = [{ ...MEMO, text: "網戸" }];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  await editor();
+  const dialog = screen.getByRole("dialog", { name: "メモのノート" });
+  // 右の列のノートと違い、横に広げる操作は無い
+  expect(screen.queryByRole("button", { name: "横に広げる" })).toBeNull();
+
+  fireEvent.keyDown(dialog, { key: "Escape" });
+
+  expect(screen.queryByRole("dialog", { name: "メモのノート" })).toBeNull();
+});
+
+test("閉じたメモは、視点を動かすまで大きく出し直さない", async () => {
+  stubPointer(true);
+  memos = [MEMO];
+  openHouse();
+  fireEvent.click(await button("棚のメモ"));
+  fireEvent.click(await button("閉じる"));
+
+  aimAt(await button("棚のメモ"));
+  await waitPastPreview();
+  expect(preview()).toBeNull();
+
+  viewpoint = { ...VIEWPOINT, yaw: 0.5 };
+  aimAt(null);
+  aimAt(await button("棚のメモ"));
+  await screen.findByRole("region", { name: "メモのプレビュー" });
 });

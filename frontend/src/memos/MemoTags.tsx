@@ -1,27 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { MemoDetail } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
+import type { Viewpoint } from "../house-viewer/viewpoint";
+import { type GrowFrom, MemoPreview } from "./MemoPreview";
 import { MemoThumbnail } from "./MemoThumbnail";
 import { firstLineOf, nameMemo } from "./memo-name";
 
 /** これより遠い札は出さない（m）。別の部屋の札で、画面が埋まらないようにする */
 const VISIBLE_DISTANCE = 6;
+/** 中央の点が札に重なってから、大きく出すまで（ミリ秒）。通り過ぎただけでは出さない */
+const PREVIEW_DELAY = 250;
+/** 中央の点が札から外れてから、大きく出したメモを消すまで（ミリ秒）。手ぶれでは消さない */
+const LEAVE_DELAY = 300;
+
+/** 閉じたメモと、閉じたときの視点 */
+export interface ClosedMemo {
+  memoId: number;
+  viewpoint: Viewpoint;
+}
 
 interface MemoTagsProps {
   scene: SplatScene;
   memos: MemoDetail[];
   onOpen: (memoId: number) => void;
+  /** 中央の点を合わせたメモを、大きく出す所 */
+  previewPlace: HTMLElement | null;
+  /** 閉じたばかりのメモ。視点が変わるまでは、大きく出し直さない */
+  closed?: ClosedMemo;
 }
 
 /**
  * メモを書いた所に立てる札。囲んだ所の画像と、ノートの最初の行を出し、押すとノートを開く。
- * マウスを使う端末では、画面の中央の点を札に重ねて押しても開く。
+ * マウスを使う端末では、画面の中央の点を札に重ねるとメモを大きく出し、押すと開く。
  */
-export function MemoTags({ scene, memos, onOpen }: MemoTagsProps) {
+export function MemoTags({
+  scene,
+  memos,
+  onOpen,
+  previewPlace,
+  closed,
+}: MemoTagsProps) {
   const [aimedId, setAimedId] = useState<number | null>(null);
   const aimedRef = useRef(aimedId);
   aimedRef.current = aimedId;
   const aim = useCallback(() => setAimedId(findAimed(scene.canvas)), [scene]);
+  const preview = usePreview(scene, aimedId, previewPlace, closed);
+  const previewed = memos.find(({ id }) => id === preview?.memoId);
 
   useEffect(() => {
     // 捕まえたマウスにはカーソルが無いので、押した所ではなく、中央の点が指す札を開く
@@ -46,13 +71,77 @@ export function MemoTags({ scene, memos, onOpen }: MemoTagsProps) {
           onPlaced={aim}
         />
       ))}
-      {/* 中央の点。指で操作する端末では、札を直接押すので出さない */}
+      {/* 中央の点。指で操作する端末では、札を直接押すので出さない。大きく出したメモの上にも出す */}
       <span
         aria-hidden="true"
-        className="-translate-1/2 absolute top-1/2 left-1/2 z-20 hidden size-1.5 rounded-full bg-white pointer-fine:block ring-1 ring-black/60"
+        className="-translate-1/2 absolute top-1/2 left-1/2 z-30 hidden size-1.5 rounded-full bg-white pointer-fine:block ring-1 ring-black/60"
       />
+      {previewed &&
+        preview &&
+        previewPlace &&
+        createPortal(
+          <MemoPreview
+            key={previewed.id}
+            memo={previewed}
+            from={preview.from}
+          />,
+          previewPlace,
+        )}
     </div>
   );
+}
+
+interface Preview {
+  memoId: number;
+  from: GrowFrom;
+}
+
+/** 中央の点を合わせ続けた札のメモ。指で操作する端末には中央の点が無いので、出さない */
+function usePreview(
+  scene: SplatScene,
+  aimedId: number | null,
+  place: HTMLElement | null,
+  closed?: ClosedMemo,
+) {
+  const [preview, setPreview] = useState<Preview>();
+
+  useEffect(() => {
+    if (window.matchMedia?.("(pointer: fine)").matches !== true) return;
+    if (aimedId === null) {
+      const leaving = setTimeout(() => setPreview(undefined), LEAVE_DELAY);
+      return () => clearTimeout(leaving);
+    }
+    if (
+      aimedId === closed?.memoId &&
+      isSameView(scene.viewpoint, closed.viewpoint)
+    ) {
+      return;
+    }
+    const aiming = setTimeout(
+      () => setPreview({ memoId: aimedId, from: measureFrom(aimedId, place) }),
+      PREVIEW_DELAY,
+    );
+    return () => clearTimeout(aiming);
+  }, [scene, aimedId, place, closed]);
+
+  return preview;
+}
+
+function isSameView(one: Viewpoint, other: Viewpoint): boolean {
+  const keys = ["x", "y", "z", "yaw", "pitch"] as const;
+  return keys.every((key) => Math.abs(one[key] - other[key]) < 0.01);
+}
+
+/** 札の中心が、大きく出す所の中心から、どれだけ離れているか。 */
+function measureFrom(memoId: number, place: HTMLElement | null): GrowFrom {
+  const tag = document.querySelector(`[data-memo-id="${memoId}"]`);
+  if (!tag || !place) return { x: 0, y: 0 };
+  const from = tag.getBoundingClientRect();
+  const to = place.getBoundingClientRect();
+  return {
+    x: from.x + from.width / 2 - (to.x + to.width / 2),
+    y: from.y + from.height / 2 - (to.y + to.height / 2),
+  };
 }
 
 /** 画面の中央の点に重なる札のメモ。無ければ null */
