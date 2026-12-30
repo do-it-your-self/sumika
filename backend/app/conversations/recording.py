@@ -4,15 +4,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query
+from fastapi import Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.chat.schemas import AnswerBasis, AnswerText, ChatQuestion, CircledPlace
 from app.conversations.models import Conversation, Message
-from app.conversations.own_conversations import OwnConversations
 from app.conversations.schemas import AnswerParagraph
-from app.database import DatabaseSession, SessionOpener
+from app.database import SessionOpener
 from app.viewing.default_scan import default_scan_of
 from app.viewing.record_owner import CurrentRecordOwner, RecordOwner
 from app.viewing.viewable_properties import ViewableProperty
@@ -44,8 +43,6 @@ class ConversationRecorder:
     owner: RecordOwner
     property_id: int
     property_scan_id: int
-    # 続きの質問なら、続ける会話
-    conversation_id: int | None
 
     def record(
         self,
@@ -54,8 +51,8 @@ class ConversationRecorder:
         asked_at: datetime,
         answer: str,
         record: AnswerRecord,
-    ) -> int:
-        """質問と答えを残し、会話の ID を返す。最初の質問なら、会話を新しく作る。"""
+    ) -> None:
+        """質問と答えを残す。最初の質問なら、会話を新しく作る。"""
         with self.open_session() as session:
             conversation_id = self._find_conversation(session)
             if conversation_id is None:
@@ -92,38 +89,24 @@ class ConversationRecorder:
                 )
             )
             session.commit()
-            return conversation_id
 
     def _find_conversation(self, session: Session) -> int | None:
-        """続ける会話。内見用の URL では、いつも、その URL のただ 1 つの会話を続ける。"""
-        if self.owner.viewing_link_id is None:
-            return self.conversation_id
-        # 同じ URL の人が同時に最初の質問をしても、会話が 2 つにならないように、順に残す
-        session.get_one(ViewingLink, self.owner.viewing_link_id, with_for_update=True)
-        return session.scalar(select(Conversation.id).where(self.owner.owns(Conversation)))
+        """その物件の、いちばん新しい会話。"""
+        if self.owner.viewing_link_id is not None:
+            # 同じ URL の人が同時に最初の質問をしても、会話が 2 つにならないように、順に残す
+            session.get_one(ViewingLink, self.owner.viewing_link_id, with_for_update=True)
+        return session.scalar(
+            select(Conversation.id)
+            .where(self.owner.owns(Conversation), Conversation.property_id == self.property_id)
+            .order_by(Conversation.id.desc())
+            .limit(1)
+        )
 
 
 def prepare_recorder(
-    chosen: ViewableProperty,
-    owner: CurrentRecordOwner,
-    own: OwnConversations,
-    session: DatabaseSession,
-    open_session: SessionOpener,
-    conversation_id: Annotated[
-        int | None,
-        Query(description="続ける会話。conversation_saved で受け取る。無ければ、新しく始める"),
-    ] = None,
+    chosen: ViewableProperty, owner: CurrentRecordOwner, open_session: SessionOpener
 ) -> ConversationRecorder:
-    """続ける会話が、その人の、その物件の会話であることを、AI に質問する前に確かめる。"""
-    if conversation_id is not None:
-        continued = own.where(
-            Conversation.id == conversation_id, Conversation.property_id == chosen.id
-        )
-        if session.execute(continued).one_or_none() is None:
-            raise HTTPException(404, "続ける会話が見つかりません")
-    return ConversationRecorder(
-        open_session, owner, chosen.id, default_scan_of(chosen).id, conversation_id
-    )
+    return ConversationRecorder(open_session, owner, chosen.id, default_scan_of(chosen).id)
 
 
 Recorder = Annotated[ConversationRecorder, Depends(prepare_recorder)]

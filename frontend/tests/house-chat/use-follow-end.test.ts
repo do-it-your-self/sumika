@@ -13,22 +13,22 @@ function openList() {
   const listRef = { current: list };
   Object.defineProperty(list, "clientHeight", { value: HEIGHT });
 
-  function show(contentHeight: number, questions: number) {
+  function show(contentHeight: number, questions: number, earlier = 0) {
     Object.defineProperty(list, "scrollHeight", {
       value: contentHeight,
       configurable: true,
     });
-    return { contentHeight, questions };
+    return { contentHeight, questions, earlier };
   }
   const { rerender } = renderHook(
-    ({ contentHeight, questions }) =>
-      useFollowEnd(listRef, contentHeight, questions),
+    ({ contentHeight, questions, earlier }) =>
+      useFollowEnd(listRef, contentHeight, questions, earlier),
     { initialProps: show(HEIGHT, 0) },
   );
   return {
     list,
-    change: (contentHeight: number, questions: number) =>
-      rerender(show(contentHeight, questions)),
+    change: (contentHeight: number, questions: number, earlier?: number) =>
+      rerender(show(contentHeight, questions, earlier)),
   };
 }
 
@@ -58,4 +58,12 @@ test("次の質問をしたら、上に戻っていても一番下まで送る",
   list.scrollTop = 0;
   change(600, 2);
   expect(list.scrollTop).toBe(500);
+});
+
+test("上に前の分が足されたら、読んでいた所を動かさない", () => {
+  const { list, change } = openList();
+  change(500, 0, 1);
+  list.scrollTop = 30;
+  change(800, 0, 2);
+  expect(list.scrollTop).toBe(330);
 });

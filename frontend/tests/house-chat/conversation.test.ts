@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import type { AnswerEvent } from "../../src/api";
 import {
   type Exchange,
-  historyOf,
   receiveEvent,
+  restoreExchanges,
   startExchange,
 } from "../../src/house-chat/conversation";
 
@@ -52,11 +52,15 @@ test("答えるのを断られたら、それまでに届いた文を消す", ()
   expect(exchange.paragraphs).toEqual([]);
 });
 
-test("続けて質問するときは、答えが最後まで届いたものだけを送る", () => {
-  const answered = receive({ type: "answer_end", answer: "約 2.00 m です。" });
-  const failed = receive({ type: "answer_failure", reason: "busy" });
+test("区切りが答えから始まるときは、質問の無いやり取りにする", () => {
+  const exchanges = restoreExchanges([
+    { id: 2, role: "assistant", paragraphs: [] },
+    { id: 3, role: "user", body: "高さは？", circled: null },
+    { id: 4, role: "assistant", paragraphs: [{ text: "2 m", bases: [] }] },
+  ]);
 
-  expect(historyOf([answered, failed])).toEqual([
-    { question: "窓の幅は？", answer: "約 2.00 m です。" },
+  expect(exchanges.map(({ id, question }) => [id, question])).toEqual([
+    [2, undefined],
+    [4, "高さは？"],
   ]);
 });

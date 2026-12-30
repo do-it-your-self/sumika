@@ -2,6 +2,7 @@
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -13,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AnswerEvent, DocumentPage } from "../../src/api";
+import type { AnswerEvent, ChatMessagePage, DocumentPage } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { HouseChat } from "../../src/house-chat/HouseChat";
 import { createQueryClient } from "../../src/query-client";
@@ -21,16 +22,41 @@ import { createQueryClient } from "../../src/query-client";
 const user = userEvent.setup();
 const requests: Request[] = [];
 const visited: number[] = [];
+const befores: (string | null)[] = [];
+let newest: ChatMessagePage;
+let older: ChatMessagePage;
+/** 一覧の一番上が見えたことにする */
+let showTop: () => void;
 const START = { x: 1, y: 1.5, z: 2, yaw: 0, pitch: 0 };
 const viewpointRef = { current: START };
 let answer: ReadableStreamDefaultController<Uint8Array>;
 
 beforeEach(() => {
   requests.length = 0;
+  befores.length = 0;
+  newest = { messages: [], has_earlier: false };
+  older = { messages: [], has_earlier: false };
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        showTop = () => callback([{ isIntersecting: true }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (request) => {
+      const { pathname, searchParams } = new URL((request as Request).url);
+      if (pathname.endsWith("/chat-messages")) {
+        const before = searchParams.get("before");
+        befores.push(before);
+        if (before === null) return Response.json(newest);
+        return Response.json(older);
+      }
       if ((request as Request).url.endsWith("/inquiry-messages")) {
         return Response.json([]);
       }
@@ -116,17 +142,34 @@ test("答えを届いた所から出し、段落を書き終えたら根拠の�
   expect(visited).toEqual([12]);
 });
 
-test("過去の会話は、見出しのアイコンから開く", () => {
-  const link = screen.getByRole("link", { name: "過去の会話" });
-  expect(link.getAttribute("href")).toBe("/conversations");
-});
-
-test("内見用の URL から開いた人には、過去の会話のアイコンを出さない", () => {
+test("新しい分を出し、一番上が見えたら、前の分を足す", async () => {
   cleanup();
+  befores.length = 0;
+  newest = {
+    messages: [
+      { id: 8, role: "user", body: "高さは？", circled: null },
+      {
+        id: 9,
+        role: "assistant",
+        paragraphs: [{ text: "約 1 m です。", bases: [] }],
+      },
+    ],
+    has_earlier: true,
+  };
+  older = {
+    messages: [
+      { id: 6, role: "user", body: "窓の幅は？", circled: null },
+      {
+        id: 7,
+        role: "assistant",
+        paragraphs: [{ text: "約 2 m です。", bases: [] }],
+      },
+    ],
+    has_earlier: false,
+  };
   render(
     <QueryClientProvider client={createQueryClient()}>
       <HouseChat
-        isVisitor
         propertyId={7}
         viewpointRef={viewpointRef}
         onVisitObject={() => {}}
@@ -138,10 +181,14 @@ test("内見用の URL から開いた人には、過去の会話のアイコン
     </QueryClientProvider>,
     { wrapper: MemoryRouter },
   );
+  expect(await screen.findByText("高さは？")).toBeTruthy();
+  expect(screen.queryByText("窓の幅は？")).toBeNull();
 
-  expect(
-    screen.queryByRole("link", { name: "過去の会話", hidden: true }),
-  ).toBeNull();
+  act(() => showTop());
+
+  expect(await screen.findByText("窓の幅は？")).toBeTruthy();
+  expect(befores).toEqual([null, "8"]);
+  expect(screen.queryByText("読み込んでいます")).toBeNull();
 });
 
 test("AI が答えることを、質問する前も、答えのあとも知らせる", async () => {
@@ -154,7 +201,7 @@ test("AI が答えることを、質問する前も、答えのあとも知ら�
   expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
 });
 
-test("続けて質問すると、それまでのやり取りと、そのときの視点も送る", async () => {
+test("続けて質問すると、そのときの視点も送る", async () => {
   await ask("窓の幅は？");
   receive({ type: "answer_end", answer: "約 2.00 m です。" });
   viewpointRef.current = { ...START, x: 4 };
@@ -166,26 +213,8 @@ test("続けて質問すると、それまでのやり取りと、そのとき�
   expect(requests[1].url).toBe("http://localhost/api/properties/7/chat");
   expect(await requests[1].json()).toEqual({
     question: "高さは？",
-    history: [{ question: "窓の幅は？", answer: "約 2.00 m です。" }],
     viewpoint: { ...START, x: 4 },
   });
-});
-
-test("最初の答えが残ったら、続きの質問を同じ会話として送る", async () => {
-  await ask("窓の幅は？");
-  receive(
-    { type: "conversation_saved", conversation_id: 3 },
-    { type: "answer_end", answer: "約 2.00 m です。" },
-  );
-  await user.type(screen.getByRole("textbox"), "高さは？");
-  await waitFor(() => expect(sendButton().disabled).toBe(false));
-  await user.click(sendButton());
-  await waitFor(() => expect(requests).toHaveLength(2));
-
-  expect(requests[0].url).toBe("http://localhost/api/properties/7/chat");
-  expect(requests[1].url).toBe(
-    "http://localhost/api/properties/7/chat?conversation_id=3",
-  );
 });
 
 test("答えている間は、次の質問を送らず、書いた文を残す", async () => {
@@ -223,7 +252,7 @@ test("文字の変換を決める Enter では送らず、Shift + Enter では�
 });
 
 test("質問の例を続けて 2 回押しても、1 回だけ送る", async () => {
-  const example = screen.getByRole("button", { name: "窓の大きさは？" });
+  const example = await screen.findByRole("button", { name: "窓の大きさは？" });
   example.click();
   example.click();
 
@@ -244,7 +273,6 @@ test("答えが途中で切れたら、同じ質問をもう一度送れる", as
 
   expect(await requests[1].json()).toEqual({
     question: "窓の幅は？",
-    history: [],
     viewpoint: START,
   });
   expect(screen.getAllByText("窓の幅は？")).toHaveLength(1);
@@ -282,7 +310,6 @@ test("答えを止めると、届いた所まで残し、すぐに次の質問�
   await ask("高さは？");
   expect(await requests[1].json()).toEqual({
     question: "高さは？",
-    history: [],
     viewpoint: START,
   });
   expect(screen.getByText("答えを考えています")).toBeTruthy();
@@ -401,7 +428,7 @@ test("チャットが家を覆う狭い画面では、答えの物へ移ると�
 
 test("選んでいたボタンが消えたら、答えの一覧を選び、続けてキーボードで操作できる", async () => {
   const log = screen.getByRole("log");
-  screen.getByRole("button", { name: "窓の大きさは？" }).focus();
+  (await screen.findByRole("button", { name: "窓の大きさは？" })).focus();
   await user.keyboard("{Enter}");
   await screen.findByText("答えを考えています");
   expect(document.activeElement).toBe(log);

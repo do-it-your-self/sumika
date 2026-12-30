@@ -186,8 +186,7 @@ def test_visitors_can_only_use_what_the_viewing_needs(client: TestClient, house:
         "getFloorPlanImage",
         "askAboutHouse",
         "editHouseImage",
-        "listConversations",
-        "getConversation",
+        "listChatMessages",
         "listMemos",
         "createMemo",
         "updateMemoNote",
@@ -269,13 +268,14 @@ def test_people_who_open_the_same_link_continue_one_conversation(
     ask(client, house, open_link(other_link), "天井の高さは？")
     ask(client, house, OWNER, "会社の質問")
 
-    [listed] = client.get("/api/conversations", headers=open_link(link)).json()
-    address = f"/api/conversations/{listed['id']}"
-    messages = client.get(address, headers=open_link(link)).json()["messages"]
+    path = f"/api/properties/{house.id}/chat-messages"
 
-    questions = [message["body"] for message in messages if message["role"] == "user"]
-    assert questions == ["窓の幅は？", "ドアの幅は？"]
-    for others in (open_link(other_link), OWNER, PERSON):
-        assert client.get(address, headers=others).status_code == 404
-    [of_owner] = client.get("/api/conversations", headers=OWNER).json()
-    assert of_owner["first_question"] == "会社の質問"
+    def questions(person: dict[str, str]) -> list[str]:
+        messages = client.get(path, headers=person).json()["messages"]
+        return [message["body"] for message in messages if message["role"] == "user"]
+
+    assert questions(open_link(link)) == ["窓の幅は？", "ドアの幅は？"]
+    assert questions(open_link(other_link)) == ["天井の高さは？"]
+    assert questions(OWNER) == ["会社の質問"]
+    # 掲載していない物件なので、ほかの人は読めない
+    assert client.get(path, headers=PERSON).status_code == 404

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App";
-import type { ConversationDetail } from "../../src/api";
+import type { ChatMessagePage } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { sendAccessToken } from "../../src/authentication/send-access-token";
 import { createQueryClient } from "../../src/query-client";
@@ -20,28 +20,25 @@ vi.mock("../../src/house-viewer/HouseViewer", () => ({
 }));
 
 const LINK = "Bearer viewing-link:abc_-1:0427";
-const CONVERSATION: ConversationDetail = {
-  id: 5,
-  property_id: 7,
-  property_name: "見本の家",
-  started_at: "2026-01-01T00:00:00Z",
+const NOTHING: ChatMessagePage = { messages: [], has_earlier: false };
+const SAVED: ChatMessagePage = {
   messages: [
-    { id: 1, role: "user", body: "窓の幅は？", viewpoint: null, circled: null },
+    { id: 1, role: "user", body: "窓の幅は？", circled: null },
     {
       id: 2,
       role: "assistant",
-      body: "【一般知識】約 2 m です。",
       paragraphs: [{ text: "約 2 m です。", bases: [] }],
     },
   ],
+  has_earlier: false,
 };
 
 let requests: Request[];
-let conversations: ConversationDetail[];
+let saved: ChatMessagePage;
 
 beforeEach(() => {
   requests = [];
-  conversations = [];
+  saved = NOTHING;
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
   vi.spyOn(console, "error").mockImplementation(() => {});
   const queryClient = createQueryClient();
@@ -58,11 +55,8 @@ beforeEach(() => {
       if (pathname === "/api/opened-viewing-link") {
         return Response.json({ property_id: 7 });
       }
-      if (pathname === "/api/conversations") {
-        return Response.json(conversations);
-      }
-      if (pathname === "/api/conversations/5") {
-        return Response.json(CONVERSATION);
+      if (pathname === "/api/properties/7/chat-messages") {
+        return Response.json(saved);
       }
       if (pathname === "/api/properties/7/inquiry-messages") {
         return Response.json([]);
@@ -135,7 +129,7 @@ test("ほかの画面へのリンクを出さず、ログイン中の人のト�
 });
 
 test("前に開いた人の会話を出し、続けて質問できる", async () => {
-  conversations = [CONVERSATION];
+  saved = SAVED;
   await enter("0427");
 
   expect(await screen.findByText("窓の幅は？")).toBeTruthy();
@@ -145,12 +139,9 @@ test("前に開いた人の会話を出し、続けて質問できる", async ()
   await user.click(screen.getByRole("button", { name: "チャット" }));
   await user.type(screen.getByRole("textbox"), "高さは？{Enter}");
   const asked = await vi.waitUntil(() =>
-    requests.find(({ url }) => url.includes("/chat")),
+    requests.find(({ url }) => url.endsWith("/chat")),
   );
-  expect(new URL(asked.url).searchParams.get("conversation_id")).toBe("5");
-  expect((await asked.json()).history).toEqual([
-    { question: "窓の幅は？", answer: "【一般知識】約 2 m です。" },
-  ]);
+  expect((await asked.json()).question).toBe("高さは？");
 });
 
 test("画面を離れたら、URL とパスワードを忘れる", async () => {

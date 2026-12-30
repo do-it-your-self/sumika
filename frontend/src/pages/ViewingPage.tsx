@@ -11,11 +11,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams, useSearchParams } from "react-router";
-import type { CircledPlace, ConversationDetail, ViewingDetail } from "../api";
+import type { CircledPlace, ViewingDetail } from "../api";
 import { getViewingOptions } from "../api/@tanstack/react-query.gen";
-import { AskedPlaces } from "../circling/AskedPlaces";
 import { CirclingLayer } from "../circling/CirclingLayer";
-import { usePlacesInLink } from "../circling/question-in-link";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { HouseChat } from "../house-chat/HouseChat";
 import {
@@ -63,16 +61,10 @@ interface ViewingProps {
   propertyId: number;
   /** 内見用の URL から開いている。ほかの画面へのリンクを出さない */
   isVisitor?: boolean;
-  /** チャットで続ける会話。無ければ、新しく始める */
-  savedConversation?: ConversationDetail;
 }
 
 /** 物件の、家の中を歩く画面の中身。 */
-export function Viewing({
-  propertyId,
-  isVisitor = false,
-  savedConversation,
-}: ViewingProps) {
+export function Viewing({ propertyId, isVisitor = false }: ViewingProps) {
   const viewing = useQuery({
     ...getViewingOptions({ path: { property_id: propertyId } }),
     retry: retryUnlessAnswered,
@@ -91,7 +83,6 @@ export function Viewing({
         <House
           propertyId={propertyId}
           isVisitor={isVisitor}
-          savedConversation={savedConversation}
           viewing={viewing.data}
           // 読めなくても、内見はできるようにする
           savedQuality={quality.data ?? DEFAULT_QUALITY}
@@ -105,18 +96,11 @@ export function Viewing({
 interface HouseProps {
   propertyId: number;
   isVisitor: boolean;
-  savedConversation?: ConversationDetail;
   viewing: ViewingDetail;
   savedQuality: ViewingQuality;
 }
 
-function House({
-  propertyId,
-  isVisitor,
-  savedConversation,
-  viewing,
-  savedQuality,
-}: HouseProps) {
+function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
   // 保存できなくても、この内見では、選んだ品質で描く
   const [quality, setQuality] = useState(savedQuality);
   const choose = useChooseQuality();
@@ -127,7 +111,6 @@ function House({
   );
   const [query] = useSearchParams();
   const [linked] = useState(() => viewpointInLink(query));
-  const askedPlaces = usePlacesInLink(query);
   // 別の値を渡すと、家が読み直されるので、目の高さを変えても作り直さない
   const start = useMemo(
     () => atEyeHeight(viewing.start, DEFAULT_EYE_HEIGHT),
@@ -271,13 +254,6 @@ function House({
                     onWriteMemo={writeMemo}
                   />
                 )}
-                {linked && askedPlaces && !isHeld && (
-                  <AskedPlaces
-                    scene={scene}
-                    viewpoint={linked}
-                    places={askedPlaces}
-                  />
-                )}
                 {isEditingImage && (
                   <ImageEditLayer
                     propertyId={propertyId}
@@ -381,7 +357,6 @@ function House({
         <HouseChat
           propertyId={propertyId}
           isVisitor={isVisitor}
-          savedConversation={savedConversation}
           viewpointRef={viewpointRef}
           onVisitObject={visitObject}
           buttonPlace={chatButtonPlace}

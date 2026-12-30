@@ -1,8 +1,7 @@
-import { History, MessageCircle, Minus } from "lucide-react";
+import { MessageCircle, Minus } from "lucide-react";
 import { type RefObject, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router";
-import type { ConversationDetail, DocumentPage } from "../api";
+import type { DocumentPage } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
 import {
@@ -19,8 +18,6 @@ interface HouseChatProps {
   propertyId: number;
   /** 内見用の URL から開いている */
   isVisitor?: boolean;
-  /** 続ける会話。無ければ、新しく始める */
-  savedConversation?: ConversationDetail;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
   /** 答えに出てきた物を選んだとき */
@@ -41,7 +38,6 @@ interface HouseChatProps {
 export function HouseChat({
   propertyId,
   isVisitor = false,
-  savedConversation,
   viewpointRef,
   onVisitObject,
   buttonPlace,
@@ -49,11 +45,7 @@ export function HouseChat({
   isFront,
   onFrontChange,
 }: HouseChatProps) {
-  const conversation = useConversation(
-    propertyId,
-    viewpointRef,
-    savedConversation,
-  );
+  const conversation = useConversation(propertyId, viewpointRef);
   const [isOpen, setIsOpen] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
   const [openPage, setOpenPage] = useState<DocumentPage>();
@@ -106,17 +98,6 @@ export function HouseChat({
         )}
         <div hidden={isCollapsed} className="flex items-center p-1.5">
           <PanelTitle icon={MessageCircle} name="チャット" />
-          {/* 内見用の URL から開いた人には、過去の会話の画面が無い */}
-          {!isVisitor && (
-            <Link
-              to="/conversations"
-              aria-label="過去の会話"
-              title="過去の会話"
-              className={HEADER_BUTTON}
-            >
-              <History aria-hidden="true" className="size-5" />
-            </Link>
-          )}
           {/* 担当者への問い合わせのボタンは、InquirySwitch が描く */}
           <div ref={setInquiryPlace} />
           <button
@@ -143,6 +124,7 @@ export function HouseChat({
           >
             <ChatPanel
               conversation={conversation}
+              isShown={isOpen && !isCollapsed}
               onVisitObject={visitObject}
               onOpenPage={setOpenPage}
             />

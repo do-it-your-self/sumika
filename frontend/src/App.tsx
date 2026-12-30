@@ -6,8 +6,6 @@ import { HomeLayout } from "./home/HomeLayout";
 import { CompanyLayout } from "./pages/CompanyLayout";
 import { CompanyPage } from "./pages/CompanyPage";
 import { CompanyPropertyPage } from "./pages/CompanyPropertyPage";
-import { ConversationPage } from "./pages/ConversationPage";
-import { ConversationsPage } from "./pages/ConversationsPage";
 import { EditDocumentPage } from "./pages/EditDocumentPage";
 import { FloorPlansPage } from "./pages/FloorPlansPage";
 import { HomePage } from "./pages/HomePage";
@@ -36,10 +34,6 @@ export function App() {
       <Route element={<HomeLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route element={<RequireLogin />}>
-          <Route path="/conversations" element={<ConversationsPage />}>
-            <Route index element={null} />
-            <Route path=":conversationId" element={<ConversationPage />} />
-          </Route>
           <Route path="/memos" element={<MemosPage />} />
           <Route
             path="/properties/:propertyId"

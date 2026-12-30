@@ -2,9 +2,8 @@ import type {
   AnswerEvent,
   AnswerFailure,
   Basis,
-  ChatTurn,
+  ChatMessagePage,
   CircledPlace,
-  ConversationDetail,
 } from "../api";
 
 export type { Basis };
@@ -19,14 +18,14 @@ export interface Paragraph {
 /** 質問と、その答え。 */
 export interface Exchange {
   id: number;
-  question: string;
+  /** 読み込んだ区切りが答えから始まると、質問はまだ無い */
+  question?: string;
   /** 前に画面を囲んで質問したときの、囲んだ所。囲んでいなければ空 */
   places: CircledPlace[];
   paragraphs: Paragraph[];
   progress:
     | { type: "answering" }
-    /** answer は、続けて質問するときに送る、答えの全文 */
-    | { type: "answered"; answer: string }
+    | { type: "answered" }
     | { type: "failed"; reason: FailureReason }
     /** 利用者が、答えを待つのをやめた */
     | { type: "stopped" };
@@ -42,25 +41,29 @@ export function startExchange(id: number, question: string): Exchange {
   };
 }
 
-/** 残っている会話を、続けて質問できる形にする。 */
-export function restoreExchanges({ messages }: ConversationDetail): Exchange[] {
+/** 残っている質問と答え（古い順）を、画面に並べる形にする。 */
+export function restoreExchanges(
+  messages: ChatMessagePage["messages"],
+): Exchange[] {
   const exchanges: Exchange[] = [];
+  let asked: Extract<(typeof messages)[number], { role: "user" }> | undefined;
   for (const message of messages) {
     if (message.role === "user") {
-      const exchange = startExchange(exchanges.length, message.body);
-      exchanges.push({ ...exchange, places: message.circled ?? [] });
+      asked = message;
       continue;
     }
-    // 質問と答えは、いつも組で残っている
-    const asked = exchanges[exchanges.length - 1];
-    exchanges[exchanges.length - 1] = {
-      ...asked,
+    // ID は答えのものを使う。前の区切りを読んで質問が付いても、変わらない
+    exchanges.push({
+      id: message.id,
+      question: asked?.body,
+      places: asked?.circled ?? [],
       paragraphs: message.paragraphs.map((paragraph, number) => ({
         ...paragraph,
         number,
       })),
-      progress: { type: "answered", answer: message.body },
-    };
+      progress: { type: "answered" },
+    });
+    asked = undefined;
   }
   return exchanges;
 }
@@ -78,24 +81,11 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
         ...paragraph,
         bases: [...paragraph.bases, event.basis],
       }));
-    case "conversation_saved":
-      return exchange;
     case "answer_end":
-      return {
-        ...exchange,
-        progress: { type: "answered", answer: event.answer },
-      };
+      return { ...exchange, progress: { type: "answered" } };
     case "answer_failure":
       return fail(exchange, event.reason);
   }
-}
-
-/** 続けて質問するときに送る、それまでのやり取り。最後まで答えが届いたものだけを送る。 */
-export function historyOf(exchanges: Exchange[]): ChatTurn[] {
-  return exchanges.flatMap(({ question, progress }) => {
-    if (progress.type !== "answered") return [];
-    return [{ question, answer: progress.answer }];
-  });
 }
 
 function changeParagraph(

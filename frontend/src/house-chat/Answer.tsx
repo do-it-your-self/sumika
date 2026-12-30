@@ -60,13 +60,11 @@ export function Answer({
 interface AnswerParagraphProps {
   paragraph: Paragraph;
   isWriting: boolean;
-  /** 家を表示していない画面では渡さない。物へ移るボタンも出さない */
-  onVisitObject?: (objectId: number) => void;
-  /** 元のページを横に出せない画面では渡さない */
-  onOpenPage?: (page: DocumentPage) => void;
+  onVisitObject: (objectId: number) => void;
+  onOpenPage: (page: DocumentPage) => void;
 }
 
-export function AnswerParagraph({
+function AnswerParagraph({
   paragraph,
   isWriting,
   onVisitObject,
@@ -77,7 +75,7 @@ export function AnswerParagraph({
     <div className="grid gap-2">
       <p className="wrap-anywhere whitespace-pre-wrap">{paragraph.text}</p>
       {/* 書いている途中で出すと、読んでいる文が動く */}
-      {!isWriting && onVisitObject && (
+      {!isWriting && (
         <ObjectButtons
           objects={objectsOf(paragraph.bases)}
           onVisit={onVisitObject}
@@ -110,13 +108,13 @@ function keyOf({ text, page }: BasisLabel) {
 
 interface BasisProps {
   label: BasisLabel;
-  onOpenPage?: (page: DocumentPage) => void;
+  onOpenPage: (page: DocumentPage) => void;
 }
 
 function Basis({ label, onOpenPage }: BasisProps) {
   const Icon = BASIS_ICONS[label.type];
   const { page } = label;
-  if (page && onOpenPage) {
+  if (page) {
     return (
       <li>
         <button

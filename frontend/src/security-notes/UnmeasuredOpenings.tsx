@@ -1,5 +1,5 @@
 import type { UnmeasuredOpening } from "../api";
-import { ObjectLinks } from "../conversation-history/ObjectLinks";
+import { ObjectLinks } from "../object-visit/ObjectLinks";
 import { returnTo } from "../viewing/place-to-return";
 
 interface UnmeasuredOpeningsProps {

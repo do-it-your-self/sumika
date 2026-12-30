@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
 import { Answer } from "./Answer";
@@ -12,6 +12,8 @@ const EXAMPLES = ["窓の大きさは？", "窓の下に家具を置ける？", 
 
 interface ChatPanelProps {
   conversation: Conversation;
+  /** チャットが画面に出ている */
+  isShown: boolean;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -19,12 +21,16 @@ interface ChatPanelProps {
 /** 質問と答えの一覧と、質問の入力欄。 */
 export function ChatPanel({
   conversation,
+  isShown,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
-  const { exchanges, isAnswering, ask, stop, askAgain } = conversation;
+  const { exchanges, isAnswering, ask, stop, askAgain, earlier } = conversation;
   const listRef = useRef<HTMLDivElement>(null);
-  useFollowEnd(listRef, exchanges, exchanges.length);
+  // 開いたときに一番下から読めるように、隠れている間は、中身が無いものとして扱う。
+  // この画面で質問したときは、上に戻っていても一番下まで送る
+  const askedCount = exchanges.filter(({ id }) => id < 0).length;
+  useFollowEnd(listRef, isShown && exchanges, askedCount, earlier.pageCount);
   const rememberFocus = useKeepFocus(listRef);
 
   return (
@@ -40,12 +46,34 @@ export function ChatPanel({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードで選んで、矢印キーで読み進める
         tabIndex={0}
         aria-busy={isAnswering}
-        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain px-4 pb-4 -outline-offset-2 empty:pb-0"
+        className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto overscroll-contain px-4 pb-4 -outline-offset-2 [overflow-anchor:none] empty:pb-0"
       >
+        {earlier.isFailed && (
+          <div className="grid gap-2">
+            <p role="alert" className="text-alert">
+              前の会話を読み込めませんでした。
+            </p>
+            <button
+              type="button"
+              onClick={earlier.load}
+              className="justify-self-start rounded-lg bg-field px-3.5 py-2"
+            >
+              もう一度読み込む
+            </button>
+          </div>
+        )}
+        {earlier.hasMore && !earlier.isFailed && (
+          // 読み込むたびに作り直して、まだ見えていれば、続けて読む
+          <LoadEarlier
+            key={earlier.pageCount}
+            listRef={listRef}
+            onShown={earlier.load}
+          />
+        )}
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">
             <div className="grid justify-items-end gap-2">
-              <Question>{exchange.question}</Question>
+              {exchange.question && <Question>{exchange.question}</Question>}
               {exchange.places.length > 0 && (
                 <CircledPlaces places={exchange.places} />
               )}
@@ -62,13 +90,42 @@ export function ChatPanel({
         ))}
       </div>
       <div className="grid min-h-0 gap-3 overflow-y-auto p-4 pt-2">
-        {exchanges.length === 0 && <Examples onAsk={ask} />}
+        {!earlier.isPending && exchanges.length === 0 && (
+          <Examples onAsk={ask} />
+        )}
         <QuestionForm isAnswering={isAnswering} onAsk={ask} />
         <p className="text-foreground/70 text-xs">
           AI が答えます。答えが間違っていることもあります。
         </p>
       </div>
     </div>
+  );
+}
+
+interface LoadEarlierProps {
+  listRef: RefObject<HTMLElement | null>;
+  onShown: () => void;
+}
+
+/** 一覧の一番上。ここまで送ると、前の分を読み込む。 */
+function LoadEarlier({ listRef, onShown }: LoadEarlierProps) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const onShownRef = useRef(onShown);
+  onShownRef.current = onShown;
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) onShownRef.current();
+      },
+      { root: listRef.current },
+    );
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [listRef]);
+  return (
+    <p ref={ref} className="text-center text-foreground/70 text-xs">
+      読み込んでいます
+    </p>
   );
 }
 

@@ -1,72 +1,43 @@
-from fastapi import APIRouter
-from sqlalchemy import select
+from typing import Annotated
 
-from app.conversations.models import Conversation, Message
-from app.conversations.own_conversations import OwnConversations, ReadableConversation
-from app.conversations.schemas import (
-    AnswerMessage,
-    ConversationDetail,
-    ConversationSummary,
-    QuestionMessage,
-)
+from fastapi import APIRouter, Query
+
+from app.conversations.models import Message
+from app.conversations.own_messages import select_own_messages
+from app.conversations.schemas import AnswerMessage, ChatMessagePage, QuestionMessage
 from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED
-from app.properties.models import PropertyScan
-from app.viewing.default_scan import default_scan_of
+from app.viewing.record_owner import CurrentRecordOwner
+from app.viewing.viewable_properties import ViewableProperty
 
-router = APIRouter(prefix="/conversations", responses=UNAUTHORIZED)
+router = APIRouter(responses=UNAUTHORIZED | NOT_FOUND)
 
-
-@router.get("", operation_id="listConversations")
-def list_conversations(
-    own: OwnConversations, session: DatabaseSession
-) -> list[ConversationSummary]:
-    """自分の会話を、新しく始めた順に返す。"""
-    first_question = (
-        select(Message.body)
-        .where(Message.conversation_id == Conversation.id)
-        .order_by(Message.id)
-        .limit(1)
-        .scalar_subquery()
-    )
-    rows = session.execute(
-        own.add_columns(first_question).order_by(
-            Conversation.started_at.desc(), Conversation.id.desc()
-        )
-    )
-    summaries = []
-    for conversation, chosen, is_readable, question in rows:
-        summary = ConversationSummary(
-            id=conversation.id,
-            property_id=chosen.id,
-            property_name=chosen.name,
-            started_at=conversation.started_at,
-        )
-        if is_readable:
-            summary.first_question = question
-        summaries.append(summary)
-    return summaries
+# 一度に読む数
+PAGE_SIZE = 5
 
 
-@router.get("/{conversation_id}", operation_id="getConversation", responses=NOT_FOUND)
-def get_conversation(found: ReadableConversation) -> ConversationDetail:
-    """自分の会話の、質問と答え。"""
-    conversation, chosen = found
-    shown = default_scan_of(chosen)
-    return ConversationDetail(
-        id=conversation.id,
-        property_id=chosen.id,
-        property_name=chosen.name,
-        started_at=conversation.started_at,
-        messages=[_describe_message(message, shown) for message in conversation.messages],
+@router.get("/properties/{property_id}/chat-messages", operation_id="listChatMessages")
+def list_chat_messages(
+    chosen: ViewableProperty,
+    owner: CurrentRecordOwner,
+    session: DatabaseSession,
+    before: Annotated[
+        int | None, Query(description="この ID より前のものを返す。無ければ、一番新しいものから")
+    ] = None,
+) -> ChatMessagePage:
+    """この物件についての、自分の質問と答え。新しいほうから決まった数だけを返す。"""
+    query = select_own_messages(owner, chosen.id)
+    if before is not None:
+        query = query.where(Message.id < before)
+    # 1 つ多く読んで、前があるかを調べる
+    newest = session.scalars(query.limit(PAGE_SIZE + 1)).all()
+    return ChatMessagePage(
+        messages=[_describe(message) for message in reversed(newest[:PAGE_SIZE])],
+        has_earlier=len(newest) > PAGE_SIZE,
     )
 
 
-def _describe_message(message: Message, shown: PropertyScan) -> QuestionMessage | AnswerMessage:
+def _describe(message: Message) -> QuestionMessage | AnswerMessage:
     if message.role == "assistant":
         return AnswerMessage.model_validate(message)
-    question = QuestionMessage.model_validate(message)
-    if message.property_scan_id != shown.id:
-        # 別のスキャンでは、同じ視点でも、違う所が見える
-        question.viewpoint = None
-    return question
+    return QuestionMessage.model_validate(message)

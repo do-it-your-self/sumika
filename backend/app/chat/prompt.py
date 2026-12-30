@@ -5,7 +5,7 @@ from base64 import b64encode
 from anthropic.types import ImageBlockParam, MessageParam, TextBlockParam
 
 from app.chat.evidence import Evidence
-from app.chat.schemas import ChatQuestion, CircledPlace
+from app.chat.schemas import ChatQuestion, ChatTurn, CircledPlace
 from app.settings import settings
 
 # 一般の知識で書いた段落の先頭に、AI が付ける印。画面には出さず、根拠の種類に変える
@@ -85,12 +85,15 @@ CITATION_REMINDER = (
 
 
 def build_messages(
-    evidence: Evidence, question: ChatQuestion, circled: list[CircledPlace]
+    evidence: Evidence,
+    question: ChatQuestion,
+    history: list[ChatTurn],
+    circled: list[CircledPlace],
 ) -> list[MessageParam]:
     """直近のやり取りと、今の質問を並べる。根拠の文書は、最初のメッセージに 1 度だけ置く。"""
     texts = []
-    older = max(0, len(question.history) - settings.chat_history_turns)
-    for turn in question.history[older:]:
+    older = max(0, len(history) - settings.chat_history_turns)
+    for turn in history[older:]:
         texts += [("user", turn.question), ("assistant", turn.answer)]
     texts.append(("user", question.question))
 

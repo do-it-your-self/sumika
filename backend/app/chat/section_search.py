@@ -9,7 +9,7 @@ from anthropic import APIError, AsyncAnthropic
 from pydantic import BaseModel, ValidationError
 
 from app.chat.evidence import Evidence
-from app.chat.schemas import ChatQuestion
+from app.chat.schemas import ChatQuestion, ChatTurn
 from app.chat.sections import Section, gather_into_documents, split_into_sections
 from app.chat.word_match import WordMatcher
 from app.settings import settings
@@ -54,14 +54,17 @@ class Choice(BaseModel):
 
 
 async def narrow_down(
-    client: AsyncAnthropic, evidence: Evidence, question: ChatQuestion
+    client: AsyncAnthropic,
+    evidence: Evidence,
+    question: ChatQuestion,
+    history: list[ChatTurn],
 ) -> Evidence:
     """資料が短ければ、そのまま返す。長ければ、質問に関係する節だけにする。"""
     length = sum(len(document.body) for document in evidence.documents)
     if length <= settings.chat_whole_documents_length:
         return evidence
     sections, matcher = await asyncio.to_thread(_prepare, evidence)
-    asked = _describe(question)
+    asked = _describe(question, history)
     rephrased, chosen = await asyncio.gather(
         _ask(client, REPHRASE + "\n\n" + asked, Rephrasing),
         _ask(client, CHOOSE + _list_headings(sections) + "\n\n" + asked, Choice),
@@ -83,11 +86,11 @@ def _prepare(evidence: Evidence) -> tuple[list[Section], WordMatcher]:
     )
 
 
-def _describe(question: ChatQuestion) -> str:
+def _describe(question: ChatQuestion, history: list[ChatTurn]) -> str:
     turns = min(TURNS_FOR_CONTEXT, settings.chat_history_turns)
-    older = max(0, len(question.history) - turns)
+    older = max(0, len(history) - turns)
     lines = []
-    for turn in question.history[older:]:
+    for turn in history[older:]:
         lines += [f"前の質問：{turn.question}", f"答え：{turn.answer[:ANSWER_LENGTH_FOR_CONTEXT]}"]
     return "\n".join([*lines, f"質問：{question.question}"])
 

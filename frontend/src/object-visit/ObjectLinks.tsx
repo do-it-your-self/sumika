@@ -10,7 +10,7 @@ interface ObjectLinksProps {
   state?: LinkProps["state"];
 }
 
-/** 答えに出てきた物。押すと、その物が見える所から内見を始める。 */
+/** 物の一覧。押すと、その物が見える所から内見を始める。 */
 export function ObjectLinks({ propertyId, objects, state }: ObjectLinksProps) {
   if (objects.length === 0) return null;
   return (

@@ -14,6 +14,7 @@ from app.chat.schemas import (
     AnswerEvent,
     AnswerFailure,
     ChatQuestion,
+    ChatTurn,
     CircledPlace,
 )
 from app.settings import settings
@@ -31,6 +32,7 @@ async def answer_question(
     client: AsyncAnthropic,
     evidence: Evidence,
     question: ChatQuestion,
+    history: list[ChatTurn],
     circled: list[CircledPlace],
 ) -> AsyncIterator[AnswerEvent]:
     writer = AnswerWriter({document.number: document.basis for document in evidence.documents})
@@ -40,7 +42,7 @@ async def answer_question(
             max_tokens=MAX_TOKENS,
             output_config={"effort": "low"},
             system=SYSTEM_PROMPT,
-            messages=build_messages(evidence, question, circled),
+            messages=build_messages(evidence, question, history, circled),
         ) as stream:
             async for event in stream:
                 if event.type == "content_block_start":
