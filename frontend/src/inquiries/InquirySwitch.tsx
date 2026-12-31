@@ -1,9 +1,12 @@
-import { Headset } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { BotMessageSquare, Headset } from "lucide-react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { HEADER_BUTTON } from "../viewing/panel-header";
 import { InquiryPanel } from "./InquiryPanel";
 import { useOwnInquiry } from "./use-own-inquiry";
+
+/** 切り替えの 2 つのボタンの見た目。選んでいる方を、茶色にする */
+const SEGMENT =
+  "relative grid size-9 place-content-center rounded-full not-aria-pressed:hover:bg-foreground/10 aria-pressed:bg-accent aria-pressed:text-background";
 
 interface InquirySwitchProps {
   propertyId: number;
@@ -11,13 +14,16 @@ interface InquirySwitchProps {
   isVisitor: boolean;
   isInquiring: boolean;
   onSwitch: (isInquiring: boolean) => void;
-  /** 問い合わせに切り替えるボタンを置く所（チャットの見出しの中） */
+  /** 切り替えのボタンを置く所（チャットの見出しの中） */
   buttonPlace: HTMLElement | null;
   /** AI とのチャット */
   children: ReactNode;
 }
 
-/** AI とのチャットと、担当者への問い合わせを切り替える。書きかけの文は、どちらも残る。 */
+/**
+ * AI とのチャットと、担当者への問い合わせを、見出しの 2 つのボタンで切り替える。
+ * 書きかけの文は、どちらも残る。
+ */
 export function InquirySwitch({
   propertyId,
   isVisitor,
@@ -27,23 +33,9 @@ export function InquirySwitch({
   children,
 }: InquirySwitchProps) {
   const inquiry = useOwnInquiry(propertyId);
-  const openRef = useRef<HTMLButtonElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
-  const wasInquiring = useRef(isInquiring);
 
-  // 切り替えた先のボタンを選ぶ
-  useEffect(() => {
-    if (isInquiring === wasInquiring.current) return;
-    wasInquiring.current = isInquiring;
-    if (isInquiring) backRef.current?.focus({ preventScroll: true });
-    else openRef.current?.focus({ preventScroll: true });
-  }, [isInquiring]);
-
-  function toggle() {
-    if (isInquiring) {
-      onSwitch(false);
-      return;
-    }
+  function showInquiry() {
+    if (isInquiring) return;
     // 内見している間に届いた返信も出す
     inquiry.refetch();
     onSwitch(true);
@@ -59,23 +51,37 @@ export function InquirySwitch({
     <>
       {buttonPlace &&
         createPortal(
-          <button
-            ref={openRef}
-            type="button"
-            aria-label={name}
-            title={name}
-            aria-pressed={isInquiring}
-            onClick={toggle}
-            className={`relative ${HEADER_BUTTON}`}
+          <fieldset
+            aria-label="チャットの相手"
+            className="flex gap-0.5 rounded-full bg-field p-[3px]"
           >
-            <Headset aria-hidden="true" className="size-5" />
-            {hasReply && !isInquiring && (
-              <span
-                aria-hidden="true"
-                className="absolute top-2 right-2 size-2 rounded-full bg-alert"
-              />
-            )}
-          </button>,
+            <button
+              type="button"
+              aria-label="AI チャット"
+              title="AI チャット"
+              aria-pressed={!isInquiring}
+              onClick={() => onSwitch(false)}
+              className={SEGMENT}
+            >
+              <BotMessageSquare aria-hidden="true" className="size-5" />
+            </button>
+            <button
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={isInquiring}
+              onClick={showInquiry}
+              className={SEGMENT}
+            >
+              <Headset aria-hidden="true" className="size-5" />
+              {hasReply && !isInquiring && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 size-2 rounded-full bg-alert"
+                />
+              )}
+            </button>
+          </fieldset>,
           buttonPlace,
         )}
       <div hidden={isInquiring} className="h-full">
@@ -87,8 +93,6 @@ export function InquirySwitch({
           inquiry={inquiry}
           isVisitor={isVisitor}
           isShown={isInquiring}
-          backRef={backRef}
-          onBack={() => onSwitch(false)}
         />
       </div>
     </>
