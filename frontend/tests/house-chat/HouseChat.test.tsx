@@ -194,16 +194,6 @@ test("新しい分を出し、一番上が見えたら、前の分を足す", as
   expect(screen.queryByText("読み込んでいます")).toBeNull();
 });
 
-test("AI が答えることを、質問する前も、答えのあとも知らせる", async () => {
-  expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
-
-  await ask("窓の幅は？");
-  receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
-  await screen.findByText("約 2.00 m です。");
-
-  expect(screen.getByText(/^AI が答えます。/)).toBeTruthy();
-});
-
 test("続けて質問すると、そのときの視点も送る", async () => {
   await ask("窓の幅は？");
   receive({ type: "answer_end", answer: "約 2.00 m です。" });

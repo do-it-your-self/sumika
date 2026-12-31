@@ -15,6 +15,7 @@ import { X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import type { MemoDetail } from "../api";
+import { ComposerTray } from "../composer-tray/ComposerTray";
 import { nameMemo } from "../memos/memo-name";
 import { useMemos } from "../memos/use-memos";
 import { MemoThumbnail } from "./Attachments";
@@ -120,28 +121,33 @@ export function MemoQuoting({
       onDragEnd={drop}
       onDragCancel={() => setDraggedId(undefined)}
     >
-      {memos.length > 0 && (
-        <div className="grid gap-1">
-          <p className="text-foreground/70 text-xs">
-            {isFull && `メモは、1 回に ${MAX_MEMOS} つまで引用できます`}
-            {!isFull && "メモを入力欄へドラッグすると、引用できます"}
-          </p>
-          <ul
-            aria-label="この物件のメモ"
-            className="flex gap-2 overflow-x-auto pb-1"
-          >
-            {memos.map((memo) => (
-              <li key={memo.id} className="shrink-0">
-                <DraggableMemo
-                  memo={memo}
-                  isDisabled={isFull || chosenIds.includes(memo.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <DropForm label={label} action={action} onSend={send} quotes={quotes} />
+      {/* メモの一覧と入力欄は、上の角が丸い台に一緒に載せる */}
+      <ComposerTray className="grid gap-2">
+        {memos.length > 0 && (
+          <div className="grid gap-1">
+            {/* 引用できる数に達したときだけ、それ以上ドラッグしても引用できない理由を出す */}
+            {isFull && (
+              <p className="text-foreground/70 text-xs">
+                メモは、1 回に {MAX_MEMOS} つまで引用できます
+              </p>
+            )}
+            <ul
+              aria-label="この物件のメモ"
+              className="flex gap-2 overflow-x-auto pb-1"
+            >
+              {memos.map((memo) => (
+                <li key={memo.id} className="shrink-0">
+                  <DraggableMemo
+                    memo={memo}
+                    isDisabled={isFull || chosenIds.includes(memo.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <DropForm label={label} action={action} onSend={send} quotes={quotes} />
+      </ComposerTray>
       {createPortal(
         <DragOverlay dropAnimation={null}>
           {dragged && (

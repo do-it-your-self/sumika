@@ -1,5 +1,4 @@
-import { ArrowLeft } from "lucide-react";
-import { type Ref, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFollowEnd } from "../house-chat/use-follow-end";
 import { AttachmentDialog } from "./AttachmentDialog";
 import type { Attachment } from "./Attachments";
@@ -11,21 +10,14 @@ import type { OwnInquiry } from "./use-own-inquiry";
 interface InquiryPanelProps {
   propertyId: number;
   inquiry: OwnInquiry;
-  /** 内見用の URL から開いている */
-  isVisitor: boolean;
   isShown: boolean;
-  backRef: Ref<HTMLButtonElement>;
-  onBack: () => void;
 }
 
 /** 内見している人が、担当者に問い合わせて、返信を読む所。 */
 export function InquiryPanel({
   propertyId,
   inquiry,
-  isVisitor,
   isShown,
-  backRef,
-  onBack,
 }: InquiryPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, inquiry.messages, isShown);
@@ -35,18 +27,6 @@ export function InquiryPanel({
   return (
     <AttachmentSourceContext value={source}>
       <div className="flex h-full flex-col text-sm/relaxed">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 pb-1">
-          <button
-            ref={backRef}
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1.5 leading-10 underline"
-          >
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            AI チャットに戻る
-          </button>
-          <h2 className="font-bold">担当者への問い合わせ</h2>
-        </div>
         <div
           ref={listRef}
           role="log"
@@ -66,11 +46,7 @@ export function InquiryPanel({
             onOpen={setOpened}
           />
         </div>
-        <div className="grid gap-2 p-4 pt-2">
-          <p className="text-foreground/70 text-xs">
-            返信はここに出ます。
-            {isVisitor && "同じ URL を開いた人も、このやり取りを読めます。"}
-          </p>
+        <div className="overflow-x-hidden pt-2">
           <MemoQuoting
             propertyId={propertyId}
             label="担当者に聞きたいこと"

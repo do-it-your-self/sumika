@@ -4,11 +4,7 @@ import { createPortal } from "react-dom";
 import type { DocumentPage } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
-import {
-  CollapsedHeader,
-  HEADER_BUTTON,
-  PanelTitle,
-} from "../viewing/panel-header";
+import { CollapsedHeader, HEADER_BUTTON } from "../viewing/panel-header";
 import { ToolButton } from "../viewing/ToolButton";
 import { ChatPanel } from "./ChatPanel";
 import { SourcePage } from "./SourcePage";
@@ -16,8 +12,6 @@ import { useConversation } from "./use-conversation";
 
 interface HouseChatProps {
   propertyId: number;
-  /** 内見用の URL から開いている */
-  isVisitor?: boolean;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
   /** 答えに出てきた物を選んだとき */
@@ -37,7 +31,6 @@ interface HouseChatProps {
  */
 export function HouseChat({
   propertyId,
-  isVisitor = false,
   viewpointRef,
   onVisitObject,
   buttonPlace,
@@ -97,8 +90,8 @@ export function HouseChat({
           />
         )}
         <div hidden={isCollapsed} className="flex items-center p-1.5">
-          <PanelTitle icon={MessageCircle} name="チャット" />
-          {/* 担当者への問い合わせのボタンは、InquirySwitch が描く */}
+          <span className="px-2.5 font-bold">チャット</span>
+          {/* AI チャットと、担当者への問い合わせを切り替えるボタンは、InquirySwitch が描く */}
           <div ref={setInquiryPlace} />
           <button
             type="button"
@@ -117,7 +110,6 @@ export function HouseChat({
         >
           <InquirySwitch
             propertyId={propertyId}
-            isVisitor={isVisitor}
             isInquiring={isInquiring}
             onSwitch={setIsInquiring}
             buttonPlace={inquiryPlace}

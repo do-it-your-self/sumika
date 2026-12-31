@@ -7,6 +7,11 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  COMPOSER_BOX,
+  COMPOSER_SEND,
+  COMPOSER_TEXT,
+} from "../composer-tray/ComposerTray";
 import { readReason } from "../property-documents/explain-failure";
 import { FileIcon } from "./Attachments";
 import { ACCEPTED_TYPES, addFiles, keyOf } from "./attached-files";
@@ -115,7 +120,7 @@ export function InquiryForm({
         </ul>
       )}
       {/* 角の丸い枠の中に、入力欄と、添付と送信のボタンを並べる */}
-      <div className="flex items-end gap-1 rounded-[28px] border border-line bg-panel py-1.5 pr-1.5 pl-5 outline-accent focus-within:outline-2">
+      <div className={COMPOSER_BOX}>
         <input
           ref={fileInputRef}
           type="file"
@@ -133,8 +138,7 @@ export function InquiryForm({
           value={body}
           readOnly={sending.isPending}
           onChange={(event) => setBody(event.target.value)}
-          // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
-          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-base outline-none placeholder:text-foreground/60"
+          className={COMPOSER_TEXT}
         />
         <button
           type="button"
@@ -151,7 +155,7 @@ export function InquiryForm({
           aria-label={action}
           title={action}
           disabled={sending.isPending || isEmpty}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-background disabled:bg-field disabled:text-foreground/40"
+          className={COMPOSER_SEND}
         >
           <ArrowUp aria-hidden="true" className="size-5" />
         </button>

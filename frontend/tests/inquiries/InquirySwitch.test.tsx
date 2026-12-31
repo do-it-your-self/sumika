@@ -97,7 +97,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Chat({ isVisitor }: { isVisitor: boolean }) {
+function Chat() {
   const [isInquiring, setIsInquiring] = useState(false);
   const [buttonPlace, setButtonPlace] = useState<HTMLElement | null>(null);
   return (
@@ -105,7 +105,6 @@ function Chat({ isVisitor }: { isVisitor: boolean }) {
       <div ref={setButtonPlace} />
       <InquirySwitch
         propertyId={7}
-        isVisitor={isVisitor}
         isInquiring={isInquiring}
         onSwitch={setIsInquiring}
         buttonPlace={buttonPlace}
@@ -116,10 +115,10 @@ function Chat({ isVisitor }: { isVisitor: boolean }) {
   );
 }
 
-function open(isVisitor = true) {
+function open() {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <Chat isVisitor={isVisitor} />
+      <Chat />
     </QueryClientProvider>,
   );
 }
@@ -143,10 +142,11 @@ test("送信と、やり取りに足し、続けて押しても 1 回だけ送�
   expect(screen.getByRole("log").textContent).toContain(
     "駐車場は\nありますか？",
   );
-  await press("AI チャットに戻る");
-  expect(screen.getByRole("button", { name: "担当者とのやり取りを見る" })).toBe(
-    document.activeElement,
-  );
+  await press("AI チャット");
+  expect(
+    screen.getByRole("button", { name: "担当者とのやり取りを見る" })
+      .ariaPressed,
+  ).toBe("false");
 });
 
 test("開いたときに、あとから届いた返信も出す", async () => {
@@ -161,25 +161,32 @@ test("開いたときに、あとから届いた返信も出す", async () => {
   expect(reply.closest("li")?.textContent).toContain("担当者");
 
   // 返信があることは、次に書くまで、ボタンの名前で分かる
-  await press("AI チャットに戻る");
+  await press("AI チャット");
   await press("担当者から返信があります");
   await user.type(input(), "ありがとうございます");
   await press("送信");
   await waitFor(() => expect(input().value).toBe(""));
-  await press("AI チャットに戻る");
+  await press("AI チャット");
   screen.getByRole("button", { name: "担当者とのやり取りを見る" });
 });
 
-test("問い合わせのボタンをもう一度押すと、AI とのチャットに戻る", async () => {
+test("見出しの 2 つのボタンで、AI とのチャットと問い合わせを切り替える", async () => {
   open();
-  await press("担当者に問い合わせる");
-  const pressed = screen.getByRole("button", { name: "担当者に問い合わせる" });
-  expect(pressed.ariaPressed).toBe("true");
+  const ai = screen.getByRole("button", { name: "AI チャット" });
+  const inquiring = screen.getByRole("button", {
+    name: "担当者に問い合わせる",
+  });
+  expect([ai.ariaPressed, inquiring.ariaPressed]).toEqual(["true", "false"]);
 
-  await user.click(pressed);
+  await user.click(inquiring);
+  // 選んでいる方をもう一度押しても、切り替わらない
+  await user.click(inquiring);
 
+  expect([ai.ariaPressed, inquiring.ariaPressed]).toEqual(["false", "true"]);
+  screen.getByRole("textbox");
+  await user.click(ai);
   expect(screen.queryByRole("textbox")).toBeNull();
-  expect(pressed.ariaPressed).toBe("false");
+  expect([ai.ariaPressed, inquiring.ariaPressed]).toEqual(["true", "false"]);
 });
 
 test("送れなかったら、理由を出し、書いた文を残す", async () => {
@@ -204,23 +211,12 @@ test("書きかけの文は、チャットに戻っても残る", async () => {
   open();
   await press("担当者に問い合わせる");
   await user.type(input(), "書きかけ");
-  await press("AI チャットに戻る");
+  await press("AI チャット");
   expect(screen.queryByRole("textbox")).toBeNull();
 
   await press("担当者に問い合わせる");
   expect(input().value).toBe("書きかけ");
 });
-
-test.each([true, false])(
-  "同じ URL の人にも見えることを、URL から開いた人にだけ知らせる（%s）",
-  async (isVisitor) => {
-    open(isVisitor);
-    await press("担当者に問い合わせる");
-
-    const notice = screen.queryByText(/同じ URL を開いた人/);
-    expect(notice !== null).toBe(isVisitor);
-  },
-);
 
 function fileInput() {
   const found = document.querySelector<HTMLInputElement>('input[type="file"]');
