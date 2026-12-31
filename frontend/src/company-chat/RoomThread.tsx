@@ -2,12 +2,19 @@ import { useRef } from "react";
 import type { InquiryRoom } from "../api";
 import { BackLink } from "../back-arrow/BackArrow";
 import { useFollowEnd } from "../house-chat/use-follow-end";
+import type { OpenAttachment } from "../inquiries/Attachments";
 import { InquiryForm } from "../inquiries/InquiryForm";
 import { InquiryMessages } from "../inquiries/InquiryMessages";
 import { useReply } from "./use-inquiry-rooms";
 
+interface RoomThreadProps {
+  room: InquiryRoom;
+  /** 添えられたファイルか、引用されたメモを押したとき */
+  onOpen: OpenAttachment;
+}
+
 /** 1 つの物件の、問い合わせと返信のやり取りと、返信の欄。 */
-export function RoomThread({ room }: { room: InquiryRoom }) {
+export function RoomThread({ room, onOpen }: RoomThreadProps) {
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, room.messages, room.messages.length);
   const reply = useReply(room.property_id);
@@ -15,7 +22,7 @@ export function RoomThread({ room }: { room: InquiryRoom }) {
   return (
     <section
       aria-labelledby="room-heading"
-      className="flex h-full min-h-0 flex-col rounded-2xl bg-panel text-sm/relaxed"
+      className="flex h-full min-h-0 flex-col rounded-[18px] bg-panel text-sm/relaxed"
     >
       <div className="flex items-center gap-2 p-4 pb-2">
         {/* 広い画面では、物件の一覧が横に出ている */}
@@ -32,7 +39,11 @@ export function RoomThread({ room }: { room: InquiryRoom }) {
         tabIndex={0}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 -outline-offset-2"
       >
-        <InquiryMessages messages={room.messages} reader="company" />
+        <InquiryMessages
+          messages={room.messages}
+          reader="company"
+          onOpen={onOpen}
+        />
       </div>
       <div className="p-4 pt-2">
         {room.can_reply && (

@@ -1,38 +1,66 @@
+import { useState } from "react";
 import { useParams } from "react-router";
+import { RoomAttachments } from "../company-chat/RoomAttachments";
 import { RoomList } from "../company-chat/RoomList";
 import { RoomThread } from "../company-chat/RoomThread";
 import { useInquiryRooms } from "../company-chat/use-inquiry-rooms";
+import { AttachmentDialog } from "../inquiries/AttachmentDialog";
+import type { Attachment } from "../inquiries/Attachments";
+import {
+  AttachmentSourceContext,
+  companySource,
+} from "../inquiries/attachment-source";
 import { readReason } from "../property-documents/explain-failure";
 
-/** 不動産会社の担当者が、問い合わせを読んで返信する画面。狭いときは、一覧かやり取りの片方だけを出す。 */
+/**
+ * 不動産会社の担当者が、問い合わせを読んで返信する画面。
+ * 左に物件の一覧、中央にやり取り、右に引用されたメモと添えられたファイルを出す。
+ * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。
+ */
 export function ChatPage() {
   const { propertyId } = useParams();
   const rooms = useInquiryRooms();
   const chosen = rooms.data?.find(
     (room) => room.property_id === Number(propertyId),
   );
+  const [opened, setOpened] = useState<Attachment>();
 
   return (
-    <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 max-w-6xl grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_1fr]">
-      <div
-        data-chosen={propertyId !== undefined}
-        className="flex min-h-0 min-w-0 flex-col gap-4 data-[chosen=true]:max-md:hidden"
-      >
-        <h1 className="font-bold text-2xl">チャット</h1>
-        {rooms.isLoadingError && (
-          <p role="alert" className="text-alert">
-            {readReason(rooms.error) ??
-              "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
-          </p>
+    <AttachmentSourceContext value={companySource}>
+      <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+        <div
+          data-chosen={propertyId !== undefined}
+          className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[18px] bg-panel p-3 data-[chosen=true]:max-md:hidden"
+        >
+          <h1 className="px-1 font-bold text-2xl">チャット</h1>
+          {rooms.isLoadingError && (
+            <p role="alert" className="px-1 text-alert">
+              {readReason(rooms.error) ??
+                "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
+            </p>
+          )}
+          {rooms.data && (
+            <div className="min-h-0 overflow-y-auto">
+              <RoomList rooms={rooms.data} />
+            </div>
+          )}
+        </div>
+        {/* 物件を替えたら、書きかけの返信を持ち越さない */}
+        {chosen && (
+          <RoomThread
+            key={chosen.property_id}
+            room={chosen}
+            onOpen={setOpened}
+          />
         )}
-        {rooms.data && (
-          <div className="min-h-0 overflow-y-auto">
-            <RoomList rooms={rooms.data} />
-          </div>
-        )}
+        {chosen && <RoomAttachments room={chosen} onOpen={setOpened} />}
       </div>
-      {/* 物件を替えたら、書きかけの返信を持ち越さない */}
-      {chosen && <RoomThread key={chosen.property_id} room={chosen} />}
-    </div>
+      {opened && (
+        <AttachmentDialog
+          attachment={opened}
+          onClose={() => setOpened(undefined)}
+        />
+      )}
+    </AttachmentSourceContext>
   );
 }

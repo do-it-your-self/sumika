@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
@@ -9,11 +9,17 @@ from app.database import DatabaseSession
 from app.errors import NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.memos.models import Memo
 from app.memos.ownership import OwnMemo, OwnMemos
+from app.memos.pictures import (
+    PICTURE_RESPONSES,
+    send_edited_picture,
+    send_note_image,
+    send_picture,
+)
 from app.memos.schemas import MemoDetail, MemoNote, MemoScene, MemoSummary, NewMemo
-from app.memos.writing import PICTURE_TYPE, delete_memo, rewrite_note, save_memo
+from app.memos.writing import delete_memo, rewrite_note, save_memo
 from app.objects.models import SceneObject
 from app.scans.stored_files import ScanStorage
-from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
+from app.uploads.storage import UploadStorage
 from app.viewing.default_scan import default_scan_of
 from app.viewing.record_owner import CurrentRecordOwner
 from app.viewing.viewable_properties import ViewableProperty
@@ -110,60 +116,35 @@ def list_own_memos(own: OwnMemos, session: DatabaseSession) -> list[MemoSummary]
     "/memos/{memo_id}/thumbnail",
     operation_id="getMemoThumbnail",
     response_class=Response,
-    responses={
-        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
-    },
+    responses=PICTURE_RESPONSES,
 )
 def get_memo_thumbnail(memo: OwnMemo, storage: UploadStorage) -> Response:
     """メモを書いたときの画面。"""
-    return _send_picture(memo, memo.thumbnail_path, storage)
+    return send_picture(memo, memo.thumbnail_path, storage)
 
 
 @router.get(
     "/memos/{memo_id}/pictures/{version}",
     operation_id="getMemoPicture",
     response_class=Response,
-    responses={
-        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
-    },
+    responses=PICTURE_RESPONSES,
 )
 def get_memo_picture(
     version: Literal["original", "edited"], memo: OwnMemo, storage: UploadStorage
 ) -> Response:
     """AI で変える前（original）か、変えた後（edited）の画像。"""
-    path = memo.edited_picture_path
-    if version == "original":
-        path = memo.original_picture_path
-    if path is None:
-        raise HTTPException(404, "このメモには、AI で変えた画像がありません")
-    return _send_picture(memo, path, storage)
+    return send_edited_picture(memo, version, storage)
 
 
 @router.get(
     "/memos/{memo_id}/images/{image_id}",
     operation_id="getMemoImage",
     response_class=Response,
-    responses={
-        200: {"content": {PICTURE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}
-    },
+    responses=PICTURE_RESPONSES,
 )
 def get_memo_image(image_id: UUID, memo: OwnMemo, storage: UploadStorage) -> Response:
     """ノートに貼った画像。"""
-    for image in memo.images:
-        if image["id"] == str(image_id):
-            return _send_picture(memo, image["path"], storage)
-    raise HTTPException(404, "画像が見つかりません")
-
-
-def _send_picture(memo: Memo, path: str, storage: LocalFolder | S3Bucket) -> Response:
-    if memo.root != storage.location:
-        raise HTTPException(404, "画像が、今の保存先にありません")
-    return Response(
-        storage.read(path),
-        media_type=PICTURE_TYPE,
-        # ブラウザーに残すと、ログアウトしたあとにも見えてしまう
-        headers={"Cache-Control": "no-store"},
-    )
+    return send_note_image(memo, image_id, storage)
 
 
 @router.delete("/memos/{memo_id}", operation_id="deleteMemo", status_code=204)

@@ -42,7 +42,7 @@ def disable(client: TestClient, link: dict[str, Any]) -> dict[str, Any]:
 
 def send(client: TestClient, house: Property, viewer: dict[str, str], body: str = "質問です"):
     address = f"/api/properties/{house.id}/inquiry-messages"
-    return client.post(address, json={"body": body}, headers=viewer)
+    return client.post(address, data={"body": body}, headers=viewer)
 
 
 def read(client: TestClient, house: Property, viewer: dict[str, str]) -> list[tuple[str, str]]:
@@ -59,7 +59,7 @@ def rooms(client: TestClient, headers: dict[str, str] = OWNER) -> list[dict[str,
 
 def reply(client: TestClient, house: Property, headers: dict[str, str] = OWNER, body: str = "はい"):
     address = f"/api/companies/me/properties/{house.id}/inquiry-replies"
-    return client.post(address, json={"body": body}, headers=headers)
+    return client.post(address, data={"body": body}, headers=headers)
 
 
 def texts(room: dict[str, Any]) -> list[str]:

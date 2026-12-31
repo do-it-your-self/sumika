@@ -57,7 +57,10 @@ beforeEach(() => {
         if (before === null) return Response.json(newest);
         return Response.json(older);
       }
-      if ((request as Request).url.endsWith("/inquiry-messages")) {
+      if (
+        pathname.endsWith("/inquiry-messages") ||
+        pathname.endsWith("/memos")
+      ) {
         return Response.json([]);
       }
       requests.push(request as Request);

@@ -10,8 +10,10 @@ import { InquirySwitch } from "../../src/inquiries/InquirySwitch";
 import { createQueryClient } from "../../src/query-client";
 
 const user = userEvent.setup();
+const PLAN = "図面.pdf";
 let messages: InquiryMessageDetail[];
 let sent: string[];
+let sentFiles: string[];
 let isRefused: boolean;
 
 function message(
@@ -19,33 +21,76 @@ function message(
   sender: InquiryMessageDetail["sender"],
   body: string,
 ): InquiryMessageDetail {
-  return { id, sender, body, created_at: "2026-01-01T00:00:00Z" };
+  return {
+    id,
+    sender,
+    body,
+    files: [],
+    memos: [],
+    created_at: "2026-01-01T00:00:00Z",
+  };
 }
+
+// jsdom には、ダイアログを開く動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+URL.createObjectURL = () => "blob:file";
+URL.revokeObjectURL = () => {};
 
 beforeEach(() => {
   messages = [];
   sent = [];
+  sentFiles = [];
   isRefused = false;
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (input) => {
       const request = input as Request;
-      expect(new URL(request.url).pathname).toBe(
-        "/api/properties/7/inquiry-messages",
-      );
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api/properties/7/memos") return Response.json([]);
+      if (pathname === "/api/properties/7/inquiry-files/1") {
+        return new Response("%PDF-", {
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }
+      expect(pathname).toBe("/api/properties/7/inquiry-messages");
       if (request.method === "GET") return Response.json(messages);
-      const { body } = await request.json();
+      const { body, fileTypes } = await readForm(request);
       sent.push(body);
+      sentFiles.push(...fileTypes);
       if (isRefused) {
         const detail = "URL が使えないか、パスワードが違います";
         return Response.json({ detail }, { status: 404 });
       }
-      const added = message(messages.length + 1, "viewer", body);
+      const added = {
+        ...message(messages.length + 1, "viewer", body),
+        files: fileTypes.map((content_type, index) => ({
+          id: index + 1,
+          original_name: PLAN,
+          content_type,
+          bytes: 5,
+        })),
+      };
       messages = [...messages, added];
       return Response.json(added, { status: 201 });
     },
   });
 });
+
+/**
+ * 送られたフォームの文と、ファイルの種類。
+ * jsdom のファイルは、送ると名前が消え、Request の formData() でも読めないので、送られた中身から読む。
+ * 改行は、API と同じく \n にそろえる。
+ */
+async function readForm(request: Request) {
+  const raw = await request.text();
+  const body = /name="body"\r\n\r\n([\s\S]*?)\r\n--/.exec(raw)?.[1] ?? "";
+  const fileTypes = [
+    ...raw.matchAll(/name="files"[^\r]*\r\nContent-Type: ([^\r]+)/g),
+  ].map(([, type]) => type);
+  return { body: body.replaceAll("\r\n", "\n"), fileTypes };
+}
 
 afterEach(() => {
   cleanup();
@@ -176,3 +221,51 @@ test.each([true, false])(
     expect(notice !== null).toBe(isVisitor);
   },
 );
+
+function fileInput() {
+  const found = document.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!found) throw new Error("ファイルを選ぶ欄がありません");
+  return found;
+}
+
+test("ファイルだけを添えても送れ、送ったファイルを開ける", async () => {
+  open();
+  await press("担当者に問い合わせる");
+  const plan = new File(["%PDF-"], PLAN, { type: "application/pdf" });
+  await user.upload(fileInput(), plan);
+  expect(screen.getByRole("list", { name: "添えるもの" }).textContent).toBe(
+    "図面.pdf",
+  );
+
+  await press("送信");
+
+  await waitFor(() => expect(sentFiles).toEqual(["application/pdf"]));
+  expect(sent).toEqual([""]);
+  await waitFor(() =>
+    expect(screen.queryByRole("list", { name: "添えるもの" })).toBeNull(),
+  );
+  await press("図面.pdf");
+  const dialog = await screen.findByRole("dialog", { name: "図面.pdf" });
+  await waitFor(() =>
+    expect(dialog.querySelector("iframe")?.getAttribute("src")).toBe(
+      "blob:file",
+    ),
+  );
+});
+
+test("PDF でも画像でもないファイルは、添えずに理由を出す", async () => {
+  open();
+  await press("担当者に問い合わせる");
+  const note = new File(["メモ"], "メモ.txt", { type: "text/plain" });
+
+  await userEvent.setup({ applyAccept: false }).upload(fileInput(), note);
+
+  expect(screen.getByRole("alert").textContent).toBe(
+    "添えられるのは、PDF と画像（JPEG、PNG、WebP）だけです",
+  );
+  expect(screen.queryByRole("list", { name: "添えるもの" })).toBeNull();
+  expect(screen.getByRole("button", { name: "送信" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});

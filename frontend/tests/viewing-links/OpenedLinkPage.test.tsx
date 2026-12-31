@@ -58,7 +58,10 @@ beforeEach(() => {
       if (pathname === "/api/properties/7/chat-messages") {
         return Response.json(saved);
       }
-      if (pathname === "/api/properties/7/inquiry-messages") {
+      if (
+        pathname === "/api/properties/7/inquiry-messages" ||
+        pathname === "/api/properties/7/memos"
+      ) {
         return Response.json([]);
       }
       if (pathname === "/api/properties/7/viewing") {

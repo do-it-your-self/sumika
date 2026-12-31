@@ -1,9 +1,11 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Text
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Identity, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import AutoId, Base
+from app.memos.models import Memo
+from app.scans.models import StorageRoot
 from app.viewing_links.models import ViewingLink
 
 
@@ -26,6 +28,16 @@ class Inquiry(Base):
     messages: Mapped[list["InquiryMessage"]] = relationship(order_by="InquiryMessage.id")
 
 
+# 文に引用したメモ。メモを消したら、引用も消える
+inquiry_message_memos = Table(
+    "inquiry_message_memos",
+    Base.metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("message_id", BigInteger, ForeignKey("inquiry_messages.id"), nullable=False),
+    Column("memo_id", BigInteger, ForeignKey("memos.id", ondelete="CASCADE"), nullable=False),
+)
+
+
 class InquiryMessage(Base):
     """問い合わせの文か、担当者の返信。"""
 
@@ -37,3 +49,24 @@ class InquiryMessage(Base):
     sender: Mapped[str]
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    files: Mapped[list["InquiryMessageFile"]] = relationship(order_by="InquiryMessageFile.id")
+    memos: Mapped[list[Memo]] = relationship(
+        secondary=inquiry_message_memos, order_by=inquiry_message_memos.c.id
+    )
+
+
+class InquiryMessageFile(Base):
+    """文に添えたファイル：中身は保存先にあり、ここには場所だけを持つ。"""
+
+    __tablename__ = "inquiry_message_files"
+
+    id: Mapped[AutoId]
+    message_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("inquiry_messages.id"))
+    original_name: Mapped[str] = mapped_column(Text)
+    content_type: Mapped[str]
+    bytes: Mapped[int] = mapped_column(BigInteger)
+    path: Mapped[str] = mapped_column(Text)
+    root: Mapped[str] = mapped_column(ForeignKey("storage_roots.name"))
+
+    storage_root: Mapped[StorageRoot] = relationship()

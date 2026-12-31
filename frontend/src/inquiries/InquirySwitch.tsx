@@ -83,6 +83,7 @@ export function InquirySwitch({
       </div>
       <div hidden={!isInquiring} className="h-full">
         <InquiryPanel
+          propertyId={propertyId}
           inquiry={inquiry}
           isVisitor={isVisitor}
           isShown={isInquiring}

@@ -1,15 +1,34 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.memos.schemas import HasEditedPicture, MemoObject, NoteImagePlace, NoteLines, NoteText
 
 
-class NewInquiryMessage(BaseModel):
-    """送る文。"""
+class InquiryFileDetail(BaseModel):
+    """文に添えたファイル。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True)
 
-    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    id: int
+    original_name: Annotated[str, Field(description="添えたときのファイル名")]
+    content_type: str
+    bytes: int
+
+
+class QuotedMemo(BaseModel):
+    """文に引用した、内見のメモ。書いた人が消すと、引用も無くなる。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    object: Annotated[MemoObject | None, Field(description="壁や床など、物でない所なら null")]
+    text: NoteText
+    note_strokes: NoteLines
+    images: list[NoteImagePlace]
+    has_edited_picture: HasEditedPicture
+    created_at: datetime
 
 
 class InquiryMessageDetail(BaseModel):
@@ -21,7 +40,11 @@ class InquiryMessageDetail(BaseModel):
     sender: Annotated[
         Literal["viewer", "company"], Field(description="viewer は内見している人、company は担当者")
     ]
-    body: str
+    body: Annotated[str, Field(description="ファイルかメモだけを送ったときは空")]
+    files: list[InquiryFileDetail]
+    memos: Annotated[
+        list[QuotedMemo], Field(description="引用したメモ。内見している人だけが引用する")
+    ]
     created_at: datetime
 
 

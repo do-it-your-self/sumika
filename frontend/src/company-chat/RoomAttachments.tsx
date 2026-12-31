@@ -1,0 +1,115 @@
+import type { InquiryFileDetail, InquiryRoom } from "../api";
+import { describeTime } from "../describe-time";
+import {
+  FileIcon,
+  MemoThumbnail,
+  type OpenAttachment,
+} from "../inquiries/Attachments";
+import { useAttachmentSource } from "../inquiries/attachment-source";
+import { nameMemo } from "../memos/memo-name";
+import { BlobImage } from "../photos/BlobImage";
+
+interface RoomAttachmentsProps {
+  room: InquiryRoom;
+  onOpen: OpenAttachment;
+}
+
+/** やり取りに引用されたメモと、添えられたファイル。新しい順に並べ、押すと開く。 */
+export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
+  const newestFirst = [...room.messages].reverse();
+  const memos = newestFirst.flatMap((message) =>
+    message.memos.map((memo) => ({ memo, sentAt: message.created_at })),
+  );
+  const files = newestFirst.flatMap((message) =>
+    message.files.map((file) => ({ file, sentAt: message.created_at })),
+  );
+
+  return (
+    <aside
+      aria-labelledby="attachments-heading"
+      className="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-[18px] bg-panel p-4 text-sm max-xl:hidden"
+    >
+      <h2 id="attachments-heading" className="font-bold text-base">
+        メモとファイル
+      </h2>
+      {memos.length === 0 && files.length === 0 && (
+        <p className="text-foreground/70">
+          引用されたメモや、添えられたファイルはまだありません
+        </p>
+      )}
+      {memos.length > 0 && (
+        <section aria-label="引用されたメモ" className="grid gap-2">
+          <h3 className="text-foreground/70">メモ</h3>
+          <ul className="grid grid-cols-2 gap-2">
+            {memos.map(({ memo, sentAt }) => (
+              <li key={memo.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen({ kind: "memo", memo })}
+                  className="grid w-full gap-1 overflow-hidden rounded-lg border border-line text-left hover:border-accent"
+                >
+                  <MemoThumbnail
+                    memoId={memo.id}
+                    className="aspect-4/3 w-full"
+                  />
+                  <span className="grid px-2 pb-1.5">
+                    <span className="truncate">{nameMemo(memo.object)}</span>
+                    <span className="text-foreground/70 text-xs">
+                      {describeTime(sentAt)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {files.length > 0 && (
+        <section aria-label="添えられたファイル" className="grid gap-2">
+          <h3 className="text-foreground/70">ファイル</h3>
+          <ul className="grid gap-1">
+            {files.map(({ file, sentAt }) => (
+              <li key={file.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen({ kind: "file", file })}
+                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-field"
+                >
+                  <FilePreview file={file} />
+                  <span className="grid min-w-0">
+                    <span className="truncate">{file.original_name}</span>
+                    <span className="text-foreground/70 text-xs">
+                      {describeTime(sentAt)}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </aside>
+  );
+}
+
+/** 画像は中身を小さく出し、PDF は印を出す。 */
+function FilePreview({ file }: { file: InquiryFileDetail }) {
+  if (file.content_type === "application/pdf") {
+    return (
+      <span className="grid size-12 shrink-0 place-items-center rounded bg-field">
+        <FileIcon contentType={file.content_type} />
+      </span>
+    );
+  }
+  return <ImagePreview file={file} />;
+}
+
+function ImagePreview({ file }: { file: InquiryFileDetail }) {
+  const { data } = useAttachmentSource().useFile(file.id);
+  return (
+    <BlobImage
+      image={data}
+      className="size-12 shrink-0 rounded bg-field object-cover"
+    />
+  );
+}
