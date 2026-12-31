@@ -23,6 +23,12 @@
 
   /* 明るい画面（ログインの画面のほか、すべて）の、地、文字、線、ボタン */
   --color-paper: #f6f6f9;
+  /* 地を少し暗くしたもの。白いカードを並べる画面（チャット）の後ろで、カードとの境目を見やすくする */
+  --color-paper-dim: #ebebf0;
+  /* paper と paper-dim のあいだの明るさ。チャットの、メモとファイルの列の地 */
+  --color-paper-mid: #f0f0f4;
+  /* 問い合わせと返信で、自分が送った文の吹き出し */
+  --color-own-message: #fde68a;
   --color-ink: #1c1b1a;
   --color-line: #d5cabc;
   --color-wood: #7d552e;

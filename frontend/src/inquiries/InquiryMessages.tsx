@@ -40,7 +40,7 @@ export function InquiryMessages({
               <time dateTime={created_at}>{describeTime(created_at)}</time>
             </p>
             {body && (
-              <p className="wrap-anywhere whitespace-pre-wrap rounded-2xl border border-line px-3.5 py-2 group-data-[own=true]:border-field group-data-[own=true]:bg-field">
+              <p className="wrap-anywhere whitespace-pre-wrap rounded-2xl border border-line bg-panel px-3.5 py-2 group-data-[own=true]:border-own-message group-data-[own=true]:bg-own-message">
                 {body}
               </p>
             )}

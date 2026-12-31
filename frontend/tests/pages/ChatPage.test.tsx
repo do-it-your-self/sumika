@@ -49,6 +49,11 @@ beforeEach(() => {
     fetch: async (input) => {
       const request = input as Request;
       const { pathname } = new URL(request.url);
+      if (pathname === "/api/companies/me/inquiry-files/4") {
+        return new Response("%PDF-", {
+          headers: { "Content-Type": "application/pdf" },
+        });
+      }
       if (pathname === "/api/companies/me/quoted-memos/3/thumbnail") {
         return new Response("絵", {
           headers: { "Content-Type": "image/jpeg" },
@@ -85,6 +90,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function open(path: string) {
@@ -248,4 +254,61 @@ test("仕切りを矢印キーで動かすと、メモとファイルの列の�
   for (let press = 0; press < 30; press++) await user.keyboard("{ArrowLeft}");
   // 広げすぎない
   expect(divider.getAttribute("aria-valuenow")).toBe("560");
+});
+
+test("広い画面では、チャットの中のファイルを、メモとファイルの列いっぱいに開く", async () => {
+  // メモとファイルの列が出る幅（1280px 以上）にする
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const [first] = rooms;
+  const file = {
+    id: 4,
+    original_name: "見積書.pdf",
+    content_type: "application/pdf",
+    bytes: 5,
+  };
+  rooms = [{ ...first, messages: [{ ...first.messages[0], files: [file] }] }];
+  open("/chat/7");
+  const log = await screen.findByRole("log");
+
+  await user.click(within(log).getByRole("button", { name: "見積書.pdf" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const sidebar = screen.getByRole("complementary", { name: "メモとファイル" });
+  within(sidebar).getByRole("heading", { name: "見積書.pdf" });
+  await waitFor(() =>
+    expect(sidebar.querySelector("iframe")?.getAttribute("src")).toBe(
+      "blob:picture",
+    ),
+  );
+  await user.click(
+    within(sidebar).getByRole("button", { name: "メモとファイルの一覧に戻る" }),
+  );
+  within(sidebar).getByRole("heading", { name: "メモとファイル" });
+});
+
+test("広い画面では、引用されたメモも、メモとファイルの列いっぱいに開く", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const [first] = rooms;
+  const memo = {
+    id: 3,
+    object: {
+      id: 1,
+      label: { label_id: 1, name: "window", ja: "窓", kind: "window" },
+    },
+    text: "網戸が破れている",
+    note_strokes: [],
+    images: [],
+    has_edited_picture: false,
+    created_at: TIME,
+  };
+  rooms = [{ ...first, messages: [{ ...first.messages[0], memos: [memo] }] }];
+  open("/chat/7");
+  const log = await screen.findByRole("log");
+
+  await user.click(within(log).getByRole("button", { name: /窓のメモ/ }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const sidebar = screen.getByRole("complementary", { name: "メモとファイル" });
+  within(sidebar).getByRole("heading", { name: "窓のメモ" });
+  expect(sidebar.textContent).toContain("網戸が破れている");
 });
