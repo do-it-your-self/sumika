@@ -8,6 +8,7 @@ import {
 import { useAttachmentSource } from "../inquiries/attachment-source";
 import { nameMemo } from "../memos/memo-name";
 import { BlobImage } from "../photos/BlobImage";
+import { COLUMN_HEADER } from "./column-header";
 
 interface RoomAttachmentsProps {
   room: InquiryRoom;
@@ -27,67 +28,71 @@ export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
   return (
     <aside
       aria-labelledby="attachments-heading"
-      className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto border-line border-l p-4 text-sm max-xl:hidden"
+      className="flex min-h-0 w-80 shrink-0 flex-col border-line border-l text-sm max-xl:hidden"
     >
-      <h2 id="attachments-heading" className="font-bold text-base">
-        メモとファイル
-      </h2>
-      {memos.length === 0 && files.length === 0 && (
-        <p className="text-foreground/70">
-          引用されたメモや、添えられたファイルはまだありません
-        </p>
-      )}
-      {memos.length > 0 && (
-        <section aria-label="引用されたメモ" className="grid gap-2">
-          <h3 className="text-foreground/70">メモ</h3>
-          <ul className="grid grid-cols-2 gap-2">
-            {memos.map(({ memo, sentAt }) => (
-              <li key={memo.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen({ kind: "memo", memo })}
-                  className="grid w-full gap-1 overflow-hidden rounded-lg border border-line text-left hover:border-accent"
-                >
-                  <MemoThumbnail
-                    memoId={memo.id}
-                    className="aspect-4/3 w-full"
-                  />
-                  <span className="grid px-2 pb-1.5">
-                    <span className="truncate">{nameMemo(memo.object)}</span>
-                    <span className="text-foreground/70 text-xs">
-                      {describeTime(sentAt)}
+      <div className={COLUMN_HEADER}>
+        <h2 id="attachments-heading" className="font-bold text-base">
+          メモとファイル
+        </h2>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {memos.length === 0 && files.length === 0 && (
+          <p className="text-foreground/70">
+            引用されたメモや、添えられたファイルはまだありません
+          </p>
+        )}
+        {memos.length > 0 && (
+          <section aria-label="引用されたメモ" className="grid gap-2">
+            <h3 className="text-foreground/70">メモ</h3>
+            <ul className="grid grid-cols-2 gap-2">
+              {memos.map(({ memo, sentAt }) => (
+                <li key={memo.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen({ kind: "memo", memo })}
+                    className="grid w-full gap-1 overflow-hidden rounded-lg border border-line text-left hover:border-accent"
+                  >
+                    <MemoThumbnail
+                      memoId={memo.id}
+                      className="aspect-4/3 w-full"
+                    />
+                    <span className="grid px-2 pb-1.5">
+                      <span className="truncate">{nameMemo(memo.object)}</span>
+                      <span className="text-foreground/70 text-xs">
+                        {describeTime(sentAt)}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {files.length > 0 && (
-        <section aria-label="添えられたファイル" className="grid gap-2">
-          <h3 className="text-foreground/70">ファイル</h3>
-          <ul className="grid gap-1">
-            {files.map(({ file, sentAt }) => (
-              <li key={file.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen({ kind: "file", file })}
-                  className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-field"
-                >
-                  <FilePreview file={file} />
-                  <span className="grid min-w-0">
-                    <span className="truncate">{file.original_name}</span>
-                    <span className="text-foreground/70 text-xs">
-                      {describeTime(sentAt)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {files.length > 0 && (
+          <section aria-label="添えられたファイル" className="grid gap-2">
+            <h3 className="text-foreground/70">ファイル</h3>
+            <ul className="grid gap-1">
+              {files.map(({ file, sentAt }) => (
+                <li key={file.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpen({ kind: "file", file })}
+                    className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-field"
+                  >
+                    <FilePreview file={file} />
+                    <span className="grid min-w-0">
+                      <span className="truncate">{file.original_name}</span>
+                      <span className="text-foreground/70 text-xs">
+                        {describeTime(sentAt)}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
     </aside>
   );
 }

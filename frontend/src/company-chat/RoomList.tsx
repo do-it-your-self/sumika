@@ -6,11 +6,11 @@ import { UnansweredCount } from "./UnansweredCount";
 /** 問い合わせが届いた物件の一覧。物件ごとの行を押すと、その物件のやり取りを開く。 */
 export function RoomList({ rooms }: { rooms: InquiryRoom[] }) {
   if (rooms.length === 0)
-    return <p className="px-4">まだ問い合わせはありません。</p>;
+    return <p className="px-4 py-3">まだ問い合わせはありません。</p>;
   return (
     <ul
       aria-label="物件の一覧"
-      className="divide-y divide-line border-line border-y"
+      className="divide-y divide-line border-line border-b"
     >
       {rooms.map((room) => (
         <li key={room.property_id}>

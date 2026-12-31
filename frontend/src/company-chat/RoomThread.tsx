@@ -5,6 +5,7 @@ import { useFollowEnd } from "../house-chat/use-follow-end";
 import type { OpenAttachment } from "../inquiries/Attachments";
 import { InquiryForm } from "../inquiries/InquiryForm";
 import { InquiryMessages } from "../inquiries/InquiryMessages";
+import { COLUMN_HEADER } from "./column-header";
 import { useReply } from "./use-inquiry-rooms";
 
 interface RoomThreadProps {
@@ -24,7 +25,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
       aria-labelledby="room-heading"
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col text-sm/relaxed"
     >
-      <div className="flex items-center gap-2 p-4 pb-2">
+      <div className={COLUMN_HEADER}>
         {/* 広い画面では、物件の一覧が横に出ている */}
         <BackLink to="/chat" name="物件の一覧へ戻る" className="md:hidden" />
         <h2 id="room-heading" className="truncate font-bold text-base">
@@ -37,7 +38,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
         aria-label="問い合わせと返信"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードで選んで、矢印キーで読み進める
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 -outline-offset-2"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 -outline-offset-2"
       >
         <InquiryMessages
           messages={room.messages}
