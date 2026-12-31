@@ -1,10 +1,11 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { COLUMN_HEADER } from "../company-chat/column-header";
 import { RoomAttachments } from "../company-chat/RoomAttachments";
 import { RoomList } from "../company-chat/RoomList";
 import { RoomThread } from "../company-chat/RoomThread";
+import { useAttachmentsPanel } from "../company-chat/use-attachments-panel";
 import { useCollapsedRooms } from "../company-chat/use-collapsed-rooms";
 import { useInquiryRooms } from "../company-chat/use-inquiry-rooms";
 import { AttachmentDialog } from "../inquiries/AttachmentDialog";
@@ -19,6 +20,7 @@ import { readReason } from "../property-documents/explain-failure";
  * 不動産会社の担当者が、問い合わせを読んで返信する画面。
  * 左に物件の一覧、中央にやり取り、右に引用されたメモと添えられたファイルを出す。
  * 物件の一覧は、見出しのボタンで、ボタンだけの幅にたためる。
+ * メモとファイルの列は、閉じられ、左の仕切りをドラッグして幅を変えられる。
  * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。一覧をたたむボタンも出さない。
  */
 export function ChatPage() {
@@ -29,6 +31,7 @@ export function ChatPage() {
   );
   const [opened, setOpened] = useState<Attachment>();
   const { isCollapsed, toggle } = useCollapsedRooms();
+  const attachments = useAttachmentsPanel();
   let toggleName = "物件の一覧をたたむ";
   let ToggleIcon = PanelLeftClose;
   if (isCollapsed) {
@@ -84,14 +87,36 @@ export function ChatPage() {
         {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
             カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
         {chosen && (
-          <div className="flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel">
+          <div
+            data-side={attachments.isOpen}
+            className="group/card relative flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel"
+          >
             {/* 物件を替えたら、書きかけの返信を持ち越さない */}
             <RoomThread
               key={chosen.property_id}
               room={chosen}
               onOpen={setOpened}
             />
-            <RoomAttachments room={chosen} onOpen={setOpened} />
+            {attachments.isOpen && (
+              <RoomAttachments
+                room={chosen}
+                onOpen={setOpened}
+                width={attachments.width}
+                onResize={attachments.resize}
+                onClose={attachments.close}
+              />
+            )}
+            {!attachments.isOpen && (
+              <button
+                type="button"
+                aria-label="メモとファイルを開く"
+                title="メモとファイルを開く"
+                onClick={attachments.open}
+                className="absolute top-1.5 right-2 grid size-8 place-items-center rounded-lg bg-panel hover:bg-field max-xl:hidden"
+              >
+                <StickyNote aria-hidden="true" className="size-[18px]" />
+              </button>
+            )}
           </div>
         )}
       </div>

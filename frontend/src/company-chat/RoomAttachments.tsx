@@ -1,3 +1,4 @@
+import { StickyNote, X } from "lucide-react";
 import type { InquiryFileDetail, InquiryRoom } from "../api";
 import { describeTime } from "../describe-time";
 import {
@@ -8,15 +9,28 @@ import {
 import { useAttachmentSource } from "../inquiries/attachment-source";
 import { nameMemo } from "../memos/memo-name";
 import { BlobImage } from "../photos/BlobImage";
+import { ColumnResizer } from "./ColumnResizer";
 import { COLUMN_HEADER } from "./column-header";
 
 interface RoomAttachmentsProps {
   room: InquiryRoom;
   onOpen: OpenAttachment;
+  /** 列の幅（px） */
+  width: number;
+  /** 左の仕切りで幅を変えたとき */
+  onResize: (width: number, save: boolean) => void;
+  /** 見出しの「閉じる」を押したとき */
+  onClose: () => void;
 }
 
 /** やり取りに引用されたメモと、添えられたファイル。新しい順に並べ、押すと開く。 */
-export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
+export function RoomAttachments({
+  room,
+  onOpen,
+  width,
+  onResize,
+  onClose,
+}: RoomAttachmentsProps) {
   const newestFirst = [...room.messages].reverse();
   const memos = newestFirst.flatMap((message) =>
     message.memos.map((memo) => ({ memo, sentAt: message.created_at })),
@@ -28,10 +42,25 @@ export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
   return (
     <aside
       aria-labelledby="attachments-heading"
-      className="flex min-h-0 w-80 shrink-0 flex-col border-line border-l text-sm max-xl:hidden"
+      style={{ width }}
+      className="relative flex min-h-0 shrink-0 flex-col border-line border-l text-sm max-xl:hidden"
     >
+      <ColumnResizer width={width} onResize={onResize} />
       <div className={COLUMN_HEADER}>
-        <h2 id="attachments-heading">メモとファイル</h2>
+        <StickyNote aria-hidden="true" className="size-4 shrink-0" />
+        <h2 id="attachments-heading" className="min-w-0 flex-1 truncate">
+          メモとファイル
+        </h2>
+        <button
+          type="button"
+          aria-label="メモとファイルを閉じる"
+          title="メモとファイルを閉じる"
+          onClick={onClose}
+          // ボタンの右端を、ほかの列の文字の余白にそろえる
+          className="-mr-2 grid size-8 shrink-0 place-items-center rounded-lg hover:bg-foreground/10"
+        >
+          <X aria-hidden="true" className="size-[18px]" />
+        </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {memos.length === 0 && files.length === 0 && (

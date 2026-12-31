@@ -213,3 +213,39 @@ test("物件の一覧をたたむと、開き直しても、たたんだまま�
   open("/chat/7");
   await screen.findByRole("button", { name: "物件の一覧を広げる" });
 });
+
+test("メモとファイルの列を閉じると、開き直すボタンを出し、開き直しても閉じたままにする", async () => {
+  open("/chat/7");
+  await screen.findByRole("complementary", { name: "メモとファイル" });
+
+  await user.click(
+    screen.getByRole("button", { name: "メモとファイルを閉じる" }),
+  );
+
+  expect(
+    screen.queryByRole("complementary", { name: "メモとファイル" }),
+  ).toBeNull();
+  cleanup();
+  open("/chat/7");
+  await user.click(
+    await screen.findByRole("button", { name: "メモとファイルを開く" }),
+  );
+  screen.getByRole("complementary", { name: "メモとファイル" });
+});
+
+test("仕切りを矢印キーで動かすと、メモとファイルの列の幅を変えて覚える", async () => {
+  open("/chat/7");
+  const divider = await screen.findByRole("separator", {
+    name: "メモとファイルの列の幅",
+  });
+  expect(divider.getAttribute("aria-valuenow")).toBe("320");
+
+  divider.focus();
+  await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowRight}");
+
+  expect(divider.getAttribute("aria-valuenow")).toBe("336");
+  expect(localStorage.getItem("chat-attachments-width")).toBe("336");
+  for (let press = 0; press < 30; press++) await user.keyboard("{ArrowLeft}");
+  // 広げすぎない
+  expect(divider.getAttribute("aria-valuenow")).toBe("560");
+});
