@@ -41,10 +41,13 @@ export function ChatPage() {
 
   return (
     <AttachmentSourceContext value={companySource}>
-      {/* 画面の枠の上の余白（24px）を 8px 詰めて、メニューとの間を、列のあいだ（16px）にそろえる */}
+      {/*
+        画面の枠の余白（24px）を上下左右とも 8px 詰めて、列のあいだ（16px）にそろえる。
+        高さは、画面から、ヘッダー（60px）とメニュー（53px）と上下の余白（16px ずつ）を引いたもの
+      */}
       <div
         data-collapsed={isCollapsed}
-        className="grid h-[calc(100dvh-10rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 sm:-mt-2 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
+        className="grid h-[calc(100dvh-145px)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 sm:-m-2 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
       >
         <div
           data-chosen={propertyId !== undefined}
