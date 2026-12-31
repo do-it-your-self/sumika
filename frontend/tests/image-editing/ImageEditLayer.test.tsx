@@ -312,6 +312,21 @@ test("続けて指示すると作った画像を変え、メモの元の画像�
   expect(memos[1].edited_picture).toBe("NEW2");
 });
 
+test("Before の見出しの下に、変える前の画像を出し、続けて指示するときは、作った画像を出す", async () => {
+  openHouse();
+  const before = async () => {
+    const picture = await screen.findByRole("img", { name: "変える前の画像" });
+    expect(picture.closest("figure")?.textContent).toBe("Before");
+    return picture.getAttribute("src");
+  };
+  expect(await before()).toBe("data:image/jpeg;base64,SCREEN");
+
+  await createPicture("壁を白く");
+  await press("この画像に続けて指示する");
+
+  expect(await before()).toBe("data:image/jpeg;base64,NEW1");
+});
+
 test("元の画像からやり直すと、家の画面を変える", async () => {
   openHouse();
   await createPicture("壁を白く");
