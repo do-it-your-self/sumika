@@ -97,7 +97,8 @@ export function ChatPage() {
           {chosen && (
             <div
               data-side={attachments.isOpen}
-              className="group/card relative flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel"
+              // やり取りの背景と返信の欄の台を、カードの丸い角で切る。台の左右と下の線は、カードの枠線の下に隠れる
+              className="group/card relative flex min-h-0 min-w-0 overflow-hidden rounded-[18px] border border-line bg-panel"
             >
               {/* 物件を替えたら、書きかけの返信を持ち越さない */}
               <RoomThread

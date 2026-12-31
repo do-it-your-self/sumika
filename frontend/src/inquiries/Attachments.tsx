@@ -31,7 +31,7 @@ export function MessageAttachments({
           <button
             type="button"
             onClick={() => onOpen({ kind: "memo", memo })}
-            className="grid w-36 gap-1 overflow-hidden rounded-lg border border-line text-left hover:border-accent"
+            className="grid w-36 gap-1 overflow-hidden rounded-lg border border-line bg-panel text-left hover:border-accent"
           >
             <MemoThumbnail memoId={memo.id} className="aspect-4/3 w-full" />
             <span className="truncate px-2 pb-1.5 text-xs">
@@ -45,7 +45,7 @@ export function MessageAttachments({
           <button
             type="button"
             onClick={() => onOpen({ kind: "file", file })}
-            className="flex max-w-56 items-center gap-2 rounded-lg border border-line px-3 py-2 text-left hover:border-accent"
+            className="flex max-w-56 items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-left hover:border-accent"
           >
             <FileIcon contentType={file.content_type} />
             <span className="truncate">{file.original_name}</span>
