@@ -48,7 +48,7 @@ export function ChatPage() {
         {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
             カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
         {chosen && (
-          <div className="flex min-h-0 min-w-0 overflow-hidden rounded-[18px] border border-line bg-panel">
+          <div className="flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel">
             {/* 物件を替えたら、書きかけの返信を持ち越さない */}
             <RoomThread
               key={chosen.property_id}
