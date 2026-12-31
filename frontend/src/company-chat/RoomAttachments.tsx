@@ -62,7 +62,8 @@ export function RoomAttachments({
           <X aria-hidden="true" className="size-[18px]" />
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      {/* 見出しの下の地は、画面のいちばん後ろの背景と、やり取りの背景のあいだの明るさにする */}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto bg-paper-mid p-4">
         {memos.length === 0 && files.length === 0 && (
           <p className="text-foreground/70">
             引用されたメモや、添えられたファイルはまだありません
@@ -77,7 +78,7 @@ export function RoomAttachments({
                   <button
                     type="button"
                     onClick={() => onOpen({ kind: "memo", memo })}
-                    className="grid w-full gap-1 overflow-hidden rounded-lg border border-line text-left hover:border-accent"
+                    className="grid w-full gap-1 overflow-hidden rounded-lg border border-line bg-panel text-left hover:border-accent"
                   >
                     <MemoThumbnail
                       memoId={memo.id}
