@@ -26,7 +26,16 @@ function room(property_id: number, unanswered_count: number): InquiryRoom {
   return {
     property_id,
     property_name: `物件 ${property_id}`,
-    messages: [{ id: property_id, sender: "viewer", body, created_at: TIME }],
+    messages: [
+      {
+        id: property_id,
+        sender: "viewer",
+        body,
+        files: [],
+        memos: [],
+        created_at: TIME,
+      },
+    ],
     unanswered_count,
     can_reply: true,
   };
@@ -40,16 +49,23 @@ beforeEach(() => {
     fetch: async (input) => {
       const request = input as Request;
       const { pathname } = new URL(request.url);
+      if (pathname === "/api/companies/me/quoted-memos/3/thumbnail") {
+        return new Response("絵", {
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      }
       if (request.method === "GET") {
         expect(pathname).toBe("/api/companies/me/inquiry-rooms");
         return Response.json(rooms);
       }
-      const { body } = await request.json();
+      const body = String((await request.formData()).get("body"));
       sent.push([pathname, body]);
       const reply = {
         id: 100,
         sender: "company" as const,
         body,
+        files: [],
+        memos: [],
         created_at: TIME,
       };
       rooms = [
@@ -67,6 +83,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -83,6 +100,13 @@ function open(path: string) {
     </QueryClientProvider>,
   );
 }
+
+// jsdom には、ダイアログを開く動きが無い
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+URL.createObjectURL = () => "blob:picture";
+URL.revokeObjectURL = () => {};
 
 function menuLink() {
   return screen.getByRole("link", { name: /^チャット/ });
@@ -125,4 +149,103 @@ test("一般ユーザーのメニューには、チャットを出さない", ()
     </MemoryRouter>,
   );
   expect(screen.queryByRole("link", { name: /^チャット/ })).toBeNull();
+});
+
+test("引用されたメモと添えられたファイルを、右の列に並べ、押すと開く", async () => {
+  const [first] = rooms;
+  const memo = {
+    id: 3,
+    object: {
+      id: 1,
+      label: { label_id: 1, name: "window", ja: "窓", kind: "window" },
+    },
+    text: "網戸が破れている",
+    note_strokes: [],
+    images: [],
+    has_edited_picture: false,
+    created_at: TIME,
+  };
+  const file = {
+    id: 4,
+    original_name: "見積書.pdf",
+    content_type: "application/pdf",
+    bytes: 5,
+  };
+  rooms = [
+    {
+      ...first,
+      messages: [{ ...first.messages[0], files: [file], memos: [memo] }],
+    },
+  ];
+  open("/chat/7");
+
+  const sidebar = await screen.findByRole("complementary", {
+    name: "メモとファイル",
+  });
+  within(sidebar).getByRole("button", { name: /見積書\.pdf/ });
+  await user.click(within(sidebar).getByRole("button", { name: /窓のメモ/ }));
+
+  const dialog = await screen.findByRole("dialog", { name: "窓のメモ" });
+  expect(dialog.textContent).toContain("網戸が破れている");
+});
+
+test("メモもファイルも無ければ、右の列にそう出す", async () => {
+  open("/chat/7");
+
+  const sidebar = await screen.findByRole("complementary", {
+    name: "メモとファイル",
+  });
+  expect(sidebar.textContent).toContain("まだありません");
+});
+
+test("物件の一覧をたたむと、開き直しても、たたんだままにする", async () => {
+  open("/chat/7");
+  const fold = await screen.findByRole("button", {
+    name: "物件の一覧をたたむ",
+  });
+  expect(fold.getAttribute("aria-expanded")).toBe("true");
+
+  await user.click(fold);
+
+  const unfold = screen.getByRole("button", { name: "物件の一覧を広げる" });
+  expect(unfold.getAttribute("aria-expanded")).toBe("false");
+  cleanup();
+  open("/chat/7");
+  await screen.findByRole("button", { name: "物件の一覧を広げる" });
+});
+
+test("メモとファイルの列を閉じると、開き直すボタンを出し、開き直しても閉じたままにする", async () => {
+  open("/chat/7");
+  await screen.findByRole("complementary", { name: "メモとファイル" });
+
+  await user.click(
+    screen.getByRole("button", { name: "メモとファイルを閉じる" }),
+  );
+
+  expect(
+    screen.queryByRole("complementary", { name: "メモとファイル" }),
+  ).toBeNull();
+  cleanup();
+  open("/chat/7");
+  await user.click(
+    await screen.findByRole("button", { name: "メモとファイルを開く" }),
+  );
+  screen.getByRole("complementary", { name: "メモとファイル" });
+});
+
+test("仕切りを矢印キーで動かすと、メモとファイルの列の幅を変えて覚える", async () => {
+  open("/chat/7");
+  const divider = await screen.findByRole("separator", {
+    name: "メモとファイルの列の幅",
+  });
+  expect(divider.getAttribute("aria-valuenow")).toBe("320");
+
+  divider.focus();
+  await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowRight}");
+
+  expect(divider.getAttribute("aria-valuenow")).toBe("336");
+  expect(localStorage.getItem("chat-attachments-width")).toBe("336");
+  for (let press = 0; press < 30; press++) await user.keyboard("{ArrowLeft}");
+  // 広げすぎない
+  expect(divider.getAttribute("aria-valuenow")).toBe("560");
 });

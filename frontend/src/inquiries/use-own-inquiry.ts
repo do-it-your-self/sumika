@@ -5,8 +5,14 @@ import {
   listOwnInquiryMessagesQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { retryUnlessAnswered } from "../query-client";
+import type { MessageDraft } from "./InquiryForm";
 
 export type OwnInquiry = ReturnType<typeof useOwnInquiry>;
+
+/** 内見している人が送る文。自分のメモを引用できる。 */
+export interface QuotingDraft extends MessageDraft {
+  memoIds: number[];
+}
 
 /** 内見している人の、この物件への問い合わせと、担当者の返信。 */
 export function useOwnInquiry(propertyId: number) {
@@ -18,10 +24,10 @@ export function useOwnInquiry(propertyId: number) {
     retry: retryUnlessAnswered,
   });
 
-  async function send(body: string) {
+  async function send({ body, files, memoIds }: QuotingDraft) {
     const { data: sent } = await sendInquiryMessage({
       path,
-      body: { body },
+      body: { body, files, memo_ids: memoIds },
       throwOnError: true,
     });
     // 送る前に始めた読み込みの結果で、送った文が消えないようにする

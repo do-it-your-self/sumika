@@ -4,6 +4,7 @@ import {
   listInquiryRoomsOptions,
   listInquiryRoomsQueryKey,
 } from "../api/@tanstack/react-query.gen";
+import type { MessageDraft } from "../inquiries/InquiryForm";
 import { retryUnlessAnswered } from "../query-client";
 
 /** 会社の物件に届いた問い合わせ。「チャット」の画面と、メニューの件数で使う。 */
@@ -18,10 +19,10 @@ export function useInquiryRooms() {
 export function useReply(propertyId: number) {
   const queryClient = useQueryClient();
 
-  return async (body: string) => {
+  return async ({ body, files }: MessageDraft) => {
     const { data: sent } = await replyToInquiry({
       path: { property_id: propertyId },
-      body: { body },
+      body: { body, files },
       throwOnError: true,
     });
     const queryKey = listInquiryRoomsQueryKey();

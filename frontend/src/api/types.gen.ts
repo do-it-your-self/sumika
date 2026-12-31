@@ -158,6 +158,48 @@ export type BodyAttachPropertyDocumentFile = {
 };
 
 /**
+ * Body_replyToInquiry
+ */
+export type BodyReplyToInquiry = {
+    /**
+     * Body
+     *
+     * 送る文。ファイルかメモを添えるなら、空でもよい
+     */
+    body?: string;
+    /**
+     * Files
+     *
+     * 添える PDF か画像
+     */
+    files?: Array<Blob | File>;
+};
+
+/**
+ * Body_sendInquiryMessage
+ */
+export type BodySendInquiryMessage = {
+    /**
+     * Body
+     *
+     * 送る文。ファイルかメモを添えるなら、空でもよい
+     */
+    body?: string;
+    /**
+     * Files
+     *
+     * 添える PDF か画像
+     */
+    files?: Array<Blob | File>;
+    /**
+     * Memo Ids
+     *
+     * 引用する、この物件に自分が書いたメモ
+     */
+    memo_ids?: Array<number>;
+};
+
+/**
  * CameraDetail
  *
  * 撮ったカメラ。長さの単位は画素。
@@ -933,6 +975,32 @@ export type ImageEditRequest = {
 };
 
 /**
+ * InquiryFileDetail
+ *
+ * 文に添えたファイル。
+ */
+export type InquiryFileDetail = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Original Name
+     *
+     * 添えたときのファイル名
+     */
+    original_name: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Bytes
+     */
+    bytes: number;
+};
+
+/**
  * InquiryMessageDetail
  *
  * 問い合わせの文か、担当者の返信。
@@ -950,8 +1018,20 @@ export type InquiryMessageDetail = {
     sender: 'viewer' | 'company';
     /**
      * Body
+     *
+     * ファイルかメモだけを送ったときは空
      */
     body: string;
+    /**
+     * Files
+     */
+    files: Array<InquiryFileDetail>;
+    /**
+     * Memos
+     *
+     * 引用したメモ。内見している人だけが引用する
+     */
+    memos: Array<QuotedMemo>;
     /**
      * Created At
      */
@@ -1282,18 +1362,6 @@ export type NewFact = {
      * Created By
      */
     created_by: string;
-};
-
-/**
- * NewInquiryMessage
- *
- * 送る文。
- */
-export type NewInquiryMessage = {
-    /**
-     * Body
-     */
-    body: string;
 };
 
 /**
@@ -2322,6 +2390,48 @@ export type QuestionMessage = {
      * 画面を囲んだ所。囲んでいなければ null
      */
     circled: Array<CircledPlace> | null;
+};
+
+/**
+ * QuotedMemo
+ *
+ * 文に引用した、内見のメモ。書いた人が消すと、引用も無くなる。
+ */
+export type QuotedMemo = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * 壁や床など、物でない所なら null
+     */
+    object: MemoObject | null;
+    /**
+     * Text
+     *
+     * ノートに書いた Markdown
+     */
+    text: string;
+    /**
+     * Note Strokes
+     *
+     * ノートの紙に手書きした線。点は x と y で、紙の左上が 0、長さの 1 は、横に広げる前の紙の幅（352 px）
+     */
+    note_strokes: Array<NoteStroke>;
+    /**
+     * Images
+     */
+    images: Array<NoteImagePlace>;
+    /**
+     * Has Edited Picture
+     *
+     * AI で変えた画像があるか。あれば、変える前と後の画像を読める
+     */
+    has_edited_picture: boolean;
+    /**
+     * Created At
+     */
+    created_at: string;
 };
 
 /**
@@ -5666,7 +5776,7 @@ export type ListOwnInquiryMessagesResponses = {
 export type ListOwnInquiryMessagesResponse = ListOwnInquiryMessagesResponses[keyof ListOwnInquiryMessagesResponses];
 
 export type SendInquiryMessageData = {
-    body: NewInquiryMessage;
+    body?: BodySendInquiryMessage;
     path: {
         /**
          * Property Id
@@ -5687,6 +5797,14 @@ export type SendInquiryMessageErrors = {
      */
     404: ErrorMessage;
     /**
+     * ファイルが大きすぎるか、多すぎる
+     */
+    413: ErrorMessage;
+    /**
+     * PDF でも画像でもない
+     */
+    415: ErrorMessage;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -5702,6 +5820,48 @@ export type SendInquiryMessageResponses = {
 };
 
 export type SendInquiryMessageResponse = SendInquiryMessageResponses[keyof SendInquiryMessageResponses];
+
+export type GetOwnInquiryFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/properties/{property_id}/inquiry-files/{file_id}';
+};
+
+export type GetOwnInquiryFileErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetOwnInquiryFileError = GetOwnInquiryFileErrors[keyof GetOwnInquiryFileErrors];
+
+export type GetOwnInquiryFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetOwnInquiryFileResponse = GetOwnInquiryFileResponses[keyof GetOwnInquiryFileResponses];
 
 export type ListInquiryRoomsData = {
     body?: never;
@@ -5739,7 +5899,7 @@ export type ListInquiryRoomsResponses = {
 export type ListInquiryRoomsResponse = ListInquiryRoomsResponses[keyof ListInquiryRoomsResponses];
 
 export type ReplyToInquiryData = {
-    body: NewInquiryMessage;
+    body?: BodyReplyToInquiry;
     path: {
         /**
          * Property Id
@@ -5768,6 +5928,14 @@ export type ReplyToInquiryErrors = {
      */
     409: ErrorMessage;
     /**
+     * ファイルが大きすぎるか、多すぎる
+     */
+    413: ErrorMessage;
+    /**
+     * PDF でも画像でもない
+     */
+    415: ErrorMessage;
+    /**
      * Validation Error
      */
     422: HttpValidationError;
@@ -5783,6 +5951,182 @@ export type ReplyToInquiryResponses = {
 };
 
 export type ReplyToInquiryResponse = ReplyToInquiryResponses[keyof ReplyToInquiryResponses];
+
+export type GetInquiryFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/inquiry-files/{file_id}';
+};
+
+export type GetInquiryFileErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetInquiryFileError = GetInquiryFileErrors[keyof GetInquiryFileErrors];
+
+export type GetInquiryFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetInquiryFileResponse = GetInquiryFileResponses[keyof GetInquiryFileResponses];
+
+export type GetQuotedMemoThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/quoted-memos/{memo_id}/thumbnail';
+};
+
+export type GetQuotedMemoThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuotedMemoThumbnailError = GetQuotedMemoThumbnailErrors[keyof GetQuotedMemoThumbnailErrors];
+
+export type GetQuotedMemoThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetQuotedMemoThumbnailResponse = GetQuotedMemoThumbnailResponses[keyof GetQuotedMemoThumbnailResponses];
+
+export type GetQuotedMemoPictureData = {
+    body?: never;
+    path: {
+        /**
+         * Version
+         */
+        version: 'original' | 'edited';
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/quoted-memos/{memo_id}/pictures/{version}';
+};
+
+export type GetQuotedMemoPictureErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuotedMemoPictureError = GetQuotedMemoPictureErrors[keyof GetQuotedMemoPictureErrors];
+
+export type GetQuotedMemoPictureResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetQuotedMemoPictureResponse = GetQuotedMemoPictureResponses[keyof GetQuotedMemoPictureResponses];
+
+export type GetQuotedMemoImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+        /**
+         * Memo Id
+         */
+        memo_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/quoted-memos/{memo_id}/images/{image_id}';
+};
+
+export type GetQuotedMemoImageErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuotedMemoImageError = GetQuotedMemoImageErrors[keyof GetQuotedMemoImageErrors];
+
+export type GetQuotedMemoImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetQuotedMemoImageResponse = GetQuotedMemoImageResponses[keyof GetQuotedMemoImageResponses];
 
 export type GetHealthData = {
     body?: never;

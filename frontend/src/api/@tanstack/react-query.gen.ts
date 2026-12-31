@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addEntityFact, addPropertyImage, adoptFact, attachPropertyDocumentFile, createCategory, createMemo, createProperty, createPropertyDocument, createViewingLink, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, deletePropertyImage, disableViewingLink, findPointedObject, getCurrentCompany, getCurrentUser, getFloorPlanDrawing, getFloorPlanImage, getHealth, getHouseMap, getMemoImage, getMemoPicture, getMemoThumbnail, getObject, getObjectSplatNumbersLocation, getOpenedViewingLink, getPhoto, getPhotoImage, getPlanCandidateImage, getPlanCandidatePages, getPropertyDocumentFileThumbnail, getPropertyDocumentPageImage, getPropertyImage, getPropertyImageThumbnail, getPropertySplat, getPropertySplatLocation, getRoomDrawing, getScan, getSceneFacts, getViewing, listCategories, listChatMessages, listCompanyProperties, listEntityFacts, listFactKeys, listInquiryRooms, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnInquiryMessages, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, listViewingLinks, type Options, replyToInquiry, saveDrawnRooms, saveFloorPlans, savePropertyInformation, savePublication, sendInquiryMessage, updateMemoNote, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
-import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AddPropertyImageData, AddPropertyImageError, AddPropertyImageResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, CreateViewingLinkData, CreateViewingLinkError, CreateViewingLinkResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, DeletePropertyImageData, DeletePropertyImageError, DeletePropertyImageResponse, DisableViewingLinkData, DisableViewingLinkError, DisableViewingLinkResponse, FindPointedObjectData, FindPointedObjectError, FindPointedObjectResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetFloorPlanDrawingData, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, GetFloorPlanImageData, GetFloorPlanImageError, GetFloorPlanImageResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetMemoImageData, GetMemoImageError, GetMemoImageResponse, GetMemoPictureData, GetMemoPictureError, GetMemoPictureResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetObjectSplatNumbersLocationData, GetObjectSplatNumbersLocationError, GetObjectSplatNumbersLocationResponse, GetOpenedViewingLinkData, GetOpenedViewingLinkError, GetOpenedViewingLinkResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPlanCandidateImageData, GetPlanCandidateImageError, GetPlanCandidateImageResponse, GetPlanCandidatePagesData, GetPlanCandidatePagesError, GetPlanCandidatePagesResponse, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertyImageData, GetPropertyImageError, GetPropertyImageResponse, GetPropertyImageThumbnailData, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatLocationData, GetPropertySplatLocationError, GetPropertySplatLocationResponse, GetPropertySplatResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListChatMessagesData, ListChatMessagesError, ListChatMessagesResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListInquiryRoomsData, ListInquiryRoomsError, ListInquiryRoomsResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnInquiryMessagesData, ListOwnInquiryMessagesError, ListOwnInquiryMessagesResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, ListViewingLinksData, ListViewingLinksError, ListViewingLinksResponse, ReplyToInquiryData, ReplyToInquiryError, ReplyToInquiryResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveFloorPlansData, SaveFloorPlansError, SaveFloorPlansResponse, SavePropertyInformationData, SavePropertyInformationError, SavePropertyInformationResponse, SavePublicationData, SavePublicationError, SavePublicationResponse, SendInquiryMessageData, SendInquiryMessageError, SendInquiryMessageResponse, UpdateMemoNoteData, UpdateMemoNoteError, UpdateMemoNoteResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
+import { addEntityFact, addPropertyImage, adoptFact, attachPropertyDocumentFile, createCategory, createMemo, createProperty, createPropertyDocument, createViewingLink, deleteMemo, deletePropertyDocument, deletePropertyDocumentFile, deletePropertyImage, disableViewingLink, findPointedObject, getCurrentCompany, getCurrentUser, getFloorPlanDrawing, getFloorPlanImage, getHealth, getHouseMap, getInquiryFile, getMemoImage, getMemoPicture, getMemoThumbnail, getObject, getObjectSplatNumbersLocation, getOpenedViewingLink, getOwnInquiryFile, getPhoto, getPhotoImage, getPlanCandidateImage, getPlanCandidatePages, getPropertyDocumentFileThumbnail, getPropertyDocumentPageImage, getPropertyImage, getPropertyImageThumbnail, getPropertySplat, getPropertySplatLocation, getQuotedMemoImage, getQuotedMemoPicture, getQuotedMemoThumbnail, getRoomDrawing, getScan, getSceneFacts, getViewing, listCategories, listChatMessages, listCompanyProperties, listEntityFacts, listFactKeys, listInquiryRooms, listListedProperties, listMemos, listObjectPhotos, listObjectSplats, listOwnInquiryMessages, listOwnMemos, listPropertyDocuments, listRelationKinds, listScanObjects, listScans, listSecurityNotes, listShowableScans, listViewingLinks, type Options, replyToInquiry, saveDrawnRooms, saveFloorPlans, savePropertyInformation, savePublication, sendInquiryMessage, updateMemoNote, updatePropertyDocument, writeSecurityNoteTexts } from '../sdk.gen';
+import type { AddEntityFactData, AddEntityFactError, AddEntityFactResponse, AddPropertyImageData, AddPropertyImageError, AddPropertyImageResponse, AdoptFactData, AdoptFactError, AdoptFactResponse, AttachPropertyDocumentFileData, AttachPropertyDocumentFileError, AttachPropertyDocumentFileResponse, CreateCategoryData, CreateCategoryError, CreateCategoryResponse, CreateMemoData, CreateMemoError, CreateMemoResponse, CreatePropertyData, CreatePropertyDocumentData, CreatePropertyDocumentError, CreatePropertyDocumentResponse, CreatePropertyError, CreatePropertyResponse, CreateViewingLinkData, CreateViewingLinkError, CreateViewingLinkResponse, DeleteMemoData, DeleteMemoError, DeleteMemoResponse, DeletePropertyDocumentData, DeletePropertyDocumentError, DeletePropertyDocumentFileData, DeletePropertyDocumentFileError, DeletePropertyDocumentFileResponse, DeletePropertyDocumentResponse, DeletePropertyImageData, DeletePropertyImageError, DeletePropertyImageResponse, DisableViewingLinkData, DisableViewingLinkError, DisableViewingLinkResponse, FindPointedObjectData, FindPointedObjectError, FindPointedObjectResponse, GetCurrentCompanyData, GetCurrentCompanyError, GetCurrentCompanyResponse, GetCurrentUserData, GetCurrentUserError, GetCurrentUserResponse, GetFloorPlanDrawingData, GetFloorPlanDrawingError, GetFloorPlanDrawingResponse, GetFloorPlanImageData, GetFloorPlanImageError, GetFloorPlanImageResponse, GetHealthData, GetHealthResponse, GetHouseMapData, GetHouseMapError, GetHouseMapResponse, GetInquiryFileData, GetInquiryFileError, GetInquiryFileResponse, GetMemoImageData, GetMemoImageError, GetMemoImageResponse, GetMemoPictureData, GetMemoPictureError, GetMemoPictureResponse, GetMemoThumbnailData, GetMemoThumbnailError, GetMemoThumbnailResponse, GetObjectData, GetObjectError, GetObjectResponse, GetObjectSplatNumbersLocationData, GetObjectSplatNumbersLocationError, GetObjectSplatNumbersLocationResponse, GetOpenedViewingLinkData, GetOpenedViewingLinkError, GetOpenedViewingLinkResponse, GetOwnInquiryFileData, GetOwnInquiryFileError, GetOwnInquiryFileResponse, GetPhotoData, GetPhotoError, GetPhotoImageData, GetPhotoImageError, GetPhotoImageResponse, GetPhotoResponse, GetPlanCandidateImageData, GetPlanCandidateImageError, GetPlanCandidateImageResponse, GetPlanCandidatePagesData, GetPlanCandidatePagesError, GetPlanCandidatePagesResponse, GetPropertyDocumentFileThumbnailData, GetPropertyDocumentFileThumbnailError, GetPropertyDocumentFileThumbnailResponse, GetPropertyDocumentPageImageData, GetPropertyDocumentPageImageError, GetPropertyDocumentPageImageResponse, GetPropertyImageData, GetPropertyImageError, GetPropertyImageResponse, GetPropertyImageThumbnailData, GetPropertyImageThumbnailError, GetPropertyImageThumbnailResponse, GetPropertySplatData, GetPropertySplatError, GetPropertySplatLocationData, GetPropertySplatLocationError, GetPropertySplatLocationResponse, GetPropertySplatResponse, GetQuotedMemoImageData, GetQuotedMemoImageError, GetQuotedMemoImageResponse, GetQuotedMemoPictureData, GetQuotedMemoPictureError, GetQuotedMemoPictureResponse, GetQuotedMemoThumbnailData, GetQuotedMemoThumbnailError, GetQuotedMemoThumbnailResponse, GetRoomDrawingData, GetRoomDrawingError, GetRoomDrawingResponse, GetScanData, GetScanError, GetScanResponse, GetSceneFactsData, GetSceneFactsError, GetSceneFactsResponse, GetViewingData, GetViewingError, GetViewingResponse, ListCategoriesData, ListCategoriesError, ListCategoriesResponse, ListChatMessagesData, ListChatMessagesError, ListChatMessagesResponse, ListCompanyPropertiesData, ListCompanyPropertiesError, ListCompanyPropertiesResponse, ListEntityFactsData, ListEntityFactsError, ListEntityFactsResponse, ListFactKeysData, ListFactKeysError, ListFactKeysResponse, ListInquiryRoomsData, ListInquiryRoomsError, ListInquiryRoomsResponse, ListListedPropertiesData, ListListedPropertiesError, ListListedPropertiesResponse, ListMemosData, ListMemosError, ListMemosResponse, ListObjectPhotosData, ListObjectPhotosError, ListObjectPhotosResponse, ListObjectSplatsData, ListObjectSplatsError, ListObjectSplatsResponse, ListOwnInquiryMessagesData, ListOwnInquiryMessagesError, ListOwnInquiryMessagesResponse, ListOwnMemosData, ListOwnMemosError, ListOwnMemosResponse, ListPropertyDocumentsData, ListPropertyDocumentsError, ListPropertyDocumentsResponse, ListRelationKindsData, ListRelationKindsError, ListRelationKindsResponse, ListScanObjectsData, ListScanObjectsError, ListScanObjectsResponse, ListScansData, ListScansError, ListScansResponse, ListSecurityNotesData, ListSecurityNotesError, ListSecurityNotesResponse, ListShowableScansData, ListShowableScansError, ListShowableScansResponse, ListViewingLinksData, ListViewingLinksError, ListViewingLinksResponse, ReplyToInquiryData, ReplyToInquiryError, ReplyToInquiryResponse, SaveDrawnRoomsData, SaveDrawnRoomsError, SaveDrawnRoomsResponse, SaveFloorPlansData, SaveFloorPlansError, SaveFloorPlansResponse, SavePropertyInformationData, SavePropertyInformationError, SavePropertyInformationResponse, SavePublicationData, SavePublicationError, SavePublicationResponse, SendInquiryMessageData, SendInquiryMessageError, SendInquiryMessageResponse, UpdateMemoNoteData, UpdateMemoNoteError, UpdateMemoNoteResponse, UpdatePropertyDocumentData, UpdatePropertyDocumentError, UpdatePropertyDocumentResponse, WriteSecurityNoteTextsData, WriteSecurityNoteTextsError, WriteSecurityNoteTextsResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -1411,6 +1411,26 @@ export const sendInquiryMessageMutation = (options?: Partial<Options<SendInquiry
     return mutationOptions;
 };
 
+export const getOwnInquiryFileQueryKey = (options: Options<GetOwnInquiryFileData>) => createQueryKey('getOwnInquiryFile', options);
+
+/**
+ * Get Own Inquiry File
+ *
+ * 自分の問い合わせか、担当者の返信に添えたファイル。
+ */
+export const getOwnInquiryFileOptions = (options: Options<GetOwnInquiryFileData>) => queryOptions<GetOwnInquiryFileResponse, GetOwnInquiryFileError, GetOwnInquiryFileResponse, ReturnType<typeof getOwnInquiryFileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOwnInquiryFile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOwnInquiryFileQueryKey(options)
+});
+
 export const listInquiryRoomsQueryKey = (options?: Options<ListInquiryRoomsData>) => createQueryKey('listInquiryRooms', options);
 
 /**
@@ -1449,6 +1469,86 @@ export const replyToInquiryMutation = (options?: Partial<Options<ReplyToInquiryD
     };
     return mutationOptions;
 };
+
+export const getInquiryFileQueryKey = (options: Options<GetInquiryFileData>) => createQueryKey('getInquiryFile', options);
+
+/**
+ * Get Inquiry File
+ *
+ * 会社の物件に届いた問い合わせか、その返信に添えたファイル。
+ */
+export const getInquiryFileOptions = (options: Options<GetInquiryFileData>) => queryOptions<GetInquiryFileResponse, GetInquiryFileError, GetInquiryFileResponse, ReturnType<typeof getInquiryFileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getInquiryFile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getInquiryFileQueryKey(options)
+});
+
+export const getQuotedMemoThumbnailQueryKey = (options: Options<GetQuotedMemoThumbnailData>) => createQueryKey('getQuotedMemoThumbnail', options);
+
+/**
+ * Get Quoted Memo Thumbnail
+ *
+ * 問い合わせに引用されたメモの、書いたときの画面。
+ */
+export const getQuotedMemoThumbnailOptions = (options: Options<GetQuotedMemoThumbnailData>) => queryOptions<GetQuotedMemoThumbnailResponse, GetQuotedMemoThumbnailError, GetQuotedMemoThumbnailResponse, ReturnType<typeof getQuotedMemoThumbnailQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getQuotedMemoThumbnail({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getQuotedMemoThumbnailQueryKey(options)
+});
+
+export const getQuotedMemoPictureQueryKey = (options: Options<GetQuotedMemoPictureData>) => createQueryKey('getQuotedMemoPicture', options);
+
+/**
+ * Get Quoted Memo Picture
+ *
+ * 引用されたメモの、AI で変える前（original）か、変えた後（edited）の画像。
+ */
+export const getQuotedMemoPictureOptions = (options: Options<GetQuotedMemoPictureData>) => queryOptions<GetQuotedMemoPictureResponse, GetQuotedMemoPictureError, GetQuotedMemoPictureResponse, ReturnType<typeof getQuotedMemoPictureQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getQuotedMemoPicture({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getQuotedMemoPictureQueryKey(options)
+});
+
+export const getQuotedMemoImageQueryKey = (options: Options<GetQuotedMemoImageData>) => createQueryKey('getQuotedMemoImage', options);
+
+/**
+ * Get Quoted Memo Image
+ *
+ * 引用されたメモの、ノートに貼った画像。
+ */
+export const getQuotedMemoImageOptions = (options: Options<GetQuotedMemoImageData>) => queryOptions<GetQuotedMemoImageResponse, GetQuotedMemoImageError, GetQuotedMemoImageResponse, ReturnType<typeof getQuotedMemoImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getQuotedMemoImage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getQuotedMemoImageQueryKey(options)
+});
 
 export const getHealthQueryKey = (options?: Options<GetHealthData>) => createQueryKey('getHealth', options);
 
