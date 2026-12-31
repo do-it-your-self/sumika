@@ -23,6 +23,8 @@
 
   /* 明るい画面（ログインの画面のほか、すべて）の、地、文字、線、ボタン */
   --color-paper: #f6f6f9;
+  /* 地を少し暗くしたもの。白いカードを並べる画面（チャット）の後ろで、カードとの境目を見やすくする */
+  --color-paper-dim: #ebebf0;
   --color-ink: #1c1b1a;
   --color-line: #d5cabc;
   --color-wood: #7d552e;

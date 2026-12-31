@@ -42,87 +42,92 @@ export function ChatPage() {
   return (
     <AttachmentSourceContext value={companySource}>
       {/*
-        画面の枠の余白（24px）を上下左右とも 8px 詰めて、列のあいだ（16px）にそろえる。
-        高さは、画面から、ヘッダー（60px）とメニュー（53px）と上下の余白（16px ずつ）を引いたもの
+        いちばん後ろの背景は、画面の枠の余白（24px）まで広げて、ほかの画面の地より少し暗くする。
+        余白は上下左右とも、列のあいだ（16px）にそろえる
       */}
-      <div
-        data-collapsed={isCollapsed}
-        className="grid h-[calc(100dvh-145px)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 sm:-m-2 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
-      >
+      <div className="-m-4 bg-paper-dim p-4 sm:-m-6">
+        {/* 高さは、画面から、ヘッダー（60px）とメニュー（53px）と上下の余白（16px ずつ）を引いたもの */}
         <div
-          data-chosen={propertyId !== undefined}
           data-collapsed={isCollapsed}
-          className="group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-panel data-[chosen=true]:max-md:hidden"
+          className="grid h-[calc(100dvh-145px)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
         >
           <div
-            className={`${COLUMN_HEADER} md:group-data-[collapsed=true]:justify-center md:group-data-[collapsed=true]:border-b-0 md:group-data-[collapsed=true]:px-0`}
+            data-chosen={propertyId !== undefined}
+            data-collapsed={isCollapsed}
+            className="group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-panel data-[chosen=true]:max-md:hidden"
           >
-            <button
-              type="button"
-              aria-label={toggleName}
-              title={toggleName}
-              aria-expanded={!isCollapsed}
-              aria-controls="chat-rooms"
-              onClick={toggle}
-              // アイコンの左端を、下の物件の名前の左端にそろえる
-              className="-ml-2 grid size-8 shrink-0 place-items-center rounded-lg hover:bg-foreground/10 max-md:hidden md:group-data-[collapsed=true]:ml-0"
+            <div
+              className={`${COLUMN_HEADER} md:group-data-[collapsed=true]:justify-center md:group-data-[collapsed=true]:border-b-0 md:group-data-[collapsed=true]:px-0`}
             >
-              <ToggleIcon aria-hidden="true" className="size-[18px]" />
-            </button>
-            <h1 className="md:group-data-[collapsed=true]:hidden">チャット</h1>
-          </div>
-          <div
-            id="chat-rooms"
-            className="flex min-h-0 flex-col md:group-data-[collapsed=true]:hidden"
-          >
-            {rooms.isLoadingError && (
-              <p role="alert" className="px-4 py-3 text-alert">
-                {readReason(rooms.error) ??
-                  "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
-              </p>
-            )}
-            {rooms.data && (
-              <div className="min-h-0 overflow-y-auto">
-                <RoomList rooms={rooms.data} />
-              </div>
-            )}
-          </div>
-        </div>
-        {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
-            カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
-        {chosen && (
-          <div
-            data-side={attachments.isOpen}
-            className="group/card relative flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel"
-          >
-            {/* 物件を替えたら、書きかけの返信を持ち越さない */}
-            <RoomThread
-              key={chosen.property_id}
-              room={chosen}
-              onOpen={setOpened}
-            />
-            {attachments.isOpen && (
-              <RoomAttachments
-                room={chosen}
-                onOpen={setOpened}
-                width={attachments.width}
-                onResize={attachments.resize}
-                onClose={attachments.close}
-              />
-            )}
-            {!attachments.isOpen && (
               <button
                 type="button"
-                aria-label="メモとファイルを開く"
-                title="メモとファイルを開く"
-                onClick={attachments.open}
-                className="absolute top-1.5 right-2 grid size-8 place-items-center rounded-lg bg-panel hover:bg-field max-xl:hidden"
+                aria-label={toggleName}
+                title={toggleName}
+                aria-expanded={!isCollapsed}
+                aria-controls="chat-rooms"
+                onClick={toggle}
+                // アイコンの左端を、下の物件の名前の左端にそろえる
+                className="-ml-2 grid size-8 shrink-0 place-items-center rounded-lg hover:bg-foreground/10 max-md:hidden md:group-data-[collapsed=true]:ml-0"
               >
-                <StickyNote aria-hidden="true" className="size-[18px]" />
+                <ToggleIcon aria-hidden="true" className="size-[18px]" />
               </button>
-            )}
+              <h1 className="md:group-data-[collapsed=true]:hidden">
+                チャット
+              </h1>
+            </div>
+            <div
+              id="chat-rooms"
+              className="flex min-h-0 flex-col md:group-data-[collapsed=true]:hidden"
+            >
+              {rooms.isLoadingError && (
+                <p role="alert" className="px-4 py-3 text-alert">
+                  {readReason(rooms.error) ??
+                    "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
+                </p>
+              )}
+              {rooms.data && (
+                <div className="min-h-0 overflow-y-auto">
+                  <RoomList rooms={rooms.data} />
+                </div>
+              )}
+            </div>
           </div>
-        )}
+          {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
+            カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
+          {chosen && (
+            <div
+              data-side={attachments.isOpen}
+              className="group/card relative flex min-h-0 min-w-0 rounded-[18px] border border-line bg-panel"
+            >
+              {/* 物件を替えたら、書きかけの返信を持ち越さない */}
+              <RoomThread
+                key={chosen.property_id}
+                room={chosen}
+                onOpen={setOpened}
+              />
+              {attachments.isOpen && (
+                <RoomAttachments
+                  room={chosen}
+                  onOpen={setOpened}
+                  width={attachments.width}
+                  onResize={attachments.resize}
+                  onClose={attachments.close}
+                />
+              )}
+              {!attachments.isOpen && (
+                <button
+                  type="button"
+                  aria-label="メモとファイルを開く"
+                  title="メモとファイルを開く"
+                  onClick={attachments.open}
+                  className="absolute top-1.5 right-2 grid size-8 place-items-center rounded-lg bg-panel hover:bg-field max-xl:hidden"
+                >
+                  <StickyNote aria-hidden="true" className="size-[18px]" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
       {opened && (
         <AttachmentDialog
