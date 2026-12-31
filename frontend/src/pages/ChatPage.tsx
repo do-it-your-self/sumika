@@ -30,7 +30,7 @@ export function ChatPage() {
       <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
         <div
           data-chosen={propertyId !== undefined}
-          className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[18px] bg-panel p-2 data-[chosen=true]:max-md:hidden"
+          className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[18px] border border-line bg-panel p-2 data-[chosen=true]:max-md:hidden"
         >
           <h1 className="px-2 pt-2 font-bold text-2xl">チャット</h1>
           {rooms.isLoadingError && (
@@ -45,9 +45,10 @@ export function ChatPage() {
             </div>
           )}
         </div>
-        {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る */}
+        {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
+            カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
         {chosen && (
-          <div className="flex min-h-0 min-w-0 overflow-hidden rounded-[18px] bg-panel">
+          <div className="flex min-h-0 min-w-0 overflow-hidden rounded-[18px] border border-line bg-panel">
             {/* 物件を替えたら、書きかけの返信を持ち越さない */}
             <RoomThread
               key={chosen.property_id}
