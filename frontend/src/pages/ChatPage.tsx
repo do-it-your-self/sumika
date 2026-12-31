@@ -34,7 +34,7 @@ export function ChatPage() {
           className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-panel data-[chosen=true]:max-md:hidden"
         >
           <div className={COLUMN_HEADER}>
-            <h1 className="font-bold text-2xl">チャット</h1>
+            <h1>チャット</h1>
           </div>
           {rooms.isLoadingError && (
             <p role="alert" className="px-4 py-3 text-alert">

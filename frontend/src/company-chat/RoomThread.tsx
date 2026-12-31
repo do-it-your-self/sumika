@@ -28,7 +28,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
       <div className={COLUMN_HEADER}>
         {/* 広い画面では、物件の一覧が横に出ている */}
         <BackLink to="/chat" name="物件の一覧へ戻る" className="md:hidden" />
-        <h2 id="room-heading" className="truncate font-bold text-base">
+        <h2 id="room-heading" className="truncate">
           {room.property_name}
         </h2>
       </div>

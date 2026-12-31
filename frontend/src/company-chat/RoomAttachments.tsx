@@ -31,9 +31,7 @@ export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
       className="flex min-h-0 w-80 shrink-0 flex-col border-line border-l text-sm max-xl:hidden"
     >
       <div className={COLUMN_HEADER}>
-        <h2 id="attachments-heading" className="font-bold text-base">
-          メモとファイル
-        </h2>
+        <h2 id="attachments-heading">メモとファイル</h2>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {memos.length === 0 && files.length === 0 && (
