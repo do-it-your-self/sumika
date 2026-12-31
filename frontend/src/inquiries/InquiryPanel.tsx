@@ -10,8 +10,6 @@ import type { OwnInquiry } from "./use-own-inquiry";
 interface InquiryPanelProps {
   propertyId: number;
   inquiry: OwnInquiry;
-  /** 内見用の URL から開いている */
-  isVisitor: boolean;
   isShown: boolean;
 }
 
@@ -19,7 +17,6 @@ interface InquiryPanelProps {
 export function InquiryPanel({
   propertyId,
   inquiry,
-  isVisitor,
   isShown,
 }: InquiryPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -49,11 +46,7 @@ export function InquiryPanel({
             onOpen={setOpened}
           />
         </div>
-        <div className="grid gap-2 overflow-x-hidden pt-2">
-          <p className="px-4 text-foreground/70 text-xs">
-            返信はここに出ます。
-            {isVisitor && "同じ URL を開いた人も、このやり取りを読めます。"}
-          </p>
+        <div className="overflow-x-hidden pt-2">
           <MemoQuoting
             propertyId={propertyId}
             label="担当者に聞きたいこと"

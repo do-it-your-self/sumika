@@ -12,8 +12,6 @@ import { useConversation } from "./use-conversation";
 
 interface HouseChatProps {
   propertyId: number;
-  /** 内見用の URL から開いている */
-  isVisitor?: boolean;
   /** 今の視点。質問と一緒に残す */
   viewpointRef: RefObject<Viewpoint>;
   /** 答えに出てきた物を選んだとき */
@@ -33,7 +31,6 @@ interface HouseChatProps {
  */
 export function HouseChat({
   propertyId,
-  isVisitor = false,
   viewpointRef,
   onVisitObject,
   buttonPlace,
@@ -113,7 +110,6 @@ export function HouseChat({
         >
           <InquirySwitch
             propertyId={propertyId}
-            isVisitor={isVisitor}
             isInquiring={isInquiring}
             onSwitch={setIsInquiring}
             buttonPlace={inquiryPlace}

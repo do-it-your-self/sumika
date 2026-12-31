@@ -351,7 +351,6 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
         <div ref={setNotePlace} className="contents" />
         <HouseChat
           propertyId={propertyId}
-          isVisitor={isVisitor}
           viewpointRef={viewpointRef}
           onVisitObject={visitObject}
           buttonPlace={chatButtonPlace}

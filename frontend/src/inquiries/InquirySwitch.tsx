@@ -10,8 +10,6 @@ const SEGMENT =
 
 interface InquirySwitchProps {
   propertyId: number;
-  /** 内見用の URL から開いている */
-  isVisitor: boolean;
   isInquiring: boolean;
   onSwitch: (isInquiring: boolean) => void;
   /** 切り替えのボタンを置く所（チャットの見出しの中） */
@@ -26,7 +24,6 @@ interface InquirySwitchProps {
  */
 export function InquirySwitch({
   propertyId,
-  isVisitor,
   isInquiring,
   onSwitch,
   buttonPlace,
@@ -91,7 +88,6 @@ export function InquirySwitch({
         <InquiryPanel
           propertyId={propertyId}
           inquiry={inquiry}
-          isVisitor={isVisitor}
           isShown={isInquiring}
         />
       </div>

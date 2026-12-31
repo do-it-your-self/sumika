@@ -97,11 +97,8 @@ export function ChatPanel({
             <Examples onAsk={ask} />
           </div>
         )}
-        <ComposerTray className="grid gap-2">
+        <ComposerTray>
           <QuestionForm isAnswering={isAnswering} onAsk={ask} />
-          <p className="px-2 text-foreground/70 text-xs">
-            AI が答えます。答えが間違っていることもあります。
-          </p>
         </ComposerTray>
       </div>
     </div>

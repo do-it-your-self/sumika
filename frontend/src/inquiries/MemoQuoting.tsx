@@ -125,10 +125,12 @@ export function MemoQuoting({
       <ComposerTray className="grid gap-2">
         {memos.length > 0 && (
           <div className="grid gap-1">
-            <p className="text-foreground/70 text-xs">
-              {isFull && `メモは、1 回に ${MAX_MEMOS} つまで引用できます`}
-              {!isFull && "メモを入力欄へドラッグすると、引用できます"}
-            </p>
+            {/* 引用できる数に達したときだけ、それ以上ドラッグしても引用できない理由を出す */}
+            {isFull && (
+              <p className="text-foreground/70 text-xs">
+                メモは、1 回に {MAX_MEMOS} つまで引用できます
+              </p>
+            )}
             <ul
               aria-label="この物件のメモ"
               className="flex gap-2 overflow-x-auto pb-1"

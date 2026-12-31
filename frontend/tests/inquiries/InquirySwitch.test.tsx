@@ -97,7 +97,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Chat({ isVisitor }: { isVisitor: boolean }) {
+function Chat() {
   const [isInquiring, setIsInquiring] = useState(false);
   const [buttonPlace, setButtonPlace] = useState<HTMLElement | null>(null);
   return (
@@ -105,7 +105,6 @@ function Chat({ isVisitor }: { isVisitor: boolean }) {
       <div ref={setButtonPlace} />
       <InquirySwitch
         propertyId={7}
-        isVisitor={isVisitor}
         isInquiring={isInquiring}
         onSwitch={setIsInquiring}
         buttonPlace={buttonPlace}
@@ -116,10 +115,10 @@ function Chat({ isVisitor }: { isVisitor: boolean }) {
   );
 }
 
-function open(isVisitor = true) {
+function open() {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <Chat isVisitor={isVisitor} />
+      <Chat />
     </QueryClientProvider>,
   );
 }
@@ -218,17 +217,6 @@ test("書きかけの文は、チャットに戻っても残る", async () => {
   await press("担当者に問い合わせる");
   expect(input().value).toBe("書きかけ");
 });
-
-test.each([true, false])(
-  "同じ URL の人にも見えることを、URL から開いた人にだけ知らせる（%s）",
-  async (isVisitor) => {
-    open(isVisitor);
-    await press("担当者に問い合わせる");
-
-    const notice = screen.queryByText(/同じ URL を開いた人/);
-    expect(notice !== null).toBe(isVisitor);
-  },
-);
 
 function fileInput() {
   const found = document.querySelector<HTMLInputElement>('input[type="file"]');
