@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Paperclip, X } from "lucide-react";
+import { ArrowUp, Paperclip, X } from "lucide-react";
 import {
   type ChangeEvent,
   type ReactNode,
@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import { readReason } from "../property-documents/explain-failure";
-import { SendButton } from "../send-button/SendButton";
 import { FileIcon } from "./Attachments";
 import { ACCEPTED_TYPES, addFiles, keyOf } from "./attached-files";
 
@@ -115,7 +114,8 @@ export function InquiryForm({
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-2">
+      {/* 角の丸い枠の中に、入力欄と、添付と送信のボタンを並べる */}
+      <div className="flex items-end gap-1 rounded-[28px] border border-line bg-panel py-1.5 pr-1.5 pl-5 outline-accent focus-within:outline-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -124,16 +124,6 @@ export function InquiryForm({
           onChange={choose}
           hidden
         />
-        <button
-          type="button"
-          aria-label="ファイルを添える"
-          title="ファイルを添える"
-          disabled={sending.isPending}
-          onClick={() => fileInputRef.current?.click()}
-          className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
-        >
-          <Paperclip aria-hidden="true" className="size-5" />
-        </button>
         {/* 人に届く文は取り消せないので、Enter では送らず、改行にする */}
         <textarea
           aria-label={label}
@@ -144,9 +134,27 @@ export function InquiryForm({
           readOnly={sending.isPending}
           onChange={(event) => setBody(event.target.value)}
           // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
-          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60"
+          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-base outline-none placeholder:text-foreground/60"
         />
-        <SendButton label={action} disabled={sending.isPending || isEmpty} />
+        <button
+          type="button"
+          aria-label="ファイルを添える"
+          title="ファイルを添える"
+          disabled={sending.isPending}
+          onClick={() => fileInputRef.current?.click()}
+          className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
+        >
+          <Paperclip aria-hidden="true" className="size-5" />
+        </button>
+        <button
+          type="submit"
+          aria-label={action}
+          title={action}
+          disabled={sending.isPending || isEmpty}
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-background disabled:bg-field disabled:text-foreground/40"
+        >
+          <ArrowUp aria-hidden="true" className="size-5" />
+        </button>
       </div>
       {failure && (
         <p role="alert" className="text-alert text-sm">

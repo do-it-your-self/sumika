@@ -45,7 +45,8 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
           onOpen={onOpen}
         />
       </div>
-      <div className="p-4 pt-2">
+      {/* 返信の欄は、上の 2 つの角だけが丸い台に載せ、その上辺でやり取りと区切る */}
+      <div className="mx-2 mt-2 rounded-t-[24px] border border-line border-b-0 p-2.5">
         {room.can_reply && (
           <InquiryForm label="返信を書く" action="返信する" onSend={reply} />
         )}
