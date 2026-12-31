@@ -27,7 +27,7 @@ export function RoomAttachments({ room, onOpen }: RoomAttachmentsProps) {
   return (
     <aside
       aria-labelledby="attachments-heading"
-      className="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-[18px] bg-panel p-4 text-sm max-xl:hidden"
+      className="flex min-h-0 w-80 shrink-0 flex-col gap-4 overflow-y-auto border-line border-l p-4 text-sm max-xl:hidden"
     >
       <h2 id="attachments-heading" className="font-bold text-base">
         メモとファイル

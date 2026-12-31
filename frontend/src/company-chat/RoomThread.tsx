@@ -22,7 +22,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
   return (
     <section
       aria-labelledby="room-heading"
-      className="flex h-full min-h-0 flex-col rounded-[18px] bg-panel text-sm/relaxed"
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col text-sm/relaxed"
     >
       <div className="flex items-center gap-2 p-4 pb-2">
         {/* 広い画面では、物件の一覧が横に出ている */}
