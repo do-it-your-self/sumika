@@ -285,3 +285,30 @@ test("広い画面では、チャットの中のファイルを、メモとフ�
   );
   within(sidebar).getByRole("heading", { name: "メモとファイル" });
 });
+
+test("広い画面では、引用されたメモも、メモとファイルの列いっぱいに開く", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const [first] = rooms;
+  const memo = {
+    id: 3,
+    object: {
+      id: 1,
+      label: { label_id: 1, name: "window", ja: "窓", kind: "window" },
+    },
+    text: "網戸が破れている",
+    note_strokes: [],
+    images: [],
+    has_edited_picture: false,
+    created_at: TIME,
+  };
+  rooms = [{ ...first, messages: [{ ...first.messages[0], memos: [memo] }] }];
+  open("/chat/7");
+  const log = await screen.findByRole("log");
+
+  await user.click(within(log).getByRole("button", { name: /窓のメモ/ }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const sidebar = screen.getByRole("complementary", { name: "メモとファイル" });
+  within(sidebar).getByRole("heading", { name: "窓のメモ" });
+  expect(sidebar.textContent).toContain("網戸が破れている");
+});

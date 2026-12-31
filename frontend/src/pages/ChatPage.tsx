@@ -1,7 +1,6 @@
 import { PanelLeftClose, PanelLeftOpen, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
-import type { InquiryFileDetail } from "../api";
 import { COLUMN_HEADER } from "../company-chat/column-header";
 import { RoomAttachments } from "../company-chat/RoomAttachments";
 import { RoomList } from "../company-chat/RoomList";
@@ -22,8 +21,8 @@ import { readReason } from "../property-documents/explain-failure";
  * 左に物件の一覧、中央にやり取り、右に引用されたメモと添えられたファイルを出す。
  * 物件の一覧は、見出しのボタンで、ボタンだけの幅にたためる。
  * メモとファイルの列は、閉じられ、左の仕切りをドラッグして幅を変えられる。
- * 添えられたファイルは、メモとファイルの列が出ている広い画面では、その列いっぱいに開く。
- * 列が出ない狭い画面と、引用されたメモは、ダイアログで開く。
+ * 添えられたファイルと引用されたメモは、メモとファイルの列が出る広い画面では、その列いっぱいに開く。
+ * 列が出ない狭い画面では、ダイアログで開く。
  * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。一覧をたたむボタンも出さない。
  */
 export function ChatPage() {
@@ -33,22 +32,22 @@ export function ChatPage() {
     (room) => room.property_id === Number(propertyId),
   );
   const [opened, setOpened] = useState<Attachment>();
-  // 列の中で開いているファイル。物件を替えたら出さない
+  // 列の中で開いているファイルかメモ。物件を替えたら出さない
   const [viewing, setViewing] = useState<{
     propertyId: number;
-    file: InquiryFileDetail;
+    attachment: Attachment;
   }>();
   const { isCollapsed, toggle } = useCollapsedRooms();
   const attachments = useAttachmentsPanel();
-  let viewingFile: InquiryFileDetail | undefined;
+  let viewingInColumn: Attachment | undefined;
   if (chosen && viewing?.propertyId === chosen.property_id) {
-    viewingFile = viewing.file;
+    viewingInColumn = viewing.attachment;
   }
 
   function open(attachment: Attachment) {
-    if (attachment.kind === "file" && chosen && showsSideColumn()) {
+    if (chosen && showsSideColumn()) {
       attachments.open();
-      setViewing({ propertyId: chosen.property_id, file: attachment.file });
+      setViewing({ propertyId: chosen.property_id, attachment });
       return;
     }
     setOpened(attachment);
@@ -139,7 +138,7 @@ export function ChatPage() {
                   width={attachments.width}
                   onResize={attachments.resize}
                   onClose={closeSideColumn}
-                  viewing={viewingFile}
+                  viewing={viewingInColumn}
                   onBack={() => setViewing(undefined)}
                 />
               )}

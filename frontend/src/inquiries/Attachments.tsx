@@ -11,6 +11,12 @@ export type Attachment =
 
 export type OpenAttachment = (attachment: Attachment) => void;
 
+/** 開いたときの題。ファイルはファイル名、メモは書いた物から付けた呼び名。 */
+export function nameAttachment(attachment: Attachment) {
+  if (attachment.kind === "file") return attachment.file.original_name;
+  return nameMemo(attachment.memo.object);
+}
+
 interface MessageAttachmentsProps {
   files: InquiryFileDetail[];
   memos: QuotedMemo[];

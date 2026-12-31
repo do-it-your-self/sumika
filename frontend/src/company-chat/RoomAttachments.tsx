@@ -2,12 +2,15 @@ import { ArrowLeft, StickyNote, X } from "lucide-react";
 import type { InquiryFileDetail, InquiryRoom } from "../api";
 import { describeTime } from "../describe-time";
 import {
+  type Attachment,
   FileIcon,
   MemoThumbnail,
+  nameAttachment,
   type OpenAttachment,
 } from "../inquiries/Attachments";
 import { useAttachmentSource } from "../inquiries/attachment-source";
 import { FileView } from "../inquiries/FileView";
+import { MemoView } from "../inquiries/MemoView";
 import { nameMemo } from "../memos/memo-name";
 import { BlobImage } from "../photos/BlobImage";
 import { ColumnResizer } from "./ColumnResizer";
@@ -22,15 +25,15 @@ interface RoomAttachmentsProps {
   onResize: (width: number, save: boolean) => void;
   /** 見出しの「閉じる」を押したとき */
   onClose: () => void;
-  /** 列の中で開いているファイル。一覧を出しているときは無い */
-  viewing?: InquiryFileDetail;
-  /** 開いているファイルから、一覧に戻るとき */
+  /** 列の中で開いているファイルかメモ。一覧を出しているときは無い */
+  viewing?: Attachment;
+  /** 開いているファイルかメモから、一覧に戻るとき */
   onBack: () => void;
 }
 
 /**
  * やり取りに引用されたメモと、添えられたファイル。新しい順に並べ、押すと開く。
- * ファイルは、一覧の代わりに、この列いっぱいに出す。
+ * 押したファイルとメモは、一覧の代わりに、この列いっぱいに出す。
  */
 export function RoomAttachments({
   room,
@@ -69,7 +72,9 @@ export function RoomAttachments({
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
             </button>
-            <h2 className="min-w-0 flex-1 truncate">{viewing.original_name}</h2>
+            <h2 className="min-w-0 flex-1 truncate">
+              {nameAttachment(viewing)}
+            </h2>
           </>
         )}
         {!viewing && (
@@ -90,9 +95,14 @@ export function RoomAttachments({
         </button>
       </div>
       {/* 見出しの下の地は、画面のいちばん後ろの背景と、やり取りの背景のあいだの明るさにする */}
-      {viewing && (
+      {viewing?.kind === "file" && (
         <div className="min-h-0 flex-1 bg-paper-mid">
-          <FileView key={viewing.id} file={viewing} />
+          <FileView key={viewing.file.id} file={viewing.file} />
+        </div>
+      )}
+      {viewing?.kind === "memo" && (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-paper-mid">
+          <MemoView key={viewing.memo.id} memo={viewing.memo} />
         </div>
       )}
       <div
