@@ -3,18 +3,21 @@ import type { InquiryMessageDetail, InquiryRoom } from "../api";
 import { nameMemo } from "../memos/memo-name";
 import { UnansweredCount } from "./UnansweredCount";
 
-/** 問い合わせが届いた物件の一覧。物件ごとのカードを押すと、その物件のやり取りを開く。 */
+/** 問い合わせが届いた物件の一覧。物件ごとの行を押すと、その物件のやり取りを開く。 */
 export function RoomList({ rooms }: { rooms: InquiryRoom[] }) {
   if (rooms.length === 0)
-    return <p className="px-2">まだ問い合わせはありません。</p>;
+    return <p className="px-4">まだ問い合わせはありません。</p>;
   return (
-    <ul aria-label="物件の一覧" className="grid gap-2">
+    <ul
+      aria-label="物件の一覧"
+      className="divide-y divide-line border-line border-y"
+    >
       {rooms.map((room) => (
         <li key={room.property_id}>
           <NavLink
             to={`/chat/${room.property_id}`}
-            // 外の枠のカードの角（18px）から、余白（8px）を引いた丸さにする
-            className="grid gap-1 rounded-[10px] bg-paper px-3 py-3 hover:bg-field aria-[current=page]:bg-field"
+            // サイドバーの左右の端まで広げる
+            className="grid gap-1 px-4 py-3 hover:bg-field aria-[current=page]:bg-field"
           >
             <span className="flex items-center justify-between gap-2">
               <span className="truncate font-bold">{room.property_name}</span>

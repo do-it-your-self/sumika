@@ -30,11 +30,11 @@ export function ChatPage() {
       <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
         <div
           data-chosen={propertyId !== undefined}
-          className="flex min-h-0 min-w-0 flex-col gap-3 rounded-[18px] border border-line bg-panel p-2 data-[chosen=true]:max-md:hidden"
+          className="flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden rounded-[18px] border border-line bg-panel py-4 data-[chosen=true]:max-md:hidden"
         >
-          <h1 className="px-2 pt-2 font-bold text-2xl">チャット</h1>
+          <h1 className="px-4 font-bold text-2xl">チャット</h1>
           {rooms.isLoadingError && (
-            <p role="alert" className="px-2 text-alert">
+            <p role="alert" className="px-4 text-alert">
               {readReason(rooms.error) ??
                 "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
             </p>
