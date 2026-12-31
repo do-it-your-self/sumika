@@ -24,7 +24,7 @@ export function EditResult({
   let shown: "edited" | "original" = "edited";
   if (isOriginalShown) shown = "original";
   return (
-    <div className="grid gap-3">
+    <div className="grid min-h-0 content-start gap-3 overflow-y-auto px-4 pb-4">
       <div className="justify-self-start">
         <PictureVersions
           shown={shown}

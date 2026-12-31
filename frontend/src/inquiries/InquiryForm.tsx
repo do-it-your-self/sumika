@@ -1,9 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUp, Paperclip, X } from "lucide-react";
+import { ArrowUp, FileText, Paperclip, StickyNote, X } from "lucide-react";
 import {
   type ChangeEvent,
   type ReactNode,
   type SubmitEvent,
+  type ToggleEvent,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -15,6 +17,9 @@ import {
 import { readReason } from "../property-documents/explain-failure";
 import { FileIcon } from "./Attachments";
 import { ACCEPTED_TYPES, addFiles, keyOf } from "./attached-files";
+
+const MENU_ITEM =
+  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-foreground/10";
 
 /** 送る文と、添えるファイル。 */
 export interface MessageDraft {
@@ -30,10 +35,8 @@ interface InquiryFormProps {
   onSend: (draft: MessageDraft) => Promise<unknown>;
   /** 引用するメモの li。あれば、文もファイルも無くても送れる */
   quotes?: ReactNode;
-  /** ドラッグしたメモを落とせる所にするときに渡す */
-  dropRef?: (element: HTMLElement | null) => void;
-  /** メモを、この上まで運んでいる */
-  isDropTarget?: boolean;
+  /** 引用するメモを選ぶ。渡すと、添えるボタンで、ファイルかメモかを選ぶ */
+  onAddMemo?: () => void;
 }
 
 /** 問い合わせや返信を書いて送る欄。送れなかったときは、書いた文と添えたファイルを残す。 */
@@ -42,13 +45,15 @@ export function InquiryForm({
   action,
   onSend,
   quotes,
-  dropRef,
-  isDropTarget = false,
+  onAddMemo,
 }: InquiryFormProps) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
   // ボタンが押せなくなる前に 2 回押されても、1 回だけ送る
   const isSendingRef = useRef(false);
   const sending = useMutation({
@@ -79,6 +84,27 @@ export function InquiryForm({
     event.target.value = "";
   }
 
+  // 添えるボタンの真上に出す。メニューは、チャットの枠の外にはみ出してもよいように、画面の一番上の層に出る
+  function placeMenu(event: ToggleEvent<HTMLDivElement>) {
+    const button = attachRef.current;
+    if (event.newState !== "open" || !button) return;
+    const { top, right } = button.getBoundingClientRect();
+    const menu = event.currentTarget;
+    menu.style.bottom = `${window.innerHeight - top + 8}px`;
+    menu.style.right = `${window.innerWidth - right}px`;
+  }
+
+  // 選んだら、開くダイアログやファイルの選択の後ろに残らないように、先にメニューを閉じる
+  function chooseFromMenu(next: () => void) {
+    menuRef.current?.hidePopover?.();
+    next();
+  }
+
+  let attachLabel = "ファイルを添える";
+  if (onAddMemo) attachLabel = "ファイルかメモを添える";
+  let popoverTarget: string | undefined;
+  if (onAddMemo) popoverTarget = menuId;
+
   let failure = refusal;
   if (sending.isError) {
     failure =
@@ -87,12 +113,7 @@ export function InquiryForm({
   }
 
   return (
-    <form
-      ref={dropRef}
-      onSubmit={send}
-      data-over={isDropTarget}
-      className="grid gap-2 rounded-xl outline-accent outline-offset-4 data-[over=true]:outline-2"
-    >
+    <form onSubmit={send} className="grid gap-2">
       {(quotes || files.length > 0) && (
         <ul aria-label="添えるもの" className="flex flex-wrap gap-2">
           {quotes}
@@ -141,15 +162,47 @@ export function InquiryForm({
           className={COMPOSER_TEXT}
         />
         <button
+          ref={attachRef}
           type="button"
-          aria-label="ファイルを添える"
-          title="ファイルを添える"
+          aria-label={attachLabel}
+          title={attachLabel}
           disabled={sending.isPending}
-          onClick={() => fileInputRef.current?.click()}
+          popoverTarget={popoverTarget}
+          onClick={() => {
+            if (!onAddMemo) fileInputRef.current?.click();
+          }}
           className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
         >
           <Paperclip aria-hidden="true" className="size-5" />
         </button>
+        {onAddMemo && (
+          <div
+            ref={menuRef}
+            id={menuId}
+            popover="auto"
+            onBeforeToggle={placeMenu}
+            className="inset-auto m-0 hidden min-w-44 rounded-2xl border border-line bg-panel p-1.5 text-foreground text-sm shadow-md open:grid"
+          >
+            <button
+              type="button"
+              onClick={() =>
+                chooseFromMenu(() => fileInputRef.current?.click())
+              }
+              className={MENU_ITEM}
+            >
+              <FileText aria-hidden="true" className="size-5" />
+              ファイルを追加
+            </button>
+            <button
+              type="button"
+              onClick={() => chooseFromMenu(onAddMemo)}
+              className={MENU_ITEM}
+            >
+              <StickyNote aria-hidden="true" className="size-5" />
+              メモを追加
+            </button>
+          </div>
+        )}
         <button
           type="submit"
           aria-label={action}

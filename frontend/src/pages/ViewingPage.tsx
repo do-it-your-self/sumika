@@ -200,6 +200,16 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
     goTo(viewpoint);
   }
 
+  function enterRoom(viewpoint: Viewpoint) {
+    // 壁紙・家具は、囲んだときの画面を使うので、閉じてから移る
+    if (isEditingImage) {
+      if (!canDiscardUnsaved()) return;
+      forgetNote();
+      setIsEditingImage(false);
+    }
+    goTo(atEyeHeight(viewpoint, eyeHeight));
+  }
+
   function visitObject(objectId: number) {
     // 画面を止めたままだと、移れない
     if (isEditingImage || isMemoOpen) {
@@ -285,9 +295,7 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
                     <HouseMap
                       propertyId={propertyId}
                       scene={scene}
-                      onEnterRoom={(viewpoint) =>
-                        goTo(atEyeHeight(viewpoint, eyeHeight))
-                      }
+                      onEnterRoom={enterRoom}
                     />,
                     mapPlace,
                   )}
@@ -333,21 +341,22 @@ function House({ propertyId, isVisitor, viewing, savedQuality }: HouseProps) {
           この物の場所へ移れませんでした。
         </p>
       )}
-      {/* 右上のメニューの下に、地図、道具のパネル、チャットを並べる。
-          道具のパネルを出している間は、メニューを隠すので、上の端から使う。
+      {/* 左下に、地図を置く。狭い画面では、下の中央のツールバーと重ならないように、その上に置く。
+          指で歩くスティックがある機器では、左下のスティックの上に置く。
+          ペンで囲んでいる間は、地図で移らないように隠す。
+          壁紙・家具を使う間は見せ、地図で部屋を移ると、壁紙・家具を閉じる */}
+      <div
+        ref={setMapPlace}
+        data-held={(isHeld && !isEditingImage) || undefined}
+        className="pointer-events-none absolute bottom-24 left-4 z-10 flex max-h-[calc(100%-12rem)] flex-col justify-end data-held:hidden lg:bottom-4 any-pointer-coarse:bottom-[calc(var(--stick-bottom,1.5rem)+8rem)]"
+      />
+      {/* 右上のメニューの下に、道具のパネルとチャットを並べる。
+          ペンで書くメモのノートを出している間は、メニューを隠すので、上の端から使う。
           下は、幅が足りなければ、ツールバーの上で止める。
           資料のページは、メニューのボタンも覆う */}
       <div
-        className={`pointer-events-none absolute top-28 z-10 flex flex-col items-end gap-2 has-[[data-tool-panel]]:top-4 has-[#source-page]:z-30 portrait:top-40 lg:landscape:top-16 short:top-4 short:flex-row-reverse short:items-start short:has-[[data-tool-panel]]:flex-col short:has-[[data-tool-panel]]:items-end ${columnEdges}`}
+        className={`pointer-events-none absolute top-28 z-10 flex flex-col items-end gap-2 has-[#memo-note]:top-4 has-[#source-page]:z-30 portrait:top-40 lg:landscape:top-16 short:top-4 ${columnEdges}`}
       >
-        <div
-          ref={setMapPlace}
-          data-held={isHeld || undefined}
-          data-tool={hasToolPanel || undefined}
-          // 囲んでいる間は、消すとチャットの大きさが変わるので、場所を残す。
-          // 道具のパネルを出している間は、場所もパネルに譲る
-          className="flex min-h-0 flex-col data-held:invisible data-tool:hidden portrait:max-h-[calc(100dvh-19rem)] short:mt-24 short:h-[calc(100%-6rem)] short:min-w-40 short:items-end"
-        />
         <div ref={setNotePlace} className="contents" />
         <HouseChat
           propertyId={propertyId}

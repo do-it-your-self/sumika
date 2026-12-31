@@ -20,7 +20,6 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
-    "@dnd-kit/core": "^6.3.1",
     "@fontsource/zen-maru-gothic": "^6.0.1",
     "@sparkjsdev/spark": "^2.4.0",
     "@tanstack/react-query": "^5.108.9",

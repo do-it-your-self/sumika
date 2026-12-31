@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Map as MapIcon } from "lucide-react";
+import { Map as MapIcon, Minus } from "lucide-react";
 import { useState } from "react";
 import type { HouseMap as HouseMapDetail } from "../api";
 import { getHouseMapOptions } from "../api/@tanstack/react-query.gen";
@@ -50,6 +50,15 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   const [isOpen, setIsOpen] = useState(hasRoomForMap);
   const { room, floor } = useCurrentPlace(scene, map);
   const { floor_heights_m, floor_plans, rooms } = map;
+  // 閉じている間は、地図のアイコンのボタンを左に置く。開いている間は、チャットと同じく、右上でたたむ。
+  // 押したボタンから選んだ状態が外れないように、同じボタンの並びとアイコンだけを替える
+  let ToggleIcon = MapIcon;
+  let toggleOrder = "";
+  if (isOpen) {
+    ToggleIcon = Minus;
+    // 地図の枠の余白に食い込ませて、右上の角に寄せる
+    toggleOrder = "order-last -mt-1.5 -mr-1.5 ml-auto";
+  }
   const pictures = useQuery({
     queryKey: ["floor-pictures", propertyId, floor_heights_m],
     queryFn: () => drawFloors(scene.splats, floor_heights_m),
@@ -69,20 +78,24 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
       aria-label="家の地図"
       className="pointer-events-auto grid max-h-full gap-2 overflow-y-auto overflow-x-hidden rounded-lg bg-panel shadow-md p-2 text-sm"
     >
-      <div className="flex items-center gap-2">
-        <p aria-live="polite" className="max-w-48 flex-1 truncate font-bold">
-          {room?.name}
-        </p>
+      {/* 部屋の名前が無いときは、ボタンだけにして、アイコンを枠の中央に置く */}
+      <div className="flex items-center">
         <button
           type="button"
           aria-label={describeToggle(isOpen)}
           title={describeToggle(isOpen)}
           aria-expanded={isOpen}
           onClick={() => setIsOpen(!isOpen)}
-          className="grid size-9 place-content-center rounded-md hover:bg-foreground/10"
+          className={`grid size-9 place-content-center rounded-md hover:bg-foreground/10 ${toggleOrder}`}
         >
-          <MapIcon className="size-5" aria-hidden />
+          <ToggleIcon className="size-5" aria-hidden />
         </button>
+        <p
+          aria-live="polite"
+          className="max-w-48 flex-1 truncate font-bold not-empty:px-2"
+        >
+          {room?.name}
+        </p>
       </div>
       {isOpen && (
         <FloorMap

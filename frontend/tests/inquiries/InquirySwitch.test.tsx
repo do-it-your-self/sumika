@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { InquiryMessageDetail } from "../../src/api";
+import type { InquiryMessageDetail, MemoDetail } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { InquirySwitch } from "../../src/inquiries/InquirySwitch";
 import { createQueryClient } from "../../src/query-client";
@@ -14,6 +20,8 @@ const PLAN = "図面.pdf";
 let messages: InquiryMessageDetail[];
 let sent: string[];
 let sentFiles: string[];
+let sentMemoIds: number[];
+let memos: MemoDetail[];
 let isRefused: boolean;
 
 function message(
@@ -31,9 +39,28 @@ function message(
   };
 }
 
+function memo(id: number, name: string): MemoDetail {
+  return {
+    id,
+    text: "",
+    note_strokes: [],
+    images: [],
+    strokes: [],
+    viewpoint: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 },
+    anchor: [0, 0, 0],
+    object: { id, label: { label_id: id, name, ja: name, kind: "thing" } },
+    has_edited_picture: false,
+    created_at: "2026-01-01T00:00:00Z",
+  };
+}
+
 // jsdom には、ダイアログを開く動きが無い
 HTMLDialogElement.prototype.showModal = function showModal() {
   this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
 };
 URL.createObjectURL = () => "blob:file";
 URL.revokeObjectURL = () => {};
@@ -42,13 +69,20 @@ beforeEach(() => {
   messages = [];
   sent = [];
   sentFiles = [];
+  sentMemoIds = [];
+  memos = [];
   isRefused = false;
   client.setConfig({
     baseUrl: "http://localhost",
     fetch: async (input) => {
       const request = input as Request;
       const { pathname } = new URL(request.url);
-      if (pathname === "/api/properties/7/memos") return Response.json([]);
+      if (pathname === "/api/properties/7/memos") return Response.json(memos);
+      if (/^\/api\/memos\/\d+\/thumbnail$/.test(pathname)) {
+        return new Response("JPEG", {
+          headers: { "Content-Type": "image/jpeg" },
+        });
+      }
       if (pathname === "/api/properties/7/inquiry-files/1") {
         return new Response("%PDF-", {
           headers: { "Content-Type": "application/pdf" },
@@ -56,9 +90,10 @@ beforeEach(() => {
       }
       expect(pathname).toBe("/api/properties/7/inquiry-messages");
       if (request.method === "GET") return Response.json(messages);
-      const { body, fileTypes } = await readForm(request);
+      const { body, fileTypes, memoIds } = await readForm(request);
       sent.push(body);
       sentFiles.push(...fileTypes);
+      sentMemoIds.push(...memoIds);
       if (isRefused) {
         const detail = "URL が使えないか、パスワードが違います";
         return Response.json({ detail }, { status: 404 });
@@ -89,7 +124,10 @@ async function readForm(request: Request) {
   const fileTypes = [
     ...raw.matchAll(/name="files"[^\r]*\r\nContent-Type: ([^\r]+)/g),
   ].map(([, type]) => type);
-  return { body: body.replaceAll("\r\n", "\n"), fileTypes };
+  const memoIds = [...raw.matchAll(/name="memo_ids"\r\n\r\n(\d+)/g)].map(
+    ([, id]) => Number(id),
+  );
+  return { body: body.replaceAll("\r\n", "\n"), fileTypes, memoIds };
 }
 
 afterEach(() => {
@@ -264,4 +302,54 @@ test("PDF でも画像でもないファイルは、添えずに理由を出す"
     "disabled",
     true,
   );
+});
+
+// jsdom には、ポップオーバーを開く動きが無いので、閉じたままのメニューの中のボタンを押す
+const pressInMenu = (name: string) =>
+  user.click(screen.getByRole("button", { name, hidden: true }));
+
+test("添えるボタンからメモを選んで引用し、メモの番号も送る", async () => {
+  memos = [memo(3, "塀"), memo(4, "郵便受け")];
+  open();
+  await press("担当者に問い合わせる");
+  await user.click(
+    await screen.findByRole("button", { name: "ファイルかメモを添える" }),
+  );
+  await pressInMenu("メモを追加");
+  const dialog = await screen.findByRole("dialog", {
+    name: "引用するメモを選ぶ",
+  });
+  await user.click(within(dialog).getByRole("button", { name: /塀のメモ/ }));
+  await user.click(within(dialog).getByRole("button", { name: "引用する" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("list", { name: "添えるもの" }).textContent).toBe(
+    "塀のメモ",
+  );
+  await press("送信");
+  await waitFor(() => expect(sentMemoIds).toEqual([3]));
+});
+
+test("メモは 5 つまで選べ、選び終えずに閉じると、引用するメモは変わらない", async () => {
+  memos = [1, 2, 3, 4, 5, 6].map((id) => memo(id, `物${id}`));
+  open();
+  await press("担当者に問い合わせる");
+  await user.click(
+    await screen.findByRole("button", { name: "ファイルかメモを添える" }),
+  );
+  await pressInMenu("メモを追加");
+  const dialog = await screen.findByRole("dialog", {
+    name: "引用するメモを選ぶ",
+  });
+  const card = (id: number) =>
+    within(dialog).getByRole<HTMLButtonElement>("button", {
+      name: new RegExp(`物${id}のメモ`),
+    });
+  for (const id of [1, 2, 3, 4, 5]) await user.click(card(id));
+
+  expect(card(6).disabled).toBe(true);
+  within(dialog).getByText("メモは、1 回に 5 つまで引用できます");
+  await user.click(within(dialog).getByRole("button", { name: "閉じる" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("list", { name: "添えるもの" })).toBeNull();
 });

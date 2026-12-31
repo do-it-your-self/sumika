@@ -80,7 +80,7 @@ export function HouseChat({
         aria-label="チャット"
         hidden={!isOpen}
         data-open={isOpen || undefined}
-        className={`pointer-events-auto flex w-88 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
+        className={`pointer-events-auto flex w-100 max-w-full flex-col overflow-hidden rounded-2xl bg-panel shadow-md text-sm motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`}
       >
         {isCollapsed && (
           <CollapsedHeader

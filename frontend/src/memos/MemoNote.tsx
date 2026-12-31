@@ -79,7 +79,7 @@ export function MemoNote({
   if (isFull) pasteLabel = `画像は ${MAX_IMAGES} 枚まで`;
   let height = "min-h-0 grow";
   if (isCollapsed) height = "min-h-14 grow-0";
-  let frame = `w-88 max-w-full basis-0 rounded-2xl shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`;
+  let frame = `w-100 max-w-full basis-0 rounded-2xl shadow-md motion-safe:animate-emerge motion-safe:transition-[flex-grow,min-height] motion-safe:duration-150 ${height}`;
   let role: "dialog" | undefined;
   if (isFloating) {
     // 付箋が、その場所で大きくなったように見せる
