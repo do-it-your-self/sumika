@@ -41,9 +41,10 @@ export function ChatPage() {
 
   return (
     <AttachmentSourceContext value={companySource}>
+      {/* 画面の枠の上の余白（24px）を 8px 詰めて、メニューとの間を、列のあいだ（16px）にそろえる */}
       <div
         data-collapsed={isCollapsed}
-        className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
+        className="grid h-[calc(100dvh-10rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 sm:-mt-2 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
       >
         <div
           data-chosen={propertyId !== undefined}
