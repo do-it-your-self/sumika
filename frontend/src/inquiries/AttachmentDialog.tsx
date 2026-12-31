@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import type { InquiryFileDetail, QuotedMemo } from "../api";
+import { useEffect, useId, useRef } from "react";
+import type { QuotedMemo } from "../api";
 import { describeTime } from "../describe-time";
 import { StrokesPicture } from "../handwriting/StrokesPicture";
 import { MemoMarkdown } from "../memos/MemoMarkdown";
@@ -9,6 +9,7 @@ import { BlobImage } from "../photos/BlobImage";
 import type { Attachment } from "./Attachments";
 import { MemoThumbnail } from "./Attachments";
 import { useAttachmentSource } from "./attachment-source";
+import { FileView } from "./FileView";
 
 interface AttachmentDialogProps {
   attachment: Attachment;
@@ -54,37 +55,11 @@ export function AttachmentDialog({
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {attachment.kind === "file" && <OpenedFile file={attachment.file} />}
+          {attachment.kind === "file" && <FileView file={attachment.file} />}
           {attachment.kind === "memo" && <OpenedMemo memo={attachment.memo} />}
         </div>
       </div>
     </dialog>
-  );
-}
-
-function OpenedFile({ file }: { file: InquiryFileDetail }) {
-  const content = useAttachmentSource().useFile(file.id);
-  const url = useBlobUrl(content.data);
-
-  if (content.isError) {
-    return (
-      <p role="alert" className="p-6 text-alert">
-        ファイルを開けませんでした。時間をおいて、もう一度開いてください
-      </p>
-    );
-  }
-  if (!url) return <p className="p-6 text-foreground/70">読み込んでいます</p>;
-  if (file.content_type === "application/pdf") {
-    return (
-      <iframe src={url} title={file.original_name} className="size-full" />
-    );
-  }
-  return (
-    <img
-      src={url}
-      alt={file.original_name}
-      className="size-full bg-black object-contain"
-    />
   );
 }
 
@@ -143,16 +118,4 @@ function NoteImage({ memoId, imageId }: { memoId: number; imageId: string }) {
       className="h-40 w-auto rounded"
     />
   );
-}
-
-/** 画面で開ける、Blob の URL。閉じたら捨てる。 */
-function useBlobUrl(blob: Blob | undefined) {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!blob) return;
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [blob]);
-  return url;
 }

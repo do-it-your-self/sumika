@@ -1,6 +1,7 @@
 import { PanelLeftClose, PanelLeftOpen, StickyNote } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
+import type { InquiryFileDetail } from "../api";
 import { COLUMN_HEADER } from "../company-chat/column-header";
 import { RoomAttachments } from "../company-chat/RoomAttachments";
 import { RoomList } from "../company-chat/RoomList";
@@ -21,6 +22,8 @@ import { readReason } from "../property-documents/explain-failure";
  * 左に物件の一覧、中央にやり取り、右に引用されたメモと添えられたファイルを出す。
  * 物件の一覧は、見出しのボタンで、ボタンだけの幅にたためる。
  * メモとファイルの列は、閉じられ、左の仕切りをドラッグして幅を変えられる。
+ * 添えられたファイルは、メモとファイルの列が出ている広い画面では、その列いっぱいに開く。
+ * 列が出ない狭い画面と、引用されたメモは、ダイアログで開く。
  * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。一覧をたたむボタンも出さない。
  */
 export function ChatPage() {
@@ -30,8 +33,31 @@ export function ChatPage() {
     (room) => room.property_id === Number(propertyId),
   );
   const [opened, setOpened] = useState<Attachment>();
+  // 列の中で開いているファイル。物件を替えたら出さない
+  const [viewing, setViewing] = useState<{
+    propertyId: number;
+    file: InquiryFileDetail;
+  }>();
   const { isCollapsed, toggle } = useCollapsedRooms();
   const attachments = useAttachmentsPanel();
+  let viewingFile: InquiryFileDetail | undefined;
+  if (chosen && viewing?.propertyId === chosen.property_id) {
+    viewingFile = viewing.file;
+  }
+
+  function open(attachment: Attachment) {
+    if (attachment.kind === "file" && chosen && showsSideColumn()) {
+      attachments.open();
+      setViewing({ propertyId: chosen.property_id, file: attachment.file });
+      return;
+    }
+    setOpened(attachment);
+  }
+
+  function closeSideColumn() {
+    setViewing(undefined);
+    attachments.close();
+  }
   let toggleName = "物件の一覧をたたむ";
   let ToggleIcon = PanelLeftClose;
   if (isCollapsed) {
@@ -104,15 +130,17 @@ export function ChatPage() {
               <RoomThread
                 key={chosen.property_id}
                 room={chosen}
-                onOpen={setOpened}
+                onOpen={open}
               />
               {attachments.isOpen && (
                 <RoomAttachments
                   room={chosen}
-                  onOpen={setOpened}
+                  onOpen={open}
                   width={attachments.width}
                   onResize={attachments.resize}
-                  onClose={attachments.close}
+                  onClose={closeSideColumn}
+                  viewing={viewingFile}
+                  onBack={() => setViewing(undefined)}
                 />
               )}
               {!attachments.isOpen && (
@@ -138,4 +166,9 @@ export function ChatPage() {
       )}
     </AttachmentSourceContext>
   );
+}
+
+/** メモとファイルの列が出る幅（xl、1280px 以上）か。 */
+function showsSideColumn() {
+  return window.matchMedia?.("(min-width: 80rem)").matches === true;
 }
