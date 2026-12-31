@@ -83,6 +83,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -195,4 +196,20 @@ test("メモもファイルも無ければ、右の列にそう出す", async ()
     name: "メモとファイル",
   });
   expect(sidebar.textContent).toContain("まだありません");
+});
+
+test("物件の一覧をたたむと、開き直しても、たたんだままにする", async () => {
+  open("/chat/7");
+  const fold = await screen.findByRole("button", {
+    name: "物件の一覧をたたむ",
+  });
+  expect(fold.getAttribute("aria-expanded")).toBe("true");
+
+  await user.click(fold);
+
+  const unfold = screen.getByRole("button", { name: "物件の一覧を広げる" });
+  expect(unfold.getAttribute("aria-expanded")).toBe("false");
+  cleanup();
+  open("/chat/7");
+  await screen.findByRole("button", { name: "物件の一覧を広げる" });
 });

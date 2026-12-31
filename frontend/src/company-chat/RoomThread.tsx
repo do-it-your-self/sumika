@@ -22,15 +22,13 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
 
   return (
     <section
-      aria-labelledby="room-heading"
+      aria-label={room.property_name}
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col text-sm/relaxed"
     >
-      <div className={COLUMN_HEADER}>
-        {/* 広い画面では、物件の一覧が横に出ている */}
-        <BackLink to="/chat" name="物件の一覧へ戻る" className="md:hidden" />
-        <h2 id="room-heading" className="truncate">
-          {room.property_name}
-        </h2>
+      {/* 広い画面では、物件の一覧が横に出ていて、選んだ物件が分かるので、見出しを出さない */}
+      <div className={`${COLUMN_HEADER} md:hidden`}>
+        <BackLink to="/chat" name="物件の一覧へ戻る" />
+        <h2 className="truncate">{room.property_name}</h2>
       </div>
       <div
         ref={listRef}
@@ -38,7 +36,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
         aria-label="問い合わせと返信"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードで選んで、矢印キーで読み進める
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 -outline-offset-2"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 -outline-offset-2 md:pt-4"
       >
         <InquiryMessages
           messages={room.messages}

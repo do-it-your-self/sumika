@@ -1,9 +1,11 @@
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { COLUMN_HEADER } from "../company-chat/column-header";
 import { RoomAttachments } from "../company-chat/RoomAttachments";
 import { RoomList } from "../company-chat/RoomList";
 import { RoomThread } from "../company-chat/RoomThread";
+import { useCollapsedRooms } from "../company-chat/use-collapsed-rooms";
 import { useInquiryRooms } from "../company-chat/use-inquiry-rooms";
 import { AttachmentDialog } from "../inquiries/AttachmentDialog";
 import type { Attachment } from "../inquiries/Attachments";
@@ -16,7 +18,8 @@ import { readReason } from "../property-documents/explain-failure";
 /**
  * 不動産会社の担当者が、問い合わせを読んで返信する画面。
  * 左に物件の一覧、中央にやり取り、右に引用されたメモと添えられたファイルを出す。
- * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。
+ * 物件の一覧は、見出しのボタンで、ボタンだけの幅にたためる。
+ * 狭いときは、一覧かやり取りの片方だけを出し、右の列は出さない。一覧をたたむボタンも出さない。
  */
 export function ChatPage() {
   const { propertyId } = useParams();
@@ -25,28 +28,58 @@ export function ChatPage() {
     (room) => room.property_id === Number(propertyId),
   );
   const [opened, setOpened] = useState<Attachment>();
+  const { isCollapsed, toggle } = useCollapsedRooms();
+  let toggleName = "物件の一覧をたたむ";
+  let ToggleIcon = PanelLeftClose;
+  if (isCollapsed) {
+    toggleName = "物件の一覧を広げる";
+    ToggleIcon = PanelLeftOpen;
+  }
 
   return (
     <AttachmentSourceContext value={companySource}>
-      <div className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
+      <div
+        data-collapsed={isCollapsed}
+        className="grid h-[calc(100dvh-10.5rem)] max-sm:h-[calc(100dvh-14.5rem)] min-h-96 grid-rows-[minmax(0,1fr)] gap-4 md:grid-cols-[18rem_minmax(0,1fr)] md:data-[collapsed=true]:grid-cols-[3rem_minmax(0,1fr)]"
+      >
         <div
           data-chosen={propertyId !== undefined}
-          className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-panel data-[chosen=true]:max-md:hidden"
+          data-collapsed={isCollapsed}
+          className="group flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] border border-line bg-panel data-[chosen=true]:max-md:hidden"
         >
-          <div className={COLUMN_HEADER}>
-            <h1>チャット</h1>
+          <div
+            className={`${COLUMN_HEADER} md:group-data-[collapsed=true]:justify-center md:group-data-[collapsed=true]:border-b-0 md:group-data-[collapsed=true]:px-0`}
+          >
+            <button
+              type="button"
+              aria-label={toggleName}
+              title={toggleName}
+              aria-expanded={!isCollapsed}
+              aria-controls="chat-rooms"
+              onClick={toggle}
+              // アイコンの左端を、下の物件の名前の左端にそろえる
+              className="-ml-2 grid size-8 shrink-0 place-items-center rounded-lg hover:bg-foreground/10 max-md:hidden md:group-data-[collapsed=true]:ml-0"
+            >
+              <ToggleIcon aria-hidden="true" className="size-[18px]" />
+            </button>
+            <h1 className="md:group-data-[collapsed=true]:hidden">チャット</h1>
           </div>
-          {rooms.isLoadingError && (
-            <p role="alert" className="px-4 py-3 text-alert">
-              {readReason(rooms.error) ??
-                "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
-            </p>
-          )}
-          {rooms.data && (
-            <div className="min-h-0 overflow-y-auto">
-              <RoomList rooms={rooms.data} />
-            </div>
-          )}
+          <div
+            id="chat-rooms"
+            className="flex min-h-0 flex-col md:group-data-[collapsed=true]:hidden"
+          >
+            {rooms.isLoadingError && (
+              <p role="alert" className="px-4 py-3 text-alert">
+                {readReason(rooms.error) ??
+                  "問い合わせを読み込めませんでした。時間をおいて、画面を読み込み直してください"}
+              </p>
+            )}
+            {rooms.data && (
+              <div className="min-h-0 overflow-y-auto">
+                <RoomList rooms={rooms.data} />
+              </div>
+            )}
+          </div>
         </div>
         {/* やり取りと、メモとファイルの列は、1 枚のカードにして、縦の線で区切る。
             カードは背景とほぼ同じ白なので、枠の線で見分けられるようにする */}
