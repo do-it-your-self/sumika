@@ -1,5 +1,10 @@
+import { ArrowUp } from "lucide-react";
 import { type KeyboardEvent, type SubmitEvent, useState } from "react";
-import { SendButton } from "../send-button/SendButton";
+import {
+  COMPOSER_BOX,
+  COMPOSER_SEND,
+  COMPOSER_TEXT,
+} from "../composer-tray/ComposerTray";
 
 interface QuestionFormProps {
   /** 前の質問に答えている間は送れない */
@@ -19,7 +24,7 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
   }
 
   return (
-    <form onSubmit={send} className="flex items-end gap-2">
+    <form onSubmit={send} className={COMPOSER_BOX}>
       <textarea
         aria-label="この家についての質問"
         placeholder="この家について質問する"
@@ -29,10 +34,17 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
         value={question}
         onChange={(event) => setQuestion(event.target.value)}
         onKeyDown={sendWithEnter}
-        // 文字が 16px より小さいと、iPhone では、押したときに画面が拡大される
-        className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none rounded-lg bg-field px-3.5 py-2.5 text-base placeholder:text-foreground/60"
+        className={COMPOSER_TEXT}
       />
-      <SendButton label="送信" disabled={!canSend} />
+      <button
+        type="submit"
+        aria-label="送信"
+        title="送信"
+        disabled={!canSend}
+        className={COMPOSER_SEND}
+      >
+        <ArrowUp aria-hidden="true" className="size-5" />
+      </button>
     </form>
   );
 }

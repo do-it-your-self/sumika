@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef } from "react";
 import type { DocumentPage } from "../api";
 import { CircledPlaces } from "../circling/CircledPlaces";
+import { ComposerTray } from "../composer-tray/ComposerTray";
 import { Answer } from "./Answer";
 import { Question } from "./Question";
 import { QuestionForm } from "./QuestionForm";
@@ -89,14 +90,19 @@ export function ChatPanel({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 gap-3 overflow-y-auto p-4 pt-2">
+      {/* 台の左右と下の線は、横にはみ出した分を切って隠す */}
+      <div className="grid min-h-0 gap-3 overflow-x-hidden overflow-y-auto pt-2">
         {!earlier.isPending && exchanges.length === 0 && (
-          <Examples onAsk={ask} />
+          <div className="px-4">
+            <Examples onAsk={ask} />
+          </div>
         )}
-        <QuestionForm isAnswering={isAnswering} onAsk={ask} />
-        <p className="text-foreground/70 text-xs">
-          AI が答えます。答えが間違っていることもあります。
-        </p>
+        <ComposerTray className="grid gap-2">
+          <QuestionForm isAnswering={isAnswering} onAsk={ask} />
+          <p className="px-2 text-foreground/70 text-xs">
+            AI が答えます。答えが間違っていることもあります。
+          </p>
+        </ComposerTray>
       </div>
     </div>
   );

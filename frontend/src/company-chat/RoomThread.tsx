@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import type { InquiryRoom } from "../api";
 import { BackLink } from "../back-arrow/BackArrow";
+import { ComposerTray } from "../composer-tray/ComposerTray";
 import { useFollowEnd } from "../house-chat/use-follow-end";
 import type { OpenAttachment } from "../inquiries/Attachments";
 import { InquiryForm } from "../inquiries/InquiryForm";
@@ -45,9 +46,8 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
           onOpen={onOpen}
         />
       </div>
-      {/* 返信の欄は、列の左右の端まで広がり、上の 2 つの角だけが丸い白い台に載せ、その上辺でやり取りと区切る。
-          台の左右と下の線は、カードの枠線と、右の列との縦線に 1px 重ねて、線が太くならないようにする */}
-      <div className="-mx-px -mb-px mt-2 rounded-t-[24px] rounded-b-[18px] border border-line border-b-0 bg-panel p-2.5 xl:group-data-[side=true]/card:rounded-br-none">
+      {/* 台の右の線は、右の列との縦線に重ねる */}
+      <ComposerTray className="mt-2">
         {room.can_reply && (
           <InquiryForm label="返信を書く" action="返信する" onSend={reply} />
         )}
@@ -56,7 +56,7 @@ export function RoomThread({ room, onOpen }: RoomThreadProps) {
             内見用の URL が無効なので、返信しても相手は読めません。
           </p>
         )}
-      </div>
+      </ComposerTray>
     </section>
   );
 }

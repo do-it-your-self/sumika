@@ -49,8 +49,8 @@ export function InquiryPanel({
             onOpen={setOpened}
           />
         </div>
-        <div className="grid gap-2 p-4 pt-2">
-          <p className="text-foreground/70 text-xs">
+        <div className="grid gap-2 overflow-x-hidden pt-2">
+          <p className="px-4 text-foreground/70 text-xs">
             返信はここに出ます。
             {isVisitor && "同じ URL を開いた人も、このやり取りを読めます。"}
           </p>
