@@ -59,7 +59,10 @@ async def narrow_down(
     question: ChatQuestion,
     history: list[ChatTurn],
 ) -> Evidence:
-    """資料が短ければ、そのまま返す。長ければ、質問に関係する節だけにする。"""
+    """資料が短ければ、そのまま返す。長ければ、質問に関係する節だけにする。
+
+    1 つも見つからなければ、家の概要が書かれていることの多い、前の方の節にする。
+    """
     length = sum(len(document.body) for document in evidence.documents)
     if length <= settings.chat_whole_documents_length:
         return evidence
@@ -75,7 +78,8 @@ async def narrow_down(
     found = set(_merge(rankings)[:CHOSEN])
     if chosen:
         found.update(number for number in chosen.numbers[:CHOSEN] if 0 <= number < len(sections))
-    documents = gather_into_documents(sections[number] for number in sorted(found))
+    numbers = sorted(found) or range(min(CHOSEN, len(sections)))
+    documents = gather_into_documents(sections[number] for number in numbers)
     return replace(evidence, documents=documents)
 
 

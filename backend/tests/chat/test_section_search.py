@@ -78,7 +78,7 @@ def test_short_documents_are_given_whole(ai: FakeAi, monkeypatch: pytest.MonkeyP
             },
         ),
         # 無い番号は、使わない
-        ("お湯は出る？", [], [-1, 4], {}),
+        ("食洗機は？", [], [-1, 4], {11: "# 1 階\n## 台所\n食洗機は無い。"}),
     ],
 )
 def test_only_related_sections_are_given(
@@ -87,6 +87,29 @@ def test_only_related_sections_are_given(
     ai.will_suggest(words, numbers)
 
     assert bodies(search(ai, question)) == found
+
+
+@pytest.mark.parametrize(
+    ("body", "question"),
+    [("# 居間\nＬＤＫは２０畳。", "LDKは？"), ("# 居間\nLDKは20畳。", "ＬＤＫは？")],
+)
+def test_full_width_and_half_width_letters_are_the_same(ai: FakeAi, body: str, question: str):
+    ai.will_suggest([], [])
+    # 見つからないときに渡す、前の方の節には入らない所に置く
+    filler = "".join(f"# 部屋 {number}\n窓がある。\n" for number in range(section_search.CHOSEN))
+    evidence = Evidence([HouseDocument(id=1, title="資料", body=filler + body)], [])
+
+    assert bodies(search(ai, question, evidence)) == {1: body}
+
+
+def test_beginning_is_given_when_nothing_is_found(ai: FakeAi):
+    body = "\n".join(f"# 部屋 {number}\n窓がある。" for number in range(100))
+    ai.will_suggest([], [])
+
+    found = search(ai, "どう？", Evidence([HouseDocument(id=1, title="部屋", body=body)], []))
+
+    expected = [f"# 部屋 {number}\n窓がある。" for number in range(section_search.CHOSEN)]
+    assert bodies(found) == {1: "\n\n".join(expected)}
 
 
 def test_excerpt_is_told_to_the_ai(ai: FakeAi):

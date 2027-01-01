@@ -1,6 +1,7 @@
 """言葉の一致で、質問に近い文を探す。"""
 
 import math
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable
 
@@ -43,5 +44,7 @@ class WordMatcher:
 
 
 def _pairs_of(text: str) -> list[str]:
-    letters = "".join(letter for letter in text.lower() if letter.isalnum())
+    # 「ＬＤＫ」と「LDK」のような、全角と半角の違いを無くす
+    normalized = unicodedata.normalize("NFKC", text).lower()
+    letters = "".join(letter for letter in normalized if letter.isalnum())
     return [letters[start : start + 2] for start in range(len(letters) - 1)]
