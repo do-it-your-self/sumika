@@ -15,6 +15,8 @@ interface ChatPanelProps {
   conversation: Conversation;
   /** チャットが画面に出ている */
   isShown: boolean;
+  /** 答えきれなかった質問を、担当者に問い合わせるとき */
+  onInquire: (question: string) => void;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -23,6 +25,7 @@ interface ChatPanelProps {
 export function ChatPanel({
   conversation,
   isShown,
+  onInquire,
   onVisitObject,
   onOpenPage,
 }: ChatPanelProps) {
@@ -84,6 +87,9 @@ export function ChatPanel({
               isLatest={exchange === exchanges.at(-1)}
               onStop={stop}
               onAskAgain={askAgain}
+              onInquire={() => {
+                if (exchange.question) onInquire(exchange.question);
+              }}
               onVisitObject={onVisitObject}
               onOpenPage={onOpenPage}
             />

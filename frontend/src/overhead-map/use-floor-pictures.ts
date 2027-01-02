@@ -1,7 +1,6 @@
-import { PackedSplats, SplatFileType } from "@sparkjsdev/spark";
 import { useEffect, useState } from "react";
-import { download, type FetchFile } from "../house-viewer/download";
 import { drawFloors, type FloorPicture } from "./draw-floors";
+import type { HouseSplatsState } from "./use-house-splats";
 
 export type FloorPicturesState =
   | { status: "loading" }
@@ -10,46 +9,27 @@ export type FloorPicturesState =
 
 const LOADING: FloorPicturesState = { status: "loading" };
 
-/**
- * 家の Splat を読み込み、床の高さごとに、上から見た図を描く。
- * fetchSplat か floorHeights が別のものに替わると、読み直す。
- */
+/** 読み込んだ家から、床の高さごとに、上から見た図を描く。floorHeights が別のものに替わると、描き直す。 */
 export function useFloorPictures(
-  fetchSplat: FetchFile,
+  house: HouseSplatsState,
   floorHeights: number[],
 ): FloorPicturesState {
   const [state, setState] = useState(LOADING);
 
   useEffect(() => {
-    const leaving = new AbortController();
-    const { signal } = leaving;
-
-    function show(next: FloorPicturesState) {
-      if (!signal.aborted) setState(next);
+    if (house.status !== "ready") {
+      setState({ status: house.status });
+      return;
     }
-
-    const load = async () => {
-      try {
-        const fileBytes = await download(fetchSplat, signal);
-        const splats = new PackedSplats({
-          fileBytes,
-          fileType: SplatFileType.PCSOGSZIP,
-        });
-        await splats.initialized;
-        if (signal.aborted) return;
-        const pictures = await drawFloors(splats, floorHeights);
-        show({ status: "ready", pictures });
-      } catch (error) {
-        if (signal.aborted) return;
-        console.error(error);
-        show({ status: "failed" });
-      }
+    let isLeaving = false;
+    setState(LOADING);
+    void drawFloors(house.splats, floorHeights).then((pictures) => {
+      if (!isLeaving) setState({ status: "ready", pictures });
+    });
+    return () => {
+      isLeaving = true;
     };
-    show(LOADING);
-    void load();
-
-    return () => leaving.abort();
-  }, [fetchSplat, floorHeights]);
+  }, [house, floorHeights]);
 
   return state;
 }

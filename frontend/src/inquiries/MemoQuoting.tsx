@@ -5,7 +5,11 @@ import { ComposerTray } from "../composer-tray/ComposerTray";
 import { nameMemo } from "../memos/memo-name";
 import { useMemos } from "../memos/use-memos";
 import { MemoThumbnail } from "./Attachments";
-import { InquiryForm, type MessageDraft } from "./InquiryForm";
+import {
+  InquiryForm,
+  type MessageDraft,
+  type PassedQuestion,
+} from "./InquiryForm";
 import { MemoPicker } from "./MemoPicker";
 import type { QuotingDraft } from "./use-own-inquiry";
 
@@ -19,6 +23,7 @@ interface MemoQuotingProps {
   /** ボタンの名前 */
   action: string;
   onSend: (draft: QuotingDraft) => Promise<unknown>;
+  passedQuestion?: PassedQuestion;
 }
 
 /** 内見している人が、この物件に残したメモを選んで、問い合わせに引用する。 */
@@ -27,6 +32,7 @@ export function MemoQuoting({
   label,
   action,
   onSend,
+  passedQuestion,
 }: MemoQuotingProps) {
   const { memos } = useMemos(propertyId);
   const [chosenIds, setChosenIds] = useState<number[]>([]);
@@ -65,6 +71,7 @@ export function MemoQuoting({
         onSend={send}
         quotes={quotes}
         onAddMemo={addMemo}
+        passedQuestion={passedQuestion}
       />
       {isPicking && (
         <MemoPicker

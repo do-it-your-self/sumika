@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type SubmitEvent,
   type ToggleEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -27,6 +28,11 @@ export interface MessageDraft {
   files: File[];
 }
 
+/** AI チャットから渡された質問。同じ文でも、渡すたびに別のオブジェクトにする。 */
+export interface PassedQuestion {
+  text: string;
+}
+
 interface InquiryFormProps {
   /** 入力欄の名前 */
   label: string;
@@ -37,6 +43,8 @@ interface InquiryFormProps {
   quotes?: ReactNode;
   /** 引用するメモを選ぶ。渡すと、添えるボタンで、ファイルかメモかを選ぶ */
   onAddMemo?: () => void;
+  /** 渡されると、入力欄に入れて、直せるように選ぶ */
+  passedQuestion?: PassedQuestion;
 }
 
 /** 問い合わせや返信を書いて送る欄。送れなかったときは、書いた文と添えたファイルを残す。 */
@@ -46,11 +54,13 @@ export function InquiryForm({
   onSend,
   quotes,
   onAddMemo,
+  passedQuestion,
 }: InquiryFormProps) {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [refusal, setRefusal] = useState<string>();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const attachRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -66,6 +76,13 @@ export function InquiryForm({
       isSendingRef.current = false;
     },
   });
+
+  useEffect(() => {
+    if (!passedQuestion) return;
+    setBody((written) => addQuestion(written, passedQuestion.text));
+    textRef.current?.focus();
+  }, [passedQuestion]);
+
   const isEmpty = body.trim() === "" && files.length === 0 && !quotes;
 
   function send(event: SubmitEvent<HTMLFormElement>) {
@@ -152,6 +169,7 @@ export function InquiryForm({
         />
         {/* 人に届く文は取り消せないので、Enter では送らず、改行にする */}
         <textarea
+          ref={textRef}
           aria-label={label}
           placeholder={label}
           rows={1}
@@ -220,4 +238,11 @@ export function InquiryForm({
       )}
     </form>
   );
+}
+
+/** 書きかけの文は残し、その後ろに質問を足す。もう入っている質問は、足さない。 */
+function addQuestion(written: string, question: string) {
+  if (written.trim() === "") return question;
+  if (written.includes(question)) return written;
+  return `${written}\n${question}`;
 }

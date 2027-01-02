@@ -1,6 +1,7 @@
 import { BotMessageSquare, Headset } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { createPortal } from "react-dom";
+import type { PassedQuestion } from "./InquiryForm";
 import { InquiryPanel } from "./InquiryPanel";
 import { useOwnInquiry } from "./use-own-inquiry";
 
@@ -14,6 +15,7 @@ interface InquirySwitchProps {
   onSwitch: (isInquiring: boolean) => void;
   /** 切り替えのボタンを置く所（チャットの見出しの中） */
   buttonPlace: HTMLElement | null;
+  passedQuestion?: PassedQuestion;
   /** AI とのチャット */
   children: ReactNode;
 }
@@ -27,16 +29,17 @@ export function InquirySwitch({
   isInquiring,
   onSwitch,
   buttonPlace,
+  passedQuestion,
   children,
 }: InquirySwitchProps) {
   const inquiry = useOwnInquiry(propertyId);
 
-  function showInquiry() {
-    if (isInquiring) return;
-    // 内見している間に届いた返信も出す
-    inquiry.refetch();
-    onSwitch(true);
-  }
+  const { refetch } = inquiry;
+
+  // 内見している間に届いた返信も出す
+  useEffect(() => {
+    if (isInquiring) refetch();
+  }, [isInquiring, refetch]);
 
   // 読んだかどうかは分からないので、次に書くまで、返信ありにする
   const hasReply = inquiry.messages.at(-1)?.sender === "company";
@@ -67,7 +70,7 @@ export function InquirySwitch({
               aria-label={name}
               title={name}
               aria-pressed={isInquiring}
-              onClick={showInquiry}
+              onClick={() => onSwitch(true)}
               className={SEGMENT}
             >
               <Headset aria-hidden="true" className="size-5" />
@@ -89,6 +92,7 @@ export function InquirySwitch({
           propertyId={propertyId}
           inquiry={inquiry}
           isShown={isInquiring}
+          passedQuestion={passedQuestion}
         />
       </div>
     </>

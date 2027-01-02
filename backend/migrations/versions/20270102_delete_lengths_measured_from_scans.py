@@ -1,7 +1,7 @@
 """スキャンから測った長さと、床の高さの値を消す。
 
 Revision ID: 5c1e9a7d42b6
-Revises: 3f8b2d6a91c4
+Revises: 8c1e5f27b0d3
 Create Date: 2027-01-02 12:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "5c1e9a7d42b6"
-down_revision: str | Sequence[str] | None = "3f8b2d6a91c4"
+down_revision: str | Sequence[str] | None = "8c1e5f27b0d3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -11,6 +11,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai_client import get_ai_client
@@ -31,6 +32,7 @@ from app.settings import settings
 from app.users.current_user import find_or_create_user
 from tests.cognito_tokens import login_as
 from tests.fake_ai import (
+    Event,
     FakeAi,
     cite_document,
     cite_measurements,
@@ -167,8 +169,46 @@ def test_answer_tells_what_each_paragraph_is_based_on(
             "type": "answer_end",
             "answer": "給湯器は2020 年のものです。\n\n幅は約 2.00 m です。"
             "\n\n【一般知識】給湯器の寿命は 10 年ほどです。",
+            "suggests_inquiry": False,
         },
     ]
+
+
+@pytest.mark.parametrize(
+    ("block", "suggested"),
+    [
+        (text_block("この案内ではお答えできません。"), False),
+        (text_block("【担当者へ】"), True),
+        (text_block("【資料 11】樹脂です。\n\n【担当者へ】色は分かりません。"), True),
+        (text_block("【一般知識】断熱に効くガラスです。"), True),
+        (text_block("【画面】木に見えます。"), True),
+        (text_block("【一般知識】断熱に効きます。\n\n【資料 11】樹脂との複合です。"), False),
+        (text_block("約 2 m です。", citations=[cite_measurements(2, 0, 1)]), False),
+    ],
+)
+def test_inquiry_is_suggested_for_general_knowledge_and_what_is_left_to_staff(
+    client: TestClient, ai: FakeAi, evidence: Evidence, block: list[Event], suggested: bool
+):
+    ai.will_answer(block)
+
+    assert ask(client)[-1]["suggests_inquiry"] is suggested
+
+
+def test_answer_left_to_staff_is_replaced_before_any_of_it_is_shown(
+    client: TestClient, ai: FakeAi, evidence: Evidence, session: Session
+):
+    ai.will_answer(
+        text_block("【担当", "者へ】日取りは", "分かりません。", citations=[cite_document(0)]),
+        text_block("\n\n【資料 12】別の話です。"),
+    )
+
+    *shown, end = ask(client)
+
+    text = "この質問にはお答えできません"
+    assert shown == [{"type": "answer_text", "paragraph": 0, "text": text}]
+    assert end["suggests_inquiry"] is True
+    saved = session.scalars(select(Message).where(Message.role == "assistant")).one()
+    assert saved.paragraphs == [{"text": text, "bases": []}]
 
 
 def test_ai_receives_the_evidence_and_the_conversation_so_far(
@@ -369,7 +409,11 @@ def test_document_is_told_even_when_the_ai_forgets_to_cite(
         },
         {"type": "answer_text", "paragraph": 0, "text": "2020 年に交換しています。"},
         # 続けて質問するときに、AI が自分の書き方を見られるように、印を残す
-        {"type": "answer_end", "answer": "【資料 12】2020 年に交換しています。"},
+        {
+            "type": "answer_end",
+            "answer": "【資料 12】2020 年に交換しています。",
+            "suggests_inquiry": False,
+        },
     ]
 
 

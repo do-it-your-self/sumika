@@ -14,7 +14,6 @@ from app.companies.models import Company
 from app.main import app
 from app.scans.models import FileRef
 from app.scans.stored_files import get_scan_storage
-from app.scene.models import Level
 from app.uploads.storage import S3Bucket
 from tests.cognito_tokens import login_as
 from tests.sample_property import (
@@ -25,7 +24,7 @@ from tests.sample_property import (
     property_scan,
     save_property,
 )
-from tests.sample_scan import SampleScan, save, save_entity, save_fact, save_sample_scan
+from tests.sample_scan import SampleScan, save_sample_scan
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -80,13 +79,9 @@ def test_eyes_are_at_standing_height_above_the_lowest_indoor_floor(
     client: TestClient, session: Session, sample: SampleScan, owner: Company
 ):
     """最初の写真が外で撮ったものでも、家に入ったときに、ふつうの目の高さになる。"""
-    save_fact(session, sample.level.entity_id, "level.kind", "outdoor_ground")
-    for number, height in enumerate((3.5, 0.5)):
-        entity = save_entity(session, sample.scan.id, "level", f"level:floor-{number}")
-        save(session, Level(scan_id=sample.scan.id, entity_id=entity.id))
-        save_fact(session, entity.id, "level.kind", "indoor_floor")
-        save_fact(session, entity.id, "level.height_m", height, unit="m")
     house = save_property(session, owner, [property_scan(session, sample.scan)])
+    house.scans[0].floor_heights_m = [0.5, 3.5]
+    session.commit()
 
     viewing = client.get(f"/api/properties/{house.id}/viewing", headers=PERSON).json()
 

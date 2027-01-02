@@ -37,6 +37,12 @@ export type AnswerEnd = {
      * 答えの全文
      */
     answer: string;
+    /**
+     * Suggests Inquiry
+     *
+     * 担当者への問い合わせを勧めるか
+     */
+    suggests_inquiry: boolean;
 };
 
 export type AnswerEvent = ({
@@ -530,6 +536,26 @@ export type DocumentText = {
 };
 
 /**
+ * EditedFloor
+ *
+ * 会社が直した階。
+ */
+export type EditedFloor = {
+    /**
+     * Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    height_m: number;
+    /**
+     * Previous Height M
+     *
+     * 直す前の床の高さ。足した階では null
+     */
+    previous_height_m: number | null;
+};
+
+/**
  * EditedImage
  *
  * 作った画像。
@@ -773,6 +799,32 @@ export type FileLocation = {
      * S3 から直接読むための URL。ログインなしで、短い間だけ使える。スキャンを API の PC のフォルダーから読むときは null で、API から受け取る
      */
     url: string | null;
+};
+
+/**
+ * Floor
+ *
+ * 物件の階と、そこに保存してあるもの。
+ */
+export type Floor = {
+    /**
+     * Height M
+     *
+     * 床の高さ（メートル）。視点の y と同じ向きに測る
+     */
+    height_m: number;
+    /**
+     * Has Floor Plan
+     *
+     * 間取り図を重ねてある
+     */
+    has_floor_plan: boolean;
+    /**
+     * Room Count
+     *
+     * 描いてある部屋の数
+     */
+    room_count: number;
 };
 
 /**
@@ -5295,6 +5347,101 @@ export type GetFloorPlanImageResponses = {
 };
 
 export type GetFloorPlanImageResponse = GetFloorPlanImageResponses[keyof GetFloorPlanImageResponses];
+
+export type GetFloorsData = {
+    body?: never;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floors';
+};
+
+export type GetFloorsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFloorsError = GetFloorsErrors[keyof GetFloorsErrors];
+
+export type GetFloorsResponses = {
+    /**
+     * Response Getfloors
+     *
+     * Successful Response
+     */
+    200: Array<Floor>;
+};
+
+export type GetFloorsResponse = GetFloorsResponses[keyof GetFloorsResponses];
+
+export type SaveFloorsData = {
+    /**
+     * Edited
+     */
+    body: Array<EditedFloor>;
+    path: {
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: never;
+    url: '/api/companies/me/properties/{property_id}/floors';
+};
+
+export type SaveFloorsErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * 直す前の階が、もう無い
+     */
+    409: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveFloorsError = SaveFloorsErrors[keyof SaveFloorsErrors];
+
+export type SaveFloorsResponses = {
+    /**
+     * Response Savefloors
+     *
+     * Successful Response
+     */
+    200: Array<Floor>;
+};
+
+export type SaveFloorsResponse = SaveFloorsResponses[keyof SaveFloorsResponses];
 
 export type GetFloorPlanDrawingData = {
     body?: never;

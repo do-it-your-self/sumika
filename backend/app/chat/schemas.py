@@ -223,6 +223,7 @@ class AnswerEnd(BaseModel):
 
     type: Literal["answer_end"] = "answer_end"
     answer: Annotated[str, Field(description="答えの全文")]
+    suggests_inquiry: Annotated[bool, Field(description="担当者への問い合わせを勧めるか")]
 
 
 class AnswerFailure(BaseModel):
