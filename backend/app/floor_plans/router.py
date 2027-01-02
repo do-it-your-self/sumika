@@ -20,6 +20,7 @@ from app.floor_plans.schemas import (
     PlanPages,
 )
 from app.floor_plans.shown_plans import find_floor_plans
+from app.floors.floor_heights import align_to_floor, find_floor_heights
 from app.properties.models import Property
 from app.property_documents.image_response import (
     IMAGE_RESPONSES,
@@ -30,7 +31,6 @@ from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.property_documents.ownership import OwnProperty
 from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
 from app.viewing.default_scan import default_scan_of
-from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
 from app.viewing.viewer import find_viewer
 
@@ -66,9 +66,10 @@ def get_floor_plan_image(
 @company_router.get("", operation_id="getFloorPlanDrawing")
 def get_floor_plan_drawing(own_property: OwnProperty, session: DatabaseSession) -> FloorPlanDrawing:
     shown = default_scan_of(own_property)
+    floor_heights = find_floor_heights(session, shown)
     return FloorPlanDrawing(
         building_floors=(own_property.overview or {}).get("building_floors"),
-        floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        floor_heights_m=floor_heights,
         candidates=[
             PlanCandidate(
                 file_id=file.id,
@@ -78,7 +79,10 @@ def get_floor_plan_drawing(own_property: OwnProperty, session: DatabaseSession) 
             for file in _find_candidates(session, own_property)
         ],
         floor_plans=[
-            PlacedFloorPlan.model_validate(plan) for plan in find_floor_plans(session, shown)
+            PlacedFloorPlan.model_validate(plan).model_copy(
+                update={"floor_height_m": align_to_floor(floor_heights, plan.floor_height_m)}
+            )
+            for plan in find_floor_plans(session, shown)
         ],
     )
 

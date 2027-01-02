@@ -8,13 +8,13 @@ from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED
 from app.floor_plans.schemas import FloorPlanInHouse
 from app.floor_plans.shown_plans import find_floor_plans
+from app.floors.floor_heights import align_to_floor, find_floor_heights
 from app.properties.models import PropertyScan
 from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
 from app.rooms.room_viewpoint import choose_viewpoint, find_cameras
 from app.rooms.schemas import HouseMap, RoomDrawing, RoomInHouse, RoomShape
 from app.viewing.default_scan import default_scan_of
-from app.viewing.start_viewpoint import find_indoor_floor_heights
 from app.viewing.viewable_properties import ViewableProperty
 from app.viewing.viewer import find_viewer
 
@@ -35,10 +35,14 @@ company_router = APIRouter(
 def get_house_map(chosen: ViewableProperty, session: DatabaseSession) -> HouseMap:
     """選んだ物件で、最初に見せる家の地図。"""
     shown = default_scan_of(chosen)
+    floor_heights = find_floor_heights(session, shown)
     return HouseMap(
-        floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
+        floor_heights_m=floor_heights,
         floor_plans=[
-            FloorPlanInHouse.model_validate(plan) for plan in find_floor_plans(session, shown)
+            FloorPlanInHouse.model_validate(plan).model_copy(
+                update={"floor_height_m": align_to_floor(floor_heights, plan.floor_height_m)}
+            )
+            for plan in find_floor_plans(session, shown)
         ],
         rooms=_rooms_to_enter(session, shown),
     )
@@ -48,10 +52,11 @@ def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
     rooms = _find_rooms(session, shown)
     if not rooms:
         return []
+    floor_heights = find_floor_heights(session, shown)
     cameras = find_cameras(session, shown.scan_id)
     return [
         RoomInHouse(
-            **RoomShape.model_validate(room).model_dump(),
+            **_shape_of(room, floor_heights).model_dump(),
             id=room.id,
             viewpoint=choose_viewpoint(room, cameras),
         )
@@ -62,8 +67,9 @@ def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
 @company_router.get("", operation_id="getRoomDrawing")
 def get_room_drawing(own_property: OwnProperty, session: DatabaseSession) -> RoomDrawing:
     shown = default_scan_of(own_property)
+    floor_heights = find_floor_heights(session, shown)
     return RoomDrawing(
-        rooms=[RoomShape.model_validate(room) for room in _find_rooms(session, shown)],
+        rooms=[_shape_of(room, floor_heights) for room in _find_rooms(session, shown)],
     )
 
 
@@ -79,6 +85,11 @@ def save_drawn_rooms(
     session.add_all(Room(property_scan_id=shown.id, **shape.model_dump()) for shape in drawn)
     session.commit()
     return drawn
+
+
+def _shape_of(room: Room, floor_heights: Sequence[float]) -> RoomShape:
+    floor_height = align_to_floor(floor_heights, room.floor_height_m)
+    return RoomShape.model_validate(room).model_copy(update={"floor_height_m": floor_height})
 
 
 def _find_rooms(session: Session, property_scan: PropertyScan) -> Sequence[Room]:

@@ -28,6 +28,26 @@ vi.mock("../../src/overhead-map/use-floor-pictures", () => ({
   }),
 }));
 
+// 家の断面も、空の図を出す
+vi.mock("../../src/overhead-map/use-house-splats", () => ({
+  useHouseSplats: () => ({ status: "loading" }),
+}));
+vi.mock("../../src/floors/use-house-slices", () => ({
+  useHouseSlices: () => ({
+    status: "ready",
+    slices: {
+      lowest: -1,
+      highest: 6,
+      draw: () => ({
+        area: { left: 0, top: 0, width: 200, height: 200 },
+        columns: 1,
+        rows: 1,
+        pixels: new Uint8ClampedArray(4),
+      }),
+    },
+  }),
+}));
+
 const LIVING: RoomShape = {
   name: "リビング",
   floor_height_m: 0,
@@ -66,6 +86,15 @@ beforeEach(() => {
           candidates: [],
           floor_plans: [],
         });
+      }
+      if (request.url.endsWith("/floors")) {
+        return Response.json(
+          floorHeights.map((height_m) => ({
+            height_m,
+            has_floor_plan: false,
+            room_count: 0,
+          })),
+        );
       }
       if (request.method === "GET") return Response.json(drawing);
       const rooms = await request.json();
@@ -114,6 +143,7 @@ async function openPage() {
     </QueryClientProvider>,
   );
   await screen.findByLabelText("家の階数");
+  press("次へ");
   press("次へ");
   press("次へ");
   press("保存して区画へ進む");

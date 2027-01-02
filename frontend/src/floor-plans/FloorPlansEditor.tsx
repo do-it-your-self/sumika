@@ -99,7 +99,7 @@ export function FloorPlansEditor({
     <div className="grid gap-4">
       {chosenCount > floorHeights.length && (
         <p className="text-alert">
-          スキャンで床の高さを測れた階は {floorHeights.length}{" "}
+          床の高さを決めた階は {floorHeights.length}{" "}
           つなので、それより上の階の間取り図は重ねられません
         </p>
       )}

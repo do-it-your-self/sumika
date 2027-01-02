@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback } from "react";
 import { useParams } from "react-router";
-import type { PlacedFloorPlan, RoomShape } from "../api";
+import type { EditedFloor, PlacedFloorPlan, RoomShape } from "../api";
 import {
   getFloorPlanDrawingOptions,
   getFloorPlanDrawingQueryKey,
+  getFloorsOptions,
+  getFloorsQueryKey,
   getHouseMapQueryKey,
   getRoomDrawingOptions,
   getRoomDrawingQueryKey,
+  getViewingQueryKey,
   saveDrawnRoomsMutation,
   saveFloorPlansMutation,
+  saveFloorsMutation,
 } from "../api/@tanstack/react-query.gen";
 import {
   readReason,
@@ -35,17 +39,34 @@ export function FloorPlansPage() {
     ...getRoomDrawingOptions({ path }),
     retry: retryUnlessExplained,
   });
+  const floors = useQuery({
+    ...getFloorsOptions({ path }),
+    retry: retryUnlessExplained,
+  });
 
   function refresh(queryKeys: (readonly unknown[])[]) {
     return Promise.all(
       queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
   }
+  const savingFloors = useMutation({
+    ...saveFloorsMutation(),
+    // 階の高さを直すと、間取り図と部屋の高さも、内見を始める目の高さも変わる
+    onSuccess: () =>
+      refresh([
+        getFloorsQueryKey({ path }),
+        getFloorPlanDrawingQueryKey({ path }),
+        getRoomDrawingQueryKey({ path }),
+        getHouseMapQueryKey({ path }),
+        getViewingQueryKey({ path }),
+      ]),
+  });
   const savingPlans = useMutation({
     ...saveFloorPlansMutation(),
     onSuccess: () =>
       refresh([
         getFloorPlanDrawingQueryKey({ path }),
+        getFloorsQueryKey({ path }),
         getHouseMapQueryKey({ path }),
       ]),
   });
@@ -54,6 +75,7 @@ export function FloorPlansPage() {
     onSuccess: () =>
       refresh([
         getRoomDrawingQueryKey({ path }),
+        getFloorsQueryKey({ path }),
         getHouseMapQueryKey({ path }),
       ]),
   });
@@ -62,6 +84,11 @@ export function FloorPlansPage() {
     (signal: AbortSignal) => fetchSplat(propertyId, signal),
     [propertyId],
   );
+
+  function saveFloors(body: EditedFloor[], onSaved?: () => void) {
+    if (queryClient.isMutating()) return;
+    savingFloors.mutate({ path, body }, { onSuccess: onSaved });
+  }
 
   function savePlans(body: PlacedFloorPlan[], onSaved?: () => void) {
     // 押した直後は、まだボタンが押せる。続けて押しても、1 回だけ送る
@@ -74,7 +101,9 @@ export function FloorPlansPage() {
     savingRooms.mutate({ path, body });
   }
 
-  const loadError = [drawing, rooms].find((query) => query.isLoadingError);
+  const loadError = [drawing, rooms, floors].find(
+    (query) => query.isLoadingError,
+  );
 
   return (
     <div className="mx-auto grid max-w-5xl gap-6">
@@ -85,35 +114,35 @@ export function FloorPlansPage() {
             "読み込めませんでした。時間をおいて、画面を読み込み直してください"}
         </p>
       )}
-      {drawing.data?.floor_heights_m.length === 0 && (
-        <p>
-          この家は、床の高さがまだ測られていないので、間取り図を重ねたり、区画を決めたりできません
-        </p>
+      {drawing.data && rooms.data && floors.data && (
+        <Suspense>
+          <FloorPlanFlow
+            propertyId={propertyId}
+            fetchSplat={fetchHouse}
+            drawing={drawing.data}
+            rooms={rooms.data.rooms}
+            floors={floors.data}
+            edits={{
+              isSaving: savingFloors.isPending,
+              notice: describeSaving(savingFloors),
+              onSave: saveFloors,
+              onChange: savingFloors.reset,
+            }}
+            plans={{
+              isSaving: savingPlans.isPending,
+              notice: describeSaving(savingPlans),
+              onSave: savePlans,
+              onChange: savingPlans.reset,
+            }}
+            drawn={{
+              isSaving: savingRooms.isPending,
+              notice: describeSaving(savingRooms),
+              onSave: saveRooms,
+              onChange: savingRooms.reset,
+            }}
+          />
+        </Suspense>
       )}
-      {drawing.data &&
-        drawing.data.floor_heights_m.length > 0 &&
-        rooms.data && (
-          <Suspense>
-            <FloorPlanFlow
-              propertyId={propertyId}
-              fetchSplat={fetchHouse}
-              drawing={drawing.data}
-              rooms={rooms.data.rooms}
-              plans={{
-                isSaving: savingPlans.isPending,
-                notice: describeSaving(savingPlans),
-                onSave: savePlans,
-                onChange: savingPlans.reset,
-              }}
-              drawn={{
-                isSaving: savingRooms.isPending,
-                notice: describeSaving(savingRooms),
-                onSave: saveRooms,
-                onChange: savingRooms.reset,
-              }}
-            />
-          </Suspense>
-        )}
     </div>
   );
 }

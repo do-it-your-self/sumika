@@ -5,14 +5,14 @@ import {
   useEffect,
   useRef,
 } from "react";
-import type { FloorPicture } from "./draw-floors";
+import type { MapPicture } from "./draw-floors";
 import type { FloorPoint } from "./floor-outline";
 
 /** 角を押したとみなす広さ（画面の px）。指でも押せる大きさにする */
 const CORNER_REACH = 16;
 
 interface OverheadMapProps extends SVGProps<SVGSVGElement> {
-  picture: FloorPicture;
+  picture: MapPicture;
   /** 図に重ねるもの。SVG の要素を、家の座標の x と z で置く */
   children?: ReactNode;
 }

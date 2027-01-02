@@ -1,4 +1,4 @@
-import type { PlacedFloorPlan } from "../api";
+import type { EditedFloor, PlacedFloorPlan } from "../api";
 import type { FloorPlanDraft } from "./draft";
 
 /** 間取り図に選べる 1 枚。資料の画像か、PDF の 1 ページ。 */
@@ -27,6 +27,27 @@ export function startChoice(
     chosen.push({ fileId: plan.file_id, pageNumber: plan.page_number });
   }
   return chosen;
+}
+
+/**
+ * 階を直したあとも、選んだ間取り図を、選んだときと同じ階に当てる。floorHeights は直す前の階。
+ * まだ階の無かった間取り図は、足した階に当てる。間取り図の無い階があれば、その下の階までにする。
+ */
+export function moveChoice(
+  chosen: PlanPage[],
+  floorHeights: number[],
+  edited: EditedFloor[],
+): PlanPage[] {
+  const waiting = chosen.slice(floorHeights.length);
+  const moved: PlanPage[] = [];
+  for (const { previous_height_m } of edited) {
+    let page: PlanPage | undefined;
+    if (previous_height_m === null) page = waiting.shift();
+    else page = chosen[floorHeights.indexOf(previous_height_m)];
+    if (!page) return moved;
+    moved.push(page);
+  }
+  return [...moved, ...waiting];
 }
 
 /** 選んでいなければ最後に足し、選んであれば外して、後ろの番号を詰める。 */
