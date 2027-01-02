@@ -20,9 +20,13 @@ export interface Exchange {
   id: number;
   /** 読み込んだ区切りが答えから始まると、質問はまだ無い */
   question?: string;
+  /** 質問した日時 */
+  askedAt?: string;
   /** 前に画面を囲んで質問したときの、囲んだ所。囲んでいなければ空 */
   places: CircledPlace[];
   paragraphs: Paragraph[];
+  /** 答えた日時。届いている途中は、最後に届いた日時 */
+  answeredAt?: string;
   progress:
     | { type: "answering" }
     /** suggestsInquiry は、担当者への問い合わせを勧めるか */
@@ -36,6 +40,7 @@ export function startExchange(id: number, question: string): Exchange {
   return {
     id,
     question,
+    askedAt: new Date().toISOString(),
     places: [],
     paragraphs: [],
     progress: { type: "answering" },
@@ -57,11 +62,13 @@ export function restoreExchanges(
     exchanges.push({
       id: message.id,
       question: asked?.body,
+      askedAt: asked?.created_at,
       places: asked?.circled ?? [],
       paragraphs: message.paragraphs.map((paragraph, number) => ({
         ...paragraph,
         number,
       })),
+      answeredAt: message.created_at,
       // 前に残した答えでは、勧めない
       progress: { type: "answered", suggestsInquiry: false },
     });
@@ -86,6 +93,7 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
     case "answer_end":
       return {
         ...exchange,
+        answeredAt: new Date().toISOString(),
         progress: { type: "answered", suggestsInquiry: event.suggests_inquiry },
       };
     case "answer_failure":
@@ -102,7 +110,7 @@ function changeParagraph(
   // 段落は、番号の順に、抜けずに届く
   const paragraph = paragraphs[number] ?? { number, text: "", bases: [] };
   paragraphs[number] = change(paragraph);
-  return { ...exchange, paragraphs };
+  return { ...exchange, paragraphs, answeredAt: new Date().toISOString() };
 }
 
 function fail(exchange: Exchange, reason: FailureReason): Exchange {

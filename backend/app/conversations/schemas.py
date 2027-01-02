@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,6 +25,7 @@ class QuestionMessage(BaseModel):
         list[CircledPlace] | None,
         Field(description="画面を囲んだ所。囲んでいなければ null"),
     ]
+    created_at: Annotated[datetime, Field(description="質問した日時")]
 
 
 class AnswerMessage(BaseModel):
@@ -34,6 +36,7 @@ class AnswerMessage(BaseModel):
     id: int
     role: Literal["assistant"]
     paragraphs: list[AnswerParagraph]
+    created_at: Annotated[datetime, Field(description="答え終えた日時")]
 
 
 class ChatMessagePage(BaseModel):

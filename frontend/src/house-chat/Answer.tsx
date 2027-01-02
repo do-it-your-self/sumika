@@ -12,6 +12,7 @@ import { type BasisLabel, isFromHouseData, labelBases } from "./basis-label";
 import type { Exchange, FailureReason, Paragraph } from "./conversation";
 import { ObjectButtons } from "./ObjectButtons";
 import { objectsOf } from "./objects-in-answer";
+import { SentTime } from "./SentTime";
 
 interface AnswerProps {
   exchange: Exchange;
@@ -35,23 +36,30 @@ export function Answer({
   onVisitObject,
   onOpenPage,
 }: AnswerProps) {
-  const { paragraphs, progress } = exchange;
+  const { paragraphs, answeredAt, progress } = exchange;
   const isAnswering = progress.type === "answering";
   // 一般の知識や画面の絵だけの答えには、札を付けない
   const hasLabels = paragraphs.some(({ bases }) => bases.some(isFromHouseData));
 
   return (
     <div className="grid gap-4">
-      {paragraphs.map((paragraph) => (
-        <AnswerParagraph
-          key={paragraph.number}
-          paragraph={paragraph}
-          hasLabels={hasLabels}
-          isWriting={isAnswering && paragraph === paragraphs.at(-1)}
-          onVisitObject={onVisitObject}
-          onOpenPage={onOpenPage}
-        />
-      ))}
+      {paragraphs.length > 0 && (
+        <div className="grid gap-1">
+          {answeredAt && <SentTime time={answeredAt} />}
+          <div className="grid gap-4">
+            {paragraphs.map((paragraph) => (
+              <AnswerParagraph
+                key={paragraph.number}
+                paragraph={paragraph}
+                hasLabels={hasLabels}
+                isWriting={isAnswering && paragraph === paragraphs.at(-1)}
+                onVisitObject={onVisitObject}
+                onOpenPage={onOpenPage}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       {isAnswering && paragraphs.length === 0 && <Waiting />}
       {isAnswering && <AnswerButton onClick={onStop}>止める</AnswerButton>}
       {progress.type === "failed" && (

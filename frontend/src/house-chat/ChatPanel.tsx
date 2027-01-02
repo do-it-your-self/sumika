@@ -77,7 +77,11 @@ export function ChatPanel({
         {exchanges.map((exchange) => (
           <div key={exchange.id} className="grid gap-4">
             <div className="grid justify-items-end gap-2">
-              {exchange.question && <Question>{exchange.question}</Question>}
+              {exchange.question && (
+                <Question askedAt={exchange.askedAt}>
+                  {exchange.question}
+                </Question>
+              )}
               {exchange.places.length > 0 && (
                 <CircledPlaces places={exchange.places} />
               )}

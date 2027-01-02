@@ -23,11 +23,18 @@ const LINK = "Bearer viewing-link:abc_-1:0427";
 const NOTHING: ChatMessagePage = { messages: [], has_earlier: false };
 const SAVED: ChatMessagePage = {
   messages: [
-    { id: 1, role: "user", body: "窓の幅は？", circled: null },
+    {
+      id: 1,
+      role: "user",
+      body: "窓の幅は？",
+      circled: null,
+      created_at: "2027-01-02T15:35:00Z",
+    },
     {
       id: 2,
       role: "assistant",
       paragraphs: [{ text: "約 2 m です。", bases: [] }],
+      created_at: "2027-01-02T15:36:00Z",
     },
   ],
   has_earlier: false,

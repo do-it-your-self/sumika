@@ -27,7 +27,7 @@ export function QuestionForm({ isAnswering, onAsk }: QuestionFormProps) {
     <form onSubmit={send} className={COMPOSER_BOX}>
       <textarea
         aria-label="この家についての質問"
-        placeholder="この家について質問する"
+        placeholder="AI にこの家について質問する"
         rows={1}
         maxLength={1000}
         enterKeyHint="send"
