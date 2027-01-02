@@ -14,6 +14,11 @@ const FACT_SOURCES = {
   ai_estimate: "AI が推定した値",
 };
 
+/** 資料、スキャンの値、部屋の地図のどれか。一般の知識と画面の絵は、この家のデータではない。 */
+export function isFromHouseData({ type }: Basis) {
+  return type !== "general_knowledge" && type !== "screen";
+}
+
 /**
  * 段落の根拠を、札の言葉にする。同じ種類の根拠は、1 つの札にまとめる。
  * 元のページを開けるものは、ページごとに別の札にする。

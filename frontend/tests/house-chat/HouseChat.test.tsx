@@ -196,7 +196,11 @@ test("新しい分を出し、一番上が見えたら、前の分を足す", as
 
 test("続けて質問すると、そのときの視点も送る", async () => {
   await ask("窓の幅は？");
-  receive({ type: "answer_end", answer: "約 2.00 m です。" });
+  receive({
+    type: "answer_end",
+    answer: "約 2.00 m です。",
+    suggests_inquiry: false,
+  });
   viewpointRef.current = { ...START, x: 4 };
   await user.type(screen.getByRole("textbox"), "高さは？");
   await waitFor(() => expect(sendButton().disabled).toBe(false));
@@ -408,7 +412,7 @@ test("チャットが家を覆う狭い画面では、答えの物へ移ると�
       },
     },
     { type: "answer_text", paragraph: 0, text: "約 2.00 m です。" },
-    { type: "answer_end", answer: "約 2.00 m です。" },
+    { type: "answer_end", answer: "約 2.00 m です。", suggests_inquiry: false },
   );
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   await user.click(
@@ -462,7 +466,11 @@ async function receiveFromDocument(page: DocumentPage | null) {
       basis: { type: "document", document_id: 1, title: "設備", page },
     },
     { type: "answer_text", paragraph: 0, text: "2021 年に設置しました。" },
-    { type: "answer_end", answer: "2021 年に設置しました。" },
+    {
+      type: "answer_end",
+      answer: "2021 年に設置しました。",
+      suggests_inquiry: false,
+    },
   );
   answer.close();
   await screen.findByText(/物件資料：設備/);
@@ -526,3 +534,99 @@ function chatButton() {
 function sendButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "送信" });
 }
+
+test("答えきれなかった質問を、問い合わせの入力欄に入れ、書きかけの文は残す", async () => {
+  await ask("駅まで何分？");
+  receive({ type: "answer_text", paragraph: 0, text: "分かりません。" });
+  await screen.findByText("分かりません。");
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+  receive({
+    type: "answer_end",
+    answer: "分かりません。",
+    suggests_inquiry: true,
+  });
+  const inquire = await screen.findByRole("button", { name: "問い合わせる" });
+  await user.click(inquire);
+
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox", {
+    name: "担当者に聞きたいこと",
+  });
+  expect(field.value).toBe("駅まで何分？");
+  expect(document.activeElement).toBe(field);
+  // 押しただけでは送らない
+  expect(requests).toHaveLength(1);
+
+  await user.clear(field);
+  await user.type(field, "見学したいです。");
+  for (let count = 0; count < 2; count++) {
+    await user.click(screen.getByRole("button", { name: "AI チャット" }));
+    await user.click(screen.getByRole("button", { name: "問い合わせる" }));
+  }
+  expect(field.value).toBe("見学したいです。\n駅まで何分？");
+});
+
+test("次の質問をしたら、前の答えでは問い合わせを勧めない", async () => {
+  await ask("駅まで何分？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "分かりません。" },
+    { type: "answer_end", answer: "分かりません。", suggests_inquiry: true },
+  );
+  await screen.findByRole("button", { name: "問い合わせる" });
+  await ask("窓の幅は？");
+
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+});
+
+test("問い合わせないを押すと、勧める表示が消える", async () => {
+  await ask("日当たりは？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "この質問にはお答えできません" },
+    { type: "answer_end", answer: "【担当者へ】", suggests_inquiry: true },
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "問い合わせない" }),
+  );
+
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+  expect(
+    screen.queryByText("質問の内容をそのまま問い合わせますか？"),
+  ).toBeNull();
+  expect(screen.getByText("この質問にはお答えできません")).toBeTruthy();
+});
+
+test("一般の知識の札は、資料なども根拠にした答えにだけ付ける", async () => {
+  await ask("複層ガラスとは？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "断熱に効くガラスです。" },
+    {
+      type: "answer_basis",
+      paragraph: 0,
+      basis: { type: "general_knowledge" },
+    },
+    { type: "answer_text", paragraph: 1, text: "この家にもあります。" },
+  );
+  await screen.findByText("この家にもあります。");
+  expect(screen.queryByText("一般知識で補足")).toBeNull();
+
+  receive(
+    {
+      type: "answer_basis",
+      paragraph: 1,
+      basis: { type: "document", document_id: 1, title: "仕様書", page: null },
+    },
+    { type: "answer_end", answer: "", suggests_inquiry: false },
+  );
+  expect(await screen.findByText("一般知識で補足")).toBeTruthy();
+  expect(screen.getByText("物件資料：仕様書")).toBeTruthy();
+});
+
+test("答えを作れなかったときは、問い合わせを勧めず、もう一度質問できる", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_failure", reason: "busy" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "回答が作成できませんでした。\n通信状況の確認や、ブラウザの設定を確認してください。",
+  );
+  expect(screen.getByRole("button", { name: "もう一度質問する" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+});

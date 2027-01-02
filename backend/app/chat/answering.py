@@ -8,6 +8,7 @@ from anthropic.types import Message
 
 from app.chat.answer_writer import AnswerWriter
 from app.chat.evidence import Evidence
+from app.chat.inquiry_suggestion import suggests_inquiry
 from app.chat.prompt import SYSTEM_PROMPT, build_messages
 from app.chat.schemas import (
     AnswerEnd,
@@ -60,7 +61,7 @@ async def answer_question(
         return
     for piece in writer.finish():
         yield piece
-    yield _ending_of(message)
+    yield _ending_of(message, writer)
 
 
 def _failure_of(error: APIError) -> AnswerFailure:
@@ -77,7 +78,7 @@ def _needs_fixing(status: int) -> bool:
     return 400 <= status < 500 and status not in TEMPORARY_CLIENT_ERRORS
 
 
-def _ending_of(message: Message) -> AnswerEnd | AnswerFailure:
+def _ending_of(message: Message, writer: AnswerWriter) -> AnswerEnd | AnswerFailure:
     if message.stop_reason == "refusal":
         return AnswerFailure(reason="refused")
     if message.stop_reason in ("max_tokens", "model_context_window_exceeded"):
@@ -86,4 +87,5 @@ def _ending_of(message: Message) -> AnswerEnd | AnswerFailure:
     if not answer.strip():
         # まれに、何も書かずに終わることがある。もう一度聞くと、答えが返る
         return AnswerFailure(reason="busy")
-    return AnswerEnd(answer=answer)
+    suggested = suggests_inquiry(writer.bases, is_left_to_staff=writer.is_left_to_staff)
+    return AnswerEnd(answer=answer, suggests_inquiry=suggested)

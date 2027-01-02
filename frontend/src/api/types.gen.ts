@@ -37,6 +37,12 @@ export type AnswerEnd = {
      * 答えの全文
      */
     answer: string;
+    /**
+     * Suggests Inquiry
+     *
+     * 答えきれていないので、担当者への問い合わせを勧めるか
+     */
+    suggests_inquiry: boolean;
 };
 
 export type AnswerEvent = ({

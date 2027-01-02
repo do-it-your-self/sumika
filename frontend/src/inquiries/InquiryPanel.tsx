@@ -3,6 +3,7 @@ import { useFollowEnd } from "../house-chat/use-follow-end";
 import { AttachmentDialog } from "./AttachmentDialog";
 import type { Attachment } from "./Attachments";
 import { AttachmentSourceContext, viewerSource } from "./attachment-source";
+import type { PassedQuestion } from "./InquiryForm";
 import { InquiryMessages } from "./InquiryMessages";
 import { MemoQuoting } from "./MemoQuoting";
 import type { OwnInquiry } from "./use-own-inquiry";
@@ -11,6 +12,7 @@ interface InquiryPanelProps {
   propertyId: number;
   inquiry: OwnInquiry;
   isShown: boolean;
+  passedQuestion?: PassedQuestion;
 }
 
 /** 内見している人が、担当者に問い合わせて、返信を読む所。 */
@@ -18,6 +20,7 @@ export function InquiryPanel({
   propertyId,
   inquiry,
   isShown,
+  passedQuestion,
 }: InquiryPanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   useFollowEnd(listRef, inquiry.messages, isShown);
@@ -52,6 +55,7 @@ export function InquiryPanel({
             label="担当者に聞きたいこと"
             action="送信"
             onSend={inquiry.send}
+            passedQuestion={passedQuestion}
           />
         </div>
       </div>
