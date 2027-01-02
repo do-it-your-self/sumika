@@ -16,7 +16,7 @@ interface HouseMapProps {
   onEnterRoom: (viewpoint: Viewpoint) => void;
 }
 
-/** 今いる部屋の名前と、部屋へ移れる地図。床の高さを測っていない家では、出さない。 */
+/** 今いる部屋の名前と、部屋へ移れる地図。間取り図の無い階にいる間は、出さない。 */
 export function HouseMap({ propertyId, scene, onEnterRoom }: HouseMapProps) {
   const map = useQuery(
     getHouseMapOptions({ path: { property_id: propertyId } }),
@@ -31,7 +31,7 @@ export function HouseMap({ propertyId, scene, onEnterRoom }: HouseMapProps) {
       </p>
     );
   }
-  if (!map.data?.floor_heights_m.length) return null;
+  if (!map.data) return null;
   return (
     <MapPanel
       propertyId={propertyId}
@@ -50,6 +50,10 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   const [isOpen, setIsOpen] = useState(hasRoomForMap);
   const { room, floor } = useCurrentPlace(scene, map);
   const { floor_heights_m, floor_plans, rooms } = map;
+  // どの階にもいないとき（外など）は、間取り図のある階を見せる
+  const hasPlan = floor_plans.some(
+    (plan) => floor === undefined || plan.floor_height_m === floor,
+  );
   // 閉じている間は、地図のアイコンのボタンを左に置く。開いている間は、チャットと同じく、右上でたたむ。
   // 押したボタンから選んだ状態が外れないように、同じボタンの並びとアイコンだけを替える
   let ToggleIcon = MapIcon;
@@ -62,16 +66,15 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
   const pictures = useQuery({
     queryKey: ["floor-pictures", propertyId, floor_heights_m],
     queryFn: () => drawFloors(scene.splats, floor_heights_m),
-    // すべての階に間取り図があれば、要らない。部屋も無ければ、地図の範囲を決めるのに使う
-    enabled:
-      isOpen &&
-      (rooms.length === 0 || floor_plans.length < floor_heights_m.length),
+    // 部屋が無ければ、地図の範囲を決めるのに使う
+    enabled: isOpen && hasPlan && rooms.length === 0,
     // 描くのに 1 秒ほどかかるので、地図を閉じても、内見の間は持っておく
     staleTime: Infinity,
     gcTime: 0,
     // 手元の粒から描くので、通信が切れていてもよい
     networkMode: "always",
   });
+  if (!hasPlan) return null;
 
   return (
     <section
@@ -101,7 +104,7 @@ function MapPanel({ propertyId, map, scene, onEnterRoom }: MapPanelProps) {
         <FloorMap
           propertyId={propertyId}
           map={map}
-          pictures={pictures.data}
+          houseArea={pictures.data?.[0]?.area}
           currentRoom={room}
           currentFloor={floor}
           scene={scene}

@@ -2,7 +2,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { FloorPlanDrawing, PlacedFloorPlan } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { FloorPlansPage } from "../../src/pages/FloorPlansPage";
@@ -40,12 +40,19 @@ let drawing: FloorPlanDrawing;
 let sent: PlacedFloorPlan[][];
 let imageUrls: string[];
 
+// 初めて読み込むときは時間がかかるので、テストの待ち時間に入れない
+beforeAll(async () => {
+  await import("../../src/floor-plans/FloorPlanFlow");
+});
+
 beforeEach(() => {
   drawing = {
+    building_floors: null,
     floor_heights_m: [0, 3],
     candidates: [
       { file_id: 7, original_name: "1 階.png", content_type: "image/png" },
       { file_id: 8, original_name: "2 階.png", content_type: "image/png" },
+      { file_id: 6, original_name: "外観.png", content_type: "image/png" },
     ],
     floor_plans: [],
   };
@@ -62,7 +69,7 @@ beforeEach(() => {
         return Response.json({ page_count: 3 });
       }
       if (request.url.endsWith("/rooms")) return Response.json({ rooms: [] });
-      if (request.url.includes("/image")) {
+      if (/\/(image|thumbnail)\b/.test(request.url)) {
         imageUrls.push(request.url);
         return new Response(new Blob(["image"], { type: "image/jpeg" }));
       }
@@ -72,6 +79,20 @@ beforeEach(() => {
       return Response.json(plans);
     },
   });
+  // jsdom に無いもの。一覧の画像は、どれも画面に入ったことにする
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(readonly tell: IntersectionObserverCallback) {}
+      observe() {
+        const entry = { isIntersecting: true } as IntersectionObserverEntry;
+        this.tell([entry], this as unknown as IntersectionObserver);
+      }
+      disconnect() {}
+    },
+  );
+  URL.createObjectURL = () => "blob:thumbnail";
+  URL.revokeObjectURL = () => {};
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   // jsdom に無いもの。画面の 1 px を、図の 1 にする
   Object.assign(SVGElement.prototype, {
@@ -118,13 +139,23 @@ function press(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
 }
 
-async function chooseImage(name: string) {
-  const choice = await screen.findByLabelText("間取り図", {
-    selector: "select",
-  });
-  const { value } = screen.getByRole<HTMLOptionElement>("option", { name });
-  fireEvent.change(choice, { target: { value } });
+/** 一覧の画像。選んであれば、名前の後に階が付く。 */
+const tile = (name: string) =>
+  screen.findByRole<HTMLButtonElement>("button", { name });
+
+/** 階数を決めて、間取り図を選ぶ手順へ進む。 */
+async function decideFloorCount(count?: string) {
+  const field = await screen.findByLabelText<HTMLInputElement>("家の階数");
+  if (count) fireEvent.change(field, { target: { value: count } });
+  press("次へ");
 }
+
+async function choose(...names: string[]) {
+  for (const name of names) fireEvent.click(await tile(name));
+}
+
+const currentStep = () =>
+  document.querySelector('[aria-current="step"]')?.textContent;
 
 /** 図の上を、角から反対の角へドラッグする。 */
 async function drag(
@@ -138,9 +169,12 @@ async function drag(
   fireEvent.pointerUp(map, { clientX: toX, clientY: toY });
 }
 
-test("階ごとに画像を選び、角から反対の角へドラッグして重ねる", async () => {
+test("階数を決め、選んだ順に 1 階から重ねて保存する", async () => {
+  drawing.building_floors = 2;
   await openPage();
-  await chooseImage("1 階.png");
+  await decideFloorCount();
+  await choose("1 階.png", "2 階.png");
+  press("次へ");
   screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
   await drag("間取り図", [10, 10], [110, 60]);
   screen.getByText(
@@ -149,7 +183,6 @@ test("階ごとに画像を選び、角から反対の角へドラッグして�
   await drag("上から見た 1 階", [40, 20], [140, 70]);
 
   press("2 階");
-  await chooseImage("2 階.png");
   await drag("間取り図", [10, 10], [110, 60]);
   await drag("上から見た 2 階", [40, 20], [140, 70]);
 
@@ -163,14 +196,46 @@ test("階ごとに画像を選び、角から反対の角へドラッグして�
   ]);
 });
 
+test("階数の初めの値は、建物の階数。無ければ、スキャンで測れた階の数", async () => {
+  drawing.building_floors = 10;
+  await openPage();
+  const field = await screen.findByLabelText<HTMLInputElement>("家の階数");
+  expect(field.value).toBe("10");
+  cleanup();
+
+  drawing.building_floors = null;
+  await openPage();
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("家の階数")).value,
+  ).toBe("2");
+});
+
+test("選んだ画像を外すと、後ろの番号を詰める。階数より多くは選べない", async () => {
+  await openPage();
+  await decideFloorCount("2");
+  await choose("外観.png", "1 階.png");
+  await tile("外観.png（1 階）");
+  await tile("1 階.png（2 階）");
+  expect((await tile("2 階.png")).disabled).toBe(true);
+
+  await choose("外観.png（1 階）");
+  await tile("1 階.png（1 階）");
+  await choose("2 階.png");
+  await tile("2 階.png（2 階）");
+
+  // 階数を減らすと、上の階の画像が外れる
+  press("戻る");
+  await decideFloorCount("1");
+  await tile("1 階.png（1 階）");
+  await tile("2 階.png");
+});
+
 test("印が足りない階があれば、送らずに、その階を出して知らせる", async () => {
   drawing.floor_plans = [GROUND];
   await openPage();
-  await screen.findByRole("img", { name: "上から見た 1 階" });
-  press("2 階");
-  await chooseImage("2 階.png");
-  await drag("間取り図", [10, 10], [110, 60]);
-  press("1 階");
+  await decideFloorCount();
+  await choose("2 階.png");
+  press("次へ");
   press("保存して区画へ進む");
 
   screen.getByText(
@@ -180,9 +245,12 @@ test("印が足りない階があれば、送らずに、その階を出して�
   expect(sent).toEqual([]);
 });
 
-test("重ねてある間取り図の印を動かし、使わないことにもできる", async () => {
+test("保存してある物件でも最初の手順から始め、重ねた図を選んだ状態にしておく", async () => {
   drawing.floor_plans = [GROUND];
   await openPage();
+  await decideFloorCount();
+  await tile("1 階.png（1 階）");
+  press("次へ");
   const map = await screen.findByRole("img", { name: "上から見た 1 階" });
   fireEvent.pointerDown(map, { clientX: 45, clientY: 20, button: 0 });
   fireEvent.pointerMove(map, { clientX: 60, clientY: 30 });
@@ -195,40 +263,63 @@ test("重ねてある間取り図の印を動かし、使わないことにも�
     [140, 70],
   ]);
 
-  press("1. 図を重ねる");
-  await chooseImage("使わない");
+  press("戻る");
+  press("戻る");
+  await choose("1 階.png（1 階）");
+  press("次へ");
+  screen.getByText("この階の間取り図は、選んでいません");
   press("保存して区画へ進む");
   await screen.findByRole("button", { name: "部屋を保存する" });
   expect(sent[1]).toEqual([]);
 });
 
-test("PDF は、選んだページを重ねる。ページを替えると、印はやり直し", async () => {
+test("PDF は、ページを 1 枚ずつ並べる", async () => {
   drawing.candidates = [
     { file_id: 9, original_name: "図面.pdf", content_type: "application/pdf" },
   ];
   await openPage();
-  await chooseImage("図面.pdf");
-  await screen.findByText("1 / 3 ページ");
-  await drag("間取り図", [10, 10], [110, 60]);
-  press("次のページ");
-  screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
+  await decideFloorCount();
+  await tile("図面.pdf 1 ページ");
+  await tile("図面.pdf 3 ページ");
+  await choose("図面.pdf 2 ページ");
+  press("次へ");
   await drag("間取り図", [10, 10], [110, 60]);
   await drag("上から見た 1 階", [40, 20], [140, 70]);
   press("保存して区画へ進む");
   await screen.findByRole("button", { name: "部屋を保存する" });
 
   expect(sent[0]).toEqual([{ ...GROUND, file_id: 9, page_number: 2 }]);
-  expect(imageUrls.some((url) => url.endsWith("?page=2"))).toBe(true);
+  for (const end of ["/thumbnail?page=3", "/image?page=2"]) {
+    expect(imageUrls.some((url) => url.endsWith(end))).toBe(true);
+  }
 });
 
-test("押しただけでは印を置かない。保存していない重ね方があると知らせる", async () => {
+test("押しただけでは印を置かない。選び直しても、同じ階の同じ図なら印が残る", async () => {
   await openPage();
-  await chooseImage("1 階.png");
+  await decideFloorCount();
+  await choose("1 階.png");
+  press("次へ");
   await drag("間取り図", [10, 10], [11, 11]);
   screen.getByText("1. 間取り図の上で、角から反対の角へドラッグしてください");
+  await drag("間取り図", [10, 10], [110, 60]);
 
-  press("2. 区画を決める");
-  screen.getByText("間取り図の重ね方は、保存していません");
+  press("戻る");
+  await choose("1 階.png（1 階）", "1 階.png");
+  press("次へ");
+  screen.getByText(
+    "2. 上から見た家の図で、同じ角から反対の角へドラッグしてください",
+  );
+});
+
+test("スキャンで測れた階より多く選ぶと、重ねられない階があると知らせる", async () => {
+  drawing.building_floors = 3;
+  await openPage();
+  await decideFloorCount();
+  await choose("1 階.png", "2 階.png", "外観.png");
+  press("次へ");
+
+  await screen.findByText(/スキャンで床の高さを測れた階は 2 つ/);
+  expect(screen.queryByRole("button", { name: "3 階" })).toBeNull();
 });
 
 test("床の高さが無い家では、できないことを知らせる", async () => {
@@ -244,6 +335,8 @@ test("床の高さが無い家では、できないことを知らせる", async
 test("資料に画像が無ければ、足せる画面を案内する", async () => {
   drawing.candidates = [];
   await openPage();
+  await decideFloorCount();
+  expect(currentStep()).toBe("2. 間取り図を選ぶ");
 
   const link = await screen.findByRole("link", {
     name: "資料に間取り図を足す",

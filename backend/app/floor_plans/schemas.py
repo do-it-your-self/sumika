@@ -67,6 +67,9 @@ class PlanPages(BaseModel):
 class FloorPlanDrawing(BaseModel):
     """間取り図を重ねるときに要るもの。"""
 
+    building_floors: Annotated[
+        int | None, Field(description="物件情報の、建物の階数。入れていなければ null")
+    ]
     floor_heights_m: IndoorFloorHeights
     candidates: list[PlanCandidate]
     floor_plans: Annotated[list[PlacedFloorPlan], Field(description="重ねてある間取り図")]
