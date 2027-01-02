@@ -196,7 +196,11 @@ test("新しい分を出し、一番上が見えたら、前の分を足す", as
 
 test("続けて質問すると、そのときの視点も送る", async () => {
   await ask("窓の幅は？");
-  receive({ type: "answer_end", answer: "約 2.00 m です。" });
+  receive({
+    type: "answer_end",
+    answer: "約 2.00 m です。",
+    suggests_inquiry: false,
+  });
   viewpointRef.current = { ...START, x: 4 };
   await user.type(screen.getByRole("textbox"), "高さは？");
   await waitFor(() => expect(sendButton().disabled).toBe(false));
@@ -408,7 +412,7 @@ test("チャットが家を覆う狭い画面では、答えの物へ移ると�
       },
     },
     { type: "answer_text", paragraph: 0, text: "約 2.00 m です。" },
-    { type: "answer_end", answer: "約 2.00 m です。" },
+    { type: "answer_end", answer: "約 2.00 m です。", suggests_inquiry: false },
   );
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   await user.click(
@@ -462,7 +466,11 @@ async function receiveFromDocument(page: DocumentPage | null) {
       basis: { type: "document", document_id: 1, title: "設備", page },
     },
     { type: "answer_text", paragraph: 0, text: "2021 年に設置しました。" },
-    { type: "answer_end", answer: "2021 年に設置しました。" },
+    {
+      type: "answer_end",
+      answer: "2021 年に設置しました。",
+      suggests_inquiry: false,
+    },
   );
   answer.close();
   await screen.findByText(/物件資料：設備/);

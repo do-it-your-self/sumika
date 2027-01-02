@@ -167,6 +167,7 @@ def test_answer_tells_what_each_paragraph_is_based_on(
             "type": "answer_end",
             "answer": "給湯器は2020 年のものです。\n\n幅は約 2.00 m です。"
             "\n\n【一般知識】給湯器の寿命は 10 年ほどです。",
+            "suggests_inquiry": False,
         },
     ]
 
@@ -369,7 +370,11 @@ def test_document_is_told_even_when_the_ai_forgets_to_cite(
         },
         {"type": "answer_text", "paragraph": 0, "text": "2020 年に交換しています。"},
         # 続けて質問するときに、AI が自分の書き方を見られるように、印を残す
-        {"type": "answer_end", "answer": "【資料 12】2020 年に交換しています。"},
+        {
+            "type": "answer_end",
+            "answer": "【資料 12】2020 年に交換しています。",
+            "suggests_inquiry": False,
+        },
     ]
 
 

@@ -11,6 +11,8 @@ interface AnswerProps {
   isLatest: boolean;
   onStop: () => void;
   onAskAgain: () => void;
+  /** 質問の文を、担当者への問い合わせにする */
+  onInquire: () => void;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
 }
@@ -21,6 +23,7 @@ export function Answer({
   isLatest,
   onStop,
   onAskAgain,
+  onInquire,
   onVisitObject,
   onOpenPage,
 }: AnswerProps) {
@@ -46,6 +49,12 @@ export function Answer({
           isLatest={isLatest}
           onAskAgain={onAskAgain}
         />
+      )}
+      {progress.type === "answered" && progress.suggestsInquiry && isLatest && (
+        <div className="grid gap-2">
+          <p>質問の内容をそのまま問い合わせますか？</p>
+          <AnswerButton onClick={onInquire}>担当者に問い合わせる</AnswerButton>
+        </div>
       )}
       {progress.type === "stopped" && (
         <div className="grid gap-2">

@@ -117,6 +117,7 @@ export function HouseChat({
             <ChatPanel
               conversation={conversation}
               isShown={isOpen && !isCollapsed}
+              onInquire={() => setIsInquiring(true)}
               onVisitObject={visitObject}
               onOpenPage={setOpenPage}
             />

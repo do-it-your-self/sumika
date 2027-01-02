@@ -25,7 +25,8 @@ export interface Exchange {
   paragraphs: Paragraph[];
   progress:
     | { type: "answering" }
-    | { type: "answered" }
+    /** suggestsInquiry は、答えきれていないので、担当者への問い合わせを勧めるか */
+    | { type: "answered"; suggestsInquiry: boolean }
     | { type: "failed"; reason: FailureReason }
     /** 利用者が、答えを待つのをやめた */
     | { type: "stopped" };
@@ -61,7 +62,8 @@ export function restoreExchanges(
         ...paragraph,
         number,
       })),
-      progress: { type: "answered" },
+      // 前に残した答えでは、勧めない
+      progress: { type: "answered", suggestsInquiry: false },
     });
     asked = undefined;
   }
@@ -82,7 +84,10 @@ export function receiveEvent(exchange: Exchange, event: AnswerEvent): Exchange {
         bases: [...paragraph.bases, event.basis],
       }));
     case "answer_end":
-      return { ...exchange, progress: { type: "answered" } };
+      return {
+        ...exchange,
+        progress: { type: "answered", suggestsInquiry: event.suggests_inquiry },
+      };
     case "answer_failure":
       return fail(exchange, event.reason);
   }

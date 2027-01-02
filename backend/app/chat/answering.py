@@ -86,4 +86,4 @@ def _ending_of(message: Message) -> AnswerEnd | AnswerFailure:
     if not answer.strip():
         # まれに、何も書かずに終わることがある。もう一度聞くと、答えが返る
         return AnswerFailure(reason="busy")
-    return AnswerEnd(answer=answer)
+    return AnswerEnd(answer=answer, suggests_inquiry=False)
