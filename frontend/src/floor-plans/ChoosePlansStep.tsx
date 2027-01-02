@@ -96,7 +96,7 @@ export function ChoosePlansStep({
         </>
       )}
       {/* 画像が多くても、一番下まで送らずに進めるようにする */}
-      <div className="sticky bottom-0 bg-background py-3">
+      <div className="sticky bottom-0 -mx-1 bg-background px-1 py-3">
         <StepButtons onBack={onBack} next="次へ" onNext={onNext} />
       </div>
     </div>
