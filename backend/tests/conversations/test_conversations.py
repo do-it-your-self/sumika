@@ -2,6 +2,7 @@
 
 import json
 from base64 import b64encode
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -92,6 +93,20 @@ def test_answer_can_be_read_again_with_what_it_is_based_on(
         {"text": "窓の幅は家ごとに違います。", "bases": [{"type": "general_knowledge"}]},
     ]
     assert page["has_earlier"] is False
+
+
+def test_messages_have_the_times_they_were_asked_and_answered(
+    client: TestClient, ai: FakeAi, house: Property
+):
+    before = datetime.now(UTC)
+    ask(client, house)
+    after = datetime.now(UTC)
+
+    question, answer = read_page(client, house)["messages"]
+
+    asked_at = datetime.fromisoformat(question["created_at"])
+    answered_at = datetime.fromisoformat(answer["created_at"])
+    assert before <= asked_at <= answered_at <= after
 
 
 def test_messages_are_read_five_at_a_time_from_the_newest(

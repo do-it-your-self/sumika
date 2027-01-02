@@ -150,22 +150,36 @@ test("新しい分を出し、一番上が見えたら、前の分を足す", as
   befores.length = 0;
   newest = {
     messages: [
-      { id: 8, role: "user", body: "高さは？", circled: null },
+      {
+        id: 8,
+        role: "user",
+        body: "高さは？",
+        circled: null,
+        created_at: "2027-01-02T15:35:00Z",
+      },
       {
         id: 9,
         role: "assistant",
         paragraphs: [{ text: "約 1 m です。", bases: [] }],
+        created_at: "2027-01-02T15:36:00Z",
       },
     ],
     has_earlier: true,
   };
   older = {
     messages: [
-      { id: 6, role: "user", body: "窓の幅は？", circled: null },
+      {
+        id: 6,
+        role: "user",
+        body: "窓の幅は？",
+        circled: null,
+        created_at: "2027-01-01T15:35:00Z",
+      },
       {
         id: 7,
         role: "assistant",
         paragraphs: [{ text: "約 2 m です。", bases: [] }],
+        created_at: "2027-01-01T15:36:00Z",
       },
     ],
     has_earlier: false,
@@ -186,12 +200,27 @@ test("新しい分を出し、一番上が見えたら、前の分を足す", as
   );
   expect(await screen.findByText("高さは？")).toBeTruthy();
   expect(screen.queryByText("窓の幅は？")).toBeNull();
+  expect(shownTimes()).toEqual([
+    "2027-01-02T15:35:00Z",
+    "2027-01-02T15:36:00Z",
+  ]);
 
   act(() => showTop());
 
   expect(await screen.findByText("窓の幅は？")).toBeTruthy();
   expect(befores).toEqual([null, "8"]);
   expect(screen.queryByText("読み込んでいます")).toBeNull();
+});
+
+test("質問した日時は送ったときに、答えた日時は答えが届いてから出す", async () => {
+  const before = Date.now();
+  await ask("窓の幅は？");
+  expect(shownTimes()).toHaveLength(1);
+  expect(Date.parse(shownTimes()[0])).toBeGreaterThanOrEqual(before);
+
+  receive({ type: "answer_text", paragraph: 0, text: "約 2.00 m です。" });
+  await screen.findByText("約 2.00 m です。");
+  expect(shownTimes()).toHaveLength(2);
 });
 
 test("続けて質問すると、そのときの視点も送る", async () => {
@@ -526,6 +555,14 @@ test("元のページを見られない人の札は、押せない", async () =>
 
   expect(screen.queryByRole("button", { name: /物件資料/ })).toBeNull();
 });
+
+/** 一覧に出ている日時。上から順。たたんでいても読む。 */
+function shownTimes() {
+  const times = screen
+    .getByRole("log", { name: "質問と答え", hidden: true })
+    .querySelectorAll("time");
+  return Array.from(times, ({ dateTime }) => dateTime);
+}
 
 function chatButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "チャット" });

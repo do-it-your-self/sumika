@@ -91,6 +91,12 @@ export type AnswerMessage = {
      * Paragraphs
      */
     paragraphs: Array<AnswerParagraph>;
+    /**
+     * Created At
+     *
+     * 答え終えた日時
+     */
+    created_at: string;
 };
 
 /**
@@ -2450,6 +2456,12 @@ export type QuestionMessage = {
      * 画面を囲んだ所。囲んでいなければ null
      */
     circled: Array<CircledPlace> | null;
+    /**
+     * Created At
+     *
+     * 質問した日時
+     */
+    created_at: string;
 };
 
 /**

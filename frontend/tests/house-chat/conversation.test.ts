@@ -54,13 +54,36 @@ test("答えるのを断られたら、それまでに届いた文を消す", ()
 
 test("区切りが答えから始まるときは、質問の無いやり取りにする", () => {
   const exchanges = restoreExchanges([
-    { id: 2, role: "assistant", paragraphs: [] },
-    { id: 3, role: "user", body: "高さは？", circled: null },
-    { id: 4, role: "assistant", paragraphs: [{ text: "2 m", bases: [] }] },
+    {
+      id: 2,
+      role: "assistant",
+      paragraphs: [],
+      created_at: "2027-01-01T00:01:00Z",
+    },
+    {
+      id: 3,
+      role: "user",
+      body: "高さは？",
+      circled: null,
+      created_at: "2027-01-02T00:00:00Z",
+    },
+    {
+      id: 4,
+      role: "assistant",
+      paragraphs: [{ text: "2 m", bases: [] }],
+      created_at: "2027-01-02T00:01:00Z",
+    },
   ]);
 
-  expect(exchanges.map(({ id, question }) => [id, question])).toEqual([
-    [2, undefined],
-    [4, "高さは？"],
+  expect(
+    exchanges.map(({ id, question, askedAt, answeredAt }) => [
+      id,
+      question,
+      askedAt,
+      answeredAt,
+    ]),
+  ).toEqual([
+    [2, undefined, undefined, "2027-01-01T00:01:00Z"],
+    [4, "高さは？", "2027-01-02T00:00:00Z", "2027-01-02T00:01:00Z"],
   ]);
 });
