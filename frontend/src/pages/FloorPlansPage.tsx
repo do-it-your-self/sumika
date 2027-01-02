@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useState } from "react";
+import { lazy, Suspense, useCallback } from "react";
 import { useParams } from "react-router";
 import type { PlacedFloorPlan, RoomShape } from "../api";
 import {
@@ -35,7 +35,6 @@ export function FloorPlansPage() {
     ...getRoomDrawingOptions({ path }),
     retry: retryUnlessExplained,
   });
-  const [isPlanChanged, setIsPlanChanged] = useState(false);
 
   function refresh(queryKeys: (readonly unknown[])[]) {
     return Promise.all(
@@ -44,13 +43,11 @@ export function FloorPlansPage() {
   }
   const savingPlans = useMutation({
     ...saveFloorPlansMutation(),
-    onSuccess: () => {
-      setIsPlanChanged(false);
-      return refresh([
+    onSuccess: () =>
+      refresh([
         getFloorPlanDrawingQueryKey({ path }),
         getHouseMapQueryKey({ path }),
-      ]);
-    },
+      ]),
   });
   const savingRooms = useMutation({
     ...saveDrawnRoomsMutation(),
@@ -106,12 +103,8 @@ export function FloorPlansPage() {
                 isSaving: savingPlans.isPending,
                 notice: describeSaving(savingPlans),
                 onSave: savePlans,
-                onChange: () => {
-                  setIsPlanChanged(true);
-                  savingPlans.reset();
-                },
+                onChange: savingPlans.reset,
               }}
-              isPlanChanged={isPlanChanged}
               drawn={{
                 isSaving: savingRooms.isPending,
                 notice: describeSaving(savingRooms),

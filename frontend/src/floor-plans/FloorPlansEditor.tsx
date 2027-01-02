@@ -1,99 +1,72 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { Link } from "react-router";
-import type { FloorPlanDrawing, PlacedFloorPlan } from "../api";
-import {
-  getPlanCandidateImageOptions,
-  getPlanCandidatePagesOptions,
-} from "../api/@tanstack/react-query.gen";
+import type { PlacedFloorPlan } from "../api";
+import { getPlanCandidateImageOptions } from "../api/@tanstack/react-query.gen";
 import { HouseLoading } from "../house-viewer/HouseLoading";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { nameFloor } from "../overhead-map/name-floor";
 import { OverheadMap } from "../overhead-map/OverheadMap";
-import { SmallButton } from "../overhead-map/SmallButton";
 import type { FloorPicturesState } from "../overhead-map/use-floor-pictures";
 import { readReason } from "../property-documents/explain-failure";
 import { retryUnlessAnswered } from "../query-client";
-import { type FloorPlanDraft, pinsOf, startDraft } from "./draft";
+import { type FloorPlanDraft, pinsOf } from "./draft";
 import { PlanOnHouse } from "./PlanOnHouse";
 import { PlanSheet } from "./PlanSheet";
+import { StepButtons } from "./StepButtons";
 import { usePlanImage } from "./use-plan-image";
 
 interface FloorPlansEditorProps {
   propertyId: number;
   map: FloorPicturesState;
-  drawing: FloorPlanDrawing;
+  /** 低い順 */
+  floorHeights: number[];
   floorHeight: number;
   onChooseFloor: (floorHeight: number) => void;
+  /** 階ごとに 1 つまで。間取り図を選んでいない階は無い */
+  drafts: FloorPlanDraft[];
+  /** 選んだ間取り図の数。スキャンで測れた階より多いことがある */
+  chosenCount: number;
   isSaving: boolean;
   /** 保存できなかった理由か、保存したことの知らせ */
   notice: string | null;
   onSave: (plans: PlacedFloorPlan[]) => void;
-  /** 重ね方が変わった */
-  onChange: () => void;
+  /** 1 つの階の、重ね方が変わった */
+  onChange: (moved: FloorPlanDraft) => void;
+  onBack: () => void;
 }
 
-/** 資料の画像か PDF の 1 ページを間取り図に選び、上から見た家の図に重ねる。 */
+/** 選んだ間取り図を、階ごとに、上から見た家の図に重ねる。 */
 export function FloorPlansEditor({
   propertyId,
   map,
-  drawing: { floor_heights_m: floorHeights, candidates, floor_plans },
+  floorHeights,
   floorHeight,
   onChooseFloor,
+  drafts,
+  chosenCount,
   isSaving,
   notice,
   onSave,
   onChange,
+  onBack,
 }: FloorPlansEditorProps) {
-  const [drafts, setDrafts] = useState(() => floor_plans.map(startDraft));
   const [problem, setProblem] = useState<string | null>(null);
 
   const draft = drafts.find((row) => row.floorHeight === floorHeight);
-  const candidate = candidates.find((row) => row.file_id === draft?.fileId);
-  const path = { property_id: propertyId, file_id: draft?.fileId ?? 0 };
   const file = useQuery({
     ...getPlanCandidateImageOptions({
-      path,
+      path: { property_id: propertyId, file_id: draft?.fileId ?? 0 },
       query: { page: draft?.pageNumber ?? 1 },
     }),
     enabled: draft !== undefined,
     retry: retryUnlessAnswered,
   });
-  const pages = useQuery({
-    ...getPlanCandidatePagesOptions({ path }),
-    enabled: candidate?.content_type === "application/pdf",
-    retry: retryUnlessAnswered,
-  });
   const image = usePlanImage(file.data);
 
-  function change(next: FloorPlanDraft[]) {
-    if (isSaving) return;
-    setDrafts(next);
-    setProblem(null);
-    onChange();
-  }
-
-  function chooseFile(fileId: number | null) {
-    const others = drafts.filter((row) => row !== draft);
-    if (fileId === null) change(others);
-    else {
-      const chosen = { floorHeight, fileId, pageNumber: 1 };
-      change([...others, { ...chosen, onImage: [], onFloor: [] }]);
-    }
-  }
-
   function update(moved: Partial<FloorPlanDraft>) {
-    change(
-      drafts.map((row) => {
-        if (row !== draft) return row;
-        return { ...row, ...moved };
-      }),
-    );
-  }
-
-  /** ページが変わると、前のページに置いた印は使えない */
-  function choosePage(pageNumber: number) {
-    update({ pageNumber, onImage: [], onFloor: [] });
+    if (isSaving || !draft) return;
+    setProblem(null);
+    onChange({ ...draft, ...moved });
   }
 
   function save() {
@@ -117,68 +90,20 @@ export function FloorPlansEditor({
     onSave(plans);
   }
 
-  if (candidates.length === 0) {
-    return (
-      <p>
-        物件の資料に、画像も PDF もありません。
-        <Link
-          to={`/company/properties/${propertyId}/documents`}
-          className="underline"
-        >
-          資料に間取り図を足す
-        </Link>
-      </p>
-    );
-  }
-
   const picture =
     map.status === "ready" &&
     map.pictures.find((row) => row.floorHeight === floorHeight);
   const pictureName = `上から見た ${nameFloor(floorHeights, floorHeight)}`;
-  const pageCount = pages.data?.page_count ?? 1;
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-        <label className="flex min-w-0 items-center gap-3 text-sm">
-          <span className="shrink-0">間取り図</span>
-          <select
-            value={draft?.fileId ?? ""}
-            onChange={({ target }) => {
-              if (target.value) chooseFile(Number(target.value));
-              else chooseFile(null);
-            }}
-            className="min-w-0 max-w-72 rounded-lg bg-field px-4 py-2 text-base"
-          >
-            <option value="">使わない</option>
-            {candidates.map(({ file_id, original_name }) => (
-              <option key={file_id} value={file_id}>
-                {original_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {draft && pageCount > 1 && (
-          <div className="flex items-center gap-3 text-sm">
-            {draft.pageNumber > 1 && (
-              <SmallButton onClick={() => choosePage(draft.pageNumber - 1)}>
-                前のページ
-              </SmallButton>
-            )}
-            <span>
-              {draft.pageNumber} / {pageCount} ページ
-            </span>
-            {draft.pageNumber < pageCount && (
-              <SmallButton onClick={() => choosePage(draft.pageNumber + 1)}>
-                次のページ
-              </SmallButton>
-            )}
-          </div>
-        )}
-        <p className="text-sm text-foreground/70">
-          選んだ図は、内見する人にも見えます
+      {chosenCount > floorHeights.length && (
+        <p className="text-alert">
+          スキャンで床の高さを測れた階は {floorHeights.length}{" "}
+          つなので、それより上の階の間取り図は重ねられません
         </p>
-      </div>
+      )}
+      {!draft && <p>この階の間取り図は、選んでいません</p>}
       {draft && (
         <p aria-live="polite" className="font-bold">
           {nextAction(draft)}
@@ -187,10 +112,9 @@ export function FloorPlansEditor({
       <div className="grid gap-4 md:grid-cols-2">
         {draft && (
           <Frame>
-            {(file.isError || pages.isError) && (
+            {file.isError && (
               <p role="alert" className="p-4 text-alert">
-                {readReason(file.error ?? pages.error) ??
-                  "画像を読み込めませんでした"}
+                {readReason(file.error) ?? "画像を読み込めませんでした"}
               </p>
             )}
             {image && (
@@ -223,17 +147,14 @@ export function FloorPlansEditor({
           )}
         </Frame>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          disabled={isSaving || map.status !== "ready"}
-          onClick={save}
-          className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-50"
-        >
-          保存して区画へ進む
-        </button>
-        <p role="status">{problem ?? notice}</p>
-      </div>
+      <StepButtons
+        onBack={onBack}
+        next="保存して区画へ進む"
+        onNext={save}
+        isNextDisabled={map.status !== "ready"}
+        isSaving={isSaving}
+        notice={problem ?? notice}
+      />
     </div>
   );
 }

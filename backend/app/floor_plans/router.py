@@ -21,7 +21,11 @@ from app.floor_plans.schemas import (
 )
 from app.floor_plans.shown_plans import find_floor_plans
 from app.properties.models import Property
-from app.property_documents.image_response import IMAGE_RESPONSES, respond_with_image
+from app.property_documents.image_response import (
+    IMAGE_RESPONSES,
+    respond_with_image,
+    respond_with_thumbnail,
+)
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.property_documents.ownership import OwnProperty
 from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
@@ -63,6 +67,7 @@ def get_floor_plan_image(
 def get_floor_plan_drawing(own_property: OwnProperty, session: DatabaseSession) -> FloorPlanDrawing:
     shown = default_scan_of(own_property)
     return FloorPlanDrawing(
+        building_floors=(own_property.overview or {}).get("building_floors"),
         floor_heights_m=sorted(find_indoor_floor_heights(session, shown.scan_id)),
         candidates=[
             PlanCandidate(
@@ -129,6 +134,24 @@ def get_plan_candidate_image(
 ) -> Response:
     file = _find_candidate(session, own_property, file_id)
     return respond_with_image(storage, file, page)
+
+
+@company_router.get(
+    "/candidates/{file_id}/thumbnail",
+    operation_id="getPlanCandidateThumbnail",
+    response_class=Response,
+    responses=IMAGE_RESPONSES,
+)
+def get_plan_candidate_thumbnail(
+    file_id: int,
+    own_property: OwnProperty,
+    session: DatabaseSession,
+    storage: UploadStorage,
+    page: Annotated[int, Query(ge=1)] = 1,
+) -> Response:
+    """間取り図を選ぶ一覧に並べる、小さい絵。"""
+    file = _find_candidate(session, own_property, file_id)
+    return respond_with_thumbnail(storage, file, page)
 
 
 def _find_candidate(session: Session, own_property: Property, file_id: int) -> PropertyDocumentFile:

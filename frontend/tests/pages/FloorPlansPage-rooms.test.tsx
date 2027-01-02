@@ -8,7 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import type { RoomDrawing, RoomShape } from "../../src/api";
 import { client } from "../../src/api/client.gen";
 import { FloorPlansPage } from "../../src/pages/FloorPlansPage";
@@ -43,6 +43,11 @@ let drawing: RoomDrawing;
 let floorHeights: number[];
 let sent: RoomShape[][];
 
+// 初めて読み込むときは時間がかかるので、テストの待ち時間に入れない
+beforeAll(async () => {
+  await import("../../src/floor-plans/FloorPlanFlow");
+});
+
 beforeEach(() => {
   drawing = { rooms: [] };
   floorHeights = [0, 3];
@@ -54,8 +59,9 @@ beforeEach(() => {
       if (request.url.endsWith("/companies/me/properties")) {
         return Response.json([{ id: 1, name: "見本レジデンス 101" }]);
       }
-      if (request.url.endsWith("/floor-plans")) {
+      if (request.method === "GET" && request.url.endsWith("/floor-plans")) {
         return Response.json({
+          building_floors: null,
           floor_heights_m: floorHeights,
           candidates: [],
           floor_plans: [],
@@ -63,6 +69,7 @@ beforeEach(() => {
       }
       if (request.method === "GET") return Response.json(drawing);
       const rooms = await request.json();
+      if (request.url.endsWith("/floor-plans")) return Response.json(rooms);
       sent.push(rooms);
       return Response.json(rooms);
     },
@@ -106,9 +113,11 @@ async function openPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "2. 区画を決める" }),
-  );
+  await screen.findByLabelText("家の階数");
+  press("次へ");
+  press("次へ");
+  press("保存して区画へ進む");
+  await screen.findByRole("button", { name: "部屋を保存する" });
 }
 
 function press(name: string) {

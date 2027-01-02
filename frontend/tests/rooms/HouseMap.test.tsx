@@ -29,9 +29,20 @@ const KITCHEN = drawRoom(2, "台所", -2, 4, INTO_KITCHEN);
 const BEDROOM = drawRoom(3, "寝室", 1, 0, INTO_BEDROOM);
 const MAP: HouseMapDetail = {
   floor_heights_m: [-2, 1],
-  floor_plans: [],
+  floor_plans: [drawPlan(9, -2), drawPlan(10, 1)],
   rooms: [LIVING, KITCHEN, BEDROOM],
 };
+
+function drawPlan(id: number, floor_height_m: number): FloorPlanInHouse {
+  return {
+    id,
+    floor_height_m,
+    pins: [
+      { on_image: [0, 0], on_floor: [0, 0] },
+      { on_image: [1, 0.5], on_floor: [8, 4] },
+    ],
+  };
+}
 
 function drawRoom(
   id: number,
@@ -63,7 +74,10 @@ let redraw: () => void;
 
 beforeEach(() => {
   isWide = true;
-  answer = () => Response.json(MAP);
+  answer = (url) => {
+    if (url.endsWith("/image")) return new Response(new Blob(["image"]));
+    return Response.json(MAP);
+  };
   entered = [];
   viewpoint = { x: 1, y: -0.5, z: 1, yaw: 0, pitch: 0 };
   // jsdom は、画面の幅の条件を持たない
@@ -180,29 +194,24 @@ test("狭い画面では、地図を閉じて始める", async () => {
   expect(enterButton("台所")).toBeTruthy();
 });
 
-test("部屋を描いていない家でも、上から見た図が出る", async () => {
-  answer = () => Response.json({ ...MAP, rooms: [] });
+test("部屋を描いていない家でも、間取り図が出る", async () => {
+  answer = (url) => {
+    if (url.endsWith("/image")) return new Response(new Blob(["image"]));
+    return Response.json({ ...MAP, rooms: [] });
+  };
   const { container } = openMap();
 
   await screen.findByRole("button", { name: "2 階" });
-  expect(container.querySelector("canvas")).toBeTruthy();
+  await vi.waitFor(() => expect(container.querySelector("image")).toBeTruthy());
   expect(currentRoom()).toBe("");
 });
 
-test("間取り図のある階には、上から見た図の代わりに、間取り図を敷く", async () => {
-  const plan: FloorPlanInHouse = {
-    id: 9,
-    floor_height_m: -2,
-    pins: [
-      { on_image: [0, 0], on_floor: [0, 0] },
-      { on_image: [1, 0.5], on_floor: [8, 4] },
-    ],
-  };
+test("間取り図の無い階にいる間は、地図を隠す", async () => {
   answer = (url) => {
     if (url.endsWith("/properties/7/map/floor-plans/9/image")) {
       return new Response(new Blob(["image"]));
     }
-    return Response.json({ ...MAP, floor_plans: [plan] });
+    return Response.json({ ...MAP, floor_plans: [drawPlan(9, -2)] });
   };
   const { container } = openMap();
   await vi.waitFor(() =>
@@ -211,15 +220,14 @@ test("間取り図のある階には、上から見た図の代わりに、間�
     ),
   );
   expect(enterButton("台所")).toBeTruthy();
+  // 間取り図の無い 2 階は、選べない
+  expect(screen.queryByRole("button", { name: "2 階" })).toBeNull();
 
   walkTo(1, 2.5);
-  await vi.waitFor(() =>
-    expect(container.querySelector("canvas")).toBeTruthy(),
-  );
-  expect(container.querySelector("image")).toBeNull();
+  expect(container.innerHTML).toBe("");
 
   walkTo(1, -0.5);
-  expect(container.querySelector("canvas")).toBeNull();
+  expect(enterButton("台所")).toBeTruthy();
 });
 
 test("床の高さを測っていない家では、何も出さない", async () => {
