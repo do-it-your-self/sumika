@@ -1,6 +1,6 @@
-"""窓やドアの名前が付いた物が、本物の窓やドアか。寸法は、その全体を測ったものか。
+"""窓やドアの名前が付いた物が、本物の窓やドアか。粒は、その全体にあるか。
 
-2 つは別々に決める。下半分にしか粒の無い窓は、本物の窓だが、寸法は窓の寸法ではない。
+2 つは別々に決める。下半分にしか粒の無い窓も、本物の窓である。
 """
 
 from pathlib import Path
@@ -24,10 +24,6 @@ class OpeningToJudge(BaseModel, frozen=True):
     width_m: float
     height_m: float
     depth_m: float
-    sill_height_m: float | None
-    """床から下端までの高さ。"""
-    above_ground_m: float | None
-    """外の地面から下端までの高さ。"""
     photo: str | None
     """一番よく写っている写真の名前。どの写真にも写っていなければ None。"""
     picture: str | None

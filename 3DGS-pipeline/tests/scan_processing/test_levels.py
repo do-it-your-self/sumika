@@ -62,7 +62,6 @@ def test_levels_are_where_people_walked_at_the_same_height() -> None:
     # 39 か所しか無い高さは、階段の途中とみなす
     assert [level.height_m for level in levels] == pytest.approx([0, 0.5, 2.7], abs=0.001)
     assert [len(level.steps) for level in levels] == [100, 40, 60]
-    assert levels[0].spread_m == pytest.approx(0.04, abs=0.002)
 
 
 def test_heights_close_to_a_level_are_not_another_level() -> None:
@@ -81,7 +80,7 @@ def test_no_steps_have_no_level() -> None:
 
 
 def test_only_the_splats_near_the_steps_tell_what_a_level_is() -> None:
-    level = Level(0.0, 0.0, np.array([[0.0, 0, 0]]))
+    level = Level(0.0, np.array([[0.0, 0, 0]]))
     points = np.array(
         [
             [0.9, 0, 0],  # 地面
@@ -125,5 +124,5 @@ def test_a_slope_is_fitted_without_what_stands_on_it() -> None:
     ("bottom_m", "order"), [(-0.21, None), (-0.19, 0), (0.29, 0), (0.31, 1), (9, 1)]
 )
 def test_an_object_is_on_the_highest_level_under_it(bottom_m: float, order: int | None) -> None:
-    levels = [Level(height, 0.0, np.empty((0, 3))) for height in (0.0, 0.5)]
+    levels = [Level(height, np.empty((0, 3))) for height in (0.0, 0.5)]
     assert find_level_under(levels, bottom_m) == order

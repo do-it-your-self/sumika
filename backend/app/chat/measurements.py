@@ -1,4 +1,6 @@
-"""スキャンで測った値を、1 件ずつ、それだけ読んでも分かる短い文にする。
+"""窓とドアの値と、まわりにある物を、1 件ずつ、それだけ読んでも分かる短い文にする。
+
+長さは、資料などから入れた値があるときだけ書く。3DGS から測った長さは、DB に入れていない。
 
 AI は、渡した文を単位にして根拠を示す。
 どの値を使ったかが分かるように、1 つの文には値を 1 つだけ入れる。
@@ -10,7 +12,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from app.chat.schemas import FactBasis, HouseObject, RoomBasis
+from app.chat.schemas import FactBasis, HouseObject, RelationBasis, RoomBasis
 from app.facts.schemas import AdoptedFacts, FactValue
 from app.scans.models import Scan
 from app.scene.opening_names import OPENING_KINDS, name_openings
@@ -31,8 +33,6 @@ OPENING_SIZES = {
 # 値をそのまま言い切れないときの断り
 OPENING_CAUTIONS = {
     ("opening.confirmed", "unsure"): "本物の窓やドアかは、はっきりしない",
-    ("opening.measured_whole", "part"): "見えている一部だけの値で、全体の値ではない",
-    ("opening.measured_whole", "unsure"): "全体の値かは、はっきりしない",
 }
 SOURCE_CAUTIONS = {
     "human_input": "人が入力した値",
@@ -43,7 +43,7 @@ SOURCE_CAUTIONS = {
 @dataclass(frozen=True)
 class Measurement:
     text: str
-    basis: FactBasis | RoomBasis
+    basis: FactBasis | RelationBasis | RoomBasis
 
 
 def describe_measurements(session: Session, scan: Scan) -> list[Measurement]:
@@ -51,7 +51,7 @@ def describe_measurements(session: Session, scan: Scan) -> list[Measurement]:
     level_names = _name_levels(scene.levels)
     opening_names = name_openings(scene.openings)
 
-    measurements = list(_describe_levels(scene.levels, level_names))
+    measurements: list[Measurement] = []
     for opening in scene.openings:
         if opening.object_id in opening_names:
             name = opening_names[opening.object_id]
@@ -79,18 +79,6 @@ def _name_levels(levels: list[LevelInScene]) -> dict[int, str]:
     return names
 
 
-def _describe_levels(levels: list[LevelInScene], names: dict[int, str]) -> Iterator[Measurement]:
-    for level in levels:
-        if level.entity_id in names:
-            height = level.facts["level.height_m"]
-            yield _measurement(
-                f"{names[level.entity_id]}の高さは {height.value:.2f} m",
-                f"{_level_kind(level)}の高さ",
-                height,
-                ["スキャンの基準の位置から測った高さなので、床や地面どうしの差だけに意味がある"],
-            )
-
-
 def _describe_sizes(opening: OpeningInScene, shown: HouseObject) -> Iterator[Measurement]:
     kind = OPENING_KINDS[opening.kind]
     cautions = [
@@ -115,23 +103,33 @@ def _describe_surroundings(
     name = f"{shown.name} "
     for relation in opening.relations:
         target = _target_name(relation.target, level_names, opening_names)
-        gap = relation.facts.get("relation.distance_m")
-        height = relation.facts.get("relation.vertical_offset_m")
         if target is None:
             continue
         objects = [shown]
         if relation.target.object_id is not None:
             objects.append(HouseObject(object_id=relation.target.object_id, name=target))
-        if relation.kind == "on_level" and height is not None:
-            yield _measurement(
-                f"{name}がある床は、{target}", f"{kind}の場所", height, objects=objects
-            )
-        if relation.kind == "near" and gap is not None:
-            text = f"{name}の近くに{target}がある。すき間は約 {gap.value:.2f} m"
-            yield _measurement(text, f"{kind}の近くにある物", gap, objects=objects)
-        if relation.kind == "below" and height is not None:
-            text = f"{name}の下に{target}がある。上端から{kind}の下端まで約 {height.value:.2f} m"
-            yield _measurement(text, f"{kind}の下にある物", height, objects=objects)
+        if relation.kind == "on_level":
+            yield _relation(f"{name}がある床は、{target}", f"{kind}の場所", objects)
+        if relation.kind == "near":
+            text, basis_name = f"{name}の近くに{target}がある", f"{kind}の近くにある物"
+            gap = relation.facts.get("relation.distance_m")
+            if gap is None:
+                yield _relation(text, basis_name, objects)
+            else:
+                text += f"。すき間は約 {gap.value:.2f} m"
+                yield _measurement(text, basis_name, gap, objects=objects)
+        if relation.kind == "below":
+            text, basis_name = f"{name}の下に{target}がある", f"{kind}の下にある物"
+            height = relation.facts.get("relation.vertical_offset_m")
+            if height is None:
+                yield _relation(text, basis_name, objects)
+            else:
+                text += f"。上端から{kind}の下端まで約 {height.value:.2f} m"
+                yield _measurement(text, basis_name, height, objects=objects)
+
+
+def _relation(text: str, name: str, objects: Sequence[HouseObject]) -> Measurement:
+    return Measurement(text, RelationBasis(name=name, objects=tuple(objects)))
 
 
 def _measurement(

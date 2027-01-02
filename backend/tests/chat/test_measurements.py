@@ -1,7 +1,9 @@
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.chat.measurements import describe_measurements
-from app.chat.schemas import FactBasis, HouseObject
+from app.chat.schemas import FactBasis, HouseObject, RelationBasis
+from app.facts.models import Fact
 from app.scene.models import Level, Relation
 from tests.sample_scan import SampleScan, save, save_entity, save_fact
 
@@ -16,10 +18,9 @@ def test_each_value_becomes_a_sentence_with_its_basis(session: Session, sample: 
     measurements = describe_measurements(session, sample.scan)
 
     assert [measurement.text for measurement in measurements] == [
-        "下から 1 番目の床の高さは 0.00 m"
-        "（スキャンの基準の位置から測った高さなので、床や地面どうしの差だけに意味がある）",
         "窓 1 の幅は約 2.00 m",
         "窓 1 の近くに木がある。すき間は約 4.00 m",
+        "窓 1 がある床は、下から 1 番目の床",
         "ドア 1 の幅は約 0.70 m",
     ]
     window = HouseObject(object_id=sample.window.id, name="窓 1")
@@ -29,15 +30,15 @@ def test_each_value_becomes_a_sentence_with_its_basis(session: Session, sample: 
         fact_id=width.id, name="ドアの幅", source="measured_3dgs", objects=(door,)
     )
     assert [measurement.basis.objects for measurement in measurements[:3]] == [
-        (),
         (window,),
         (window, tree),
+        (window,),
     ]
 
 
 def test_uncertain_value_is_told_with_its_reason(session: Session, sample: SampleScan):
     door = sample.door_opening.entity_id
-    save_fact(session, door, "opening.measured_whole", "part")
+    save_fact(session, door, "opening.confirmed", "unsure")
     save_fact(
         session,
         door,
@@ -50,7 +51,7 @@ def test_uncertain_value_is_told_with_its_reason(session: Session, sample: Sampl
 
     assert texts_of(session, sample)[-1] == (
         "ドア 1 の幅は約 0.70 m"
-        "（誤差は ±0.05 m くらい。AI が推定した値。見えている一部だけの値で、全体の値ではない）"
+        "（誤差は ±0.05 m くらい。AI が推定した値。本物の窓やドアかは、はっきりしない）"
     )
 
 
@@ -76,12 +77,10 @@ def test_floor_is_called_by_its_name_or_by_its_order(session: Session, sample: S
         target_entity_id=upper.id,
     )
     save(session, relation)
-    save_fact(session, entity.id, "relation.vertical_offset_m", 0.0, unit="m")
 
     texts = texts_of(session, sample)
 
-    assert texts[0].startswith("1 階の高さは 0.00 m")
-    assert texts[1].startswith("下から 2 番目の室内の床の高さは 2.90 m")
+    assert "窓 1 がある床は、1 階" in texts
     assert texts[-1] == "ドア 1 がある床は、下から 2 番目の室内の床"
 
 
@@ -99,7 +98,38 @@ def test_opening_has_the_same_name_as_a_neighbor(session: Session, sample: Sampl
     )
     save_fact(session, near.id, "relation.distance_m", 0.5, unit="m")
 
-    neighbor = describe_measurements(session, sample.scan)[-1]
+    [neighbor] = [
+        measurement
+        for measurement in describe_measurements(session, sample.scan)
+        if "近くにドア" in measurement.text
+    ]
 
     assert neighbor.text == "窓 1 の近くにドア 1がある。すき間は約 0.50 m"
     assert neighbor.basis.objects[1] == HouseObject(object_id=sample.door.id, name="ドア 1")
+
+
+def test_surroundings_are_told_without_lengths(session: Session, sample: SampleScan):
+    below = save_entity(session, sample.scan.id, "relation")
+    save(
+        session,
+        Relation(
+            scan_id=sample.scan.id,
+            entity_id=below.id,
+            kind="below",
+            subject_entity_id=sample.window_opening.entity_id,
+            target_entity_id=sample.tree.entity_id,
+        ),
+    )
+    lengths = ("opening.width_m", "relation.distance_m")
+    session.execute(delete(Fact).where(Fact.key.in_(lengths)))
+
+    measurements = describe_measurements(session, sample.scan)
+
+    assert [measurement.text for measurement in measurements] == [
+        "窓 1 の近くに木がある",
+        "窓 1 の下に木がある",
+        "窓 1 がある床は、下から 1 番目の床",
+    ]
+    window = HouseObject(object_id=sample.window.id, name="窓 1")
+    tree = HouseObject(object_id=sample.tree.id, name="木")
+    assert measurements[0].basis == RelationBasis(name="窓の近くにある物", objects=(window, tree))

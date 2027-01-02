@@ -1,4 +1,11 @@
-import { BookOpen, Eye, FileText, Map as MapIcon, Ruler } from "lucide-react";
+import {
+  BookOpen,
+  Eye,
+  FileText,
+  Map as MapIcon,
+  MapPin,
+  Ruler,
+} from "lucide-react";
 import { useState } from "react";
 import type { DocumentPage } from "../api";
 import { type BasisLabel, isFromHouseData, labelBases } from "./basis-label";
@@ -124,6 +131,7 @@ function AnswerParagraph({
 const BASIS_ICONS = {
   document: FileText,
   fact: Ruler,
+  relation: MapPin,
   room: MapIcon,
   screen: Eye,
   general_knowledge: BookOpen,

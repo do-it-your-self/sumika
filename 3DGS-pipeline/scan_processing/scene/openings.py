@@ -1,4 +1,4 @@
-"""窓とドアの寸法を、粒の位置から測る。
+"""窓とドアを囲む箱と、近くにある物を、粒の位置から求める。
 
 座標は、y が上を向く、ブラウザーの座標。
 """
@@ -15,9 +15,6 @@ INNER_PERCENTILES = (5, 95)
 MIN_SOFTNESS_M = 0.01
 MIN_SIZE_M = 0.25
 """幅か高さがこれより小さい窓やドアは、間違って名前の付いた切れ端とみなす。"""
-GROUND_RADIUS_M = 3.0
-GROUND_SPLATS = 200
-MIN_GROUND_SPLATS = 20
 
 
 @dataclass(frozen=True)
@@ -54,14 +51,6 @@ class OpeningBox:
         return min(width, height) < MIN_SIZE_M
 
 
-@dataclass(frozen=True)
-class GroundBelow:
-    """窓やドアの下の、外の地面。"""
-
-    height_m: float
-    spread_m: float
-
-
 def measure_box(points: np.ndarray) -> OpeningBox:
     """窓やドアは鉛直に立っているので、幅の向きは、水平に一番広がっている向きとする。"""
     flat = points[:, [0, 2]]
@@ -76,17 +65,6 @@ def measure_box(points: np.ndarray) -> OpeningBox:
     return OpeningBox(axes, low, high, np.maximum(softness, MIN_SOFTNESS_M))
 
 
-def find_ground_below(box: OpeningBox, outdoor: np.ndarray) -> GroundBelow | None:
-    """outdoor は、地面や芝生の粒の位置。近くに外の地面が無ければ None。"""
-    apart = np.hypot(*(outdoor[:, [0, 2]] - box.center[[0, 2]]).T)
-    nearest = np.argsort(apart)[:GROUND_SPLATS]
-    heights = outdoor[nearest[apart[nearest] <= GROUND_RADIUS_M], 1]
-    if len(heights) < MIN_GROUND_SPLATS:
-        return None
-    height = float(np.median(heights))
-    return GroundBelow(height, float(np.median(np.abs(heights - height))))
-
-
 @dataclass(frozen=True)
 class Neighbour:
     """窓やドアの近くの物。"""
@@ -94,10 +72,6 @@ class Neighbour:
     number: int
     distance_m: float
     """一番近い粒どうしの距離。"""
-    apart_m: float
-    """一番近い粒どうしの、水平の距離。"""
-    drop_m: float
-    """物の上端から、窓やドアの下端までの高さ。正なら、物のほうが低い。"""
     is_below: bool
     """窓やドアの真下にあるか。足場になりうる。"""
 
@@ -129,8 +103,6 @@ def find_neighbours(
             Neighbour(
                 number=number,
                 distance_m=float(distance),
-                apart_m=float(apart),
-                drop_m=float(drop),
                 is_below=bool(
                     drop > 0 and apart <= BELOW_APART_M and beside <= box.size_m[0] / 2 + BESIDE_M
                 ),

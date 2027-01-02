@@ -9,7 +9,7 @@ from app.database import DatabaseSession
 from app.errors import FORBIDDEN, NOT_FOUND, UNAUTHORIZED, ErrorMessage
 from app.property_documents.ownership import OwnProperty
 from app.scans.models import Scan
-from app.security_notes.assessment import Assessment, assess_openings
+from app.security_notes.assessment import AssessedOpening, assess_openings
 from app.security_notes.saved_texts import find_texts, save_texts
 from app.security_notes.schemas import SecurityNote, SecurityNotes
 from app.security_notes.writing import write_texts
@@ -22,18 +22,20 @@ router = APIRouter(
 )
 
 
-def assess_own_property(own_property: OwnProperty, session: DatabaseSession) -> Assessment:
+def assess_own_property(
+    own_property: OwnProperty, session: DatabaseSession
+) -> list[AssessedOpening]:
     scan = session.get_one(Scan, default_scan_of(own_property).scan_id)
     return assess_openings(session, scan)
 
 
-OwnAssessment = Annotated[Assessment, Depends(assess_own_property)]
+OwnOpenings = Annotated[list[AssessedOpening], Depends(assess_own_property)]
 
 
 @router.get("", operation_id="listSecurityNotes")
-def list_security_notes(assessment: OwnAssessment, session: DatabaseSession) -> SecurityNotes:
+def list_security_notes(openings: OwnOpenings, session: DatabaseSession) -> SecurityNotes:
     """窓とドアの防犯の指摘を、重い順に返す。重さは、読むたびに、今の値から決める。"""
-    return _describe(assessment, find_texts(session, assessment.openings))
+    return _describe(openings, find_texts(session, openings))
 
 
 @router.post(
@@ -45,28 +47,28 @@ def list_security_notes(assessment: OwnAssessment, session: DatabaseSession) -> 
     },
 )
 async def write_security_note_texts(
-    assessment: OwnAssessment,
+    openings: OwnOpenings,
     session: DatabaseSession,
     client: Annotated[AsyncAnthropic, Depends(get_ai_client)],
 ) -> SecurityNotes:
     """まだ文の無い指摘に、文を書いて残す。"""
 
     def read_texts() -> dict[int, str]:
-        texts = find_texts(session, assessment.openings)
+        texts = find_texts(session, openings)
         # AI を待つ間、DB の接続を持ち続けない
         session.commit()
         return texts
 
     texts = await run_in_threadpool(read_texts)
-    unwritten = [opening for opening in assessment.openings if opening.opening_id not in texts]
+    unwritten = [opening for opening in openings if opening.opening_id not in texts]
     if unwritten:
         written = await write_texts(client, unwritten)
         await run_in_threadpool(save_texts, session, unwritten, written)
         texts |= written
-    return _describe(assessment, texts)
+    return _describe(openings, texts)
 
 
-def _describe(assessment: Assessment, texts: dict[int, str]) -> SecurityNotes:
+def _describe(openings: list[AssessedOpening], texts: dict[int, str]) -> SecurityNotes:
     notes = [
         SecurityNote(
             object_id=opening.object_id,
@@ -75,6 +77,6 @@ def _describe(assessment: Assessment, texts: dict[int, str]) -> SecurityNotes:
             evidence=opening.evidence,
             text=texts.get(opening.opening_id),
         )
-        for opening in assessment.openings
+        for opening in openings
     ]
-    return SecurityNotes(notes=notes, unmeasured=assessment.unmeasured)
+    return SecurityNotes(notes=notes)

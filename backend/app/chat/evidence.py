@@ -1,4 +1,4 @@
-"""答えの根拠にする、物件の資料、スキャンで測った値、会社が描いた部屋。"""
+"""答えの根拠にする、物件の資料、窓とドアの値と位置、会社が描いた部屋。"""
 
 from dataclasses import dataclass
 
@@ -70,7 +70,7 @@ class Evidence:
     measurements: list[Measurement]
 
     def as_blocks(self) -> list[DocumentBlockParam]:
-        """AI に渡す形。資料を 1 件ずつ並べ、最後に、測った値を 1 つの文書にまとめて置く。"""
+        """AI に渡す形。資料を 1 件ずつ並べ、最後に、窓とドアのことを 1 つの文書にまとめて置く。"""
         blocks: list[DocumentBlockParam] = [
             {
                 "type": "document",
@@ -85,7 +85,7 @@ class Evidence:
             blocks.append(
                 {
                     "type": "document",
-                    "title": "スキャンで測った値と、会社が描いた部屋",
+                    "title": "窓とドアの一覧と、会社が描いた部屋",
                     "source": {
                         "type": "content",
                         "content": [

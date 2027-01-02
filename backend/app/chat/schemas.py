@@ -157,6 +157,16 @@ class FactBasis(BaseModel):
     ]
 
 
+class RelationBasis(BaseModel):
+    """3D から分かった、物どうしの位置。長さは入らない。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["relation"] = "relation"
+    name: Annotated[str, Field(description="何の位置か。窓の近くにある物 など")]
+    objects: Annotated[tuple[HouseObject, ...], Field(description="どの物の位置か。相手の物も入る")]
+
+
 class RoomBasis(BaseModel):
     """会社が描いた部屋。"""
 
@@ -187,7 +197,7 @@ class ScreenBasis(BaseModel):
 
 # type 文で書くと、画面用の型にも、この名前で載る
 type Basis = Annotated[
-    DocumentBasis | FactBasis | RoomBasis | ScreenBasis | GeneralKnowledgeBasis,
+    DocumentBasis | FactBasis | RelationBasis | RoomBasis | ScreenBasis | GeneralKnowledgeBasis,
     Field(discriminator="type"),
 ]
 

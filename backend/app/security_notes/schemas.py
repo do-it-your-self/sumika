@@ -15,13 +15,8 @@ class SecurityNote(BaseModel):
     text: Annotated[str | None, Field(description="指摘の文。まだ書いていなければ null")]
 
 
-class UnmeasuredOpening(BaseModel):
-    """外の地面からの高さを測れていないので、重さを決められない窓やドア。"""
-
-    object_id: int
-    name: str
-
-
 class SecurityNotes(BaseModel):
-    notes: Annotated[list[SecurityNote], Field(description="重い順")]
-    unmeasured: list[UnmeasuredOpening]
+    notes: Annotated[
+        list[SecurityNote],
+        Field(description="重い順。高さの値がある窓とドアだけ。1 つも無ければ空"),
+    ]

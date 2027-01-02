@@ -1,12 +1,7 @@
 import numpy as np
 import pytest
 
-from scan_processing.scene.openings import (
-    OpeningBox,
-    find_ground_below,
-    find_neighbours,
-    measure_box,
-)
+from scan_processing.scene.openings import OpeningBox, find_neighbours, measure_box
 
 
 def fill(low: list[float], high: list[float], count: int = 4000) -> np.ndarray:
@@ -63,19 +58,6 @@ def test_a_tiny_window_is_a_scrap(size_m: tuple[float, ...], is_scrap: bool) -> 
     assert box.is_scrap() == is_scrap
 
 
-def test_the_ground_is_measured_where_it_is_nearest() -> None:
-    near = np.column_stack([np.zeros(200), np.linspace(-0.1, 0.1, 200), np.full(200, 1.5)])
-    far = np.column_stack([np.zeros(500), np.full(500, -2.0), np.full(500, 2.9)])
-    ground = find_ground_below(BOX, np.concatenate([far, near]))
-    assert (ground.height_m, ground.spread_m) == pytest.approx((0, 0.05), abs=0.002)
-
-
-@pytest.mark.parametrize(("count", "away_m"), [(19, 1), (20, 3.1)])
-def test_the_ground_is_unknown_without_enough_splats_nearby(count: int, away_m: float) -> None:
-    assert find_ground_below(BOX, np.tile([0, 0, away_m], (count, 1))) is None
-    assert find_ground_below(BOX, np.tile([0, 0, 2.9], (20, 1))) is not None
-
-
 def test_what_is_near_and_what_is_below() -> None:
     others = {
         7: fill([-0.2, 0, 0.5], [0.2, 0.6, 0.9]),  # 真下の台
@@ -88,9 +70,7 @@ def test_what_is_near_and_what_is_below() -> None:
     assert [each.number for each in found] == [3, 5, 7, 6]
     assert [each.number for each in found if each.is_below] == [7]
     table = found[2]
-    assert table.apart_m == pytest.approx(0.45, abs=0.03)
     assert table.distance_m == pytest.approx(np.hypot(0.45, 0.4), abs=0.05)
-    assert table.drop_m == pytest.approx(1.02 - 0.588, abs=0.01)
 
 
 def test_a_table_a_little_beside_the_window_is_still_below() -> None:
@@ -105,4 +85,4 @@ def test_a_table_a_little_beside_the_window_is_still_below() -> None:
 
 def test_a_huge_object_is_measured_from_some_of_its_splats() -> None:
     [found] = find_neighbours(BOX, WINDOW, {2: fill([-0.2, 0, 0.5], [0.2, 0.6, 0.9], 9000)})
-    assert found.apart_m == pytest.approx(0.45, abs=0.03)
+    assert found.distance_m == pytest.approx(np.hypot(0.45, 0.4), abs=0.05)

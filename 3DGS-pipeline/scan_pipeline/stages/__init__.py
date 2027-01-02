@@ -4,7 +4,6 @@ from scan_pipeline.stages import (
     camera_positions,
     object_labels,
     objects_to_keep,
-    opening_refinement,
     photo_selection,
     photo_set,
     position_repair,
@@ -24,5 +23,4 @@ STAGES: tuple[Stage, ...] = (
     *object_labels.STAGES,
     *objects_to_keep.STAGES,
     *scene_values.STAGES,
-    *opening_refinement.STAGES,
 )

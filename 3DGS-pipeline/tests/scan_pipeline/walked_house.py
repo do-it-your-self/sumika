@@ -8,7 +8,7 @@ import pycolmap
 from PIL import Image
 
 from scan_pipeline.settings import ScanSettings, load_settings
-from scan_pipeline.stages import opening_refinement, scene_values
+from scan_pipeline.stages import scene_values
 from scan_pipeline.workflow.runner import run_stages
 from scan_processing.labels.files import (
     NO_LABEL,
@@ -42,8 +42,7 @@ OBJECTS = {
     STOOL_ID: (CHAIR, [1.9, 0.5, -0.8], [2.1, 0.9, -0.6]),
     LAMP_ID: (CHAIR, [3.4, 2, -1], [3.6, 2.2, -0.8]),
 }
-STAGES = (*scene_values.STAGES, *opening_refinement.STAGES)
-TOOLS = SimpleNamespace(segmentation_python="python", sam3_weights=Path("weights"))
+STAGES = scene_values.STAGES
 PHOTOS = {WINDOW_ID: ("000010.jpg", "000020.jpg"), SCRAP_ID: ("000020.jpg",)}
 
 
@@ -150,7 +149,7 @@ class WalkedHouse:
         return load_settings(write_settings(self.work_dir, text), self.work_dir, STAGES)
 
     def run(self, text: str = "", rerun_from: str | None = None) -> None:
-        run_stages(STAGES, self.settings(text), TOOLS, rerun_from)
+        run_stages(STAGES, self.settings(text), SimpleNamespace(), rerun_from)
 
     def read(self, name: str) -> ScenePart:
         return read_part(self.version / "out" / "scene" / f"{name}.json")

@@ -40,6 +40,7 @@ let showAll: () => void;
 async function answer({ url, method }: Request) {
   const path = new URL(url).pathname.replace("/api", "");
   if (path.endsWith("/properties")) return Response.json([property]);
+  if (path.endsWith("/security-notes")) return Response.json({ notes: [] });
   received.push(`${method} ${path}`);
   if (refusal) return refusal;
   if (method === "GET") {

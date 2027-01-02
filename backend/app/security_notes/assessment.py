@@ -1,4 +1,7 @@
-"""スキャンで測った値から、窓とドアの重さと、その根拠を出す。"""
+"""高さの値がある窓とドアの、重さと、その根拠を出す。
+
+3DGS からは長さを測らないので、資料などから入れた値があるものだけになる。
+"""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -12,7 +15,7 @@ from app.scene.models import Relation
 from app.scene.opening_names import name_openings
 from app.scene.scene_facts import describe_scene
 from app.scene.schemas import OpeningInScene, RelationInScene, SceneFacts
-from app.security_notes.schemas import Severity, UnmeasuredOpening
+from app.security_notes.schemas import Severity
 from app.security_notes.severity import Foothold, height_to_climb, severity_of
 
 ABOVE_GROUND = "opening.height_above_outside_ground_m"
@@ -43,29 +46,17 @@ class AssessedOpening:
     evidence: list[str]
 
 
-@dataclass(frozen=True)
-class Assessment:
-    openings: list[AssessedOpening]
-    unmeasured: list[UnmeasuredOpening]
-
-
-def assess_openings(session: Session, scan: Scan) -> Assessment:
+def assess_openings(session: Session, scan: Scan) -> list[AssessedOpening]:
     """窓とドアを、届きやすい順に並べて返す。"""
     scene = describe_scene(session, scan)
     names = name_openings(scene.openings)
     outdoor_entity_ids = _find_outdoor_entities(session, scene)
     openings = []
-    unmeasured = []
     for opening in scene.openings:
-        if opening.object_id not in names:
-            continue
-        name = names[opening.object_id]
-        if ABOVE_GROUND not in opening.facts:
-            unmeasured.append(UnmeasuredOpening(object_id=opening.object_id, name=name))
-            continue
-        openings.append(_assess(opening, name, outdoor_entity_ids))
+        if opening.object_id in names and ABOVE_GROUND in opening.facts:
+            openings.append(_assess(opening, names[opening.object_id], outdoor_entity_ids))
     openings.sort(key=lambda opening: opening.height_m)
-    return Assessment(openings, unmeasured)
+    return openings
 
 
 def _assess(opening: OpeningInScene, name: str, outdoor_entity_ids: set[int]) -> AssessedOpening:
@@ -129,6 +120,4 @@ def _describe_evidence(
         evidence.append(f"幅約 {width:.2f} m、高さ約 {height:.2f} m")
     if "opening.confirmed" in facts and facts["opening.confirmed"].value == "unsure":
         evidence.append("本物の窓やドアかは、はっきりしない")
-    if "opening.measured_whole" in facts and facts["opening.measured_whole"].value != "whole":
-        evidence.append("一部だけを測った値かもしれないので、実際の下端は、もっと低いことがある")
     return evidence
