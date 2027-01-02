@@ -7,7 +7,7 @@ from scan_pipeline.decision_points.opening_validity import OPENING_VALIDITY, Ope
 
 
 def make_opening(kind: str, width_m: float, height_m: float, **others: Any) -> OpeningToJudge:
-    values = {"depth_m": 0.05, "sill_height_m": 0.8, "above_ground_m": None}
+    values = {"depth_m": 0.05}
     values |= {"photo": "7.jpg", "picture": "opening_photos/1-1.jpg", "folder": Path("v1")}
     return OpeningToJudge(kind=kind, width_m=width_m, height_m=height_m, **{**values, **others})
 
@@ -41,7 +41,7 @@ def test_the_question_shows_the_photo_and_the_values() -> None:
     assert question.images == (Path("v1/opening_photos/1-1.jpg"),)
     assert "「ドア」の名前" in question.text
     assert "赤い枠" in question.text
-    for value in ("0.875", "2.125", "0.05", "0.8"):
+    for value in ("0.875", "2.125", "0.05"):
         assert value in question.text
 
 
