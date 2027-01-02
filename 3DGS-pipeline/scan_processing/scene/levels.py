@@ -37,8 +37,6 @@ STANDING_GAP_M = 0.2
 @dataclass(frozen=True)
 class Level:
     height_m: float
-    spread_m: float
-    """足元の高さの、height_m からの差の中央値。"""
     steps: np.ndarray
     """この段にあった足元の位置。"""
 
@@ -99,8 +97,7 @@ def find_levels(steps: np.ndarray) -> list[Level]:
         middle = heights[counts.argmax()]
         near = np.abs(heights - middle) <= AROUND_LEVEL_M
         height = float(np.median(heights[near]))
-        spread = float(np.median(np.abs(heights[near] - height)))
-        levels.append(Level(height, spread, steps[near]))
+        levels.append(Level(height, steps[near]))
         counts[np.abs(heights - middle) <= APART_M] = 0
     return sorted(levels, key=lambda level: level.height_m)
 

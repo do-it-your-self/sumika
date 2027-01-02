@@ -1,4 +1,4 @@
-"""スキャンから測った長さの値を消す。
+"""スキャンから測った長さと、床の高さの値を消す。
 
 Revision ID: 5c1e9a7d42b6
 Revises: 3f8b2d6a91c4
@@ -17,6 +17,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 LENGTH_KEYS = (
+    "level.height_m",
     "opening.width_m",
     "opening.height_m",
     "opening.sill_height_m",

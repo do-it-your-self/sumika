@@ -55,18 +55,15 @@ def values_of(part: ScenePart, subject: str) -> dict[str, Any]:
 
 def test_finds_the_ground_and_the_floor(measured: WalkedHouse) -> None:
     levels = measured.read("levels")
-    found = r"床の段が 2 つ見つかりました（外の地面 -0\.[12]\d m、家の中の床 0\.[45]\d m）"
-    assert re.fullmatch(found, messages(measured)["levels"])
+    found = "床の段が 2 つ見つかりました（外の地面、家の中の床）"
+    assert messages(measured)["levels"] == found
     assert values_of(levels, "scan") == {"frame.meters_per_unit": 1.0, "frame.up": [0, 1, 0]}
     assert [entity.ref for entity in levels.entities] == ["scan", "level:1", "level:2"]
     ground, floor = facts_of(levels, "level:1"), facts_of(levels, "level:2")
-    assert ground["level.height_m"].value == pytest.approx(-0.2, abs=0.03)
     assert ground["level.kind"].value == "outdoor_ground"
     assert ground["level.ground_plane"].value["normal"] == pytest.approx([0, 1, 0], abs=0.01)
-    assert floor["level.height_m"].value == pytest.approx(0.5, abs=0.03)
     assert floor["level.kind"].value == "indoor_floor"
     assert "level.ground_plane" not in floor
-    assert floor["level.height_m"].uncertainty == {"plus_minus": 0.01}
     assert floor["level.kind"].uncertainty == {"confidence": 1.0}
 
 
@@ -76,9 +73,8 @@ def test_a_level_with_no_floor_around_it_has_no_kind(
     monkeypatch.setattr(scene_values, "OUTDOOR_NAMES", ())
     monkeypatch.setattr(scene_values, "INDOOR_NAMES", ())
     house.run()
-    level = values_of(house.read("levels"), "level:1")
-    assert {*level} == {"level.height_m"}
-    assert "外か家の中か分からない段 -0." in messages(house)["levels"]
+    assert values_of(house.read("levels"), "level:1") == {}
+    assert "（外か家の中か分からない段" in messages(house)["levels"]
 
 
 def test_puts_every_object_on_a_level(measured: WalkedHouse) -> None:
@@ -141,7 +137,6 @@ def test_writes_no_lengths(measured: WalkedHouse) -> None:
     facts = [fact for name in ("levels", "openings") for fact in measured.read(name).facts]
     assert {fact.key for fact in facts if fact.unit == "m"} == {
         "frame.meters_per_unit",
-        "level.height_m",
         "opening.bottom_y_m",
         "opening.top_y_m",
     }

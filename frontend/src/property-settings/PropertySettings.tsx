@@ -1,11 +1,16 @@
 import { useEffect, useRef } from "react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet, useLocation, useParams } from "react-router";
+import { useHasSecurityNotes } from "../security-notes/use-security-notes";
 import { SETTINGS } from "./settings";
 
 /** 物件の設定。セグメントコントロールで選んだものを、その下に出す。 */
 export function PropertySettings({ address }: { address: string }) {
   const { pathname, state } = useLocation();
   const isOpen = pathname.replace(/\/$/, "") !== address;
+  const hasSecurityNotes = useHasSecurityNotes(Number(useParams().propertyId));
+  const settings = SETTINGS.filter(
+    (setting) => setting.address !== "security" || hasSecurityNotes,
+  );
   const switchRef = useRef<HTMLDivElement>(null);
 
   // 図に描く場所を広く取れるように、設定を開いたら、切り替える所を画面の一番上まで送る。
@@ -33,7 +38,7 @@ export function PropertySettings({ address }: { address: string }) {
           aria-label="物件の設定"
           className="mx-auto flex max-w-5xl flex-wrap rounded-3xl bg-field p-1 text-center text-sm"
         >
-          {SETTINGS.map(({ address: child, name }) => (
+          {settings.map(({ address: child, name }) => (
             <NavLink
               key={child}
               to={`${address}/${child}`}

@@ -71,7 +71,7 @@ def test_scan_and_its_scene_are_served_by_the_api(
     assert scene["scan"]["name"] == "見本の家"
     assert values(scene["scan"]["facts"]) == {"frame.meters_per_unit": 1}
     assert [(level["ref"], values(level["facts"])) for level in scene["levels"]] == [
-        ("level:1", {"level.height_m": 0})
+        ("level:1", {})
     ]
     window, door = scene["openings"]
     assert (window["ref"], window["kind"], window["label"]["ja"]) == ("opening:1", "window", "窓")

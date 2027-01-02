@@ -15,6 +15,7 @@ CREATED_BY = "app.scan_loading"
 # 3DGS から測った長さは、誤差が大きく当てにならないので入れない。
 # 種類は残してあり、資料などの正確な長さは、API で入れられる
 SKIPPED_LENGTHS = {
+    "level.height_m",
     "opening.width_m",
     "opening.height_m",
     "opening.sill_height_m",

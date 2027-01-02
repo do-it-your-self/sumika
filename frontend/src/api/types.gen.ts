@@ -2806,13 +2806,9 @@ export type SecurityNotes = {
     /**
      * Notes
      *
-     * 重い順
+     * 重い順。高さの値がある窓とドアだけ。1 つも無ければ空
      */
     notes: Array<SecurityNote>;
-    /**
-     * Unmeasured
-     */
-    unmeasured: Array<UnmeasuredOpening>;
 };
 
 /**
@@ -2887,22 +2883,6 @@ export type Station = {
      * 徒歩の分数
      */
     walk_minutes?: number | null;
-};
-
-/**
- * UnmeasuredOpening
- *
- * 外の地面からの高さを測れていないので、重さを決められない窓やドア。
- */
-export type UnmeasuredOpening = {
-    /**
-     * Object Id
-     */
-    object_id: number;
-    /**
-     * Name
-     */
-    name: string;
 };
 
 /**

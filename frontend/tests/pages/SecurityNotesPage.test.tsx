@@ -29,7 +29,6 @@ function noteOf(severity: "high" | "low", object_id: number) {
 beforeEach(() => {
   notes = {
     notes: [noteOf("high", 1), noteOf("low", 2)],
-    unmeasured: [{ object_id: 3, name: "ドア 1" }],
   };
   write = () =>
     Response.json({
@@ -67,6 +66,10 @@ function open() {
             element={<SecurityNotesPage />}
           />
           <Route
+            path="/company/properties/:propertyId"
+            element={<p>物件の画面</p>}
+          />
+          <Route
             path="/properties/:propertyId/viewing"
             element={<ReturnTarget />}
           />
@@ -84,26 +87,30 @@ test("重さごとに並べ、窓やドアの見える所へ移れる", async ()
     screen
       .getAllByRole("heading", { level: 4 })
       .map((heading) => heading.textContent),
-  ).toEqual(["重さ 高", "重さ 低", "重さを決められないもの"]);
+  ).toEqual(["重さ 高", "重さ 低"]);
   const targets = screen
     .getAllByRole("link")
     .map((link) => link.getAttribute("href"));
   expect(targets).toEqual([
     "/properties/1/viewing?object=1",
     "/properties/1/viewing?object=2",
-    "/properties/1/viewing?object=3",
   ]);
 });
 
-test.each([/窓 1/, /ドア 1/])(
-  "%s から内見を始めると、防犯の設定に戻れる",
-  async (name) => {
-    open();
-    await userEvent.click(await screen.findByRole("link", { name }));
+test("窓から内見を始めると、防犯の設定に戻れる", async () => {
+  open();
+  await userEvent.click(await screen.findByRole("link", { name: /窓 1/ }));
 
-    await screen.findByText("戻る先 /company/properties/1/security");
-  },
-);
+  await screen.findByText("戻る先 /company/properties/1/security");
+});
+
+test("指摘が 1 つも無ければ、画面を出さずに物件へ戻す", async () => {
+  notes.notes = [];
+  open();
+
+  await screen.findByText("物件の画面");
+  expect(received).not.toContain(`POST ${NOTES}/texts`);
+});
 
 test("文がそろっていれば、書いてもらわない", async () => {
   notes.notes = [{ ...noteOf("high", 1), text: "前に書いた文" }];

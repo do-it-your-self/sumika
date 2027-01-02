@@ -22,7 +22,7 @@ import {
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App";
-import type { PropertyDetail } from "../src/api";
+import type { PropertyDetail, SecurityNote } from "../src/api";
 import { client } from "../src/api/client.gen";
 import { createQueryClient } from "../src/query-client";
 
@@ -117,15 +117,19 @@ const PROPERTY: PropertyDetail = {
 interface Company {
   name: string;
   properties?: PropertyDetail[];
+  securityNotes?: SecurityNote[];
 }
 
 /** 会社と、その会社の物件を返す API の代わり。 */
-function answerCompany({ name, properties = [] }: Company) {
+function answerCompany({ name, properties = [], securityNotes = [] }: Company) {
   api.mockImplementation(async ({ url }) => {
     const { pathname } = new URL(url);
     if (pathname === "/api/companies/me") return Response.json({ id: 1, name });
     if (pathname === "/api/companies/me/properties") {
       return Response.json(properties);
+    }
+    if (pathname.endsWith("/security-notes")) {
+      return Response.json({ notes: securityNotes });
     }
     return Response.json([]);
   });
@@ -783,11 +787,30 @@ test("物件の管理のカードを押すと、公開していない物件も�
     ["物件情報", "/company/properties/7/information"],
     ["間取り図", "/company/properties/7/floor-plans"],
     ["資料", "/company/properties/7/documents"],
-    ["防犯", "/company/properties/7/security"],
     ["内見用の URL", "/company/properties/7/viewing-links"],
     ["メモ", "/company/properties/7/memos"],
   ]);
   expect(scrollIntoView).not.toHaveBeenCalled();
+});
+
+test("防犯の指摘がある物件だけ、設定に「防犯」を出す", async () => {
+  const note: SecurityNote = {
+    object_id: 1,
+    name: "窓 1",
+    severity: "high",
+    evidence: [],
+    text: "書いた文",
+  };
+  answerCompany({
+    name: "見本不動産",
+    properties: [PROPERTY],
+    securityNotes: [note],
+  });
+  loggedInEmail = COMPANY;
+  open("/company/properties/7");
+
+  const tab = await screen.findByRole("link", { name: "防犯" });
+  expect(tab.getAttribute("href")).toBe("/company/properties/7/security");
 });
 
 test("設定の URL を直接開くと、詳細画面の中で、その設定が開く", async () => {

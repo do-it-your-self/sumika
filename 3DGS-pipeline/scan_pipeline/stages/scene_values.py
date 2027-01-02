@@ -1,6 +1,6 @@
-"""フェーズ 6: 床の高さと、窓とドアの位置を求め、本物の窓やドアかを決める。
+"""フェーズ 6: 床の段と、窓とドアの位置を求め、本物の窓やドアかを決める。
 
-窓とドアの寸法や、物どうしの距離は、誤差が大きく当てにならないので、値として書かない。
+床の高さ、窓とドアの寸法、物どうしの距離は、誤差が大きく当てにならないので、値として書かない。
 """
 
 from collections.abc import Collection, Iterable
@@ -70,7 +70,6 @@ CLOSE_UP_PX = 1000
 """切り取った写真の、長い辺。"""
 OPENING_NAMES: tuple[Literal["window", "door"], ...] = ("window", "door")
 """窓とドアとして扱う物の名前。"""
-MIN_SPREAD_M = 0.01
 NEIGHBOURS = 5
 """近くの物を、窓やドア 1 つにつき何個まで書くか。"""
 
@@ -99,16 +98,13 @@ def _measure_levels(work: StageWork[StageParams]) -> str:
     for number, level in enumerate(levels, 1):
         entities.append(Entity(type="level", ref=f"level:{number}"))
         around = look_around(level, points, outdoor, indoor)
-        facts += _describe_level(f"level:{number}", level, around)
+        facts += _describe_level(f"level:{number}", around)
         kinds.append(_tell_kind(around))
     relations = _put_on_levels(splats.table.objects, levels)
     write_part(version / LEVELS, ScenePart(entities=entities, relations=relations, facts=facts))
     if not levels:
         return "同じ高さを歩いた所が短く、床の段が見つかりませんでした"
-    found = "、".join(
-        f"{name} {level.height_m:.2f} m"
-        for name, level in zip(map(KIND_NAMES.get, kinds), levels, strict=True)
-    )
+    found = "、".join(KIND_NAMES[kind] for kind in kinds)
     return f"床の段が {len(levels)} つ見つかりました（{found}）"
 
 
@@ -136,17 +132,9 @@ def _tell_kind(around: Surroundings) -> str | None:
     return "indoor_floor"
 
 
-def _describe_level(ref: str, level: Level, around: Surroundings) -> list[Fact]:
+def _describe_level(ref: str, around: Surroundings) -> list[Fact]:
     count = len(around.outdoor) + len(around.indoor)
-    facts = [
-        describe_length(
-            ref,
-            "level.height_m",
-            level.height_m,
-            _tell("levels", f"歩いた所の足元 {len(level.steps)} か所の高さの中央値"),
-            plus_minus_m=max(level.spread_m, MIN_SPREAD_M),
-        )
-    ]
+    facts = []
     kind, share = _tell_kind(around), around.outdoor_share()
     if share is not None:
         facts.append(
@@ -373,7 +361,7 @@ def _describe_answer(
 STAGES = (
     Stage(
         name="levels",
-        title="床の高さの検出",
+        title="床の段の検出",
         folder="version",
         outputs=(LEVELS,),
         run=_measure_levels,

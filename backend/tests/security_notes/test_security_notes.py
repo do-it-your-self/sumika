@@ -116,8 +116,17 @@ def test_note_tells_the_severity_and_the_values(
                 "text": None,
             }
         ],
-        "unmeasured": [{"object_id": sample.door.id, "name": "ドア 1"}],
     }
+
+
+def test_no_notes_without_heights(
+    client: TestClient, notes_path: str, session: Session, sample: SampleScan
+):
+    for fact in _facts(session, sample.window_opening.entity_id, 2.5):
+        session.delete(fact)
+    session.commit()
+
+    assert notes_of(client, notes_path) == {"notes": []}
 
 
 def test_outdoor_foothold_raises_the_severity(
