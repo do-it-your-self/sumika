@@ -3,7 +3,7 @@
 import re
 from collections.abc import Iterator
 
-from app.chat.prompt import GENERAL_KNOWLEDGE_MARK, SCREEN_MARK
+from app.chat.prompt import GENERAL_KNOWLEDGE_MARK, SCREEN_MARK, STAFF_MARK
 from app.chat.schemas import (
     AnswerBasis,
     AnswerText,
@@ -19,10 +19,15 @@ KIND_MARKS: dict[str, Basis] = {
     SCREEN_MARK: ScreenBasis(),
 }
 
-# 段落の切れ目は、空いた行か、根拠の種類を示す印。
+PARAGRAPH_MARKS = (*KIND_MARKS, STAFF_MARK)
+
+# 答えの先頭に STAFF_MARK があるときに、AI の文の代わりに出す文
+CANNOT_ANSWER = "この質問にはお答えできません"
+
+# 段落の切れ目は、空いた行か、段落の先頭に付く印。
 # 資料の印は、切れ目ではなく、今の段落の根拠になる
 BREAK_OR_MARK = re.compile(
-    rf"\s*\n\s*\n\s*|\s*(?P<kind>{'|'.join(map(re.escape, KIND_MARKS))})\s*"
+    rf"\s*\n\s*\n\s*|\s*(?P<mark>{'|'.join(map(re.escape, PARAGRAPH_MARKS))})\s*"
     r"|【資料 ?(?P<document>\d+(?:-\d+)?)】"
 )
 UNFINISHED_DOCUMENT_MARK = re.compile(r"(?:【(?:資(?:料 ?(?:\d+-?\d*)?)?)?)?\Z")
@@ -42,6 +47,10 @@ class AnswerWriter:
         self._block_paragraphs: list[int] = []
         self._block_bases: list[Basis] = []
         self._sent_bases: set[tuple[int, Basis]] = set()
+        # 答えの全部か一部を、担当者に任せた
+        self.is_left_to_staff = False
+        # 決まった文を出したので、AI が続きを書いても出さない
+        self._is_closed = False
 
     @property
     def bases(self) -> list[Basis]:
@@ -53,6 +62,8 @@ class AnswerWriter:
         self._block_bases = []
 
     def add_text(self, text: str) -> Iterator[AnswerText | AnswerBasis]:
+        if self._is_closed:
+            return
         self._pending += text
         while found := BREAK_OR_MARK.search(self._pending):
             yield from self._write(self._pending[: found.start()])
@@ -61,8 +72,15 @@ class AnswerWriter:
                 yield from self._attach_document(found["document"])
                 continue
             self._start_paragraph()
-            if found["kind"]:
-                yield from self._attach(self._paragraph, KIND_MARKS[found["kind"]])
+            if found["mark"] == STAFF_MARK:
+                self.is_left_to_staff = True
+                if self._paragraph == 0:
+                    yield AnswerText(paragraph=0, text=CANNOT_ANSWER)
+                    self._pending = ""
+                    self._is_closed = True
+                    return
+            elif found["mark"]:
+                yield from self._attach(self._paragraph, KIND_MARKS[found["mark"]])
         ready, self._pending = _split_unfinished_break(self._pending)
         yield from self._write(ready)
 
@@ -110,7 +128,7 @@ def _split_unfinished_break(text: str) -> tuple[str, str]:
     unfinished = max(
         *(
             length
-            for mark in KIND_MARKS
+            for mark in PARAGRAPH_MARKS
             for length in range(len(mark))
             if text.endswith(mark[:length])
         ),

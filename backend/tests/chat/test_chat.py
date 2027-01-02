@@ -11,6 +11,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai_client import get_ai_client
@@ -176,19 +177,38 @@ def test_answer_tells_what_each_paragraph_is_based_on(
 @pytest.mark.parametrize(
     ("block", "suggested"),
     [
-        (text_block("分かりません。"), True),
+        (text_block("この案内ではお答えできません。"), False),
+        (text_block("【担当者へ】"), True),
+        (text_block("【資料 11】樹脂です。\n\n【担当者へ】色は分かりません。"), True),
         (text_block("【一般知識】断熱に効くガラスです。"), True),
         (text_block("【画面】木に見えます。"), True),
         (text_block("【一般知識】断熱に効きます。\n\n【資料 11】樹脂との複合です。"), False),
         (text_block("約 2 m です。", citations=[cite_measurements(2, 0, 1)]), False),
     ],
 )
-def test_inquiry_is_suggested_when_nothing_about_the_house_supports_the_answer(
+def test_inquiry_is_suggested_for_general_knowledge_and_what_is_left_to_staff(
     client: TestClient, ai: FakeAi, evidence: Evidence, block: list[Event], suggested: bool
 ):
     ai.will_answer(block)
 
     assert ask(client)[-1]["suggests_inquiry"] is suggested
+
+
+def test_answer_left_to_staff_is_replaced_before_any_of_it_is_shown(
+    client: TestClient, ai: FakeAi, evidence: Evidence, session: Session
+):
+    ai.will_answer(
+        text_block("【担当", "者へ】日取りは", "分かりません。", citations=[cite_document(0)]),
+        text_block("\n\n【資料 12】別の話です。"),
+    )
+
+    *shown, end = ask(client)
+
+    text = "この質問にはお答えできません"
+    assert shown == [{"type": "answer_text", "paragraph": 0, "text": text}]
+    assert end["suggests_inquiry"] is True
+    saved = session.scalars(select(Message).where(Message.role == "assistant")).one()
+    assert saved.paragraphs == [{"text": text, "bases": []}]
 
 
 def test_ai_receives_the_evidence_and_the_conversation_so_far(

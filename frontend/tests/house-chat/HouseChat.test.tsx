@@ -576,3 +576,57 @@ test("次の質問をしたら、前の答えでは問い合わせを勧めな�
 
   expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
 });
+
+test("問い合わせないを押すと、勧める表示が消える", async () => {
+  await ask("日当たりは？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "この質問にはお答えできません" },
+    { type: "answer_end", answer: "【担当者へ】", suggests_inquiry: true },
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "問い合わせない" }),
+  );
+
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+  expect(
+    screen.queryByText("質問の内容をそのまま問い合わせますか？"),
+  ).toBeNull();
+  expect(screen.getByText("この質問にはお答えできません")).toBeTruthy();
+});
+
+test("一般の知識の札は、資料なども根拠にした答えにだけ付ける", async () => {
+  await ask("複層ガラスとは？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "断熱に効くガラスです。" },
+    {
+      type: "answer_basis",
+      paragraph: 0,
+      basis: { type: "general_knowledge" },
+    },
+    { type: "answer_text", paragraph: 1, text: "この家にもあります。" },
+  );
+  await screen.findByText("この家にもあります。");
+  expect(screen.queryByText("一般知識で補足")).toBeNull();
+
+  receive(
+    {
+      type: "answer_basis",
+      paragraph: 1,
+      basis: { type: "document", document_id: 1, title: "仕様書", page: null },
+    },
+    { type: "answer_end", answer: "", suggests_inquiry: false },
+  );
+  expect(await screen.findByText("一般知識で補足")).toBeTruthy();
+  expect(screen.getByText("物件資料：仕様書")).toBeTruthy();
+});
+
+test("答えを作れなかったときは、問い合わせを勧めず、もう一度質問できる", async () => {
+  await ask("窓の幅は？");
+  receive({ type: "answer_failure", reason: "busy" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "回答が作成できませんでした。\n通信状況の確認や、ブラウザの設定を確認してください。",
+  );
+  expect(screen.getByRole("button", { name: "もう一度質問する" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+});

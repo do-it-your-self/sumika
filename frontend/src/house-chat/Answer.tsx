@@ -1,6 +1,7 @@
 import { BookOpen, Eye, FileText, Map as MapIcon, Ruler } from "lucide-react";
+import { useState } from "react";
 import type { DocumentPage } from "../api";
-import { type BasisLabel, labelBases } from "./basis-label";
+import { type BasisLabel, isFromHouseData, labelBases } from "./basis-label";
 import type { Exchange, FailureReason, Paragraph } from "./conversation";
 import { ObjectButtons } from "./ObjectButtons";
 import { objectsOf } from "./objects-in-answer";
@@ -29,6 +30,8 @@ export function Answer({
 }: AnswerProps) {
   const { paragraphs, progress } = exchange;
   const isAnswering = progress.type === "answering";
+  // 一般の知識や画面の絵だけの答えには、札を付けない
+  const hasLabels = paragraphs.some(({ bases }) => bases.some(isFromHouseData));
 
   return (
     <div className="grid gap-4">
@@ -36,6 +39,7 @@ export function Answer({
         <AnswerParagraph
           key={paragraph.number}
           paragraph={paragraph}
+          hasLabels={hasLabels}
           isWriting={isAnswering && paragraph === paragraphs.at(-1)}
           onVisitObject={onVisitObject}
           onOpenPage={onOpenPage}
@@ -51,10 +55,7 @@ export function Answer({
         />
       )}
       {progress.type === "answered" && progress.suggestsInquiry && isLatest && (
-        <div className="grid gap-2">
-          <p>質問の内容をそのまま問い合わせますか？</p>
-          <AnswerButton onClick={onInquire}>問い合わせる</AnswerButton>
-        </div>
+        <InquirySuggestion onInquire={onInquire} />
       )}
       {progress.type === "stopped" && (
         <div className="grid gap-2">
@@ -66,8 +67,26 @@ export function Answer({
   );
 }
 
+/** 担当者への問い合わせを勧める表示。 */
+function InquirySuggestion({ onInquire }: { onInquire: () => void }) {
+  const [isDeclined, setIsDeclined] = useState(false);
+  if (isDeclined) return null;
+  return (
+    <div className="grid gap-2">
+      <p>質問の内容をそのまま問い合わせますか？</p>
+      <div className="flex flex-wrap gap-2">
+        <AnswerButton onClick={() => setIsDeclined(true)}>
+          問い合わせない
+        </AnswerButton>
+        <AnswerButton onClick={onInquire}>問い合わせる</AnswerButton>
+      </div>
+    </div>
+  );
+}
+
 interface AnswerParagraphProps {
   paragraph: Paragraph;
+  hasLabels: boolean;
   isWriting: boolean;
   onVisitObject: (objectId: number) => void;
   onOpenPage: (page: DocumentPage) => void;
@@ -75,6 +94,7 @@ interface AnswerParagraphProps {
 
 function AnswerParagraph({
   paragraph,
+  hasLabels,
   isWriting,
   onVisitObject,
   onOpenPage,
@@ -90,7 +110,7 @@ function AnswerParagraph({
           onVisit={onVisitObject}
         />
       )}
-      {!isWriting && labels.length > 0 && (
+      {!isWriting && hasLabels && labels.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {labels.map((label) => (
             <Basis key={keyOf(label)} label={label} onOpenPage={onOpenPage} />
@@ -157,9 +177,12 @@ function Waiting() {
   );
 }
 
+const NOT_CREATED =
+  "回答が作成できませんでした。\n通信状況の確認や、ブラウザの設定を確認してください。";
+
 const FAILURES: Record<FailureReason, string> = {
-  busy: "答えを受け取れませんでした。",
-  unavailable: "いまは質問に答えられません。",
+  busy: NOT_CREATED,
+  unavailable: NOT_CREATED,
   refused: "この質問には答えられません。",
   too_long: "答えが長くなりすぎたので、途中で止まりました。",
 };
@@ -173,7 +196,7 @@ interface FailureProps {
 function Failure({ reason, isLatest, onAskAgain }: FailureProps) {
   return (
     <div className="grid gap-2">
-      <p role="alert" className="text-alert">
+      <p role="alert" className="whitespace-pre-line text-alert">
         {FAILURES[reason]}
       </p>
       {reason === "busy" && isLatest && (

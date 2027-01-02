@@ -25,7 +25,7 @@ export interface Exchange {
   paragraphs: Paragraph[];
   progress:
     | { type: "answering" }
-    /** suggestsInquiry は、答えきれていないので、担当者への問い合わせを勧めるか */
+    /** suggestsInquiry は、担当者への問い合わせを勧めるか */
     | { type: "answered"; suggestsInquiry: boolean }
     | { type: "failed"; reason: FailureReason }
     /** 利用者が、答えを待つのをやめた */
