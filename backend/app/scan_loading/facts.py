@@ -12,12 +12,25 @@ from app.scan_loading.entities import SceneEntities
 
 CREATED_BY = "app.scan_loading"
 
+# 3DGS から測った長さは、誤差が大きく当てにならないので入れない。
+# 種類は残してあり、資料などの正確な長さは、API で入れられる
+SKIPPED_LENGTHS = {
+    "opening.width_m",
+    "opening.height_m",
+    "opening.sill_height_m",
+    "opening.head_height_m",
+    "opening.height_above_outside_ground_m",
+    "relation.distance_m",
+    "relation.horizontal_distance_m",
+    "relation.vertical_offset_m",
+}
+
 
 def load_facts(
     session: Session, entities: SceneEntities, parts: list[ScenePart], created_at: datetime
 ) -> None:
     """状態（採用や候補）は、書いてあればそのまま入れ、無ければ採用の規則で決める。"""
-    items = [item for part in parts for item in part.facts]
+    items = [item for part in parts for item in part.facts if item.key not in SKIPPED_LENGTHS]
     # 規則で決めるときに、ほかの値の状態も変わる。書いてある状態が変わらないように、あとから入れる
     for item in sorted(items, key=lambda item: item.status is not None):
         _add_part_fact(session, entities[item.subject], item, created_at)

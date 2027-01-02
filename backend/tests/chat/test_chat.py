@@ -85,7 +85,7 @@ def ai(client: TestClient) -> FakeAi:
 
 @pytest.fixture
 def evidence(client: TestClient, session: Session, sample: SampleScan) -> Evidence:
-    """物件の資料が 2 件と、見本の家の測った値。"""
+    """物件の資料が 2 件と、見本の家の窓とドアの一覧。"""
     documents = [
         HouseDocument(id=11, title="設計の資料", body="サッシはアルミと樹脂の複合。"),
         HouseDocument(id=12, title="設備の一覧", body="給湯器は 2020 年に交換。"),
@@ -218,7 +218,7 @@ def test_house_is_read_from_the_database(client: TestClient, ai: FakeAi, sample:
 
     _, basis, *_ = ask(client)
 
-    assert basis["basis"]["name"] == "床の高さ"
+    assert basis["basis"]["name"] == "窓の幅"
 
 
 def test_answer_is_based_on_the_documents_of_the_property(
@@ -245,7 +245,7 @@ def test_answer_is_based_on_the_documents_of_the_property(
     given = [block for block in ai.requests[0]["messages"][0]["content"] if "title" in block]
     assert [block["title"] for block in given] == [
         "設計の理由",
-        "スキャンで測った値と、会社が描いた部屋",
+        "窓とドアの一覧と、会社が描いた部屋",
     ]
     assert given[0]["source"]["data"] == "# 梁\n見せる仕上げにした。"
 

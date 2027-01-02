@@ -130,6 +130,8 @@ export type Basis = ({
 } & DocumentBasis) | ({
     type: 'fact';
 } & FactBasis) | ({
+    type: 'relation';
+} & RelationBasis) | ({
     type: 'room';
 } & RoomBasis) | ({
     type: 'screen';
@@ -2432,6 +2434,30 @@ export type QuotedMemo = {
      * Created At
      */
     created_at: string;
+};
+
+/**
+ * RelationBasis
+ *
+ * 3D から分かった、物どうしの位置。長さは入らない。
+ */
+export type RelationBasis = {
+    /**
+     * Type
+     */
+    type?: 'relation';
+    /**
+     * Name
+     *
+     * 何の位置か。窓の近くにある物 など
+     */
+    name: string;
+    /**
+     * Objects
+     *
+     * どの物の位置か。相手の物も入る
+     */
+    objects: Array<HouseObject>;
 };
 
 /**

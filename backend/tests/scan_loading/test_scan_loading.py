@@ -21,6 +21,7 @@ from app.kinds.sync import sync_kinds
 from app.main import app
 from app.objects.models import SplatFlagSet
 from app.scan_loading.__main__ import main
+from app.scan_loading.facts import SKIPPED_LENGTHS
 from app.scan_loading.load import ScanAlreadyLoaded, load_scan
 from app.scans.models import FileRef, Scan
 from app.scans.stored_files import get_scan_storage
@@ -74,11 +75,11 @@ def test_scan_and_its_scene_are_served_by_the_api(
     ]
     window, door = scene["openings"]
     assert (window["ref"], window["kind"], window["label"]["ja"]) == ("opening:1", "window", "窓")
-    assert values(window["facts"]) == {"opening.confirmed": "opening", "opening.width_m": 2}
+    assert values(window["facts"]) == {"opening.confirmed": "opening", "opening.bottom_y_m": 2}
     assert [
-        (relation["kind"], relation["target"]["ref"], values(relation["facts"]))
+        (relation["kind"], relation["target"]["ref"], relation["facts"])
         for relation in window["relations"]
-    ] == [("near", "object:3", {"relation.distance_m": 4}), ("on_level", "level:1", {})]
+    ] == [("near", "object:3", {}), ("on_level", "level:1", {})]
     assert (door["ref"], door["kind"]) == ("opening:2", "door")
     assert values(door["facts"]) == {"opening.confirmed": "not_opening"}
 
@@ -91,11 +92,11 @@ def test_value_is_served_with_how_it_was_measured(
 
     window, _ = client.get(f"/api/scans/{SCAN_KEY}/scene-facts").json()["openings"]
     facts = client.get(f"/api/entities/{window['entity_id']}/facts").json()
-    (width,) = [fact for fact in facts if fact["key"] == "opening.width_m"]
-    assert (width["value"], width["unit"], width["frame"]) == (2, "m", "sample")
-    assert (width["source"], width["method"]) == ("measured_3dgs", {"tool": "sample"})
-    assert width["uncertainty"] == {"plus_minus": 0.5}
-    assert width["evidence"] == [{"type": "photo", "name": "000010.jpg"}]
+    (bottom,) = [fact for fact in facts if fact["key"] == "opening.bottom_y_m"]
+    assert (bottom["value"], bottom["unit"], bottom["frame"]) == (2, "m", "sample")
+    assert (bottom["source"], bottom["method"]) == ("measured_3dgs", {"tool": "sample"})
+    assert bottom["uncertainty"] == {"plus_minus": 0.5}
+    assert bottom["evidence"] == [{"type": "photo", "name": "000010.jpg"}]
 
 
 @pytest.mark.usefixtures("logged_in_as_company")
@@ -157,15 +158,15 @@ def test_thumbnail_is_the_chosen_photo_or_the_one_showing_the_object_best(
     assert tree["thumbnail_photo_id"] is None
 
 
-def load_widths(session: Session, artifacts: SampleArtifacts, widths: list[dict]) -> list[str]:
-    """窓の幅だけを値のファイルに書いて読み込み、入った状態を、書いた順に返す。"""
+def load_bottoms(session: Session, artifacts: SampleArtifacts, bottoms: list[dict]) -> list[str]:
+    """窓の下端だけを値のファイルに書いて読み込み、入った状態を、書いた順に返す。"""
     with edit_json(artifacts.scene("openings.json")) as part:
         part["facts"] = [
-            part_fact("opening:1", "opening.width_m", float(number), unit="m", **width)
-            for number, width in enumerate(widths, 1)
+            part_fact("opening:1", "opening.bottom_y_m", float(number), unit="m", **bottom)
+            for number, bottom in enumerate(bottoms, 1)
         ]
     load(session, artifacts)
-    query = select(Fact.status).where(Fact.key == "opening.width_m").order_by(Fact.value)
+    query = select(Fact.status).where(Fact.key == "opening.bottom_y_m").order_by(Fact.value)
     return list(session.scalars(query))
 
 
@@ -173,15 +174,15 @@ def load_widths(session: Session, artifacts: SampleArtifacts, widths: list[dict]
 def test_status_written_in_the_file_is_kept(
     session: Session, artifacts: SampleArtifacts, status: str
 ):
-    assert load_widths(session, artifacts, [{"status": status}]) == [status]
+    assert load_bottoms(session, artifacts, [{"status": status}]) == [status]
 
 
 def test_values_without_a_status_follow_the_order_of_sources(
     session: Session, artifacts: SampleArtifacts
 ):
-    widths = [{"source": "human_input"}, {"source": "measured_3dgs"}]
+    bottoms = [{"source": "human_input"}, {"source": "measured_3dgs"}]
 
-    assert load_widths(session, artifacts, widths) == ["adopted", "candidate"]
+    assert load_bottoms(session, artifacts, bottoms) == ["adopted", "candidate"]
 
 
 @pytest.mark.parametrize("written_first", [True, False])
@@ -201,13 +202,21 @@ def test_status_written_in_the_file_wins_over_the_adoption_rules(
     status_of_the_other: str,
     written_first: bool,
 ):
-    widths = [written, {"source": "measured_3dgs"}]
+    bottoms = [written, {"source": "measured_3dgs"}]
     statuses = [written["status"], status_of_the_other]
     if not written_first:
-        widths.reverse()
+        bottoms.reverse()
         statuses.reverse()
 
-    assert load_widths(session, artifacts, widths) == statuses
+    assert load_bottoms(session, artifacts, bottoms) == statuses
+
+
+def test_lengths_are_not_loaded(session: Session, artifacts: SampleArtifacts):
+    load(session, artifacts)
+
+    keys = set(session.scalars(select(Fact.key)))
+    assert "opening.bottom_y_m" in keys
+    assert not keys & SKIPPED_LENGTHS
 
 
 def test_scan_with_the_same_key_is_not_loaded_again(session: Session, artifacts: SampleArtifacts):
@@ -326,7 +335,7 @@ def test_location_that_is_not_a_plain_path_under_the_data_dir_is_refused(
         ("openings.json", {"format": "scene-part/2"}, "should be 'scene-part/1'"),
         (
             "openings.json",
-            {"facts": [part_fact("opening:1", "opening.width_m", 2.0, unit="m", note="")]},
+            {"facts": [part_fact("opening:1", "opening.bottom_y_m", 2.0, unit="m", note="")]},
             "facts.0.note",
         ),
     ],
@@ -343,9 +352,9 @@ def test_file_in_an_unknown_form_is_refused(
 
 def test_value_that_does_not_fit_its_kind_is_refused(session: Session, artifacts: SampleArtifacts):
     with edit_json(artifacts.scene("openings.json")) as part:
-        part["facts"] = [part_fact("opening:1", "opening.width_m", 2.0, unit="cm")]
+        part["facts"] = [part_fact("opening:1", "opening.bottom_y_m", 2.0, unit="cm")]
 
-    with pytest.raises(InvalidFact, match="opening.width_m の unit は"):
+    with pytest.raises(InvalidFact, match="opening.bottom_y_m の unit は"):
         load(session, artifacts)
 
 
@@ -353,7 +362,7 @@ def test_value_of_something_not_in_the_scan_is_refused(
     session: Session, artifacts: SampleArtifacts
 ):
     with edit_json(artifacts.scene("openings.json")) as part:
-        part["facts"] = [part_fact("opening:9", "opening.width_m", 2.0, unit="m")]
+        part["facts"] = [part_fact("opening:9", "opening.bottom_y_m", 2.0, unit="m")]
 
     with pytest.raises(ValueError, match="opening:9 は、このスキャンにありません"):
         load(session, artifacts)
@@ -430,7 +439,7 @@ def test_command_that_fails_leaves_nothing(
     artifacts: SampleArtifacts, monkeypatch: pytest.MonkeyPatch
 ):
     with edit_json(artifacts.scene("judgements.json")) as part:
-        part["facts"].append(part_fact("opening:1", "opening.width_m", "広い", unit="m"))
+        part["facts"].append(part_fact("opening:1", "opening.bottom_y_m", "広い", unit="m"))
 
     monkeypatch.setattr(sys, "argv", command_line(artifacts))
     with pytest.raises(InvalidFact):

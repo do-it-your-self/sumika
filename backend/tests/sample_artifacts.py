@@ -174,14 +174,16 @@ def _write_scene(artifacts: SampleArtifacts) -> None:
             "facts": [
                 part_fact(
                     "opening:1",
-                    "opening.width_m",
+                    "opening.bottom_y_m",
                     2.0,
                     unit="m",
                     frame="sample",
                     uncertainty={"plus_minus": 0.5},
                     evidence=[{"type": "photo", "name": "000010.jpg"}],
                 ),
-                part_fact("opening:2", "opening.width_m", 1.0, unit="m", status="candidate"),
+                part_fact("opening:2", "opening.bottom_y_m", 1.0, unit="m", status="candidate"),
+                # 長さは、値のファイルにあっても DB に入れない
+                part_fact("opening:1", "opening.width_m", 2.0, unit="m"),
                 part_fact("rel:near:1:3", "relation.distance_m", 4.0, unit="m"),
             ],
         },
