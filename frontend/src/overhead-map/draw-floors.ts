@@ -7,7 +7,7 @@ const PIXELS_PER_METER = 30;
 const LOWEST = 0.25;
 const HIGHEST = 1.9;
 /** これより薄い粒は、もやとみなして描かない */
-const MIN_OPACITY = 0.3;
+export const MIN_OPACITY = 0.3;
 /** 1 m 四方の粒の数が、一番多い所のこの割合より少なければ、家から離れて散った粒とみなす */
 const CROWDED_SHARE = 0.1;
 /** 図の端と、家の間に空ける長さ（メートル） */
@@ -23,9 +23,8 @@ export interface MapArea {
   height: number;
 }
 
-/** 上から見た、1 つの階の図。右が x、下が z の大きくなる向き。 */
-export interface FloorPicture {
-  floorHeight: number;
+/** 上から見た家の図。右が x、下が z の大きくなる向き。 */
+export interface MapPicture {
   area: MapArea;
   /** 横と縦の画素数 */
   columns: number;
@@ -34,12 +33,19 @@ export interface FloorPicture {
   pixels: Uint8ClampedArray<ArrayBuffer>;
 }
 
+/** 上から見た、1 つの階の図。 */
+export interface FloorPicture extends MapPicture {
+  floorHeight: number;
+}
+
 /** 床の高さ（家の座標の y）ごとに、その階を真上から見た図を描く。どの図も、同じ範囲を同じ大きさで描く。 */
 export async function drawFloors(
   splats: PackedSplats,
   floorHeights: number[],
 ): Promise<FloorPicture[]> {
-  const area = await findArea(splats, floorHeights);
+  const area = await findArea(splats, (y) =>
+    floorHeights.some((height) => isInFloor(y, height)),
+  );
   if (!area) return [];
   const columns = Math.ceil(area.width * PIXELS_PER_METER);
   const rows = Math.ceil(area.height * PIXELS_PER_METER);
@@ -72,7 +78,7 @@ export async function drawFloors(
 }
 
 /** すべての粒を読む。間に、画面を動かす時間を空ける。 */
-async function readSplats(
+export async function readSplats(
   { packedArray, numSplats, splatEncoding }: PackedSplats,
   read: (center: Vector3, opacity: number, color: Color) => void,
 ) {
@@ -90,15 +96,16 @@ function isInFloor(y: number, floorHeight: number): boolean {
   return y >= floorHeight + LOWEST && y <= floorHeight + HIGHEST;
 }
 
-/** どれかの階に描く粒が、集まっている範囲。粒が無ければ null。 */
-async function findArea(
+/** 図に描く高さの粒が、集まっている範囲。粒が無ければ null。 */
+export async function findArea(
   splats: PackedSplats,
-  floorHeights: number[],
+  isShown: (y: number) => boolean,
+  crowdedShare = CROWDED_SHARE,
 ): Promise<MapArea | null> {
   const blocks = new Map<string, { x: number; z: number; count: number }>();
   await readSplats(splats, (center, opacity) => {
     if (opacity < MIN_OPACITY) return;
-    if (!floorHeights.some((height) => isInFloor(center.y, height))) return;
+    if (!isShown(center.y)) return;
     const x = Math.floor(center.x);
     const z = Math.floor(center.z);
     const key = `${x},${z}`;
@@ -110,7 +117,7 @@ async function findArea(
 
   const all = [...blocks.values()];
   const most = Math.max(...all.map(({ count }) => count));
-  const crowded = all.filter(({ count }) => count >= most * CROWDED_SHARE);
+  const crowded = all.filter(({ count }) => count >= most * crowdedShare);
   const xs = crowded.map(({ x }) => x);
   const zs = crowded.map(({ z }) => z);
   const left = Math.min(...xs) - MARGIN;
@@ -124,7 +131,7 @@ async function findArea(
 }
 
 /** 粒の平均の色で塗る。壁のように縦に粒が重なる所ほど、濃くする。 */
-function paint(sums: Float32Array): Uint8ClampedArray<ArrayBuffer> {
+export function paint(sums: Float32Array): Uint8ClampedArray<ArrayBuffer> {
   const pixels = new Uint8ClampedArray(sums.length);
   const counts = sums.filter((sum, at) => at % 4 === 3 && sum > 0).sort();
   // 1 か所だけ粒が多い所に合わせると、ほかが薄くなりすぎる

@@ -21,6 +21,25 @@ vi.mock("../../src/overhead-map/use-floor-pictures", () => ({
     })),
   }),
 }));
+// 家の断面も、空の図を出す
+vi.mock("../../src/overhead-map/use-house-splats", () => ({
+  useHouseSplats: () => ({ status: "loading" }),
+}));
+vi.mock("../../src/floors/use-house-slices", () => ({
+  useHouseSlices: () => ({
+    status: "ready",
+    slices: {
+      lowest: -1,
+      highest: 6,
+      draw: () => ({
+        area: { left: 0, top: 0, width: 200, height: 200 },
+        columns: 1,
+        rows: 1,
+        pixels: new Uint8ClampedArray(4),
+      }),
+    },
+  }),
+}));
 // jsdom は、画像を読まない
 vi.mock("../../src/floor-plans/use-plan-image", () => ({
   usePlanImage: (file?: Blob) => file && { url: "blob:plan", height: 0.5 },
@@ -67,6 +86,15 @@ beforeEach(() => {
       }
       if (request.url.endsWith("/pages")) {
         return Response.json({ page_count: 3 });
+      }
+      if (request.url.endsWith("/floors")) {
+        return Response.json(
+          drawing.floor_heights_m.map((height_m) => ({
+            height_m,
+            has_floor_plan: false,
+            room_count: 0,
+          })),
+        );
       }
       if (request.url.endsWith("/rooms")) return Response.json({ rooms: [] });
       if (/\/(image|thumbnail)\b/.test(request.url)) {
@@ -143,10 +171,11 @@ function press(name: string) {
 const tile = (name: string) =>
   screen.findByRole<HTMLButtonElement>("button", { name });
 
-/** 階数を決めて、間取り図を選ぶ手順へ進む。 */
+/** 階数を決めて、階の高さは直さずに、間取り図を選ぶ手順へ進む。 */
 async function decideFloorCount(count?: string) {
   const field = await screen.findByLabelText<HTMLInputElement>("家の階数");
   if (count) fireEvent.change(field, { target: { value: count } });
+  press("次へ");
   press("次へ");
 }
 
@@ -224,6 +253,7 @@ test("選んだ画像を外すと、後ろの番号を詰める。階数より�
   await tile("2 階.png（2 階）");
 
   // 階数を減らすと、上の階の画像が外れる
+  press("戻る");
   press("戻る");
   await decideFloorCount("1");
   await tile("1 階.png（1 階）");
@@ -318,25 +348,15 @@ test("スキャンで測れた階より多く選ぶと、重ねられない階�
   await choose("1 階.png", "2 階.png", "外観.png");
   press("次へ");
 
-  await screen.findByText(/スキャンで床の高さを測れた階は 2 つ/);
+  await screen.findByText(/床の高さを決めた階は 2 つ/);
   expect(screen.queryByRole("button", { name: "3 階" })).toBeNull();
-});
-
-test("床の高さが無い家では、できないことを知らせる", async () => {
-  drawing.floor_heights_m = [];
-  await openPage();
-
-  await screen.findByText(
-    "この家は、床の高さがまだ測られていないので、間取り図を重ねたり、区画を決めたりできません",
-  );
-  expect(screen.queryByRole("button")).toBeNull();
 });
 
 test("資料に画像が無ければ、足せる画面を案内する", async () => {
   drawing.candidates = [];
   await openPage();
   await decideFloorCount();
-  expect(currentStep()).toBe("2. 間取り図を選ぶ");
+  expect(currentStep()).toBe("3. 間取り図を選ぶ");
 
   const link = await screen.findByRole("link", {
     name: "資料に間取り図を足す",

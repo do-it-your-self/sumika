@@ -10,10 +10,9 @@ from sqlalchemy.orm import Session
 from app.companies.models import Company
 from app.floor_outline import is_inside
 from app.properties.models import Property
-from app.scene.models import Level
 from tests.cognito_tokens import login_as
 from tests.sample_property import LISTED, UNPUBLISHED, property_scan, save_property
-from tests.sample_scan import SampleScan, save, save_entity, save_fact
+from tests.sample_scan import SampleScan
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
@@ -134,15 +133,10 @@ def test_the_map_is_shown_to_those_who_can_view_the_house(
 
 
 def test_the_floors_inside_the_house_are_known_before_rooms_are_drawn(
-    client: TestClient, session: Session, sample: SampleScan, house: Property, drawn_rooms: str
+    client: TestClient, session: Session, house: Property, drawn_rooms: str
 ):
-    for number, (kind, height) in enumerate(
-        [("indoor_floor", 1.5), ("outdoor_ground", -2), ("indoor_floor", -1.5)]
-    ):
-        entity = save_entity(session, sample.scan.id, "level", f"level:floor-{number}")
-        save(session, Level(scan_id=sample.scan.id, entity_id=entity.id))
-        save_fact(session, entity.id, "level.kind", kind)
-        save_fact(session, entity.id, "level.height_m", height, unit="m")
+    house.scans[0].floor_heights_m = [-1.5, 1.5]
+    session.commit()
 
     assert client.get(drawn_rooms, headers=OWNER).json() == {"rooms": []}
     empty = {"floor_heights_m": [-1.5, 1.5], "floor_plans": [], "rooms": []}

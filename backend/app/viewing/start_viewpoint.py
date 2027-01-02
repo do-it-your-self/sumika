@@ -5,19 +5,21 @@ import math
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.facts.adoption import adopted_facts
+from app.floors.floor_heights import find_floor_heights
 from app.photos.first_photo import first_photo_id_of
 from app.photos.models import Photo
 from app.photos.viewer_camera import floor_direction_of, viewer_camera_of
 from app.properties.models import PropertyScan
-from app.scene.models import Level
+from app.uploads.storage import LocalFolder, S3Bucket
 from app.viewing.schemas import Viewpoint
 
 # 床から目までの高さ（メートル）
 EYE_HEIGHT = 1.5
 
 
-def find_start_viewpoint(session: Session, shown: PropertyScan) -> Viewpoint:
+def find_start_viewpoint(
+    session: Session, storage: LocalFolder | S3Bucket, shown: PropertyScan
+) -> Viewpoint:
     """最初に写真を撮った所に、同じ向きで立つ。写真を撮った所からなら、3DGS が崩れずに見える。
 
     カメラは下を向いていることがあるので、水平に見る。歩いても目の高さは変わらないので、
@@ -27,19 +29,8 @@ def find_start_viewpoint(session: Session, shown: PropertyScan) -> Viewpoint:
     photo = session.scalars(select(Photo).where(Photo.id == first_photo_id_of(scan_id))).one()
     camera = viewer_camera_of(photo)
     x, y, z = camera.position
-    floors = find_indoor_floor_heights(session, scan_id)
+    floors = find_floor_heights(session, storage, shown)
     if floors:
         y = min(floors) + EYE_HEIGHT
     direction_x, direction_z = floor_direction_of(camera)
     return Viewpoint(x=x, y=y, z=z, yaw=math.atan2(-direction_x, -direction_z), pitch=0)
-
-
-def find_indoor_floor_heights(session: Session, scan_id: int) -> list[float]:
-    levels = session.scalars(select(Level.entity_id).where(Level.scan_id == scan_id)).all()
-    return [
-        facts["level.height_m"].value
-        for facts in adopted_facts(session, levels).values()
-        if "level.height_m" in facts
-        and "level.kind" in facts
-        and facts["level.kind"].value == "indoor_floor"
-    ]

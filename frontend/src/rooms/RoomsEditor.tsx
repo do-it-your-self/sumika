@@ -39,7 +39,8 @@ interface RoomsEditorProps {
   floorHeights: number[];
   floorHeight: number;
   onChooseFloor: (floorHeight: number) => void;
-  saved: RoomShape[];
+  /** 描いている途中のものを含む、すべての階の部屋 */
+  rooms: RoomShape[];
   /** その階の部屋の下に敷くもの */
   underlay: (floorHeight: number) => ReactNode;
   isSaving: boolean;
@@ -47,7 +48,7 @@ interface RoomsEditorProps {
   notice: string | null;
   onSave: (rooms: RoomShape[]) => void;
   /** 描いたものが変わった */
-  onChange: () => void;
+  onChange: (rooms: RoomShape[]) => void;
   onBack: () => void;
 }
 
@@ -57,7 +58,7 @@ export function RoomsEditor({
   floorHeights,
   floorHeight,
   onChooseFloor,
-  saved,
+  rooms,
   underlay,
   isSaving,
   notice,
@@ -65,9 +66,8 @@ export function RoomsEditor({
   onChange,
   onBack,
 }: RoomsEditorProps) {
-  const [rooms, setRooms] = useState(saved);
   const [tool, setTool] = useState<Tool>(() => {
-    if (saved.length > 0) return "edit";
+    if (rooms.length > 0) return "edit";
     return "draw";
   });
   /** 囲んでいる途中の角 */
@@ -85,9 +85,8 @@ export function RoomsEditor({
   }
 
   function change(next: RoomShape[]) {
-    setRooms(next);
     setProblem(null);
-    onChange();
+    onChange(next);
   }
 
   function chooseTool(next: Tool) {
