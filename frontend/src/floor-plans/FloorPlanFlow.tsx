@@ -5,14 +5,21 @@ import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
 import { nameFloor } from "../overhead-map/name-floor";
 import { useFloorPictures } from "../overhead-map/use-floor-pictures";
 import { RoomsEditor } from "../rooms/RoomsEditor";
+import { ChoosePlansStep } from "./ChoosePlansStep";
+import { type FloorPlanDraft, startDraft } from "./draft";
+import { FloorCountStep } from "./FloorCountStep";
 import { FloorPlansEditor } from "./FloorPlansEditor";
+import { draftPlans, startChoice } from "./plan-choice";
 import { SavedPlan } from "./SavedPlan";
+import { StepList } from "./StepList";
 
+/** 進む順に並べる。手順を足すときは、ここに足し、下で中身を出す。 */
 const STEPS = [
-  { value: "plans", name: "1. 図を重ねる" },
-  { value: "rooms", name: "2. 区画を決める" },
+  { id: "count", name: "階数を決める" },
+  { id: "choose", name: "間取り図を選ぶ" },
+  { id: "place", name: "図を重ねる" },
+  { id: "rooms", name: "区画を決める" },
 ] as const;
-type Step = (typeof STEPS)[number]["value"];
 
 interface Saving<Body> {
   isSaving: boolean;
@@ -29,62 +36,109 @@ interface FloorPlanFlowProps {
   drawing: FloorPlanDrawing;
   rooms: RoomShape[];
   plans: Saving<PlacedFloorPlan[]>;
-  /** 重ね方を、保存せずに変えてある */
-  isPlanChanged: boolean;
   drawn: Saving<RoomShape[]>;
 }
 
-/** 間取り図を家に重ねてから、部屋の区画を決める。2 つの段階は、階と家の図を分け合う。 */
+/** 階ごとの間取り図を選んで家に重ね、部屋の区画を決めるまでのウィザード。 */
 export default function FloorPlanFlow({
   propertyId,
   fetchSplat,
   drawing,
   rooms,
   plans,
-  isPlanChanged,
   drawn,
 }: FloorPlanFlowProps) {
   const floorHeights = drawing.floor_heights_m;
+  // 読み込みに時間がかかるので、階数や間取り図を選んでいる間に済ませる
   const map = useFloorPictures(fetchSplat, floorHeights);
-  const [step, setStep] = useState<Step>("plans");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [chosen, setChosen] = useState(() =>
+    startChoice(floorHeights, drawing.floor_plans),
+  );
+  const [floorCount, setFloorCount] = useState(() =>
+    Math.max(drawing.building_floors ?? floorHeights.length, chosen.length),
+  );
+  /** これまでに重ねたもの。選び直しても、同じ階に同じ図を選べば、また使う */
+  const [placed, setPlaced] = useState(() =>
+    drawing.floor_plans.map(startDraft),
+  );
   const [floorHeight, setFloorHeight] = useState(floorHeights[0]);
 
+  const step = STEPS[stepIndex].id;
+  const goBack = () => setStepIndex(stepIndex - 1);
+  const goNext = () => setStepIndex(stepIndex + 1);
+
+  function place(moved: FloorPlanDraft) {
+    const others = placed.filter(
+      (row) =>
+        row.floorHeight !== moved.floorHeight ||
+        row.fileId !== moved.fileId ||
+        row.pageNumber !== moved.pageNumber,
+    );
+    setPlaced([...others, moved]);
+    plans.onChange();
+  }
+
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-        <ChoiceButtons<Step>
-          label="段階"
-          choices={[...STEPS]}
-          chosen={step}
-          onChoose={setStep}
+    <div className="grid gap-6">
+      <StepList names={STEPS.map(({ name }) => name)} current={stepIndex} />
+      {step === "count" && (
+        <FloorCountStep
+          floorCount={floorCount}
+          onDecide={(count) => {
+            setFloorCount(count);
+            setChosen(chosen.slice(0, count));
+            goNext();
+          }}
         />
-        <ChoiceButtons
-          label="階"
-          choices={floorHeights.map((height) => ({
-            value: height,
-            name: nameFloor(floorHeights, height),
-          }))}
-          chosen={floorHeight}
-          onChoose={setFloorHeight}
+      )}
+      {step === "choose" && (
+        <ChoosePlansStep
+          propertyId={propertyId}
+          candidates={drawing.candidates}
+          floorCount={floorCount}
+          chosen={chosen}
+          onChange={(next) => {
+            setChosen(next);
+            plans.onChange();
+          }}
+          onBack={goBack}
+          onNext={() => {
+            setFloorHeight(floorHeights[0]);
+            goNext();
+          }}
         />
-        {step === "rooms" && isPlanChanged && (
-          <p className="text-sm text-alert">
-            間取り図の重ね方は、保存していません
-          </p>
-        )}
-      </div>
-      {/* 段階を行き来しても、途中のものが残るように、隠すだけにする */}
-      <div hidden={step !== "plans"}>
+      )}
+      {(step === "place" || step === "rooms") && (
+        <div className="flex">
+          <ChoiceButtons
+            label="階"
+            choices={floorHeights.map((height) => ({
+              value: height,
+              name: nameFloor(floorHeights, height),
+            }))}
+            chosen={floorHeight}
+            onChoose={setFloorHeight}
+          />
+        </div>
+      )}
+      {step === "place" && (
         <FloorPlansEditor
           propertyId={propertyId}
           map={map}
-          drawing={drawing}
+          floorHeights={floorHeights}
           floorHeight={floorHeight}
           onChooseFloor={setFloorHeight}
-          {...plans}
-          onSave={(body) => plans.onSave(body, () => setStep("rooms"))}
+          drafts={draftPlans(floorHeights, chosen, placed)}
+          chosenCount={chosen.length}
+          isSaving={plans.isSaving}
+          notice={plans.notice}
+          onSave={(body) => plans.onSave(body, goNext)}
+          onChange={place}
+          onBack={goBack}
         />
-      </div>
+      )}
+      {/* 前の手順に戻っても、描いている途中の部屋が残るように、隠すだけにする */}
       <div hidden={step !== "rooms"}>
         <RoomsEditor
           map={map}
@@ -98,6 +152,7 @@ export default function FloorPlanFlow({
             );
             return plan && <SavedPlan propertyId={propertyId} plan={plan} />;
           }}
+          onBack={goBack}
           {...drawn}
         />
       </div>

@@ -780,6 +780,12 @@ export type FileLocation = {
  */
 export type FloorPlanDrawing = {
     /**
+     * Building Floors
+     *
+     * 物件情報の、建物の階数。入れていなければ null
+     */
+    building_floors: number | null;
+    /**
      * Floor Heights M
      *
      * 家の中の床の高さ。低い順。まだ測っていなければ空
@@ -5485,6 +5491,65 @@ export type GetPlanCandidateImageResponses = {
 };
 
 export type GetPlanCandidateImageResponse = GetPlanCandidateImageResponses[keyof GetPlanCandidateImageResponses];
+
+export type GetPlanCandidateThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: number;
+        /**
+         * Property Id
+         */
+        property_id: number;
+    };
+    query?: {
+        /**
+         * Page
+         */
+        page?: number;
+    };
+    url: '/api/companies/me/properties/{property_id}/floor-plans/candidates/{file_id}/thumbnail';
+};
+
+export type GetPlanCandidateThumbnailErrors = {
+    /**
+     * ログインしていない
+     */
+    401: ErrorMessage;
+    /**
+     * ログインしていても、この役では使えない
+     */
+    403: ErrorMessage;
+    /**
+     * 指定したものが無い
+     */
+    404: ErrorMessage;
+    /**
+     * ファイルが壊れていて、画像にできない
+     */
+    415: ErrorMessage;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+    /**
+     * ファイルが、ほかの保存先にある
+     */
+    501: ErrorMessage;
+};
+
+export type GetPlanCandidateThumbnailError = GetPlanCandidateThumbnailErrors[keyof GetPlanCandidateThumbnailErrors];
+
+export type GetPlanCandidateThumbnailResponses = {
+    /**
+     * Successful Response
+     */
+    200: Blob | File;
+};
+
+export type GetPlanCandidateThumbnailResponse = GetPlanCandidateThumbnailResponses[keyof GetPlanCandidateThumbnailResponses];
 
 export type ListSecurityNotesData = {
     body?: never;

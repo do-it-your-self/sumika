@@ -1,21 +1,14 @@
-import {
-  type CSSProperties,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { HouseMap, RoomInHouse } from "../api";
 import type { SplatScene } from "../house-viewer/splat-scene";
 import type { Viewpoint } from "../house-viewer/viewpoint";
-import type { FloorPicture, MapArea } from "../overhead-map/draw-floors";
+import type { MapArea } from "../overhead-map/draw-floors";
 import {
   boundsOf,
   type FloorPoint,
   roomiestPoint,
 } from "../overhead-map/floor-outline";
 import { nameFloor } from "../overhead-map/name-floor";
-import { OverheadMap } from "../overhead-map/OverheadMap";
 import { PlanOnMap } from "./PlanOnMap";
 
 /** 地図の大きさの上限（px） */
@@ -29,19 +22,19 @@ const LETTER_SIZE = 12;
 interface FloorMapProps {
   propertyId: number;
   map: HouseMap;
-  /** 階ごとの、上から見た家の図。描き終わるまでは無い */
-  pictures?: FloorPicture[];
+  /** 上から見た家の図に描いた範囲。部屋が無い家で、地図の範囲にする */
+  houseArea?: MapArea;
   currentRoom?: RoomInHouse;
   currentFloor?: number;
   scene: SplatScene;
   onEnterRoom: (viewpoint: Viewpoint) => void;
 }
 
-/** 1 つの階を上から見た図。部屋を押すと、そこへ移る。 */
+/** 1 つの階の間取り図。部屋を押すと、そこへ移る。間取り図のある階だけを選べる。 */
 export function FloorMap({
   propertyId,
   map: { floor_heights_m: floors, floor_plans, rooms },
-  pictures,
+  houseArea,
   currentRoom,
   currentFloor,
   scene,
@@ -54,14 +47,16 @@ export function FloorMap({
     setLastFloor(currentFloor);
     setChosenFloor(undefined);
   }
-  const shownFloor = chosenFloor ?? currentFloor ?? floors[0];
+  const floorsWithPlan = floors.filter((floor) =>
+    floor_plans.some((row) => row.floor_height_m === floor),
+  );
+  const shownFloor = chosenFloor ?? currentFloor ?? floorsWithPlan[0];
 
   const plan = floor_plans.find((row) => row.floor_height_m === shownFloor);
-  const picture = pictures?.find((row) => row.floorHeight === shownFloor);
   const paper = useMemo(() => {
-    const area = findRoomsArea(rooms) ?? picture?.area;
+    const area = findRoomsArea(rooms) ?? houseArea;
     if (area) return fitToMap(area);
-  }, [rooms, picture]);
+  }, [rooms, houseArea]);
   if (!paper) return null;
 
   return (
@@ -76,13 +71,6 @@ export function FloorMap({
             plan={plan}
             viewBox={paper.viewBox}
           />
-        )}
-        {picture && !plan && (
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute" style={paper.cover(picture.area)}>
-              <OverheadMap picture={picture} aria-hidden />
-            </div>
-          </div>
         )}
         {rooms
           .filter((room) => room.floor_height_m === shownFloor)
@@ -99,9 +87,9 @@ export function FloorMap({
           <ViewerArrow scene={scene} paper={paper} />
         )}
       </div>
-      {floors.length > 1 && (
+      {floorsWithPlan.length > 1 && (
         <div className="flex gap-1">
-          {floors.map((floor) => (
+          {floorsWithPlan.map((floor) => (
             <button
               key={floor}
               type="button"
@@ -125,8 +113,6 @@ interface Paper {
   viewBox: string;
   /** 床の上の点の、地図の左上からの位置（px） */
   place: (point: FloorPoint) => [x: number, y: number];
-  /** 床の上の範囲に、ちょうど重なる位置と大きさ（px） */
-  cover: (area: MapArea) => CSSProperties;
 }
 
 /** すべての階の部屋が入る範囲。階を切り替えても、同じ所を同じ大きさで出す。 */
@@ -150,12 +136,6 @@ function fitToMap({ left, top, width, height }: MapArea): Paper {
     height: height * scale,
     viewBox: `${left} ${top} ${width} ${height}`,
     place: ([x, z]) => [(x - left) * scale, (z - top) * scale],
-    cover: (area) => ({
-      left: (area.left - left) * scale,
-      top: (area.top - top) * scale,
-      width: area.width * scale,
-      height: area.height * scale,
-    }),
   };
 }
 

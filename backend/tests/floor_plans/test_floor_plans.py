@@ -149,9 +149,10 @@ def test_only_images_of_the_property_can_be_placed(
     answers = [
         client.put(plans_url(house), json=[place(elsewhere)], headers=OWNER),
         client.get(f"{url}/image", headers=OWNER),
+        client.get(f"{url}/thumbnail", headers=OWNER),
         client.get(f"{url}/pages", headers=OWNER),
     ]
-    assert [answer.status_code for answer in answers] == [404] * 3
+    assert [answer.status_code for answer in answers] == [404] * 4
 
 
 def test_one_page_of_a_pdf_is_shown_on_the_map(client: TestClient, house: Property):
@@ -171,6 +172,34 @@ def test_one_page_of_a_pdf_is_shown_on_the_map(client: TestClient, house: Proper
         with Image.open(BytesIO(client.get(image_url, headers=login).content)) as image:
             red, _, blue = image.getpixel((image.width // 2, image.height // 2))
             assert blue > 200 > red
+
+
+def test_every_page_has_a_thumbnail_to_choose_from(client: TestClient, house: Property):
+    file_id = attach(client, house, "図面.pdf", draw_pdf("red", "blue"))["file_id"]
+    url = f"{plans_url(house)}/candidates/{file_id}/thumbnail"
+
+    colors = []
+    for page in (1, 2):
+        response = client.get(f"{url}?page={page}", headers=OWNER)
+        with Image.open(BytesIO(response.content)) as image:
+            assert max(image.size) == 480
+            colors.append(image.getpixel((image.width // 2, image.height // 2)))
+
+    (red, _, _), (_, _, blue) = colors
+    assert min(red, blue) > 200
+
+
+def test_building_floors_come_from_the_property_information(
+    client: TestClient, session: Session, house: Property
+):
+    def building_floors() -> int | None:
+        return client.get(plans_url(house), headers=OWNER).json()["building_floors"]
+
+    assert building_floors() is None
+
+    house.overview = {"building_floors": 2}
+    session.commit()
+    assert building_floors() == 2
 
 
 @pytest.mark.parametrize("name", ["間取り図.png", "図面.pdf"])

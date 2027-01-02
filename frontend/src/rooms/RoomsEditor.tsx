@@ -1,5 +1,6 @@
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import type { RoomShape } from "../api";
+import { StepButtons } from "../floor-plans/StepButtons";
 import { HouseLoading } from "../house-viewer/HouseLoading";
 import { LoadFailure } from "../house-viewer/LoadFailure";
 import { ChoiceButtons } from "../overhead-map/ChoiceButtons";
@@ -47,6 +48,7 @@ interface RoomsEditorProps {
   onSave: (rooms: RoomShape[]) => void;
   /** 描いたものが変わった */
   onChange: () => void;
+  onBack: () => void;
 }
 
 /** 上から見た家の図の上で、部屋を囲み、名前を付ける。 */
@@ -61,6 +63,7 @@ export function RoomsEditor({
   notice,
   onSave,
   onChange,
+  onBack,
 }: RoomsEditorProps) {
   const [rooms, setRooms] = useState(saved);
   const [tool, setTool] = useState<Tool>(() => {
@@ -237,17 +240,14 @@ export function RoomsEditor({
           </OverheadMap>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="button"
-          disabled={isSaving || map.status !== "ready"}
-          onClick={save}
-          className="rounded-lg bg-accent px-5 py-3 font-bold text-background disabled:opacity-50"
-        >
-          部屋を保存する
-        </button>
-        <p role="status">{problem ?? notice}</p>
-      </div>
+      <StepButtons
+        onBack={onBack}
+        next="部屋を保存する"
+        onNext={save}
+        isNextDisabled={map.status !== "ready"}
+        isSaving={isSaving}
+        notice={problem ?? notice}
+      />
     </div>
   );
 }
