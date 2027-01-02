@@ -43,6 +43,11 @@ class AnswerWriter:
         self._block_bases: list[Basis] = []
         self._sent_bases: set[tuple[int, Basis]] = set()
 
+    @property
+    def bases(self) -> list[Basis]:
+        """ここまでに出した、答え全体の根拠。"""
+        return [basis for _, basis in self._sent_bases]
+
     def start_block(self) -> None:
         self._block_paragraphs = []
         self._block_bases = []

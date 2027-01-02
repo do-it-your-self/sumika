@@ -534,3 +534,45 @@ function chatButton() {
 function sendButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "送信" });
 }
+
+test("答えきれなかった質問を、問い合わせの入力欄に入れ、書きかけの文は残す", async () => {
+  await ask("駅まで何分？");
+  receive({ type: "answer_text", paragraph: 0, text: "分かりません。" });
+  await screen.findByText("分かりません。");
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+  receive({
+    type: "answer_end",
+    answer: "分かりません。",
+    suggests_inquiry: true,
+  });
+  const inquire = await screen.findByRole("button", { name: "問い合わせる" });
+  await user.click(inquire);
+
+  const field = screen.getByRole<HTMLTextAreaElement>("textbox", {
+    name: "担当者に聞きたいこと",
+  });
+  expect(field.value).toBe("駅まで何分？");
+  expect(document.activeElement).toBe(field);
+  // 押しただけでは送らない
+  expect(requests).toHaveLength(1);
+
+  await user.clear(field);
+  await user.type(field, "見学したいです。");
+  for (let count = 0; count < 2; count++) {
+    await user.click(screen.getByRole("button", { name: "AI チャット" }));
+    await user.click(screen.getByRole("button", { name: "問い合わせる" }));
+  }
+  expect(field.value).toBe("見学したいです。\n駅まで何分？");
+});
+
+test("次の質問をしたら、前の答えでは問い合わせを勧めない", async () => {
+  await ask("駅まで何分？");
+  receive(
+    { type: "answer_text", paragraph: 0, text: "分かりません。" },
+    { type: "answer_end", answer: "分かりません。", suggests_inquiry: true },
+  );
+  await screen.findByRole("button", { name: "問い合わせる" });
+  await ask("窓の幅は？");
+
+  expect(screen.queryByRole("button", { name: "問い合わせる" })).toBeNull();
+});

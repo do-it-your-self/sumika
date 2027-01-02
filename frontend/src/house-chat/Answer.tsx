@@ -53,7 +53,7 @@ export function Answer({
       {progress.type === "answered" && progress.suggestsInquiry && isLatest && (
         <div className="grid gap-2">
           <p>質問の内容をそのまま問い合わせますか？</p>
-          <AnswerButton onClick={onInquire}>担当者に問い合わせる</AnswerButton>
+          <AnswerButton onClick={onInquire}>問い合わせる</AnswerButton>
         </div>
       )}
       {progress.type === "stopped" && (

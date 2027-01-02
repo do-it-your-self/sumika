@@ -31,6 +31,7 @@ from app.settings import settings
 from app.users.current_user import find_or_create_user
 from tests.cognito_tokens import login_as
 from tests.fake_ai import (
+    Event,
     FakeAi,
     cite_document,
     cite_measurements,
@@ -170,6 +171,24 @@ def test_answer_tells_what_each_paragraph_is_based_on(
             "suggests_inquiry": False,
         },
     ]
+
+
+@pytest.mark.parametrize(
+    ("block", "suggested"),
+    [
+        (text_block("分かりません。"), True),
+        (text_block("【一般知識】断熱に効くガラスです。"), True),
+        (text_block("【画面】木に見えます。"), True),
+        (text_block("【一般知識】断熱に効きます。\n\n【資料 11】樹脂との複合です。"), False),
+        (text_block("約 2 m です。", citations=[cite_measurements(2, 0, 1)]), False),
+    ],
+)
+def test_inquiry_is_suggested_when_nothing_about_the_house_supports_the_answer(
+    client: TestClient, ai: FakeAi, evidence: Evidence, block: list[Event], suggested: bool
+):
+    ai.will_answer(block)
+
+    assert ask(client)[-1]["suggests_inquiry"] is suggested
 
 
 def test_ai_receives_the_evidence_and_the_conversation_so_far(

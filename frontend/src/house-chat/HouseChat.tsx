@@ -3,6 +3,7 @@ import { type RefObject, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DocumentPage } from "../api";
 import type { Viewpoint } from "../house-viewer/viewpoint";
+import type { PassedQuestion } from "../inquiries/InquiryForm";
 import { InquirySwitch } from "../inquiries/InquirySwitch";
 import { CollapsedHeader, HEADER_BUTTON } from "../viewing/panel-header";
 import { ToolButton } from "../viewing/ToolButton";
@@ -41,6 +42,7 @@ export function HouseChat({
   const conversation = useConversation(propertyId, viewpointRef);
   const [isOpen, setIsOpen] = useState(false);
   const [isInquiring, setIsInquiring] = useState(false);
+  const [passedQuestion, setPassedQuestion] = useState<PassedQuestion>();
   const [openPage, setOpenPage] = useState<DocumentPage>();
   const [inquiryPlace, setInquiryPlace] = useState<HTMLElement | null>(null);
 
@@ -51,6 +53,10 @@ export function HouseChat({
   function close() {
     setIsOpen(false);
     onFrontChange(false);
+  }
+  function inquire(text: string) {
+    setPassedQuestion({ text });
+    setIsInquiring(true);
   }
   // パネルの下で見出しだけになっている間は、ボタンを押しても閉じずに広げる
   const isCollapsed = hasToolPanel && !isFront;
@@ -113,11 +119,12 @@ export function HouseChat({
             isInquiring={isInquiring}
             onSwitch={setIsInquiring}
             buttonPlace={inquiryPlace}
+            passedQuestion={passedQuestion}
           >
             <ChatPanel
               conversation={conversation}
               isShown={isOpen && !isCollapsed}
-              onInquire={() => setIsInquiring(true)}
+              onInquire={inquire}
               onVisitObject={visitObject}
               onOpenPage={setOpenPage}
             />
