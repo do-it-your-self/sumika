@@ -54,7 +54,7 @@ class PropertyScan(Base):
     splat_file_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("file_refs.id"))
     label: Mapped[str] = mapped_column(Text)
     is_default: Mapped[bool]
-    # 会社が直した、階ごとの床の高さ（メートル）。低い順。直していなければ、空
+    # 階ごとの床の高さ（メートル）。低い順。初めて要るときに 3DGS から判定して入れ、会社が直す
     floor_heights_m: Mapped[list[float] | None] = mapped_column(JSONB(none_as_null=True))
     # 歩ける範囲を描く機能は、仕様を決め直すまで外している。描いたものが消えないように、カラムは残す
     walk_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))

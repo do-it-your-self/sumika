@@ -1,4 +1,4 @@
-"""会社が、スキャンから判定した階を直す。"""
+"""会社が、3DGS から判定した階を直す。"""
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
@@ -12,6 +12,7 @@ from app.floors.schemas import EditedFloors, Floor
 from app.properties.models import PropertyScan
 from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
+from app.scans.stored_files import ScanStorage
 from app.viewing.default_scan import default_scan_of
 
 router = APIRouter(
@@ -21,8 +22,11 @@ router = APIRouter(
 
 
 @router.get("", operation_id="getFloors")
-def get_floors(own_property: OwnProperty, session: DatabaseSession) -> list[Floor]:
-    return _describe_floors(session, default_scan_of(own_property))
+def get_floors(
+    own_property: OwnProperty, session: DatabaseSession, scan_storage: ScanStorage
+) -> list[Floor]:
+    shown = default_scan_of(own_property)
+    return _describe_floors(session, shown, find_floor_heights(session, scan_storage, shown))
 
 
 @router.put(
@@ -31,16 +35,21 @@ def get_floors(own_property: OwnProperty, session: DatabaseSession) -> list[Floo
     responses={409: {"model": ErrorMessage, "description": "直す前の階が、もう無い"}},
 )
 def save_floors(
-    edited: EditedFloors, own_property: OwnProperty, session: DatabaseSession
+    edited: EditedFloors,
+    own_property: OwnProperty,
+    session: DatabaseSession,
+    scan_storage: ScanStorage,
 ) -> list[Floor]:
     """階を、送られたものにすべて置き換える。
 
     高さを直した階の間取り図と部屋は、新しい高さに付け替える。無くした階のものは消す。
     """
     shown = default_scan_of(own_property)
+    # 判定して保存するときに commit するので、行をロックする前に済ませる
+    find_floor_heights(session, scan_storage, shown)
     # 間取り図や部屋の保存と重なっても、付け替える前の高さで残らないように、1 つずつ順に行う
     session.refresh(shown, with_for_update=True)
-    current = find_floor_heights(session, shown)
+    current = shown.floor_heights_m or []
     moved = {
         floor.previous_height_m: floor.height_m
         for floor in edited
@@ -58,11 +67,10 @@ def save_floors(
             session.delete(row)
     shown.floor_heights_m = sorted(floor.height_m for floor in edited)
     session.commit()
-    return _describe_floors(session, shown)
+    return _describe_floors(session, shown, shown.floor_heights_m)
 
 
-def _describe_floors(session: Session, shown: PropertyScan) -> list[Floor]:
-    heights = find_floor_heights(session, shown)
+def _describe_floors(session: Session, shown: PropertyScan, heights: list[float]) -> list[Floor]:
     saved = [
         (type(row), find_same_floor(heights, row.floor_height_m))
         for row in _find_saved(session, shown)

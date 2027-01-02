@@ -1,39 +1,70 @@
-"""会社が、スキャンから判定した階を直すと、間取り図と部屋が付いてくる。"""
+"""家の 3DGS から階を判定し、会社がそれを直すと、間取り図と部屋が付いてくる。"""
 
+import json
+import math
+from io import BytesIO
+from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.companies.models import Company
 from app.floor_plans.models import FloorPlan
+from app.floors.floor_detection import find_floor_levels
+from app.objects.models import Label
 from app.properties.models import Property
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.rooms.models import Room
 from app.scans.models import StorageRoot
-from app.scene.models import Level
 from tests.cognito_tokens import login_as
 from tests.sample_property import NOW, property_scan, save_property
-from tests.sample_scan import SampleScan, save, save_entity, save_fact
+from tests.sample_scan import SampleScan, save
 
 pytestmark = pytest.mark.usefixtures("cognito_keys")
 
 PERSON = login_as("person-1")
 OWNER = login_as("company-1", groups=["company"])
 ANOTHER_COMPANY = login_as("company-2", groups=["company"])
+FLOOR = 9
 OUTLINE = [[0, 1], [2, 1], [2, -3], [0, -3]]
 
 
 @pytest.fixture
-def house(session: Session, sample: SampleScan, owner: Company) -> Property:
-    """スキャンから、高さ 0 と 3 の 2 つの階が判定された家。"""
-    for height in (3.0, 0.0):
-        entity = save_entity(session, sample.scan.id, "level", f"level:floor-{height}")
-        save(session, Level(scan_id=sample.scan.id, entity_id=entity.id))
-        save_fact(session, entity.id, "level.kind", "indoor_floor")
-        save_fact(session, entity.id, "level.height_m", height, unit="m")
+def house(session: Session, sample: SampleScan, owner: Company, image_dir: Path) -> Property:
+    """3DGS から、高さ 0 と 3 の 2 つの階が判定される家。"""
+    label_set_id = sample.window.label_set_id
+    save(
+        session,
+        Label(label_set_id=label_set_id, label_id=FLOOR, name="floor", ja="床", kind="surface"),
+    )
+    # 床のほかに、地面（ラベルは 0）が高さ -1 にある
+    save_splats(image_dir, [(0, FLOOR)] * 4 + [(3, FLOOR)] * 3 + [(-1, 0)] * 9)
     return save_property(session, owner, [property_scan(session, sample.scan)])
+
+
+def save_splats(image_dir: Path, splats: list[tuple[float, int]]) -> None:
+    """高さとラベルだけを持つ、見本の Splat（SOG）。"""
+    largest = math.log1p(4)
+    halves = [bytearray(), bytearray()]
+    for height, _ in splats:
+        logarithm = math.copysign(math.log1p(abs(height)), height)
+        value = round((logarithm + largest) / (largest * 2) * 65535)
+        halves[0] += bytes([0, value & 255, 0])
+        halves[1] += bytes([0, value >> 8, 0])
+    files = ["means_l.webp", "means_u.webp"]
+    means = {"mins": [-largest] * 3, "maxs": [largest] * 3, "files": files}
+    with ZipFile(image_dir / "splat", "w") as sog:
+        sog.writestr("meta.json", json.dumps({"means": means}))
+        for name, pixels in zip(files, halves, strict=True):
+            encoded = BytesIO()
+            image = Image.frombytes("RGB", (len(splats), 1), bytes(pixels))
+            image.save(encoded, "WEBP", lossless=True)
+            sog.writestr(name, encoded.getvalue())
+    (image_dir / "splat_labels").write_bytes(bytes(label for _, label in splats))
 
 
 def floors_url(house: Property) -> str:
@@ -94,8 +125,51 @@ def map_of(client: TestClient, house: Property) -> Any:
     return client.get(f"/api/properties/{house.id}/map", headers=PERSON).json()
 
 
-def test_floors_found_in_the_scan_are_used_until_edited(client: TestClient, house: Property):
+def test_floors_are_detected_once_from_the_splats(
+    client: TestClient, house: Property, image_dir: Path
+):
     assert client.get(floors_url(house), headers=OWNER).json() == [floor(0), floor(3)]
+
+    (image_dir / "splat").unlink()
+
+    assert map_of(client, house)["floor_heights_m"] == [0, 3]
+    viewing = client.get(f"/api/properties/{house.id}/viewing", headers=PERSON).json()
+    assert viewing["start"]["y"] == 1.5
+
+
+def test_floors_are_detected_later_when_the_file_is_not_there_yet(
+    client: TestClient, house: Property, image_dir: Path
+):
+    (image_dir / "splat").rename(image_dir / "away")
+    assert map_of(client, house)["floor_heights_m"] == []
+
+    (image_dir / "away").rename(image_dir / "splat")
+    assert map_of(client, house)["floor_heights_m"] == [0, 3]
+
+
+def test_a_house_without_labels_on_its_floor_starts_with_no_floors(
+    client: TestClient, session: Session, sample: SampleScan, owner: Company
+):
+    unlabeled = save_property(session, owner, [property_scan(session, sample.scan)])
+    assert client.get(floors_url(unlabeled), headers=OWNER).json() == []
+
+    client.put(floors_url(unlabeled), json=[edited(0)], headers=OWNER)
+
+    assert client.get(floors_url(unlabeled), headers=OWNER).json() == [floor(0)]
+
+
+@pytest.mark.parametrize(
+    ("heights", "floors"),
+    [
+        ([], []),
+        # 高さが幅の境目をまたいでも、1 つの床になる
+        ([0.18, 0.19, 0.21, 0.22], [0.19]),
+        # 階の中の段と、わずかな粒しか無い高さは、階にしない
+        ([0.0] * 50 + [0.6] * 20 + [3.0] * 30 + [-2.5] * 5, [0, 3]),
+    ],
+)
+def test_heights_where_floor_splats_gather_are_floors(heights: list[float], floors: list[float]):
+    assert find_floor_levels(heights) == floors
 
 
 def test_plans_and_rooms_follow_their_floor(client: TestClient, session: Session, house: Property):

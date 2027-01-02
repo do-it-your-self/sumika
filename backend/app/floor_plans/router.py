@@ -29,6 +29,7 @@ from app.property_documents.image_response import (
 )
 from app.property_documents.models import PropertyDocument, PropertyDocumentFile
 from app.property_documents.ownership import OwnProperty
+from app.scans.stored_files import ScanStorage
 from app.uploads.storage import LocalFolder, S3Bucket, UploadStorage
 from app.viewing.default_scan import default_scan_of
 from app.viewing.viewable_properties import ViewableProperty
@@ -64,9 +65,11 @@ def get_floor_plan_image(
 
 
 @company_router.get("", operation_id="getFloorPlanDrawing")
-def get_floor_plan_drawing(own_property: OwnProperty, session: DatabaseSession) -> FloorPlanDrawing:
+def get_floor_plan_drawing(
+    own_property: OwnProperty, session: DatabaseSession, scan_storage: ScanStorage
+) -> FloorPlanDrawing:
     shown = default_scan_of(own_property)
-    floor_heights = find_floor_heights(session, shown)
+    floor_heights = find_floor_heights(session, scan_storage, shown)
     return FloorPlanDrawing(
         building_floors=(own_property.overview or {}).get("building_floors"),
         floor_heights_m=floor_heights,

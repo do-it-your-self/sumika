@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 
 from app.chat.measurements import Measurement
 from app.chat.schemas import HouseObject, RoomBasis
-from app.floors.floor_heights import find_floor_heights
 from app.objects.models import SceneObject
 from app.properties.models import PropertyScan
 from app.rooms.models import Room
@@ -29,8 +28,8 @@ def describe_rooms(session: Session, shown: PropertyScan) -> list[Measurement]:
     ).all()
     if not rooms:
         return []
-    # 部屋を描いたあとで床の値が無くなっても、部屋の床の高さから階を数える
-    floors = sorted(find_floor_heights(session, shown) or {room.floor_height_m for room in rooms})
+    # 階をまだ判定していなければ、部屋の床の高さから階を数える
+    floors = sorted(shown.floor_heights_m or {room.floor_height_m for room in rooms})
     return [
         *_list_rooms(rooms, floors),
         *_locate_openings(session, session.get_one(Scan, shown.scan_id), rooms, floors),

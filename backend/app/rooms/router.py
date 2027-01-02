@@ -14,6 +14,7 @@ from app.property_documents.ownership import OwnProperty
 from app.rooms.models import Room
 from app.rooms.room_viewpoint import choose_viewpoint, find_cameras
 from app.rooms.schemas import HouseMap, RoomDrawing, RoomInHouse, RoomShape
+from app.scans.stored_files import ScanStorage
 from app.viewing.default_scan import default_scan_of
 from app.viewing.viewable_properties import ViewableProperty
 from app.viewing.viewer import find_viewer
@@ -32,10 +33,12 @@ company_router = APIRouter(
 
 
 @viewing_router.get("", operation_id="getHouseMap")
-def get_house_map(chosen: ViewableProperty, session: DatabaseSession) -> HouseMap:
+def get_house_map(
+    chosen: ViewableProperty, session: DatabaseSession, scan_storage: ScanStorage
+) -> HouseMap:
     """選んだ物件で、最初に見せる家の地図。"""
     shown = default_scan_of(chosen)
-    floor_heights = find_floor_heights(session, shown)
+    floor_heights = find_floor_heights(session, scan_storage, shown)
     return HouseMap(
         floor_heights_m=floor_heights,
         floor_plans=[
@@ -44,15 +47,16 @@ def get_house_map(chosen: ViewableProperty, session: DatabaseSession) -> HouseMa
             )
             for plan in find_floor_plans(session, shown)
         ],
-        rooms=_rooms_to_enter(session, shown),
+        rooms=_rooms_to_enter(session, shown, floor_heights),
     )
 
 
-def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
+def _rooms_to_enter(
+    session: Session, shown: PropertyScan, floor_heights: Sequence[float]
+) -> list[RoomInHouse]:
     rooms = _find_rooms(session, shown)
     if not rooms:
         return []
-    floor_heights = find_floor_heights(session, shown)
     cameras = find_cameras(session, shown.scan_id)
     return [
         RoomInHouse(
@@ -65,9 +69,11 @@ def _rooms_to_enter(session: Session, shown: PropertyScan) -> list[RoomInHouse]:
 
 
 @company_router.get("", operation_id="getRoomDrawing")
-def get_room_drawing(own_property: OwnProperty, session: DatabaseSession) -> RoomDrawing:
+def get_room_drawing(
+    own_property: OwnProperty, session: DatabaseSession, scan_storage: ScanStorage
+) -> RoomDrawing:
     shown = default_scan_of(own_property)
-    floor_heights = find_floor_heights(session, shown)
+    floor_heights = find_floor_heights(session, scan_storage, shown)
     return RoomDrawing(
         rooms=[_shape_of(room, floor_heights) for room in _find_rooms(session, shown)],
     )
